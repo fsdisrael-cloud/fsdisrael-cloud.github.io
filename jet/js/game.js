@@ -12,7 +12,7 @@ import { setQuality, FX as FXQ } from "./tex.js?v=48";
 import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=48";
 import { createGiftObject } from "./giftslook.js?v=56";
 import { giftPoints } from "./giftspawn.js?v=56";
-import { stepBody, expoStick as expoStickBody, PITCH_RATE, ROLL_RATE } from "./flightstep.js?v=57";
+import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=58";
 
 const V = () => new THREE.Vector3();
 const tA = V(), tB = V(), tC = V(), tD = V(), tE = V();
@@ -76,6 +76,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const _qa = new THREE.Quaternion(), _qL = new THREE.Quaternion(), _eu = new THREE.Euler(0, 0, 0, "YXZ");
   const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
   const _flightQ = [0, 0, 0, 1];
+  const _coast = { pitch: 0, roll: 0 };
   const SOLID = { tank: 1, ship: 1, sam: 1, jet: 1, target: 1, drone: 1, flak: 1, base: 1 };
   const groundAt = (x, z) => terrain.heightAt(x, z) + waveAt(x, z);
   const dream = createDreamShapes(scene);
@@ -634,7 +635,25 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (t.flareCd <= 0 && Math.random() < pF) { t.flareCd = 3; enemyFlares(t, r); }
     }
   }
+  function settleChase(t) {
+    if (!player || t.kind !== "jet" || t.heli) return;
+    const f = fwdFrom(player.yaw, player.pitch, tA);
+    const e = fwdFrom(t.yaw, t.pitch, tB);
+    const slot = chaseSlot(
+      { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, fx: f.x, fy: f.y, fz: f.z },
+      { x: t.pos.x, y: t.pos.y, z: t.pos.z, fx: e.x, fy: e.y, fz: e.z }
+    );
+    if (!slot.moved) return;
+    t.pos.set(slot.x, Math.max(slot.y, groundAt(slot.x, slot.z) + 280), slot.z);
+    t.yaw = t.baseYaw = slot.yaw;
+    t.mode = "flee";
+    t.jink = 1;
+    t.speed = Math.max(90, player.speed * 0.9);
+    t.holdY = t.pos.y;
+    t.engageAt = 1e9;
+  }
   function updateEvader(t, dt) {
+    settleChase(t);
     if (t.mode === "head") { if (!t.passed && tA.subVectors(player.pos, t.pos).dot(t.vel) < 0 && tA.length() > 120) { t.passed = true; t.life = 0; t.engageAt = 3 + Math.random() * 2; } if (!t.passed) { t.life = 0; } else t.life += 0; }
     if (t.mode === "head") {
       t.sp0 = t.sp0 || t.speed;
@@ -1191,12 +1210,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     assistDanger += (danger - assistDanger) * (1 - Math.exp(-dt * 8));
     if (assistDanger > 0.85) { setAlert("PULL UP", 0.3); if (elapsed - rescueAt > 2.5) { rescueAt = elapsed; audio.pullUp(); } }
 
-    // Body axes only. Pull rotates about the jet's own right wing, so a 90° bank
-    // becomes a flat break turn. Roll rate follows the stick with no angle cap.
-    const pitCmd = expoStickBody(st.pitch, 1.15) * PITCH_RATE * (1 - 0.55 * brkV);
-    const rollCmd = expoStickBody(st.roll, 1.05) * ROLL_RATE * (1 - 0.2 * brkV);
-    smPR += (pitCmd - smPR) * (1 - Math.exp(-dt * 12));
-    smRR += (rollCmd - smRR) * (1 - Math.exp(-dt * 14));
+    // Body axes only. A released stick coasts: the banked turn keeps curving, pitch is not leveled.
+    _coast.pitch = smPR; _coast.roll = smRR;
+    coastRates(_coast, dt, st.pitch * (1 - 0.55 * brkV), st.roll * (1 - 0.2 * brkV));
+    smPR = _coast.pitch; smRR = _coast.roll;
     const q = player.q;
     _flightQ[0] = q.x; _flightQ[1] = q.y; _flightQ[2] = q.z; _flightQ[3] = q.w;
     stepBody(_flightQ, dt, smPR, smRR);
@@ -2361,13 +2378,20 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   function launchSam(site, from) {
     if (landing || (ops && (ops.mode === "rollout" || ops.mode === "turn"))) return;
+    if (!player) return;
+    const nose = fwdFrom(player.yaw, player.pitch, tC);
+    const shot = frontalMissile(
+      { x: site.pos.x, y: site.pos.y, z: site.pos.z },
+      { x: player.pos.x, y: player.pos.y, z: player.pos.z, fx: nose.x, fy: nose.y, fz: nose.z }
+    );
+    if (!shot) return;
     const m = missiles.find((x) => !x.active);
     if (!m) return;
-    m.active = true; m.life = ezv() >= 0.6 ? 16 : 9; m.decoy = null;
-    m.p.copy(site.pos).add(tA.set(0, from === "jet" ? -1 : 7, 0));
-    if (from === "jet") m.v.copy(site.vel).setLength(ezv() >= 0.6 ? 150 : Math.max(260, site.speed + 90));
-    else m.v.set(0, ezv() >= 0.6 ? 90 : 140, 0);
+    m.active = true; m.enemy = true; m.life = 14; m.decoy = null;
+    m.p.set(shot.x, shot.y, shot.z);
+    m.v.set(shot.vx, shot.vy, shot.vz);
     m.o.visible = true;
+    m.o.scale.setScalar(5.2);
     if (elapsed - (launchSam.said || 0) > 5) { launchSam.said = elapsed; audio.warn(); setAlert("MISSILE", 1.0); }
     for (let i = 0; i < 5; i++) puff(tA.copy(m.p), tB.set((Math.random() - 0.5) * 16, from === "jet" ? 0 : 3 + Math.random() * 9, (Math.random() - 0.5) * 16), from === "jet" ? 3 : 7, from === "jet" ? 10 : 22, 3.2, 0xe8e8ea);
     fx(m.p, null, from === "jet" ? 6 : 14, 1, 0.25, 0xffd890, 0, 0);
@@ -2660,9 +2684,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     updateFires(dt); updateWrecks(dt);
     if (!ended) {
-      chaseDirT = (chaseDirT || 0) + dt;   // b35: an escaping bandit appears right in front every ~18 s -> instant, effortless chase
-      const chaseEvery = ((L && L.n) || 1) <= 3 ? 28 : ((L && L.n) || 1) <= 6 ? 18 : 12;
-      if (chaseDirT > chaseEvery && !chaseOn && !ops && !landing && player.pos.y - groundAt(player.pos.x, player.pos.z) > 150) { chaseDirT = 0; let cj = null, cd = 5000; for (const t of targets) { if (t.alive && t.kind === "jet" && !t.heli && !t.ally) { const d = t.pos.distanceTo(player.pos); if (d < cd) { cd = d; cj = t; } } } if (cj) { cj.mode = "flee"; cj.baseYaw = cj.yaw = player.yaw; cj.speed = THREE.MathUtils.clamp(player.speed * 0.8, 60, 140); cj.jink = 1; } else if (jetSpawner && jetSpawner.remaining > 0) cj = spawnJetAhead(player.pos, true); if (cj) { const f0 = fwdFrom(player.yaw, 0, V()); f0.y = 0; f0.normalize(); cj.pos.set(player.pos.x + f0.x * 520, player.pos.y + 20, player.pos.z + f0.z * 520); cj.holdY = cj.pos.y; } }
+      // Jets keep the path they are already flying. Nothing is yanked to a new spot every few seconds.
     }
     // endless reinforcement waves of enemy jets
     if (false && jetSpawner && !ended) {
@@ -3324,7 +3346,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tA.copy(m.decoy ? m.decoy.p : player.pos).sub(m.p);
       const d = tA.length();
       tA.normalize();
-      const kidM = ezv() >= 0.6, sp = Math.min(kidM ? 245 : 320, m.v.length() + dt * (kidM ? 40 : 90));
+      const sp = Math.min(150, m.v.length() + dt * 12);
       { const nn = (L && L.n) || 1, mt = Math.min(0.9, (0.28 + 0.03 * nn) * (kidM ? 0.7 : 1)) * (m.decoy ? 2.2 : 1) * (d < 280 ? 0.35 : 1);
         tB.copy(m.v).normalize(); const ang = tB.angleTo(tA); if (ang > 1e-4) tB.lerp(tA, Math.min(1, mt * dt / Math.max(ang, 0.05))).normalize(); }
 

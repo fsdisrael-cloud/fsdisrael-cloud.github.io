@@ -495,14 +495,15 @@ export function createAudio() {
         const set = (p, v, tc) => { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, tc); };
         const gK = Math.max(0, gainK);
         // b25: pitch and body swing clearly with the throttle: idle growl -> screaming turbine
-        set(engine.o.frequency, 48 + throttle * 110, 0.14);
-        set(engine.o2.frequency, 28 + throttle * 50, 0.14);
-        set(engine.nf.frequency, 340 + throttle * 1500, 0.15);
-        set(engine.of.frequency, (cockpit ? 180 : 280) + throttle * 640, 0.2);
-        set(engine.g.gain, ((cockpit ? 0.05 : 0.09) + throttle * 0.15 + (throttle > 0.82 ? 0.06 : 0)) * gK, 0.12);
-        set(engine.nf.Q, throttle > 0.82 ? 0.65 : 0.32, 0.2);
-        set(engine.wh.frequency, 640 + throttle * 2500, 0.12); if (engine.wh2) set(engine.wh2.frequency, (640 + throttle * 2500) * 1.5, 0.12);
-        set(engine.whg.gain, ((cockpit ? 0.004 : 0.01) + throttle * throttle * 0.028) * gK, 0.15);
+        const thr = Math.max(0, Math.min(1, throttle));
+        set(engine.o.frequency, 36 + thr * 70 + thr * thr * 90, 0.18);
+        set(engine.o2.frequency, 22 + thr * 36, 0.18);
+        set(engine.nf.frequency, 220 + thr * 900 + thr * thr * 1600, 0.16);
+        set(engine.of.frequency, (cockpit ? 140 : 220) + thr * 420 + thr * thr * 380, 0.2);
+        set(engine.g.gain, ((cockpit ? 0.045 : 0.07) + thr * 0.1 + thr * thr * 0.16) * gK, 0.14);
+        set(engine.nf.Q, 0.28 + thr * 0.55, 0.2);
+        set(engine.wh.frequency, 480 + thr * 1400 + thr * thr * 1800, 0.14); if (engine.wh2) set(engine.wh2.frequency, (480 + thr * 1400 + thr * thr * 1800) * 1.47, 0.14);
+        set(engine.whg.gain, ((cockpit ? 0.003 : 0.008) + thr * thr * 0.05) * gK, 0.16);
         const sk = Math.max(0, Math.min(1, (speed - 100) / 260)), ld = Math.max(0, Math.min(1, load));
         set(engine.wf.frequency, 360 + sk * sk * 2200 + ld * 700, 0.15);
         set(engine.wg.gain, ((cockpit ? 0.03 : 0.05) + sk * sk * 0.26 + ld * 0.1) * gK, 0.15);
@@ -611,7 +612,14 @@ export function createAudio() {
       play("boomA", { gain: 0.8, rate: 0.75, delay: 0.45, lp: 5000, prio: 2 }); play("boomB", { gain: 0.6, rate: 0.7, delay: 0.9, lp: 3000, prio: 2 });
       tone({ f0: 70, f1: 24, dur: 2.2, peak: 0.5, type: "sine", a: 0.01 });
     },
-    flare() { tone({ f0: 110, f1: 48, dur: 0.2, peak: 0.34, a: 0.003 }); noise({ dur: 0.14, peak: 0.26, type: "lowpass", f0: 900, f1: 220, a: 0.002 }); noise({ dur: 1.0, peak: 0.16, type: "bandpass", f0: 3400, f1: 1200, q: 0.8, a: 0.06 }); },
+    flare() {
+      // Ejector bang, then the magnesium roar and a falling hiss.
+      noise({ dur: 0.05, peak: 0.55, type: "highpass", f0: 1800, a: 0.001, prio: 2 });
+      tone({ f0: 90, f1: 40, dur: 0.12, peak: 0.4, a: 0.002, prio: 2 });
+      noise({ dur: 0.55, peak: 0.42, type: "bandpass", f0: 900, f1: 2400, q: 0.6, a: 0.02, prio: 2 });
+      noise({ dur: 1.3, peak: 0.22, type: "highpass", f0: 3200, f1: 900, a: 0.08, prio: 1 });
+      tone({ f0: 1800, f1: 420, dur: 0.35, peak: 0.08, type: "sawtooth", a: 0.01, prio: 1 });
+    },
     hiss() { noise({ dur: 0.9, peak: 0.2, type: "highpass", f0: 4500, f1: 2200, a: 0.03 }); },
     /** subtle rack-reload tick (missile / bomb back in the rack) and empty-rack click; both respect the Effects toggle */
     gift() {

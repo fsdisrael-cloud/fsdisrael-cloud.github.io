@@ -1144,6 +1144,66 @@ body.on-title #scene-label {
   touch-action: manipulation;
   z-index: 80;
 }
+/* build 58: fixed lanes. Nothing covers the radar, the view toggle, the stick, or brake/flares. */
+body.in-game .radar-wrap {
+  position: fixed !important;
+  left: calc(env(safe-area-inset-left) + 8px) !important;
+  top: calc(env(safe-area-inset-top) + 48px) !important;
+  width: auto !important;
+  height: auto !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 8px !important;
+  z-index: 32;
+}
+body.in-game #radar { width: 74px !important; height: 74px !important; flex: none; }
+body.in-game #btn-view { position: relative !important; left: auto !important; top: auto !important; width: 148px !important; height: 36px !important; margin: 0 !important; flex: none; }
+body.in-game #wcam.wcam {
+  position: fixed !important;
+  left: calc(env(safe-area-inset-left) + 90px) !important;
+  right: auto !important;
+  top: calc(env(safe-area-inset-top) + 90px) !important;
+  bottom: auto !important;
+  width: 68px !important;
+  height: 68px !important;
+  margin: 0 !important;
+}
+body.in-game .specials {
+  position: fixed !important;
+  left: auto !important;
+  right: calc(env(safe-area-inset-right) + var(--stick) + 16px) !important;
+  top: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 10px) !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  z-index: 46;
+}
+body.in-game #stats.stats {
+  left: auto !important;
+  right: calc(env(safe-area-inset-right) + var(--stick) + 88px) !important;
+  top: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 8px) !important;
+  width: 136px !important;
+  transform: none !important;
+}
+@media (orientation: portrait) {
+  body.in-game .specials {
+    right: calc(env(safe-area-inset-right) + 8px) !important;
+    top: calc(env(safe-area-inset-top) + 118px) !important;
+    bottom: auto !important;
+  }
+  body.in-game #stats.stats {
+    left: calc(env(safe-area-inset-left) + 8px) !important;
+    right: auto !important;
+    top: calc(env(safe-area-inset-top) + 250px) !important;
+    bottom: auto !important;
+  }
+  body.in-game #wcam.wcam {
+    left: calc(env(safe-area-inset-left) + 8px) !important;
+    top: calc(env(safe-area-inset-top) + 136px) !important;
+  }
+}
 .gift-flash { animation: giftflash .7s ease; }
 @keyframes giftflash {
   0% { filter: brightness(1); }

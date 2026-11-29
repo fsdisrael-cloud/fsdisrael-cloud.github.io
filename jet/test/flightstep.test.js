@@ -1,5 +1,5 @@
 import assert from "assert";
-import { stepBody, noseOf, rightOf, headingOf, PITCH_RATE, ROLL_RATE } from "../js/flightstep.js";
+import { stepBody, coastRates, noseOf, rightOf, headingOf, chaseSlot, frontalMissile, PITCH_RATE, ROLL_RATE } from "../js/flightstep.js";
 
 function ident() { return [0, 0, 0, 1]; }
 function wrap(a) {
@@ -71,6 +71,52 @@ function rotateUp(q) {
     turned -= ROLL_RATE * dt;
   }
   assert.ok(turned < -Math.PI * 2, "left roll passes -360");
+}
+
+// After a banked pull, releasing the stick does not freeze the turn or level the nose.
+{
+  const q = ident();
+  const dt = 1 / 60;
+  const rates = { pitch: 0, roll: 0 };
+  for (let t = 0; t < 0.45; t += dt) {
+    coastRates(rates, dt, 0, 1);
+    stepBody(q, dt, 0, rates.roll);
+  }
+  for (let t = 0; t < 0.35; t += dt) {
+    coastRates(rates, dt, 1, 0);
+    stepBody(q, dt, rates.pitch, 0);
+  }
+  const h0 = headingOf(noseOf(q));
+  const y0 = noseOf(q)[1];
+  for (let t = 0; t < 0.55; t += dt) {
+    coastRates(rates, dt, 0, 0);
+    stepBody(q, dt, rates.pitch, rates.roll);
+  }
+  const turned = wrap(headingOf(noseOf(q)) - h0);
+  assert.ok(Math.abs(turned) > 0.12, "the turn keeps gliding after the stick is released, got " + turned);
+  assert.ok(noseOf(q)[1] > y0 - 0.15, "pitch is not auto-leveled, nose.y " + noseOf(q)[1] + " from " + y0);
+}
+
+// A jet flying the other way in your face is moved ahead, same direction. One already ahead is left alone.
+{
+  const player = { x: 0, y: 400, z: 0, yaw: 0, fx: 0, fy: 0, fz: -1 };
+  const close = chaseSlot(player, { x: 80, y: 400, z: -120, fx: 0, fy: 0, fz: 1 });
+  assert.strictEqual(close.moved, true);
+  assert.ok(close.z < -800, "chase slot is well ahead");
+  assert.strictEqual(close.yaw, 0);
+  const far = chaseSlot(player, { x: 40, y: 420, z: -1400, fx: 0, fy: 0, fz: -1 });
+  assert.strictEqual(far.moved, false);
+}
+
+// Missiles only come from the front, and they are slower than a closing blur.
+{
+  const player = { x: 0, y: 400, z: 0, fx: 0, fy: 0, fz: -1 };
+  assert.strictEqual(frontalMissile({ x: 0, y: 400, z: 400 }, player), null);
+  assert.strictEqual(frontalMissile({ x: 600, y: 400, z: 0 }, player), null);
+  const m = frontalMissile({ x: 30, y: 420, z: -1100 }, player);
+  assert.ok(m, "a missile ahead is allowed");
+  assert.ok(m.speed <= 140 && m.speed >= 100);
+  assert.ok(m.vz > 0, "it flies back toward the player");
 }
 
 console.log("flight step ok");
