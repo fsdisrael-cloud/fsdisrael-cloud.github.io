@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script type="importmap">{ "imports": { "three": "../js/vendor/three.module.min.js" } }</script>
+</head>
+<body style="margin:0;background:#87b7d8">
+<canvas id="c" width="1200" height="420"></canvas>
+<script type="module">
+import * as THREE from "three";
+import { createBossMesh } from "../js/bosslook.js";
+const c = document.getElementById("c");
+const r = new THREE.WebGLRenderer({ canvas: c, antialias: true });
+r.setSize(1200, 420, false);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ec4e0);
+scene.add(new THREE.HemisphereLight(0xfff4e8, 0x3a4a38, 1.2));
+const sun = new THREE.DirectionalLight(0xfff6ea, 1.6);
+sun.position.set(-4, 8, 6);
+scene.add(sun);
+const kinds = ["bomber", "citadel", "dread", "alien"];
+kinds.forEach((k, i) => {
+  const m = createBossMesh(k, 0);
+  m.scale.setScalar(0.9);
+  m.position.set((i - 1.5) * 150, 0, 0);
+  m.rotation.y = 0.5;
+  scene.add(m);
+});
+const cam = new THREE.PerspectiveCamera(40, 1200/420, 0.1, 2000);
+cam.position.set(0, 70, 280);
+cam.lookAt(0, 0, 0);
+r.render(scene, cam);
+document.title = "bosses";
+</script>
+</body>
+</html>
