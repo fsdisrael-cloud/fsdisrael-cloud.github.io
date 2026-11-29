@@ -12,7 +12,9 @@ import { setQuality, FX as FXQ } from "./tex.js?v=48";
 import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=48";
 import { createGiftObject } from "./giftslook.js?v=56";
 import { giftPoints } from "./giftspawn.js?v=56";
-import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=58";
+import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=59";
+import { bossPlan } from "./bossplan.js?v=59";
+import { createBossMesh } from "./bosslook.js?v=59";
 
 const V = () => new THREE.Vector3();
 const tA = V(), tB = V(), tC = V(), tD = V(), tE = V();
@@ -1282,17 +1284,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     // ---- crash checks (ground / water / solid objects) ----
     if (pad && checkDeck()) return;
     const boss = targets.find((t) => t.alive && t.kind === "boss");
-    if (boss && !ops && !crashing && boss.pos.distanceTo(player.pos) < 2400) {
-      if (!bossTop) bossTop = { lat: 0 };
-      bossTop.lat = THREE.MathUtils.clamp((bossTop.lat || 0) + controls.stick.roll * 160 * dt, -240, 240);
-      const yaw = boss.yaw || 0;
-      player.pos.set(boss.pos.x + Math.cos(yaw) * bossTop.lat - Math.sin(yaw) * 220, boss.pos.y + 20, boss.pos.z - Math.sin(yaw) * bossTop.lat - Math.cos(yaw) * 220);
-      player.q.setFromEuler(_eu.set(-1.05, yaw, controls.stick.roll * 0.4, "YXZ"));
-      player.speed = 120; player.vel.set(0, 0, 0);
-      if (!boss.form) boss.obj.scale.setScalar(3.4);
-      camCut = camCut && camCut.kind === "boss" ? camCut : { kind: "boss", t: 0, dur: 1e9, at: boss.pos };
-      updatePlaneTransform();
-    } else if (bossTop && !boss) { bossTop = null; if (camCut && camCut.kind === "boss") camCut = null; }
+    if (boss && !ops && !crashing && boss.pos.distanceTo(player.pos) < 3600) {
+      if (!camCut || camCut.kind !== "boss") camCut = { kind: "boss", t: 0, dur: 1e9, at: boss.pos };
+      else camCut.at = boss.pos;
+    } else if (camCut && camCut.kind === "boss") camCut = null;
     if (agl < 2.5 && !bossTop) { crash(player.pos.clone().setY(g2 + 2), terrain.isWater(player.pos.x, player.pos.z) ? "water" : "ground"); return; }
     if (elapsed > invulnUntil) {
       for (const t of targets) {
@@ -1633,8 +1628,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     c.t += dt;
     if (c.kind === "boss") {
       const b = c.at;
-      camera.position.set(b.x, b.y + 520, b.z + 30);
-      camera.up.set(0, 0, -1); camera.lookAt(b.x, b.y, b.z); camera.fov = 55; camera.updateProjectionMatrix();
+      const back = fwdFrom(player.yaw, 0, tA);
+      const dist = 34;
+      camera.position.set(player.pos.x - back.x * dist, player.pos.y + dist, player.pos.z - back.z * dist);
+      const gy = groundAt(camera.position.x, camera.position.z) + 8;
+      if (camera.position.y < gy) camera.position.y = gy;
+      camera.up.set(0, 1, 0);
+      camera.lookAt(b.x, b.y + 10, b.z);
+      camera.fov = 66;
+      camera.updateProjectionMatrix();
       return;
     }
     if (c.kind === "moab") {
@@ -1990,6 +1992,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       explode(t.pos.clone().add(tA.set(0, t.kind === "ship" ? 6 : 3, 0)), size, big);
       if (t.kind === "base" && t.sub === "fuel") blast(t.pos, 70, 10);
       if (t.kind === "jet") { slowT = Math.max(slowT, 0.2); spawnDebris(t.pos, 8, 70, t.vel); for (let i = 0; i < 6; i++) puff(t.pos, tA.set((Math.random() - 0.5) * 30, Math.random() * 10, (Math.random() - 0.5) * 30), 3, 12, 2.5, 0x3d3d42); }
+      if (t.kind === "boss") {
+        for (let i = 0; i < 6; i++) explode(t.pos.clone().add(tA.set((Math.random() - 0.5) * 80, Math.random() * 30, (Math.random() - 0.5) * 50)), 48, 2.2);
+        try { navigator.vibrate?.([90, 40, 140, 50, 220, 40, 320]); } catch { /* iOS no-ops */ }
+        haptics.pulse?.();
+        events.toast?.("TROPHY - BOSS DOWN", "good");
+        score += 2500;
+      }
     }
     if (!byAlly) stats.kills[t.kind] = (stats.kills[t.kind] || 0) + 1;
     if (!byAlly) bumpSkill(t.kind === "jet" ? 0.05 : 0.03);
@@ -2925,15 +2934,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     return g;
   }
   function spawnBoss() {
-    const rank = Math.max(1, Math.round(L.n / 5));
-    const cycle = ((rank - 1) % 4);
-    const kind = cycle === 0 ? "b52" : cycle === 1 ? "wing" : cycle === 2 ? "form" : rank === 4 ? "dread" : (rank % 2 ? "trident" : "dread");
-    const names = { b52: "STRATOFORTRESS", wing: "NIGHT CITADEL", form: "SEVEN SPEARS", dread: "DREADNOUGHT", trident: "TRIDENT" };
-    const obj = kind === "form" ? new THREE.Group() : bossHull(kind);
-    obj.userData.radius = 70;
-    const p = player.pos.clone().addScaledVector(fwdFrom(player.yaw, 0, V()), 720);
-    p.y = Math.max(p.y + 40, groundAt(p.x, p.z) + 280);
-    const b = addTarget("boss", obj, p, { hp: 40 + rank * 6, maxHp: 40 + rank * 6, yaw: player.yaw, pitch: 0, speed: 130, clock: 0, missileAt: 4, pods: [], name: names[kind] || "BOSS", objective: true, form: kind === "form" });
+    const plan = bossPlan(L.n || 5) || { kind: "bomber", name: "STRATOFORTRESS", variant: 0 };
+    const kind = plan.kind === "seven" ? "form" : plan.kind;
+    const rank = Math.max(1, Math.round((L.n || 5) / 5));
+    const obj = createBossMesh(plan.kind, plan.variant || 0);
+    const scale = plan.kind === "seven" ? 1.35 : plan.kind === "dread" ? 4.1 : plan.kind === "bomber" ? 3.7 : 3.5;
+    obj.scale.setScalar(scale);
+    obj.userData.radius = 90;
+    const p = player.pos.clone().addScaledVector(fwdFrom(player.yaw, 0, V()), 460);
+    p.y = Math.max(p.y + 30, groundAt(p.x, p.z) + 260);
+    const b = addTarget("boss", obj, p, { hp: 48 + rank * 8, maxHp: 48 + rank * 8, yaw: player.yaw, pitch: 0, speed: 120, clock: 0, missileAt: 4, pods: [], name: plan.name, objective: true, form: kind === "form" });
     progress.boss = 0; L.objectives.push({ kind: "boss", need: 1, label: `Destroy ${b.name}` });
     const span = obj.userData.span || 40;
     const slots = [
@@ -2943,11 +2953,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       ["flare", -span * 0.22, -1, span * 0.2], ["flare", span * 0.22, -1, span * 0.2],
       ["mine", -span * 0.12, -2, -4], ["mine", span * 0.12, -2, -4],
     ];
-    if (kind === "form") {
+    if (plan.kind === "seven") {
       const keys = ["red", "camo", "black", "sand", "red", "camo", "black"];
       for (let i = 0; i < 7; i++) {
         const jet = createEnemyJet(keys[i], FOE_TYPES[keys[i]]);
-        const t = addTarget("bossweapon", jet, p.clone(), { hp: 12 + rank, maxHp: 12 + rank, radius: 8, owner: b, local: V((i - 3) * 78, 0, 30), role: "gun", lane: i - 3, cool: 1 + i * 0.3, objective: false });
+        const t = addTarget("bossweapon", jet, p.clone(), { hp: 12 + rank, maxHp: 12 + rank, radius: 9, owner: b, local: V((i - 3) * 96, 0, 20), role: "gun", lane: i - 3, cool: 1 + i * 0.3, objective: false });
         b.pods.push(t);
       }
     } else {
@@ -2956,7 +2966,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         pod.add(metal);
         const eye = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: s[0] === "flare" ? 0xffe14d : s[0] === "mine" ? 0x66ffcc : 0xff5c21, toneMapped: false }));
         eye.position.z = 3; pod.add(eye);
-        const t = addTarget("bossweapon", pod, p.clone(), { hp: 10 + rank, maxHp: 10 + rank, radius: 5, owner: b, local: V(s[1], s[2], s[3]), role: s[0], cool: 1.2 + i * 0.25, objective: false });
+        const t = addTarget("bossweapon", pod, p.clone(), { hp: 10 + rank, maxHp: 10 + rank, radius: 16, owner: b, local: V(s[1], s[2], s[3]), role: s[0], cool: 1.2 + i * 0.25, objective: false });
         if (s[0] === "laser") b.laserPod = t;
         b.pods.push(t);
       });
@@ -2974,16 +2984,21 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     b.pitch = Math.sin(b.clock * 0.5) * 0.04;
     if (b.pos.y < groundAt(b.pos.x, b.pos.z) + 220) b.pitch = 0.25;
     fwdFrom(b.yaw, b.pitch, b.vel).multiplyScalar(b.speed); b.pos.addScaledVector(b.vel, dt);
-    b.obj.rotation.set(b.pitch, b.yaw, Math.sin(b.clock * 0.45) * 0.08, "YXZ");
+    const sway = Math.sin(b.clock * 0.62) * 110;
+    const bob = Math.sin(b.clock * 0.85) * 26;
+    const rx = Math.cos(b.yaw), rz = -Math.sin(b.yaw);
+    b.obj.position.set(b.pos.x + rx * sway, b.pos.y + bob, b.pos.z + rz * sway);
+    b.obj.rotation.set(b.pitch, b.yaw, Math.sin(b.clock * 0.62) * 0.16, "YXZ");
+    b.obj.userData.burn?.(1);
     b.obj.updateMatrixWorld(true);
     const turn = Math.floor(b.clock / 2.8) % 5, order = ["gun", "msl", "flare", "mine", "laser"];
     for (const p of b.pods) if (p.alive) {
       if (b.form) {
         const w = b.clock * 0.9 + p.lane;
-        p.local.set(p.lane * 80 + Math.sin(w) * 26, Math.cos(w * 1.3) * 22, 40 + Math.sin(w * 0.7) * 18);
+        p.local.set(p.lane * 96 + Math.sin(w) * 28, Math.cos(w * 1.3) * 24, 24 + Math.sin(w * 0.7) * 16);
         p.obj.rotation.set(Math.sin(w) * 0.2, b.yaw + Math.cos(w) * 0.4, Math.sin(w) * 0.5, "YXZ");
       }
-      p.pos.copy(p.local).applyEuler(b.obj.rotation).add(b.pos);
+      p.pos.copy(p.local).multiplyScalar(b.obj.scale.x || 1).applyEuler(b.obj.rotation).add(b.obj.position);
       if (!b.form) p.obj.rotation.copy(b.obj.rotation);
       p.obj.position.copy(p.pos); p.vel.copy(b.vel); p.cool -= dt;
       const role = p.role || "gun";
