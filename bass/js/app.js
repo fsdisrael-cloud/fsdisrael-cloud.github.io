@@ -1,4 +1,4 @@
-/* X-BASS v3.0
+/* X-BASS v3.1
    Note source: default eighth-note groove at the BPM, locked to media currentTime.
    A real transcription plugs in as absolute media times:
      XBass.setTrack([{t: 0.0, string: 0, fret: 0}, {t: 0.5, string: 0, fret: 3}]);
@@ -339,8 +339,8 @@
   }
   // Sprite pixels. Fret tips are index, middle, ring, pinky. Pinky is leftmost.
   const FRET_TIP = [[282, 71], [195, 32], [115, 22], [26, 88]];
-  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png" };
-  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png", tipX: 156, tipY: 486 };
+  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.1" };
+  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.1", tipX: 156, tipY: 486 };
 
   function drawLeftHand(dt, shape) {
     const g = $("fret-hand");
