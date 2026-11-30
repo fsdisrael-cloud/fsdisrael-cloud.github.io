@@ -229,9 +229,9 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
   color: #b7bec8; letter-spacing: .4em; font-weight: 600; font-size: 15px;
 }
 @media (max-height: 430px) {
-  .strip-box { height: 96px; }
-  .lyric-bar { height: 28px; }
-  .lyric-word, .lyric-ph { font-size: 14px; top: 4px; }
+  .strip-box { height: 72px; }
+  .lyric-bar { height: 22px; }
+  .lyric-word, .lyric-ph { font-size: 13px; top: 2px; }
 }
 .stage-row { flex: 1; min-height: 0; display: flex; align-items: stretch; direction: ltr; }
 .side-logo {
@@ -243,7 +243,6 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
 .stage svg { width: 100%; height: 100%; display: block; overflow: hidden; }
 .media-slot {
   position: absolute;
-  z-index: 3;
   top: 4px;
   right: 4px;
   left: auto;
@@ -255,6 +254,7 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
   overflow: hidden;
   box-shadow: 0 6px 18px rgba(0,0,0,.28);
 }
+.media-slot:empty { display: none; }
 .media-slot iframe, .media-slot video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .media-slot audio { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .audio-face {
@@ -434,15 +434,21 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
 .dialog-row button[type="submit"] { background: #111; color: #fff; }
 .dialog-row button[type="button"] { background: #eee; }
 
-/* Portrait: the landscape home art fills the screen on its side. No rotate gate. */
-html.portrait #view-home.on {
+/* Every screen is the landscape layout, including when the phone is upright. */
+html.portrait #app {
   position: fixed;
-  z-index: 30;
+  z-index: 1;
   width: 100dvh;
   height: 100dvw;
-  max-height: none;
   top: 0;
   left: 0;
   transform-origin: top left;
   transform: translateX(100dvw) rotate(90deg);
+}
+@media (max-height: 430px) {
+  .transport { gap: 6px; min-height: 50px; padding-top: 3px; padding-bottom: 3px; }
+  .faders { gap: 8px; }
+  .round { width: 36px; height: 36px; }
+  .bpm button, .round.jump { width: 30px; height: 30px; }
+  .pill { height: 32px; padding: 0 10px; }
 }
