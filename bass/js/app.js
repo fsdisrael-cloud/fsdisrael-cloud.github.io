@@ -26,7 +26,7 @@
     ["hit-gear", 1180, 14, 70, 90, "settings"]
   ];
   const GEO = { nut: 1496, scale: 1900, boardY: 256, boardH: 228, boardL: 0, strings: [286, 346, 406, 466] };
-  const TOP_Y = [102, 130, 158, 186];
+  const TOP_Y = [128, 154, 180, 206];
   const I18N = {
     en: {
       dir: "ltr",
@@ -852,42 +852,84 @@
     L.thumbBase = thumbBase;
     L.thumbTip = thumbTip;
   }
+  const SKIN = "#E9B48F";
+  const SKIN_LINE = "#C48B6E";
+  const SKIN_SHADE = "#D9A684";
+  function capsulePath(x1, y1, x2, y2, w1, w2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const px = -dy / len;
+    const py = dx / len;
+    const a = [x1 + px * w1 / 2, y1 + py * w1 / 2];
+    const b = [x1 - px * w1 / 2, y1 - py * w1 / 2];
+    const c = [x2 - px * w2 / 2, y2 - py * w2 / 2];
+    const d = [x2 + px * w2 / 2, y2 + py * w2 / 2];
+    return "M" + n1(a[0]) + " " + n1(a[1])
+      + "L" + n1(d[0]) + " " + n1(d[1])
+      + "A" + n1(w2 / 2) + " " + n1(w2 / 2) + " 0 1 1 " + n1(c[0]) + " " + n1(c[1])
+      + "L" + n1(b[0]) + " " + n1(b[1])
+      + "A" + n1(w1 / 2) + " " + n1(w1 / 2) + " 0 1 1 " + n1(a[0]) + " " + n1(a[1]) + "Z";
+  }
+  function solidLimb(x1, y1, x2, y2, w1, w2) {
+    return svg("path", {
+      d: capsulePath(x1, y1, x2, y2, w1, w2),
+      fill: "url(#skin)", stroke: SKIN_LINE, "stroke-width": "1.7", "stroke-linejoin": "round"
+    });
+  }
+  function solidNail(x, y, rot) {
+    const n = svg("g", { transform: "translate(" + n1(x) + " " + n1(y) + ") rotate(" + rot + ")" });
+    n.appendChild(svg("ellipse", {
+      cx: "0", cy: "0", rx: "6.4", ry: "8.6",
+      fill: "url(#nail)", stroke: "#9a1424", "stroke-width": "0.7"
+    }));
+    n.appendChild(svg("ellipse", { cx: "-1.4", cy: "-2.8", rx: "2.2", ry: "1.5", fill: "#ffffff" }));
+    return n;
+  }
+  function solidGlow(x, y) {
+    const n = svg("g");
+    n.appendChild(svg("circle", { cx: n1(x), cy: n1(y), r: "13", fill: "#ff4d5e", filter: "url(#glow)" }));
+    n.appendChild(svg("circle", { cx: n1(x), cy: n1(y), r: "6.5", fill: "#ff2438" }));
+    return n;
+  }
   function drawLeftHand(dt, shape) {
     const target = poseLeft(shape);
     lerpLeft(target, dt);
     const L = vis.left;
-    const samples = [];
-    let minX = 1e9, maxX = -1e9;
+    const g = $("fret-hand");
+    g.replaceChildren();
+    let press = 0;
+    for (let i = 0; i < 4; i++) if (L.tips[i].press > 0.45) press = i;
+    const anchor = L.tips[press];
+    const step = 42;
+    const fingers = [];
     for (let i = 0; i < 4; i++) {
-      const dist = Math.hypot(L.tips[i].x - L.knuckles[i].x, L.tips[i].y - L.knuckles[i].y);
-      const bones = bonesToFit(dist, 3);
-      const pts = pinChain(L.knuckles[i], L.tips[i], bones, L.flex[i], -1);
-      const w = LH_W[i];
-      samples.push(sampleChain(pts, w[0], w[1], BUMP_F));
-      minX = Math.min(minX, L.knuckles[i].x);
-      maxX = Math.max(maxX, L.knuckles[i].x);
-      const mark = $("mark" + i);
-      if (mark) {
-        mark.setAttribute("transform", "translate(" + n1(L.tips[i].x) + " " + n1(L.tips[i].y) + ")");
-        mark.setAttribute("opacity", clamp(L.tips[i].press, 0, 1).toFixed(3));
-      }
+      fingers.push({
+        i: i,
+        x: anchor.x + (press - i) * step,
+        y: L.tips[i].y,
+        on: i === press && L.tips[press].press > 0.45
+      });
     }
-    const span = Math.max(150, maxX - minX);
-    paintHand($("fret-hand"), samples, 1, null, {
-      cx: L.palmX,
-      edge: L.palmY - 6,
-      halfW: Math.max(span * 0.85 + 62, 168),
-      depth: 136
+    fingers.sort(function (a, b) { return a.x - b.x; });
+    const rootY = 418;
+    const left = fingers[0].x - 18;
+    const right = fingers[3].x + 22;
+    const mid = (left + right) / 2;
+    g.appendChild(svg("path", {
+      d: "M" + n1(left) + " " + rootY
+        + "Q" + n1(left - 8) + " 476 " + n1(mid - 16) + " 498"
+        + "Q" + n1(mid) + " 506 " + n1(mid + 16) + " 498"
+        + "Q" + n1(right + 10) + " 478 " + n1(right) + " " + rootY
+        + "Z",
+      fill: "url(#skin)", stroke: SKIN_LINE, "stroke-width": "1.8", "stroke-linejoin": "round"
+    }));
+    fingers.forEach(function (f) {
+      const bend = (f.i - 1.5) * 4;
+      g.appendChild(solidLimb(f.x + bend, rootY, f.x, f.y + 8, 26, 18));
+      if (f.on) g.appendChild(solidGlow(f.x, f.y));
+      g.appendChild(solidNail(f.x, f.y + 1, 0));
     });
-    const base = L.thumbBase;
-    const tip = L.thumbTip;
-    const tpts = pinChain(base, tip, bonesToFit(40, 2), L.thumb, 1);
-    const ts = sampleChain(tpts, 17, 14, BUMP_T);
-    const thumb = $("thumb-back");
-    if (thumb) {
-      thumb.querySelector(".skin").setAttribute("d", ribbonPath(ts));
-      placeNail(thumb.querySelector(".nail"), ts);
-    }
   }
   function thumbRestFor(stringIndex) {
     const y = TOP_Y[stringIndex];
@@ -896,142 +938,60 @@
   function drawRightHand(dt, note, now) {
     const s = clamp(note.string | 0, 0, 3);
     const stringY = TOP_Y[s];
-    const rest = thumbRestFor(s);
     const age = (now - vis.pluckStart) / 240;
     let env = 0;
     if (!note.rest && age >= 0 && age <= 1) {
       env = age < 0.28 ? Math.sin((age / 0.28) * Math.PI / 2) : Math.cos(((age - 0.28) / 0.72) * Math.PI / 2);
     }
-    const knuckleY = clamp(stringY - 108, 18, 78);
-    const palmX = 168;
-    const kx = [-62, -20, 20, 62];
-    const ky = [8, -2, -4, 6];
-    const knuckles = kx.map(function (dx, i) { return { x: palmX + dx, y: knuckleY + ky[i] }; });
+    const cx = 330;
+    const xs = [292, 318, 344, 370];
     const indexOn = vis.pf === "index";
-    function tipFor(i, pluck) {
-      const x = palmX + [-46, -16, 16, 48][i];
-      const hover = stringY - 16;
-      const through = stringY + 14;
-      return { x: x, y: pluck ? hover + (through - hover) * env : hover };
-    }
-    const tips = [tipFor(0, false), tipFor(1, false), tipFor(2, !indexOn), tipFor(3, indexOn)];
-    const thumbBase = { x: palmX + 78, y: knuckleY + 4 };
-    const thumbTip = { x: rest.x + 8, y: rest.y - 8 };
-    if (!vis.rh || vis.rY == null) {
-      vis.rY = stringY;
-      vis.rh = {
-        knuckles: knuckles.map(function (p) { return { x: p.x, y: p.y }; }),
-        tips: tips.map(function (p) { return { x: p.x, y: p.y }; }),
-        palmX: palmX,
-        knuckleY: knuckleY,
-        thumbBase: { x: thumbBase.x, y: thumbBase.y },
-        thumbTip: { x: thumbTip.x, y: thumbTip.y },
-        flex: knuckles.map(function (k, i) {
-          return fingerFlex(k, tips[i], bonesToFit(Math.hypot(tips[i].x - k.x, tips[i].y - k.y), 3));
-        }),
-        thumb: fingerFlex(thumbBase, thumbTip, THUMB_BONE)
-      };
-    } else {
-      const R = vis.rh;
-      for (let i = 0; i < 4; i++) {
-        R.knuckles[i].x = ease(R.knuckles[i].x, knuckles[i].x, dt, 8);
-        R.knuckles[i].y = ease(R.knuckles[i].y, knuckles[i].y, dt, 8);
-        R.tips[i].x = ease(R.tips[i].x, tips[i].x, dt, 16);
-        R.tips[i].y = ease(R.tips[i].y, tips[i].y, dt, 16);
-      }
-      R.palmX = ease(R.palmX, palmX, dt, 8);
-      R.knuckleY = ease(R.knuckleY, knuckleY, dt, 8);
-      R.thumbBase.x = ease(R.thumbBase.x, thumbBase.x, dt, 8);
-      R.thumbBase.y = ease(R.thumbBase.y, thumbBase.y, dt, 8);
-      R.thumbTip.x = ease(R.thumbTip.x, thumbTip.x, dt, 8);
-      R.thumbTip.y = ease(R.thumbTip.y, thumbTip.y, dt, 8);
-      vis.rY = R.knuckleY;
-      const want = R.knuckles.map(function (k, i) {
-        return fingerFlex(k, R.tips[i], bonesToFit(Math.hypot(R.tips[i].x - k.x, R.tips[i].y - k.y), 3));
-      });
-      R.flex = easeFlex(R.flex, want, dt, 14);
-      R.thumb = easeFlex([R.thumb], [fingerFlex(R.thumbBase, R.thumbTip, THUMB_BONE)], dt, 10)[0];
-    }
-    const R = vis.rh;
-    const samples = [];
-    for (let i = 0; i < 4; i++) {
-      const dist = Math.hypot(R.tips[i].x - R.knuckles[i].x, R.tips[i].y - R.knuckles[i].y);
-      const pts = pinChain(R.knuckles[i], R.tips[i], bonesToFit(dist, 3), R.flex[i], 1);
-      samples.push(sampleChain(pts, RH_W[i][0], RH_W[i][1], BUMP_F));
-    }
-    const tpts = pinChain(R.thumbBase, R.thumbTip, THUMB_BONE, R.thumb, -1);
-    const thumbSamples = sampleChain(tpts, 24, 17, BUMP_T);
-    paintHand($("pluck-hand"), samples, -1, thumbSamples, {
-      cx: R.palmX + 6,
-      edge: R.knuckleY + 8,
-      halfW: 196,
-      depth: 176
+    const reach = xs.map(function (x, i) {
+      const pluck = (i === 0 && indexOn) || (i === 1 && !indexOn);
+      const other = (i === 0 && !indexOn) || (i === 1 && indexOn);
+      if (pluck) return stringY + 8 * env;
+      if (other) return stringY - 8;
+      return stringY - (i === 2 ? 34 : 46);
     });
+    const g = $("pluck-hand");
+    g.replaceChildren();
+    g.appendChild(solidLimb(cx, -16, cx, 72, 78, 70));
+    xs.forEach(function (x, i) {
+      const bend = (i - 1.5) * 4;
+      g.appendChild(solidLimb(x + bend, 64, x, reach[i], 22, 16));
+      g.appendChild(solidNail(x, reach[i] - 1, 180));
+    });
+    g.appendChild(solidLimb(cx + 48, 28, cx + 74, 78, 18, 14));
+    g.appendChild(solidNail(cx + 76, 80, 200));
   }
   function buildHands() {
-    const defs = document.querySelector("#stage-svg defs");
-    [["softHi", "#ffffff", "0.55"], ["softSh", "#c48474", "0.4"]].forEach(function (spec) {
-      const grad = svg("radialGradient", { id: spec[0], cx: "50%", cy: "50%", r: "50%" });
-      grad.appendChild(svg("stop", { offset: "0", "stop-color": spec[1], "stop-opacity": spec[2] }));
-      grad.appendChild(svg("stop", { offset: "1", "stop-color": spec[1], "stop-opacity": "0" }));
-      defs.appendChild(grad);
-    });
-    defs.appendChild(svg("clipPath", { id: "clip-top", clipPathUnits: "userSpaceOnUse" }))
-      .appendChild(svg("rect", { x: "-80", y: "0", width: "1760", height: "250" }));
-    defs.appendChild(svg("clipPath", { id: "clip-board", clipPathUnits: "userSpaceOnUse" }))
-      .appendChild(svg("rect", { x: "-80", y: "248", width: "1760", height: "270" }));
-
-    const thumb = svg("g", { id: "thumb-back" });
-    thumb.appendChild(svg("path", {
-      class: "skin", fill: "url(#skin)", stroke: "#e4b2a4", "stroke-width": "1.1", "stroke-linejoin": "round"
-    }));
-    thumb.appendChild(makeNail("nail"));
-    const board = $("board");
-    board.parentNode.insertBefore(thumb, board);
-
     const hand = $("fret-hand");
-    hand.setAttribute("clip-path", "url(#clip-board)");
+    hand.removeAttribute("clip-path");
     hand.replaceChildren();
-    hand.appendChild(makeHandGroup("fret-skin"));
-    const marks = svg("g", { id: "fret-marks" });
-    for (let i = 0; i < 4; i++) {
-      const m = svg("g", { id: "mark" + i, opacity: "0" });
-      m.appendChild(svg("circle", {
-        r: "22", fill: "#ff2a3a", opacity: "0.28", filter: "url(#glow)"
-      }));
-      m.appendChild(svg("circle", {
-        r: "11", fill: "none", stroke: "#ff4b5c", "stroke-width": "5",
-        opacity: "0.9", filter: "url(#glow)"
-      }));
-      m.appendChild(svg("circle", {
-        r: "6", fill: "none", stroke: "#fff", "stroke-width": "1.4"
-      }));
-      marks.appendChild(m);
-    }
-    hand.appendChild(marks);
-
     const pluck = $("pluck-hand");
     pluck.replaceChildren();
     pluck.removeAttribute("transform");
-    pluck.setAttribute("clip-path", "url(#clip-top)");
-    pluck.appendChild(makeHandGroup("pluck-skin"));
+    pluck.removeAttribute("clip-path");
   }
 
   function buildStage() {
     const frets = $("top-frets");
-    for (let n = 0; n <= 11; n++) {
-      const x = 1248 + n * 26;
-      if (x > 1540) break;
-      frets.appendChild(svg("line", { x1: x, y1: 22, x2: x, y2: 228, stroke: n ? "#c5c9d0" : "#f7f4ee", "stroke-width": n ? 2 : 8 }));
+    const nutX = 1564;
+    const neckScale = 520;
+    for (let n = 0; n <= 12; n++) {
+      const x = nutX - (n ? (1 - Math.pow(2, -n / 12)) * neckScale : 0);
+      if (x < 1100) break;
+      frets.appendChild(svg("line", { x1: x, y1: 44, x2: x, y2: 208, stroke: n ? "#c5c9d0" : "#f7f4ee", "stroke-width": n ? 2 : 7 }));
       if (n === 3 || n === 5 || n === 7 || n === 9) {
-        frets.appendChild(svg("circle", { cx: x - 19, cy: 125, r: 6, fill: "#fffdf8" }));
+        const prev = nutX - (1 - Math.pow(2, -(n - 1) / 12)) * neckScale;
+        frets.appendChild(svg("circle", { cx: (x + prev) / 2, cy: 126, r: 5.5, fill: "#fffdf8" }));
       }
     }
     const pk = $("pickups");
-    [118, 236].forEach((x) => {
-      const g = svg("g", { transform: "translate(" + x + ",58)" });
-      g.appendChild(svg("rect", { width: 44, height: 148, rx: 6, fill: "#111" }));
-      g.appendChild(svg("rect", { x: 18, y: 6, width: 8, height: 136, rx: 2, fill: "#1c1c1c" }));
+    [210, 455].forEach((x) => {
+      const g = svg("g", { transform: "translate(" + x + ",86)" });
+      g.appendChild(svg("rect", { width: 44, height: 140, rx: 6, fill: "#111" }));
+      g.appendChild(svg("rect", { x: 18, y: 6, width: 8, height: 128, rx: 2, fill: "#1c1c1c" }));
       for (let i = 0; i < 8; i++) {
         const cy = 14 + i * 16;
         g.appendChild(svg("circle", { cx: 12, cy: cy, r: 3.3, fill: "#f2f4f7", stroke: "#9aa", "stroke-width": 0.5 }));
