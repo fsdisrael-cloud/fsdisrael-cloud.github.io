@@ -1,4 +1,4 @@
-/* X-BASS v2.0
+/* X-BASS v3.0
    Note source: default eighth-note groove at the BPM, locked to media currentTime.
    A real transcription plugs in as absolute media times:
      XBass.setTrack([{t: 0.0, string: 0, fret: 0}, {t: 0.5, string: 0, fret: 3}]);
@@ -25,7 +25,7 @@
     ["hit-go", 470, 564, 410, 80, "continue"],
     ["hit-gear", 1180, 14, 70, 90, "settings"]
   ];
-  const GEO = { nut: 1496, scale: 1900, boardY: 268, boardH: 196, boardL: 0, strings: [292, 340, 388, 436] };
+  const GEO = { nut: 1496, scale: 1900, boardY: 256, boardH: 228, boardL: 0, strings: [286, 346, 406, 466] };
   const TOP_Y = [102, 130, 158, 186];
   const I18N = {
     en: {
@@ -99,6 +99,8 @@
   let mediaPlaying = false;
   let markDrag = null;
   let clockOverride = null;
+  let freeTime = 0;
+  let freeRun = false;
   let stageReady = false;
   let tapLock = 0;
 
@@ -351,11 +353,11 @@
   const LH_BONE = [[58, 40, 28], [63, 43, 30], [57, 39, 27], [50, 35, 24]];
   const RH_BONE = [[46, 32, 22], [50, 35, 24], [44, 31, 21], [36, 26, 18]];
   const THUMB_BONE = [52, 40];
-  const LH_W = [[32, 17.5], [34, 18.4], [30, 16.6], [24, 13.4]];
-  const RH_W = [[30, 16.5], [33, 17.6], [28, 15.6], [23, 13]];
+  const LH_W = [[24, 13.5], [26, 14.2], [23, 13], [19, 11]];
+  const RH_W = [[22, 12.6], [24, 13.4], [21, 12], [18, 10.5]];
   const FLEX_F = [0.42, 1, 0.68];
   const FLEX_T = [0.5, 1];
-  const BUMP_F = [{ t: 0.46, amp: 0.22, s: 0.07 }, { t: 0.78, amp: 0.14, s: 0.05 }];
+  const BUMP_F = [{ t: 0.02, amp: 0.16, s: 0.06 }, { t: 0.42, amp: 0.2, s: 0.055 }, { t: 0.74, amp: 0.16, s: 0.045 }];
   const BUMP_T = [{ t: 0.56, amp: 0.14, s: 0.07 }];
 
   function sampleAt(samples, t) {
@@ -405,6 +407,8 @@
     return ratios.map(function (r) { return r * c; });
   }
   function pinChain(origin, target, lengths, flex, bendSign) {
+    if (!origin || !target || !isFinite(origin.y) || !isFinite(target.y)) return [{ x: 0, y: 0 }, { x: 1, y: 0 }];
+    if (!flex) flex = [0.2, 0.4, 0.3];
     const aim = Math.atan2(target.y - origin.y, target.x - origin.x);
     let ang = aim + bendSign * (flex[0] || 0);
     const pts = [{ x: origin.x, y: origin.y }];
@@ -529,9 +533,9 @@
     const midX = (from.x + to.x) / 2;
     const y0 = (from.y + to.y) / 2;
     const span = Math.max(96, from.x - to.x);
-    const wideR = span * 0.4 + 62;
-    const wideL = span * 0.36 + 46;
-    const deep = dir > 0 ? 124 : 210;
+    const wideR = span * 0.22 + 28;
+    const wideL = span * 0.2 + 22;
+    const deep = dir > 0 ? 92 : 100;
     const y1 = y0 + dir * deep * 0.4;
     const y2 = y0 + dir * deep;
     return [
@@ -588,30 +592,46 @@
     return crClosed(e.left.concat([tip], e.right.slice().reverse(), [heel]));
   }
   function placeNail(node, samples) {
-    if (!node) return;
-    const s = sampleAt(samples, 0.94);
-    const x = s.x + s.tx * s.w * 0.1;
-    const y = s.y + s.ty * s.w * 0.1;
+    if (!node || !samples) return;
+    const s = sampleAt(samples, 0.9);
+    const x = s.x + s.tx * s.w * 0.42;
+    const y = s.y + s.ty * s.w * 0.42;
     const ang = Math.atan2(s.ty, s.tx) * 180 / Math.PI;
     node.setAttribute("transform", "translate(" + n1(x) + " " + n1(y) + ") rotate(" + ang.toFixed(1) + ")");
-    const rx = Math.max(8.2, s.w * 1.2);
-    const ry = Math.max(5.6, s.w * 0.74);
+    const rx = Math.max(5.4, s.w * 0.62);
+    const ry = Math.max(7.2, s.w * 0.92);
     const body = node.querySelector(".body");
     body.setAttribute("rx", n1(rx));
     body.setAttribute("ry", n1(ry));
+    const bed = node.querySelector(".bed");
+    if (bed) {
+      bed.setAttribute("rx", n1(rx * 0.92));
+      bed.setAttribute("ry", n1(ry * 0.72));
+      bed.setAttribute("cy", n1(ry * 0.22));
+    }
     const shine = node.querySelector(".shine");
-    shine.setAttribute("cx", n1(-rx * 0.22));
-    shine.setAttribute("cy", n1(-ry * 0.3));
-    shine.setAttribute("rx", n1(rx * 0.32));
-    shine.setAttribute("ry", n1(ry * 0.4));
+    shine.setAttribute("cx", n1(-rx * 0.08));
+    shine.setAttribute("cy", n1(-ry * 0.28));
+    shine.setAttribute("rx", n1(rx * 0.42));
+    shine.setAttribute("ry", n1(ry * 0.22));
+    const cut = node.querySelector(".cuticle");
+    if (cut) {
+      cut.setAttribute("d", "M" + n1(-ry * 0.78) + " " + n1(rx * 0.15)
+        + " Q0 " + n1(-rx * 0.35) + " " + n1(ry * 0.78) + " " + n1(rx * 0.15));
+    }
   }
   function makeNail(cls) {
     const n = svg("g", { class: cls });
+    n.appendChild(svg("ellipse", { class: "bed", cx: "0", cy: "2", rx: "8", ry: "5", fill: "#f0b8ae" }));
     n.appendChild(svg("ellipse", {
-      class: "body", cx: "0", cy: "0", rx: "9", ry: "6",
-      fill: "url(#nail)", stroke: "#c41630", "stroke-width": "0.8"
+      class: "body", cx: "0", cy: "0", rx: "7", ry: "9",
+      fill: "url(#nail)", stroke: "#8e1020", "stroke-width": "0.6"
     }));
-    n.appendChild(svg("ellipse", { class: "shine", fill: "#fff", opacity: "0.92" }));
+    n.appendChild(svg("path", {
+      class: "cuticle", fill: "none", stroke: "#a84858", "stroke-width": "0.8",
+      "stroke-linecap": "round", opacity: "0.8"
+    }));
+    n.appendChild(svg("ellipse", { class: "shine", fill: "#fff", opacity: "0.9" }));
     return n;
   }
   function bonesToFit(dist, n) {
@@ -621,24 +641,42 @@
   }
   function makeHandGroup(id) {
     const g = svg("g", { id: id });
-    g.appendChild(svg("ellipse", { class: "drop", fill: "#c48b7c", opacity: "0.12" }));
-    const ink = svg("g", { class: "ink" });
-    for (let i = 0; i < 4; i++) ink.appendChild(svg("path", { class: "f" + i, fill: "url(#skin)" }));
-    ink.appendChild(svg("path", { class: "palm", fill: "url(#skin)" }));
-    ink.appendChild(svg("path", { class: "thumb", fill: "url(#skin)" }));
-    ink.appendChild(svg("path", {
-      class: "heel", fill: "none", stroke: "#e7b5a6", "stroke-width": "2.2",
-      "stroke-linecap": "round"
+    g.appendChild(svg("ellipse", { class: "drop", fill: "#8a5a4e", opacity: "0.18" }));
+    g.appendChild(svg("path", {
+      class: "skin", fill: "url(#skin)", stroke: "#e4b2a4", "stroke-width": "1.15",
+      "stroke-linejoin": "round"
     }));
-    g.appendChild(ink);
     const shade = svg("g", { class: "shade" });
+    for (let i = 0; i < 4; i++) shade.appendChild(svg("path", { class: "hi", fill: "#fff7f2", opacity: "0.22" }));
+    for (let i = 0; i < 4; i++) shade.appendChild(svg("path", { class: "sh", fill: "#c48470", opacity: "0.2" }));
+    for (let i = 0; i < 8; i++) shade.appendChild(svg("ellipse", { class: "knuckle", fill: "#fff", opacity: "0.34" }));
     shade.appendChild(svg("ellipse", { class: "palmhi", fill: "url(#softHi)" }));
-    shade.appendChild(svg("ellipse", { class: "palmsh", fill: "url(#softSh)" }));
     g.appendChild(shade);
+    const creases = svg("g", {
+      class: "creases", fill: "none", stroke: "#d9a090", "stroke-width": "1.15",
+      "stroke-linecap": "round", opacity: "0.4"
+    });
+    for (let i = 0; i < 8; i++) creases.appendChild(svg("path", { class: "crease" }));
+    g.appendChild(creases);
     const nails = svg("g", { class: "nails" });
     for (let i = 0; i < 5; i++) nails.appendChild(makeNail("n" + i));
     g.appendChild(nails);
     return g;
+  }
+  function litSign(samples) {
+    const s = samples[6] || samples[0];
+    return (s.px * -0.45 + s.py * -0.9) >= 0 ? 1 : -1;
+  }
+  function creaseAt(samples, t) {
+    const s = sampleAt(samples, t);
+    const len = s.w * 0.62;
+    const x1 = s.x + s.px * len;
+    const y1 = s.y + s.py * len;
+    const x2 = s.x - s.px * len;
+    const y2 = s.y - s.py * len;
+    const cx = s.x + s.tx * 2.2;
+    const cy = s.y + s.ty * 2.2;
+    return "M" + n1(x1) + " " + n1(y1) + "Q" + n1(cx) + " " + n1(cy) + " " + n1(x2) + " " + n1(y2);
   }
   function handPalmPath(cx, edge, halfW, depth, dir) {
     const yKn = edge - dir * 14;
@@ -653,52 +691,56 @@
       + "Z";
   }
   function paintHand(g, fingerSamples, dir, thumbSamples, palm) {
-    for (let i = 0; i < 4; i++) {
-      const d = fingerSamples[i] ? ribbonPath(fingerSamples[i]) : "";
-      g.querySelectorAll(".f" + i).forEach(function (node) { node.setAttribute("d", d); });
-      placeNail(g.querySelector(".n" + i), fingerSamples[i]);
+    const packed = fingerSamples.map(packFinger);
+    const d = handOutline(packed, dir, thumbSamples);
+    const skin = g.querySelector(".skin");
+    skin.setAttribute("d", d);
+    let clip = document.getElementById(g.id + "-clip");
+    if (!clip) {
+      clip = svg("clipPath", { id: g.id + "-clip" });
+      clip.appendChild(svg("path"));
+      const defs = document.querySelector("#stage-svg defs");
+      defs.appendChild(clip);
+      g.querySelector(".shade").setAttribute("clip-path", "url(#" + g.id + "-clip)");
+      g.querySelector(".creases").setAttribute("clip-path", "url(#" + g.id + "-clip)");
     }
-    const palmD = handPalmPath(palm.cx, palm.edge, palm.halfW, palm.depth, dir);
-    g.querySelectorAll(".palm").forEach(function (node) { node.setAttribute("d", palmD); });
-    const heel = g.querySelector(".heel");
-    if (heel) {
-      const left = palm.cx - palm.halfW;
-      const right = palm.cx + palm.halfW;
-      const yHeel = palm.edge + dir * palm.depth;
-      heel.setAttribute("d", "M" + n1(left + 10) + " " + n1(palm.edge + dir * palm.depth * 0.42)
-        + "Q" + n1(left + 24) + " " + n1(yHeel) + " " + n1(palm.cx) + " " + n1(yHeel + dir * 16)
-        + "Q" + n1(right - 24) + " " + n1(yHeel) + " " + n1(right - 8) + " " + n1(palm.edge + dir * palm.depth * 0.4));
+    clip.querySelector("path").setAttribute("d", d);
+    const hi = g.querySelectorAll(".hi");
+    const sh = g.querySelectorAll(".sh");
+    const knuckles = g.querySelectorAll(".knuckle");
+    const creases = g.querySelectorAll(".crease");
+    for (let i = 0; i < 4; i++) {
+      const samples = fingerSamples[i];
+      const sign = litSign(samples);
+      hi[i].setAttribute("d", sideRibbon(samples, sign, 0.05, 0.92, 0.08, 0.86));
+      sh[i].setAttribute("d", sideRibbon(samples, -sign, 0.02, 0.88, 0.12, 0.9));
+      [0.4, 0.72].forEach(function (t, k) {
+        const s = sampleAt(samples, t);
+        const node = knuckles[i * 2 + k];
+        const ang = Math.atan2(s.ty, s.tx) * 180 / Math.PI;
+        node.setAttribute("transform", "translate(" + n1(s.x) + " " + n1(s.y) + ") rotate(" + ang.toFixed(1) + ")");
+        node.setAttribute("rx", n1(s.w * 0.72));
+        node.setAttribute("ry", n1(s.w * 0.28));
+      });
+      creases[i * 2].setAttribute("d", creaseAt(samples, 0.4));
+      creases[i * 2 + 1].setAttribute("d", creaseAt(samples, 0.72));
+      placeNail(g.querySelector(".n" + i), samples);
     }
     const drop = g.querySelector(".drop");
-    drop.setAttribute("cx", n1(palm.cx + 6));
-    drop.setAttribute("cy", n1(palm.edge + dir * palm.depth * 0.45));
-    drop.setAttribute("rx", n1(palm.halfW * 0.86));
-    drop.setAttribute("ry", n1(palm.depth * 0.42));
-    const hi = g.querySelector(".palmhi");
-    hi.setAttribute("cx", n1(palm.cx - palm.halfW * 0.08));
-    hi.setAttribute("cy", n1(palm.edge + dir * palm.depth * 0.28));
-    hi.setAttribute("rx", n1(palm.halfW * 0.62));
-    hi.setAttribute("ry", n1(palm.depth * 0.36));
-    const sh = g.querySelector(".palmsh");
-    sh.setAttribute("cx", n1(palm.cx + 12));
-    sh.setAttribute("cy", n1(palm.edge + dir * palm.depth * 0.62));
-    sh.setAttribute("rx", n1(palm.halfW * 0.48));
-    sh.setAttribute("ry", n1(palm.depth * 0.28));
+    drop.setAttribute("cx", n1(palm.cx));
+    drop.setAttribute("cy", n1(palm.edge + dir * palm.depth * 0.55));
+    drop.setAttribute("rx", n1(Math.min(palm.halfW, 150)));
+    drop.setAttribute("ry", n1(palm.depth * 0.28));
+    const palmHi = g.querySelector(".palmhi");
+    palmHi.setAttribute("cx", n1(palm.cx - dir * 8));
+    palmHi.setAttribute("cy", n1(palm.edge + dir * palm.depth * 0.34));
+    palmHi.setAttribute("rx", n1(Math.min(palm.halfW * 0.46, 92)));
+    palmHi.setAttribute("ry", n1(palm.depth * 0.32));
     const thumbNail = g.querySelector(".n4");
-    const thumbs = g.querySelectorAll(".thumb");
     if (thumbSamples) {
-      const d = ribbonPath(thumbSamples);
-      thumbs.forEach(function (node) {
-        node.setAttribute("d", d);
-        node.setAttribute("opacity", "1");
-      });
       placeNail(thumbNail, thumbSamples);
       thumbNail.setAttribute("opacity", "1");
     } else {
-      thumbs.forEach(function (node) {
-        node.setAttribute("d", "");
-        node.setAttribute("opacity", "0");
-      });
       thumbNail.setAttribute("opacity", "0");
     }
   }
@@ -717,14 +759,22 @@
     return out;
   }
   function spreadKnuckles(tips, palmX, palmY) {
+    const reach = 128;
+    const floorY = GEO.boardY + GEO.boardH + 30;
     const raw = tips.map(function (p, i) {
-      return { x: palmX + (p.x - palmX) * 0.62, y: palmY + [8, -6, -2, 12][i] };
+      const room = floorY - p.y;
+      const drop = Math.min(reach, Math.max(78, room));
+      const along = Math.sqrt(Math.max(0, reach * reach - drop * drop));
+      return {
+        x: p.x + 8 + along * 0.35 + [10, 2, -4, -12][i],
+        y: p.y + drop
+      };
     });
     const order = [0, 1, 2, 3].sort(function (a, b) { return raw[a].x - raw[b].x; });
     for (let k = 1; k < order.length; k++) {
       const prev = raw[order[k - 1]];
       const cur = raw[order[k]];
-      if (cur.x < prev.x + 78) cur.x = prev.x + 78;
+      if (cur.x < prev.x + 48) cur.x = prev.x + 48;
     }
     let c = 0;
     raw.forEach(function (p) { c += p.x; });
@@ -759,8 +809,8 @@
     let avgY = 0;
     for (let i = 0; i < 4; i++) { palmX += tips[i].x; avgY += tips[i].y; }
     palmX /= 4;
-    let palmY = avgY / 4 + 102;
-    if (palmY > 488) palmY = 488;
+    let palmY = avgY / 4 + 168;
+    if (palmY > 560) palmY = 560;
     return { knuckles: spreadKnuckles(tips, palmX, palmY), tips: tips, palmX: palmX, palmY: palmY };
   }
   function clonePose(src) {
@@ -778,6 +828,8 @@
         return fingerFlex(k, target.tips[i], bonesToFit(Math.hypot(target.tips[i].x - k.x, target.tips[i].y - k.y), 3));
       });
       vis.left.thumb = [0.2, 0.35];
+      vis.left.thumbBase = { x: target.knuckles[0].x + 2, y: GEO.boardY + 26 };
+      vis.left.thumbTip = { x: target.knuckles[0].x + 10, y: GEO.boardY - 12 };
       return;
     }
     const L = vis.left;
@@ -850,21 +902,21 @@
     if (!note.rest && age >= 0 && age <= 1) {
       env = age < 0.28 ? Math.sin((age / 0.28) * Math.PI / 2) : Math.cos(((age - 0.28) / 0.72) * Math.PI / 2);
     }
-    const knuckleY = clamp(52 + (stringY - 130) * 0.1, 46, 68);
-    const palmX = 146;
-    const kx = [-156, -52, 54, 158];
-    const ky = [4, -10, -6, 6];
+    const knuckleY = clamp(stringY - 108, 18, 78);
+    const palmX = 168;
+    const kx = [-62, -20, 20, 62];
+    const ky = [8, -2, -4, 6];
     const knuckles = kx.map(function (dx, i) { return { x: palmX + dx, y: knuckleY + ky[i] }; });
     const indexOn = vis.pf === "index";
     function tipFor(i, pluck) {
-      const x = palmX + [-36, 8, 48, 88][i];
-      const curled = knuckleY + 112 + (3 - i) * 6;
-      const through = stringY + 22;
-      return { x: x, y: pluck ? curled + (through - curled) * env : curled };
+      const x = palmX + [-46, -16, 16, 48][i];
+      const hover = stringY - 16;
+      const through = stringY + 14;
+      return { x: x, y: pluck ? hover + (through - hover) * env : hover };
     }
     const tips = [tipFor(0, false), tipFor(1, false), tipFor(2, !indexOn), tipFor(3, indexOn)];
-    const thumbBase = { x: palmX + 108, y: knuckleY - 6 };
-    const thumbTip = { x: 292, y: rest.y - 6 };
+    const thumbBase = { x: palmX + 78, y: knuckleY + 4 };
+    const thumbTip = { x: rest.x + 8, y: rest.y - 8 };
     if (!vis.rh || vis.rY == null) {
       vis.rY = stringY;
       vis.rh = {
@@ -927,10 +979,12 @@
     defs.appendChild(svg("clipPath", { id: "clip-top", clipPathUnits: "userSpaceOnUse" }))
       .appendChild(svg("rect", { x: "-80", y: "0", width: "1760", height: "250" }));
     defs.appendChild(svg("clipPath", { id: "clip-board", clipPathUnits: "userSpaceOnUse" }))
-      .appendChild(svg("rect", { x: "-80", y: "252", width: "1760", height: "300" }));
+      .appendChild(svg("rect", { x: "-80", y: "248", width: "1760", height: "270" }));
 
     const thumb = svg("g", { id: "thumb-back" });
-    thumb.appendChild(svg("path", { class: "skin", fill: "url(#skin)" }));
+    thumb.appendChild(svg("path", {
+      class: "skin", fill: "url(#skin)", stroke: "#e4b2a4", "stroke-width": "1.1", "stroke-linejoin": "round"
+    }));
     thumb.appendChild(makeNail("nail"));
     const board = $("board");
     board.parentNode.insertBefore(thumb, board);
@@ -943,11 +997,14 @@
     for (let i = 0; i < 4; i++) {
       const m = svg("g", { id: "mark" + i, opacity: "0" });
       m.appendChild(svg("circle", {
-        r: "18", fill: "none", stroke: "#ff4b5c", "stroke-width": "7",
-        opacity: "0.55", filter: "url(#glow)"
+        r: "22", fill: "#ff2a3a", opacity: "0.28", filter: "url(#glow)"
       }));
       m.appendChild(svg("circle", {
-        r: "13", fill: "none", stroke: "#e1061c", "stroke-width": "2.7"
+        r: "11", fill: "none", stroke: "#ff4b5c", "stroke-width": "5",
+        opacity: "0.9", filter: "url(#glow)"
+      }));
+      m.appendChild(svg("circle", {
+        r: "6", fill: "none", stroke: "#fff", "stroke-width": "1.4"
       }));
       marks.appendChild(m);
     }
@@ -963,7 +1020,7 @@
   function buildStage() {
     const frets = $("top-frets");
     for (let n = 0; n <= 11; n++) {
-      const x = 1108 + n * 38;
+      const x = 1248 + n * 26;
       if (x > 1540) break;
       frets.appendChild(svg("line", { x1: x, y1: 22, x2: x, y2: 228, stroke: n ? "#c5c9d0" : "#f7f4ee", "stroke-width": n ? 2 : 8 }));
       if (n === 3 || n === 5 || n === 7 || n === 9) {
@@ -1347,6 +1404,7 @@
 
   function mediaTime() {
     if (clockOverride != null && isFinite(clockOverride)) return clockOverride;
+    if (!state.source) return freeTime;
     let real = 0;
     try {
       if (state.source && state.source.type === "yt" && ytPlayer && ytPlayer.getCurrentTime) {
@@ -1393,7 +1451,11 @@
     $("btn-play").setAttribute("aria-label", on ? t("pause") : t("play"));
   }
   function togglePlay() {
-    if (!state.source) return;
+    if (!state.source) {
+      freeRun = !freeRun;
+      setPlayingFlag(freeRun);
+      return;
+    }
     if (state.source.type === "yt" && ytPlayer && ytPlayer.getPlayerState) {
       try {
         if (ytPlayer.getPlayerState() === YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
@@ -1428,6 +1490,7 @@
 
   function tick(dt, now) {
     holdLoop();
+    if (!state.source && freeRun) freeTime += dt * (state.speed || 1);
     const noteT = noteScore();
     const note = noteAt(noteT);
     renderKaraoke(noteT, lyricScore());
@@ -1998,7 +2061,7 @@
   }
 
   const PITCHES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-  const PPS = 70;
+  const PPS = 118;
   const PLAYHEAD = 64;
   function pitchName(string, fret) {
     const midi = [28, 33, 38, 43][string] + fret;
@@ -2067,8 +2130,34 @@
     saveSongSync();
     flashSync($("btn-sync-lyrics"));
   }
+  function eighth() { return 60 / (state.bpm || 96) / 2; }
+  function grooveFrame() {
+    if (!grooveFrame.frame) grooveFrame.frame = { lo: -4, hi: 10, shift: 7 };
+    return grooveFrame.frame;
+  }
   function soundedNotes() {
-    return (state.track || []).filter((n) => n && !n.rest);
+    if (state.track && state.track.length) return state.track.filter((n) => n && !n.rest);
+    const time = noteScore();
+    const e = eighth();
+    const k0 = Math.floor(time / e) - 3;
+    const out = [];
+    for (let k = Math.max(0, k0); k <= k0 + 18; k++) {
+      const g = GROOVE[((k % 4) + 4) % 4];
+      out.push({ t: +(k * e).toFixed(4), string: g.string, fret: g.fret, rest: false });
+    }
+    return out;
+  }
+  const DEMO_LYRIC = ["one", "and", "two", "and"];
+  function lyricSource(score) {
+    if (state.words && state.words.length) return state.words;
+    if (state.track && state.track.length) return [];
+    const e = eighth();
+    const k0 = Math.floor((+score || 0) / e) - 3;
+    const out = [];
+    for (let k = Math.max(0, k0); k <= k0 + 18; k++) {
+      out.push({ t: +(k * e).toFixed(4), label: DEMO_LYRIC[((k % 4) + 4) % 4] });
+    }
+    return out;
   }
   function frameOf(notes) {
     const ps = [];
@@ -2100,7 +2189,7 @@
     root.setAttribute("viewBox", "0 0 " + w + " " + h);
     root.setAttribute("preserveAspectRatio", "none");
     while (root.firstChild) root.removeChild(root.firstChild);
-    const frame = state.staffFrame || XBassScore.staffFrame([]);
+    const frame = state.staffFrame || grooveFrame();
     const top = 8;
     const bottom = h - 8;
     const yFor = (pos) => XBassScore.yOnStaff(pos, frame, top, bottom);
@@ -2223,7 +2312,7 @@
   function renderLyricStrip(score) {
     const el = $("lyric-strip");
     if (!el) return;
-    const words = state.words || [];
+    const words = lyricSource(score);
     if (!words.length) {
       if (el.dataset.win !== "ph") {
         el.dataset.win = "ph";
@@ -2235,25 +2324,32 @@
       }
       return;
     }
-    const laid = XBassScore.layoutWords(words, score, {
-      playhead: PLAYHEAD,
-      pps: PPS,
-      width: el.clientWidth || 280,
-      gap: 6,
-      baseSize: 15,
-      minSize: 11,
-      measure: measureWord
-    });
+    const width = el.clientWidth || 280;
+    let cur = -1;
+    for (let i = 0; i < words.length; i++) {
+      if (words[i].t <= score + 0.04) cur = i;
+      else break;
+    }
     el.dataset.win = "live";
     el.replaceChildren();
-    laid.forEach((w) => {
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const x = PLAYHEAD + (w.t - score) * PPS;
+      if (x < -20 || x > width + 8) continue;
+      const next = words[i + 1] ? (words[i + 1].t - w.t) * PPS : 80;
+      let size = 15;
+      let tw = measureWord(w.label, size);
+      while (size > 11 && tw > next - 4) {
+        size -= 1;
+        tw = measureWord(w.label, size);
+      }
       const s = document.createElement("span");
-      s.className = "lyric-word" + (w.now ? " now" : "");
+      s.className = "lyric-word" + (i === cur ? " now" : "");
       s.textContent = w.label;
-      s.style.left = w.x.toFixed(1) + "px";
-      s.style.fontSize = w.size + "px";
+      s.style.left = (x - tw / 2).toFixed(1) + "px";
+      s.style.fontSize = size + "px";
       el.appendChild(s);
-    });
+    }
   }
   function renderKaraoke(noteT, lyricT) {
     const notes = soundedNotes();

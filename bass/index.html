@@ -10,7 +10,7 @@
 <title>X-BASS</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/app.css?v=2.0">
+<link rel="stylesheet" href="css/app.css?v=3.0">
 <script>
 (function () {
   function fit() {
@@ -35,7 +35,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
     <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
     <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v2.0</div>
+    <div class="ver">v3.0</div>
   </section>
 
   <section id="view-players" class="view">
@@ -117,7 +117,7 @@
         </svg>
       </div>
       <div class="stage">
-      <svg id="stage-svg" viewBox="0 0 1600 540" preserveAspectRatio="xMidYMid meet">
+      <svg id="stage-svg" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMid meet">
         <defs>
           <linearGradient id="pink" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="#f9c9d8"/>
@@ -132,11 +132,11 @@
             <stop offset="0" stop-color="#f8e6c8"/>
             <stop offset="1" stop-color="#e4c094"/>
           </linearGradient>
-          <linearGradient id="skin" gradientUnits="userSpaceOnUse" x1="80" y1="-40" x2="220" y2="560">
-            <stop offset="0" stop-color="#fff4ec"/>
-            <stop offset=".35" stop-color="#f8d0bc"/>
-            <stop offset=".7" stop-color="#f3c3ae"/>
-            <stop offset="1" stop-color="#eab5a2"/>
+          <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffe9de"/>
+            <stop offset=".28" stop-color="#f6c8b4"/>
+            <stop offset=".62" stop-color="#e8ae9a"/>
+            <stop offset="1" stop-color="#d49282"/>
           </linearGradient>
           <radialGradient id="nail" cx="32%" cy="28%" r="80%">
             <stop offset="0" stop-color="#ffe4e8"/>
@@ -162,8 +162,8 @@
           <circle cx="560" cy="42" r="6"/><circle cx="980" cy="40" r="6"/>
           <circle cx="548" cy="176" r="6"/><circle cx="990" cy="168" r="6"/>
         </g>
-        <rect x="1120" y="16" width="480" height="220" fill="#efd0a4"/>
-        <rect x="1120" y="16" width="480" height="220" fill="url(#wood)"/>
+        <rect x="1240" y="16" width="360" height="220" fill="#efd0a4"/>
+        <rect x="1240" y="16" width="360" height="220" fill="url(#wood)"/>
         <rect x="1552" y="12" width="16" height="228" rx="3" fill="#f6f3ec" stroke="#e2c396"/>
         <path fill="#f3d7b0" stroke="#d7b48a" stroke-width="2" d="M1566 20h34v212h-34z"/>
         <circle cx="1582" cy="126" r="11" fill="#e7ebf0" stroke="#9aa3ad" stroke-width="2"/>
@@ -317,7 +317,7 @@
     </form>
   </div>
 </main>
-<script src="js/score.js?v=2.0"></script>
-<script src="js/app.js?v=2.0"></script>
+<script src="js/score.js?v=3.0"></script>
+<script src="js/app.js?v=3.0"></script>
 </body>
 </html>
