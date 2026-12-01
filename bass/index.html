@@ -10,7 +10,7 @@
 <title>X-BASS</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/app.css?v=3.2">
+<link rel="stylesheet" href="css/app.css?v=3.3">
 <script>
 (function () {
   function fit() {
@@ -35,7 +35,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
     <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
     <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v3.2</div>
+    <div class="ver">v3.3</div>
   </section>
 
   <section id="view-players" class="view">
@@ -155,39 +155,32 @@
             <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
           </filter>
         </defs>
-        <rect width="1600" height="250" fill="#6ec4ee"/>
-        <path fill="#f7b4cc" stroke="#e892ae" stroke-width="2" d="M6 92C6 36 78 10 168 14L900 8C1008 6 1072 30 1104 68L1116 156C1100 206 1010 236 888 238L168 234C48 230 6 176 6 124Z"/>
-        <path fill="#fde4ee" d="M40 48C120 28 280 22 420 26L860 22C940 24 980 40 990 58L40 70Z"/>
-        <path fill="#fff" stroke="#e6eaef" stroke-width="2" d="M340 30C560 14 820 20 980 56L1012 96C998 156 900 202 748 212L400 208C286 198 236 140 262 82C276 52 304 36 340 30Z"/>
-        <g fill="#d5dbe2" stroke="#b7bec6">
-          <circle cx="390" cy="48" r="5"/><circle cx="860" cy="46" r="5"/>
-          <circle cx="372" cy="188" r="5"/><circle cx="848" cy="184" r="5"/>
+        <rect width="1600" height="248" fill="#7ec8f2"/>
+        <path fill="#f7b4cc" stroke="#e48aaa" stroke-width="2" d="M0 36C80 8 220 0 420 6H980c80 0 130 28 150 62 12 22 8 70-6 108-18 48-80 70-150 70H360C160 246 40 230 0 200Z"/>
+        <path fill="#fff" stroke="#d5dbe3" stroke-width="2" d="M250 22H1040c40 8 70 36 78 70l-18 108c-16 28-60 36-100 36H300c-70 0-110-40-96-96 10-40 16-118 46-118z"/>
+        <g fill="#c5ccd4" stroke="#9aa3ad">
+          <circle cx="300" cy="40" r="5"/><circle cx="980" cy="40" r="5"/>
+          <circle cx="290" cy="200" r="5"/><circle cx="990" cy="198" r="5"/>
         </g>
-        <rect x="1088" y="40" width="500" height="172" fill="url(#wood)"/>
-        <rect x="1080" y="40" width="16" height="172" rx="2" fill="#f7f1e6" stroke="#e2c396"/>
-        <path fill="#f3d7b0" stroke="#d7b48a" stroke-width="2" d="M1576 36h24v180h-24z"/>
+        <g id="bridge" transform="translate(28,78)">
+          <rect width="78" height="118" rx="4" fill="url(#metal)" stroke="#9aa3ad" stroke-width="2"/>
+          <rect x="8" y="8" width="62" height="102" rx="2" fill="#f7f9fb" stroke="#c5ccd4"/>
+          <g fill="#b7c0ca">
+            <rect x="12" y="14" width="54" height="10" rx="2"/>
+            <rect x="12" y="40" width="54" height="10" rx="2"/>
+            <rect x="12" y="66" width="54" height="10" rx="2"/>
+            <rect x="12" y="92" width="54" height="10" rx="2"/>
+          </g>
+        </g>
+        <rect x="1088" y="36" width="512" height="176" fill="url(#wood)"/>
+        <rect x="1076" y="36" width="18" height="176" fill="#f6f1e6" stroke="#e2c396"/>
         <g id="top-frets"></g>
         <g id="pickups"></g>
         <g id="top-strings"></g>
-        <g transform="translate(8,62)">
-          <rect width="58" height="150" rx="4" fill="#eef1f4" stroke="#9aa3ad" stroke-width="2"/>
-          <rect x="7" y="8" width="44" height="134" rx="2" fill="#fbfcfd" stroke="#c5ccd4"/>
-          <g fill="#9aa3ad">
-            <rect x="10" y="16" width="38" height="9" rx="2"/>
-            <rect x="10" y="44" width="38" height="9" rx="2"/>
-            <rect x="10" y="72" width="38" height="9" rx="2"/>
-            <rect x="10" y="100" width="38" height="9" rx="2"/>
-          </g>
-          <g fill="#d5dbe2">
-            <rect x="48" y="22" width="16" height="6" rx="1"/>
-            <rect x="48" y="50" width="16" height="6" rx="1"/>
-            <rect x="48" y="78" width="16" height="6" rx="1"/>
-            <rect x="48" y="106" width="16" height="6" rx="1"/>
-          </g>
-        </g>
         <g id="pluck-hand"></g>
-        <rect x="0" y="250" width="1600" height="18" fill="#d9f4fc"/>
+        <rect width="1600" height="252" y="248" fill="#7ec8f2"/>
         <g id="board"></g>
+        <g id="note-dots"></g>
         <g id="fret-hand"></g>
       </svg>
       </div>
@@ -315,7 +308,7 @@
     </form>
   </div>
 </main>
-<script src="js/score.js?v=3.2"></script>
-<script src="js/app.js?v=3.2"></script>
+<script src="js/score.js?v=3.3"></script>
+<script src="js/app.js?v=3.3"></script>
 </body>
 </html>
