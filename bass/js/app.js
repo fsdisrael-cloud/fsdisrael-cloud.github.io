@@ -1,4 +1,4 @@
-/* X-BASS v3.1
+/* X-BASS v3.2
    Note source: default eighth-note groove at the BPM, locked to media currentTime.
    A real transcription plugs in as absolute media times:
      XBass.setTrack([{t: 0.0, string: 0, fret: 0}, {t: 0.5, string: 0, fret: 3}]);
@@ -32,7 +32,7 @@
       dir: "ltr",
       newPlayer: "NEW PLAYER", savedPlayers: "SAVED PLAYERS", continue: "CONTINUE",
       settings: "SETTINGS", language: "LANGUAGE", song: "SONG", play: "PLAY",
-      paste: "Paste a YouTube link", upload: "Upload mp3/mp4", recent: "RECENT",
+      paste: "Paste a YouTube link", upload: "Upload mp3/mp4", recent: "RECENT", songs: "SONGS",
       search: "SEARCH", searchPh: "Song or artist", searching: "Searching…",
       preparing: "Preparing…", ready: "Ready to play", noTab: "No bass tab found",
       noVideo: "No video found", noSongs: "No songs found", searchFail: "Search failed",
@@ -51,7 +51,7 @@
       dir: "rtl",
       newPlayer: "נגן חדש", savedPlayers: "נגנים שמורים", continue: "המשך",
       settings: "הגדרות", language: "שפה", song: "שיר", play: "נגן",
-      paste: "הדבק קישור יוטיוב", upload: "העלאת mp3/mp4", recent: "אחרונים",
+      paste: "הדבק קישור יוטיוב", upload: "העלאת mp3/mp4", recent: "אחרונים", songs: "שירים",
       search: "חיפוש", searchPh: "שיר או אמן", searching: "מחפש…",
       preparing: "מכין…", ready: "מוכן לנגן", noTab: "לא נמצא טאב לבס",
       noVideo: "לא נמצא סרטון", noSongs: "לא נמצאו שירים", searchFail: "החיפוש נכשל",
@@ -339,8 +339,8 @@
   }
   // Sprite pixels. Fret tips are index, middle, ring, pinky. Pinky is leftmost.
   const FRET_TIP = [[282, 71], [195, 32], [115, 22], [26, 88]];
-  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.1" };
-  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.1", tipX: 156, tipY: 486 };
+  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.2" };
+  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.2", tipX: 156, tipY: 486 };
 
   function drawLeftHand(dt, shape) {
     const g = $("fret-hand");
@@ -539,7 +539,7 @@
     if (name !== "tuner") tunerLeave();
     if (name === "play") startLoop(); else stopLoop();
     if (name === "players") renderPlayers();
-    if (name === "song") { renderRecent(); $("song-who").textContent = state.current || ""; }
+    if (name === "song") { renderLibrary(); renderRecent(); $("song-who").textContent = state.current || ""; }
     if (name === "home") requestAnimationFrame(layoutHome);
     if (name === "tuner") tunerEnter();
     if (name === "settings") applyI18n();
@@ -582,6 +582,83 @@
       });
       li.append(b, del);
       ul.appendChild(li);
+    });
+  }
+
+  function riffLoop(hits, step, count, bars) {
+    const bar = step * count;
+    const out = [];
+    for (let n = 0; n < bars; n++) {
+      const t0 = n * bar;
+      hits.forEach((h) => out.push({ t: +(t0 + h[0] * step).toFixed(3), string: h[1], fret: h[2] }));
+    }
+    return out;
+  }
+  const LIBRARY = [
+    {
+      id: "dust", title: "Another One Bites the Dust", artist: "Queen", video: "rY0WxgSXdEE",
+      notes: riffLoop([
+        [0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 3], [4, 0, 5], [5, 0, 3], [6, 0, 0], [7, 0, 0]
+      ], 0.273, 8, 40)
+    },
+    {
+      id: "together", title: "Come Together", artist: "The Beatles", video: "45cYwDMibGo",
+      notes: riffLoop([
+        [0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 1, 2], [4, 1, 0], [5, 0, 3], [6, 0, 2], [7, 0, 0],
+        [8, 0, 0], [9, 0, 0], [10, 0, 0], [11, 1, 2], [12, 1, 0], [13, 0, 4], [14, 0, 0], [15, 1, 2]
+      ], 0.375, 16, 20)
+    },
+    {
+      id: "billie", title: "Billie Jean", artist: "Michael Jackson", video: "Zi_XLOBDo_Y",
+      notes: riffLoop([
+        [0, 1, 9], [1, 1, 9], [2, 1, 9], [3, 1, 9], [4, 0, 9], [5, 0, 9], [6, 0, 9], [7, 0, 9],
+        [8, 1, 9], [9, 1, 9], [10, 1, 9], [11, 1, 9], [12, 1, 11], [13, 1, 12], [14, 1, 11], [15, 1, 9]
+      ], 0.256, 16, 28)
+    },
+    {
+      id: "army", title: "Seven Nation Army", artist: "The White Stripes", video: "0J2QdDbelmY",
+      notes: riffLoop([
+        [0, 0, 7], [1, 0, 7], [3, 0, 10], [5, 0, 7], [6, 0, 5], [7, 0, 3], [9, 0, 2]
+      ], 0.242, 16, 30)
+    },
+    {
+      id: "money", title: "Money", artist: "Pink Floyd", video: "-0kcet4aPpQ",
+      notes: riffLoop([
+        [0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 1, 2], [4, 1, 4], [5, 1, 2], [6, 0, 0],
+        [7, 0, 0], [8, 0, 0], [9, 0, 3], [10, 0, 5], [11, 0, 3], [12, 0, 0], [13, 0, 0]
+      ], 0.476, 14, 18)
+    }
+  ];
+  function playLibrary(song) {
+    loadSongTiming("lib:" + song.id);
+    state.lyricQuery = { artist: song.artist, title: song.title };
+    state.words = [];
+    lyricFor = "";
+    const lyricEl = $("lyric-strip");
+    if (lyricEl) lyricEl.dataset.win = "";
+    window.XBass.setTrack(song.notes);
+    setStatus(t("ready"));
+    startYouTube(song.video, "https://youtu.be/" + song.video);
+    loadLyrics(song.artist, song.title, 0);
+  }
+  function renderLibrary() {
+    const box = $("song-list");
+    if (!box) return;
+    box.replaceChildren();
+    LIBRARY.forEach((song) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "recent song-card";
+      const img = document.createElement("img");
+      img.src = "https://i.ytimg.com/vi/" + song.video + "/hqdefault.jpg";
+      img.alt = "";
+      const span = document.createElement("span");
+      span.textContent = song.title;
+      const small = document.createElement("small");
+      small.textContent = song.artist;
+      b.append(img, span, small);
+      b.addEventListener("click", () => playLibrary(song));
+      box.appendChild(b);
     });
   }
 
