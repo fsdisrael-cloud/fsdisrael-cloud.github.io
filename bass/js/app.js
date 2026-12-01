@@ -452,6 +452,22 @@
     });
   }
 
+  function metalString(id, x1, y, x2, w) {
+    const g = svg("g", { id: id });
+    g.appendChild(svg("line", {
+      class: "sh", x1: x1, y1: y + 2.1, x2: x2, y2: y + 2.1,
+      stroke: "#5e6772", "stroke-width": w + 1.3, "stroke-linecap": "round"
+    }));
+    g.appendChild(svg("line", {
+      class: "core", x1: x1, y1: y, x2: x2, y2: y,
+      stroke: "#f4f7fa", "stroke-width": w, "stroke-linecap": "round"
+    }));
+    g.appendChild(svg("line", {
+      class: "hi", x1: x1, y1: y - 1.1, x2: x2, y2: y - 1.1,
+      stroke: "#ffffff", "stroke-width": Math.max(1.3, w * 0.34), "stroke-linecap": "round"
+    }));
+    return g;
+  }
   function buildStage() {
     const frets = $("top-frets");
     const nutX = 1568;
@@ -478,12 +494,7 @@
       pk.appendChild(g);
     });
     const ts = $("top-strings");
-    TOP_Y.forEach((y, i) => {
-      ts.appendChild(svg("line", {
-        id: "ts" + i, x1: 70, y1: y, x2: 1588, y2: y,
-        stroke: "#9aa6b2", "stroke-width": 2.2 + (3 - i) * 0.4, "stroke-linecap": "round"
-      }));
-    });
+    TOP_Y.forEach((y, i) => ts.appendChild(metalString("ts" + i, 78, y, 1588, 4.2 + (3 - i) * 0.55)));
 
     const board = $("board");
     const y = GEO.boardY, h = GEO.boardH, left = GEO.boardL;
@@ -525,10 +536,7 @@
       board.appendChild(svg("circle", { cx: px, cy: py, r: 3.5, fill: "#9aa3ad" }));
     });
     GEO.strings.forEach((sy, i) => {
-      board.appendChild(svg("line", {
-        id: "bs" + i, x1: left + 12, y1: sy, x2: GEO.nut, y2: sy,
-        stroke: "#d5dbe3", "stroke-width": 1.6 + (3 - i) * 0.35, "stroke-linecap": "round"
-      }));
+      board.appendChild(metalString("bs" + i, left + 8, sy, GEO.nut, 4.4 + (3 - i) * 0.6));
     });
 
     buildHands();
@@ -1028,16 +1036,13 @@
     const age = (now - vis.pluckStart) / 240;
     const wob = !note.rest && age >= 0 && age < 2 ? Math.sin(age * 14) * Math.exp(-age * 2.2) * 2.4 : 0;
     for (let i = 0; i < 4; i++) {
+      const dy = i === note.string ? wob : 0;
       const top = $("ts" + i);
-      const y = TOP_Y[i] + (i === note.string ? wob : 0);
-      top.setAttribute("y1", y);
-      top.setAttribute("y2", y);
-      top.setAttribute("stroke", i === note.string ? "#fff" : "#c5ced8");
+      top.setAttribute("transform", "translate(0," + n1(dy) + ")");
+      top.querySelector(".core").setAttribute("stroke", i === note.string ? "#ffffff" : "#f4f7fa");
       const bot = $("bs" + i);
-      const by = GEO.strings[i] + (i === note.string ? wob : 0);
-      bot.setAttribute("y1", by);
-      bot.setAttribute("y2", by);
-      bot.setAttribute("stroke", i === note.string ? "#fff" : "#d5dbe3");
+      bot.setAttribute("transform", "translate(0," + n1(dy) + ")");
+      bot.querySelector(".core").setAttribute("stroke", i === note.string ? "#ffffff" : "#f4f7fa");
     }
 
     const shape = planShape(note, noteT);
