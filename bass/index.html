@@ -10,7 +10,7 @@
 <title>X-BASS</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/app.css?v=3.1">
+<link rel="stylesheet" href="css/app.css?v=3.2">
 <script>
 (function () {
   function fit() {
@@ -35,7 +35,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
     <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
     <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v3.1</div>
+    <div class="ver">v3.2</div>
   </section>
 
   <section id="view-players" class="view">
@@ -72,6 +72,8 @@
       <p id="song-error" class="error" hidden></p>
       <button id="upload-btn" class="ghost-btn" type="button" data-i="upload">Upload mp3/mp4</button>
       <input id="file-input" type="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.webm" hidden>
+      <h2 data-i="songs">SONGS</h2>
+      <div id="song-list" class="recents"></div>
       <h2 data-i="recent">RECENT</h2>
       <div id="recent-list" class="recents"></div>
     </div>
@@ -313,7 +315,7 @@
     </form>
   </div>
 </main>
-<script src="js/score.js?v=3.1"></script>
-<script src="js/app.js?v=3.1"></script>
+<script src="js/score.js?v=3.2"></script>
+<script src="js/app.js?v=3.2"></script>
 </body>
 </html>
