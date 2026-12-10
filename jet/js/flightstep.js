@@ -39,8 +39,9 @@ function norm(a) {
 export function coastRates(st, dt, pitchStick, rollStick) {
   const pitCmd = expoStick(pitchStick, 1.15) * PITCH_RATE;
   const rollCmd = expoStick(rollStick, 1.05) * ROLL_RATE;
-  const pK = 1 - Math.exp(-dt * (Math.abs(pitchStick) > 0.05 ? 9 : 0.42));
-  const rK = 1 - Math.exp(-dt * (Math.abs(rollStick) > 0.05 ? 11 : 1.8));
+  const pAbs = Math.abs(pitchStick), rAbs = Math.abs(rollStick);
+  const pK = 1 - Math.exp(-dt * (pAbs > 0.78 ? 22 : pAbs > 0.05 ? 10 : 0.5));
+  const rK = 1 - Math.exp(-dt * (rAbs > 0.78 ? 24 : rAbs > 0.05 ? 12 : 1.8));
   st.pitch += (pitCmd - st.pitch) * pK;
   st.roll += (rollCmd - st.roll) * rK;
   return st;

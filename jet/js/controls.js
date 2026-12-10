@@ -10,12 +10,14 @@
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
 const D2R = Math.PI / 180;
 
-/** 1.45 feel: tiny dead zone, quick near the center, full authority at the stop. Same curve for tilt. */
+/** Small stick stays fine; the last part of the throw comes up sharp. Same curve for tilt. */
 export function expoAxis(v) {
-  const dz = 0.012, a = Math.abs(v);
+  const dz = 0.04, a = Math.abs(v);
   if (a <= dz) return 0;
   const u = Math.min(1, (a - dz) / (1 - dz));
-  return Math.sign(v) * Math.pow(u, 1.08);
+  const expo = u * u * u * 0.55 + u * u * 0.45;
+  const kick = u > 0.78 ? Math.pow((u - 0.78) / 0.22, 0.65) : 0;
+  return Math.sign(v) * Math.min(1, expo + (u - expo) * kick);
 }
 
 // ---- easy-to-adjust configuration ----
@@ -300,7 +302,8 @@ export function createControls() {
     // Curve each analog source on its own, then add. A small tilt and a small stick stay small.
     const p = Math.max(-1, Math.min(1, expoAxis(tp) + expoAxis(jp) + kp));
     const r = Math.max(-1, Math.min(1, expoAxis(tr) + expoAxis(jr) + kr));
-    const k = 1 - Math.exp(-dt * 34);
+    const drive = Math.max(Math.abs(p), Math.abs(r));
+    const k = 1 - Math.exp(-dt * (26 + drive * drive * 70));
     stick.pitch += (p - stick.pitch) * k;
     stick.roll += (r - stick.roll) * k;
     // head-look eases back to forward when released
