@@ -12,7 +12,7 @@ import { setQuality, FX as FXQ } from "./tex.js?v=48";
 import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=48";
 import { createGiftObject } from "./giftslook.js?v=56";
 import { giftPoints } from "./giftspawn.js?v=56";
-import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=60";
+import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=61";
 import { bossPlan } from "./bossplan.js?v=59";
 import { createBossMesh } from "./bosslook.js?v=59";
 
@@ -76,7 +76,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   let heat = 0, overheated = false;
   const camQ = new THREE.Quaternion();
   const _qa = new THREE.Quaternion(), _qL = new THREE.Quaternion(), _eu = new THREE.Euler(0, 0, 0, "YXZ");
-  const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
+  const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZN = new THREE.Vector3(0, 0, -1);
   const _flightQ = [0, 0, 0, 1];
   const _coast = { pitch: 0, roll: 0 };
   const _levelQ = new THREE.Quaternion();
@@ -1214,13 +1214,17 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     assistDanger += (danger - assistDanger) * (1 - Math.exp(-dt * 8));
     if (assistDanger > 0.85) { setAlert("PULL UP", 0.3); if (elapsed - rescueAt > 2.5) { rescueAt = elapsed; audio.pullUp(); } }
 
-    // Body axes only. A released stick coasts: the banked turn keeps curving, pitch is not leveled.
-    _coast.pitch = smPR; _coast.roll = smRR;
-    coastRates(_coast, dt, st.pitch * (1 - 0.55 * brkV), st.roll * (1 - 0.2 * brkV));
-    smPR = _coast.pitch; smRR = _coast.roll;
+    // Arcade: horizontal stick yaws at once. Bank only follows the stick. Vertical stick pitches.
+    _coast.pitch = smPR; _coast.roll = 0;
+    coastRates(_coast, dt, st.pitch * (1 - 0.55 * brkV), 0);
+    smPR = _coast.pitch;
     const stickMag = Math.hypot(st.pitch, st.roll);
     if (stickMag > 0.05) stickIdle = 0; else stickIdle += dt;
-    const easy = (L.n || 1) <= 10;
+    const yawIn = st.roll * (1 - 0.2 * brkV);
+    const yawCmd = -yawIn * 1.9;
+    const yk = 1 - Math.exp(-dt * (Math.abs(yawIn) > 0.75 ? 26 : 18));
+    smYawR += (yawCmd - smYawR) * yk;
+    const easy = ((L && L.n) || 1) <= 10;
     const aimTgt = (lockTarget && lockTarget.alive) ? lockTarget : (lockCand && lockCand.alive ? lockCand : null);
     if (aimTgt && stickMag < 0.42) {
       tB.subVectors(aimTgt.pos, player.pos);
@@ -1231,20 +1235,20 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
           const gain = easy ? 1.4 : 0.85;
           const ye = headingErr(aimTgt);
           const pe = Math.atan2(tB.y, Math.hypot(tB.x, tB.z)) - player.pitch;
-          rotWorld(AY, -THREE.MathUtils.clamp(ye, -0.45, 0.45) * dt * 0.85 * gain);
+          smYawR += -THREE.MathUtils.clamp(ye, -0.45, 0.45) * dt * 0.85 * gain;
           smPR += THREE.MathUtils.clamp(pe, -0.28, 0.28) * dt * 1.6 * gain;
         }
       }
     }
     const q = player.q;
     _flightQ[0] = q.x; _flightQ[1] = q.y; _flightQ[2] = q.z; _flightQ[3] = q.w;
-    stepBody(_flightQ, dt, smPR, smRR);
+    stepBody(_flightQ, dt, smPR, 0);
     q.set(_flightQ[0], _flightQ[1], _flightQ[2], _flightQ[3]);
-    if (stickIdle > 2.2) {
-      _levelE.set(0, player.yaw, 0);
-      _levelQ.setFromEuler(_levelE);
-      q.slerp(_levelQ, 1 - Math.exp(-dt * 0.28));
-    }
+    rotWorld(AY, smYawR * dt);
+    syncAngles();
+    const wantBank = Math.abs(st.roll) > 0.04 ? THREE.MathUtils.clamp(st.roll, -1, 1) * 1.15 : (stickIdle > 2.2 ? 0 : player.bank);
+    const db = wrapPi(wantBank - player.bank);
+    rotBody(AZN, db * (1 - Math.exp(-dt * (Math.abs(st.roll) > 0.05 ? 9 : 0.4))));
     syncAngles();
   }
   const loopPull_ = false;
@@ -2087,7 +2091,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const origin = tA.set(0, -0.28, -8.1).applyMatrix4(plane.matrixWorld).clone(); // the cannon sits in the nose
     const dir = fwdFrom(player.yaw, player.pitch, V());
     // aim assist (7 degree cone)
-    let best = null, bestA = ((L.n || 1) <= 10 ? 0.12 : 0.065) + (assist ? 0.025 * ezv() : 0);
+    let best = null, bestA = (((L && L.n) || 1) <= 10 ? 0.12 : 0.065) + (assist ? 0.025 * ezv() : 0);
     for (const t of targets) {
       if (!t.alive) continue;
       tB.subVectors(t.pos, origin);
@@ -2099,7 +2103,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (best) {
       const tt = origin.distanceTo(best.pos) / 950;
       tC.copy(best.pos).addScaledVector(best.vel, tt).sub(origin).normalize();
-      dir.lerp(tC, (L.n || 1) <= 10 ? 0.62 : 0.48).normalize();
+      dir.lerp(tC, ((L && L.n) || 1) <= 10 ? 0.62 : 0.48).normalize();
     }
     dir.x += (Math.random() - 0.5) * 0.006; dir.y += (Math.random() - 0.5) * 0.006;
     const v = dir.multiplyScalar(950).add(player.vel);
@@ -2606,7 +2610,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     { const fw = fwdFrom(player.yaw, player.pitch, tD); for (const t of targets) { if (!t.alive) continue; tA.subVectors(t.pos, player.pos); const d = tA.length(); if (d > 1500 || d < 40) continue; if (tA.normalize().angleTo(fw) < (assist ? 0.11 + 0.1 * akv() : 0.11)) { autoGun = true; break; } } }
     // rocket lock (14 deg cone)
     const fwd = fwdFrom(player.yaw, player.pitch, tD);
-    let cand = null, candA = (L.n || 1) <= 10 ? 0.52 : (assist ? 0.42 : 0.34);
+    let cand = null, candA = ((L && L.n) || 1) <= 10 ? 0.52 : (assist ? 0.42 : 0.34);
     for (const t of targets) {
       if (!t.alive || t.submerged) continue;
       tA.subVectors(t.pos, player.pos);
@@ -2616,7 +2620,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (a < candA) { candA = a; cand = t; }
     }
     if (tapT > 0) { tapT -= dt; if (tapTarget?.alive) { const d = tA.subVectors(tapTarget.pos, player.pos); if (d.length() < 4200 && d.normalize().angleTo(fwd) < 0.3) cand = tapTarget; } else tapT = 0; }
-    if (cand && cand === lockCand) { lockTime += dt; if (lockTime >= ((L.n || 1) <= 10 ? 0.28 : 0.45) && lockTarget !== cand) { lockTarget = cand; if (allowed.includes("rocket")) audio.lock(); } }
+    if (cand && cand === lockCand) { lockTime += dt; if (lockTime >= (((L && L.n) || 1) <= 10 ? 0.28 : 0.45) && lockTarget !== cand) { lockTarget = cand; if (allowed.includes("rocket")) audio.lock(); } }
     else { lockCand = cand; lockTime = 0; lockTarget = null; }
 
     const hardBreak = Math.abs(controls.stick.roll) > 0.86 || Math.abs(controls.stick.pitch) > 0.86;
@@ -3392,7 +3396,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const d = tA.length();
       tA.normalize();
       const sp = Math.min(150, m.v.length() + dt * 12);
-      { const nn = (L && L.n) || 1, mt = Math.min(0.9, (0.28 + 0.03 * nn) * (kidM ? 0.7 : 1)) * (m.decoy ? 2.2 : 1) * (d < 280 ? 0.35 : 1);
+      { const nn = (L && L.n) || 1, mt = Math.min(0.9, (0.28 + 0.03 * nn) * (nn <= 10 ? 0.7 : 1)) * (m.decoy ? 2.2 : 1) * (d < 280 ? 0.35 : 1);
         tB.copy(m.v).normalize(); const ang = tB.angleTo(tA); if (ang > 1e-4) tB.lerp(tA, Math.min(1, mt * dt / Math.max(ang, 0.05))).normalize(); }
 
       m.v.copy(tB).multiplyScalar(sp);

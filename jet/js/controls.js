@@ -10,13 +10,13 @@
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
 const D2R = Math.PI / 180;
 
-/** Small stick stays fine; the last part of the throw comes up sharp. Same curve for tilt. */
+/** A small nudge stays small but still moves the jet. The last part of the throw is sharp. Same curve for tilt. */
 export function expoAxis(v) {
-  const dz = 0.04, a = Math.abs(v);
+  const dz = 0.03, a = Math.abs(v);
   if (a <= dz) return 0;
   const u = Math.min(1, (a - dz) / (1 - dz));
-  const expo = u * u * u * 0.55 + u * u * 0.45;
-  const kick = u > 0.78 ? Math.pow((u - 0.78) / 0.22, 0.65) : 0;
+  const expo = Math.pow(u, 1.75);
+  const kick = u > 0.72 ? Math.pow((u - 0.72) / 0.28, 0.55) : 0;
   return Math.sign(v) * Math.min(1, expo + (u - expo) * kick);
 }
 
