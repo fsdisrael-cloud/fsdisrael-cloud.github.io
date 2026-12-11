@@ -1,0 +1,270 @@
+/* X-BASS 3.8 hardware: per-model headstocks (Fender / Music Man / Ibanez / Rickenbacker), cloverleaf & butterfly
+   tuning keys in the real 4-in-line / 3+1 / 2+2 ... arrangements for 4, 5 and 6 strings, string routing nut -> post,
+   and a matching 4/5/6-saddle bridge. One canvas painter feeds both the playing stage and the Tuner page.
+   Canonical headstock space: nut at x=0, neck centre y=0, neck edges y=+-57 (stage px), headstock grows to +x. */
+(function () {
+  "use strict";
+  const PATHS = {
+    fender: "M0,-57 C8,-57 14,-55 20,-61 C27,-67 34,-69 46,-69 C130,-70 210,-71 292,-69 C312,-68 322,-56 322,-40 C322,-6 314,30 300,52 C288,68 262,70 236,76 C200,86 156,101 118,101 C90,101 70,90 50,72 C38,61 22,57 0,57 Z",
+    musicman: "M0,-57 C8,-57 14,-56 20,-62 C26,-68 34,-70 46,-70 C110,-72 170,-72 210,-66 C240,-60 256,-44 258,-14 C260,20 252,56 228,78 C206,96 176,100 148,98 C110,96 82,90 58,76 C40,66 22,57 0,57 Z",
+    ibanez: "M0,-57 C10,-57 18,-57 26,-64 C34,-70 44,-72 58,-72 C120,-74 180,-72 214,-64 C238,-58 256,-46 270,-24 C280,-8 280,8 272,20 C258,44 238,72 214,86 C190,98 160,100 130,98 C96,96 68,90 48,76 C32,66 18,57 0,57 Z",
+    rick: "M0,-57 C10,-57 18,-57 26,-64 C34,-70 46,-72 60,-72 C110,-73 150,-72 178,-70 C204,-68 220,-80 240,-84 C258,-87 274,-80 282,-64 C292,-50 294,-20 294,6 C294,40 284,68 264,84 C244,98 214,102 184,100 C136,98 88,94 56,80 C36,70 18,57 0,57 Z"
+  };
+  // pegs per side [top, bottom] and post x positions (top row: lowest string nearest the nut; bottom row: highest string nearest the nut)
+  const LAY = {
+    fender: { 4: [4, 0], 5: [4, 1], 6: [4, 2], top: { 4: [58, 112, 166, 220] }, bot: { 1: [92], 2: [86, 140] }, key: "clover", name: "Fender" },
+    musicman: { 4: [3, 1], 5: [4, 1], 6: [4, 2], top: { 3: [62, 114, 166], 4: [52, 96, 140, 184] }, bot: { 1: [116], 2: [96, 152] }, key: "clover", name: "Music Man" },
+    ibanez: { 4: [2, 2], 5: [3, 2], 6: [3, 3], top: { 2: [76, 140], 3: [62, 116, 170] }, bot: { 2: [80, 144], 3: [66, 120, 174] }, key: "fly", name: "Ibanez" },
+    rick: { 4: [2, 2], 5: [3, 2], 6: [3, 3], top: { 2: [84, 156], 3: [70, 128, 186] }, bot: { 2: [84, 156], 3: [70, 128, 186] }, key: "fly", name: "Rickenbacker" }
+  };
+  const PY = 52, PYB = 74, KY = 90, KYB = 112;   // post / key distance from the neck centre (top, bottom)
+  function P() { return window.XBassPrefs33 || {}; }
+  function model() { const p = P(); const m = p.maker || p.hs || "fender"; return LAY[m] ? m : "fender"; }
+  function count(n) { n = +n; return n === 5 || n === 6 ? n : 4; }
+  function label(m, n) { const L = LAY[m] || LAY.fender, s = L[count(n)]; return s[1] ? s[0] + "+" + s[1] : s[0] + " in line"; }
+  /* posts for n strings; string ys (canonical) -> [{s, side, x, y, kx, ky}] */
+  function layout(m, n) {
+    const L = LAY[m] || LAY.fender, s = L[count(n)], out = [];
+    const tx = L.top[s[0]], bx = s[1] ? L.bot[s[1]] : [];
+    for (let k = 0; k < s[0]; k++) out.push({ s: k, side: -1, x: tx[k], y: -PY, kx: tx[k], ky: -KY });
+    for (let k = 0; k < s[1]; k++) out.push({ s: count(n) - 1 - k, side: 1, x: bx[k], y: PYB, kx: bx[k], ky: KYB });
+    return out.sort((a, b) => a.s - b.s);
+  }
+  function hex(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; }
+  function rgb(c, k, a) { return "rgba(" + c.map((v) => Math.max(0, Math.min(255, Math.round(v * k)))).join(",") + "," + (a == null ? 1 : a) + ")"; }
+  function headColor(look) {
+    look = look || {};
+    const body = look.body || "#f2a9bd", neck = look.neck || "#a2a8b0";
+    return hex(look.matchHead ? (look.body || look.neck || body) : neck) || [162, 168, 176];
+  }
+  const HW = { chrome: ["#f7f9fc", "#c9cfd8", "#7d858f", "#3a4048"], black: ["#8a8f98", "#3b3f46", "#1d2026", "#08090b"] };
+  function hwOf(m) { return m === "ibanez" ? HW.black : HW.chrome; }
+  /* ---------- painters (current transform = canonical space) ---------- */
+  function metalGrad(x, x0, y0, x1, y1, C) {
+    const g = x.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, C[2]); g.addColorStop(0.28, C[0]); g.addColorStop(0.5, C[1]); g.addColorStop(0.78, C[3]); g.addColorStop(1, C[2]);
+    return g;
+  }
+  function cloverPath(x, w, h) {
+    // classic 4-lobe cloverleaf, key axis along +y (outward), centred at 0
+    x.beginPath();
+    x.moveTo(-3.2, -h * 0.55);
+    x.bezierCurveTo(-w * 0.18, -h * 0.62, -w * 0.52, -h * 0.66, -w * 0.5, -h * 0.18);
+    x.bezierCurveTo(-w * 0.62, -h * 0.02, -w * 0.62, h * 0.36, -w * 0.4, h * 0.46);
+    x.bezierCurveTo(-w * 0.2, h * 0.58, -w * 0.06, h * 0.5, 0, h * 0.4);
+    x.bezierCurveTo(w * 0.06, h * 0.5, w * 0.2, h * 0.58, w * 0.4, h * 0.46);
+    x.bezierCurveTo(w * 0.62, h * 0.36, w * 0.62, -h * 0.02, w * 0.5, -h * 0.18);
+    x.bezierCurveTo(w * 0.52, -h * 0.66, w * 0.18, -h * 0.62, 3.2, -h * 0.55);
+    x.closePath();
+  }
+  function flyPath(x, w, h) {
+    // modern butterfly / elephant-ear key: two swept wings
+    x.beginPath();
+    x.moveTo(-3, -h * 0.55);
+    x.bezierCurveTo(-w * 0.3, -h * 0.5, -w * 0.56, -h * 0.1, -w * 0.5, h * 0.24);
+    x.bezierCurveTo(-w * 0.44, h * 0.52, -w * 0.14, h * 0.56, 0, h * 0.44);
+    x.bezierCurveTo(w * 0.14, h * 0.56, w * 0.44, h * 0.52, w * 0.5, h * 0.24);
+    x.bezierCurveTo(w * 0.56, -h * 0.1, w * 0.3, -h * 0.5, 3, -h * 0.55);
+    x.closePath();
+  }
+  function drawKey(x, p, kind, C, hot) {
+    const dir = p.side;                       // -1 = top edge (key points up), +1 = bottom edge
+    x.save(); x.translate(p.kx, p.ky); if (dir < 0) x.scale(1, -1);
+    // shaft from the gear housing under the headstock to the key
+    x.fillStyle = metalGrad(x, -3.5, 0, 3.5, 0, C);
+    x.fillRect(-3.2, -(p.ky * dir - Math.abs(p.y)) , 6.4, (p.ky * dir - Math.abs(p.y)) - 8);
+    // soft contact shadow of the key on the backdrop
+    x.save(); x.translate(3, 5); x.globalAlpha = 0.5; x.filter = "blur(3px)"; x.fillStyle = "#000"; (kind === "fly" ? flyPath : cloverPath)(x, 30, 26); x.fill(); x.restore();
+    const w = 30, h = 26;
+    (kind === "fly" ? flyPath : cloverPath)(x, w, h);
+    const g = x.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+    g.addColorStop(0, C[0]); g.addColorStop(0.35, C[1]); g.addColorStop(0.55, C[2]); g.addColorStop(0.8, C[1]); g.addColorStop(1, C[3]);
+    x.fillStyle = g; x.fill();
+    x.lineWidth = 0.9; x.strokeStyle = "rgba(0,0,0,.55)"; x.stroke();
+    // embossed rim + specular
+    x.save(); x.clip(); x.lineWidth = 2.2; x.strokeStyle = "rgba(255,255,255,.35)"; x.translate(-0.8, -0.8); (kind === "fly" ? flyPath : cloverPath)(x, w - 3, h - 3); x.stroke(); x.restore();
+    x.fillStyle = "rgba(255,255,255,.75)"; x.beginPath(); x.ellipse(-w * 0.22, h * 0.1, 4, 1.6, -0.6, 0, 7); x.fill();
+    // collar
+    x.fillStyle = metalGrad(x, -5, 0, 5, 0, C); x.beginPath(); x.roundRect ? x.roundRect(-5, -h * 0.66, 10, 6, 2) : x.rect(-5, -h * 0.66, 10, 6); x.fill();
+    if (hot) { x.lineWidth = 2.4; x.strokeStyle = "#ff2a3c"; x.shadowColor = "rgba(255,40,60,.9)"; x.shadowBlur = 8; (kind === "fly" ? flyPath : cloverPath)(x, w + 6, h + 6); x.stroke(); x.shadowBlur = 0; }
+    x.restore();
+  }
+  function drawPost(x, p, C, hot) {
+    x.save(); x.translate(p.x, p.y);
+    // drop shadow on the headstock face
+    x.save(); x.globalAlpha = 0.45; x.filter = "blur(2.5px)"; x.fillStyle = "#000"; x.beginPath(); x.arc(2.5, 3.5, 12, 0, 7); x.fill(); x.restore();
+    // bushing / washer
+    let g = x.createRadialGradient(-4, -4, 1, 0, 0, 12.5);
+    g.addColorStop(0, C[0]); g.addColorStop(0.55, C[1]); g.addColorStop(0.85, C[2]); g.addColorStop(1, C[3]);
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 12, 0, 7); x.fill();
+    x.lineWidth = 0.8; x.strokeStyle = "rgba(0,0,0,.5)"; x.stroke();
+    // string wraps (wound steel coils around the post)
+    for (let r = 9.6; r > 6; r -= 1.25) {
+      x.beginPath(); x.arc(0, 0, r, 0, 7); x.lineWidth = 1.3; x.strokeStyle = hot ? "#ff5a64" : "#d9dee6"; x.stroke();
+      x.beginPath(); x.arc(0.4, 0.5, r, 0.2, 2.4); x.lineWidth = 0.7; x.strokeStyle = "rgba(0,0,0,.45)"; x.stroke();
+    }
+    // post top with string slot
+    g = x.createRadialGradient(-1.8, -1.8, 0.5, 0, 0, 5.6);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.5, C[1]); g.addColorStop(1, C[2]);
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 5.4, 0, 7); x.fill();
+    x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = 1.3; x.beginPath(); x.moveTo(-3.6, 1.2); x.lineTo(3.6, -1.2); x.stroke();
+    x.restore();
+  }
+  let noise = null;
+  function noisePat(x) {
+    if (!noise) {
+      noise = document.createElement("canvas"); noise.width = noise.height = 96;
+      const n = noise.getContext("2d"), d = n.createImageData(96, 96);
+      for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 60; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+      n.putImageData(d, 0, 0);
+    }
+    return x.createPattern(noise, "repeat");
+  }
+  /* full headstock: keys (under), shadow, painted wood face with gloss + bevel, nut, strings nut->post, posts */
+  function paintHead(x, o) {
+    const m = o.model, C = hwOf(m), kind = LAY[m].key, pegs = layout(m, o.n), path = new Path2D(PATHS[m]);
+    const hc = o.color;
+    pegs.forEach((p) => drawKey(x, p, kind, C, o.hot === p.s));
+    x.save(); x.filter = "blur(9px)"; x.globalAlpha = 0.6; x.translate(7, 11); x.fillStyle = "#000"; x.fill(path); x.restore();
+    x.save(); x.clip(path);
+    let g = x.createLinearGradient(0, -100, 0, 104);
+    g.addColorStop(0, rgb(hc, 0.78)); g.addColorStop(0.22, rgb(hc, 1.06)); g.addColorStop(0.55, rgb(hc, 1.0)); g.addColorStop(1, rgb(hc, 0.7));
+    x.fillStyle = g; x.fillRect(-10, -120, 360, 240);
+    x.globalAlpha = 0.05; x.globalCompositeOperation = "overlay"; x.fillStyle = noisePat(x); x.fillRect(-10, -120, 360, 240);
+    x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+    // clear-coat gloss: broad soft sheen + a crisp highlight streak
+    g = x.createLinearGradient(40, -90, 150, 90);
+    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.42, "rgba(255,255,255,.16)"); g.addColorStop(0.5, "rgba(255,255,255,.34)"); g.addColorStop(0.58, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g; x.fillRect(-10, -120, 360, 240);
+    // near-nut darkening where the neck meets the headstock + rim light / bevel
+    g = x.createLinearGradient(0, 0, 34, 0); g.addColorStop(0, "rgba(0,0,0,.22)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g; x.fillRect(0, -120, 40, 240);
+    x.lineWidth = 7; x.strokeStyle = "rgba(0,0,0,.28)"; x.stroke(path);
+    x.translate(-1.2, -1.6); x.lineWidth = 2.4; x.strokeStyle = "rgba(255,255,255,.38)"; x.stroke(path);
+    x.restore();
+    x.lineWidth = 1.1; x.strokeStyle = rgb(hc, 0.38); x.stroke(path);
+    // bone nut
+    g = x.createLinearGradient(-4, 0, 6, 0); g.addColorStop(0, "#cfc2a8"); g.addColorStop(0.45, "#fbf6ea"); g.addColorStop(1, "#bfb196");
+    x.fillStyle = g; x.fillRect(-4, -59, 9, 118);
+    x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(5, -59, 1.5, 118);
+    // strings: nut -> post (shadow, steel body, specular)
+    const ys = o.ys;
+    pegs.forEach((p) => {
+      const y0 = ys[p.s], th = (o.gauge && o.gauge[p.s]) || 2;
+      const ex = p.x - 6.5 * Math.sign(p.x) * 0.2, ey = p.y - p.side * 7.4;
+      const hot = o.hot === p.s;
+      if (o.skipStrings) return;
+      x.lineCap = "round";
+      x.strokeStyle = "rgba(0,0,0,.4)"; x.lineWidth = th * 1.15; x.beginPath(); x.moveTo(2, y0 + 3); x.lineTo(ex + 2, ey + 3); x.stroke();
+      x.strokeStyle = hot ? "#ff2a3c" : "#c3c9d2"; x.lineWidth = th; x.beginPath(); x.moveTo(-6, y0); x.lineTo(ex, ey); x.stroke();
+      x.strokeStyle = hot ? "rgba(255,190,190,.8)" : "rgba(255,255,255,.7)"; x.lineWidth = th * 0.35; x.beginPath(); x.moveTo(-6, y0 - th * 0.22); x.lineTo(ex, ey - th * 0.22); x.stroke();
+    });
+    pegs.forEach((p) => drawPost(x, p, C, o.hot === p.s));
+    return pegs;
+  }
+  /* ---------- playing stage ---------- */
+  const cache = { bot: null, botKey: "", top: null, topKey: "" };
+  const SS = 2;   // offscreen supersampling
+  function sample(src, sx, sy) {
+    try { const c = document.createElement("canvas"); c.width = c.height = 1; const x = c.getContext("2d"); x.drawImage(src, sx, sy, 1, 1, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return "rgb(" + d[0] + "," + d[1] + "," + d[2] + ")"; } catch (e) { return "#0e1420"; }
+  }
+  function stageBot(G, look, n, bgBot, botH) {
+    const m = model(), hc = headColor(look), CY = (G.boardTopB + G.boardBotB) / 2;
+    const key = [m, n, hc.join(","), look.theme || "", G.syB.join(",")].join("|");
+    if (cache.bot && cache.botKey === key) return cache.bot;
+    const X0 = Math.floor(G.nut) - 6, w = 1600 - X0;
+    const c = document.createElement("canvas"); c.width = w * SS; c.height = botH * SS;
+    const x = c.getContext("2d"); x.scale(SS, SS);
+    // studio backdrop matching the photo (sampled from the tinted panel just left of the nut)
+    const bgA = bgBot ? sample(bgBot, X0 - 2, 3) : "#111826", bgB = bgBot ? sample(bgBot, X0 - 2, botH - 4) : "#0c111a";
+    const g = x.createLinearGradient(0, 0, 0, botH); g.addColorStop(0, bgA); g.addColorStop(1, bgB);
+    x.fillStyle = g; x.fillRect(6, 0, w, botH);
+    // keep the photo's neck (left of the nut) and blend into it
+    x.save(); x.translate(G.nut - X0, CY);
+    x.save(); x.beginPath(); x.rect(-4, -CY, w, botH); x.clip();
+    const ys = G.syB.map((v) => v - CY), gauge = G.thB.slice();
+    paintHead(x, { model: m, n: n, color: hc, ys: ys, gauge: gauge });
+    x.restore(); x.restore();
+    cache.bot = { c: c, x0: X0, w: w }; cache.botKey = key;
+    return cache.bot;
+  }
+  /* bridge: chrome (black on Ibanez) base plate with one barrel saddle per string, aligned to the live strings */
+  function stageTop(G, n, TH) {
+    const m = model(), C = hwOf(m);
+    const key = [m, n, G.syT.join(",")].join("|");
+    if (cache.top && cache.topKey === key) return cache.top;
+    const X0 = 380, X1 = 560, w = X1 - X0, ys = G.syT, sp = n > 1 ? ys[1] - ys[0] : 40;
+    const c = document.createElement("canvas"); c.width = w * SS; c.height = TH * SS;
+    const x = c.getContext("2d"); x.scale(SS, SS); x.translate(-X0, 0);
+    const top = Math.min(104, ys[0] - sp * 0.85), L = 392, R = 548, BT = G.bridgeT;
+    const plate = new Path2D(); plate.roundRect ? plate.roundRect(L, top, R - L, TH - top + 12, 7) : plate.rect(L, top, R - L, TH - top + 12);
+    x.save(); x.filter = "blur(8px)"; x.globalAlpha = 0.55; x.translate(6, 9); x.fillStyle = "#000"; x.fill(plate); x.restore();
+    let g = x.createLinearGradient(L, 0, R, 0);
+    g.addColorStop(0, C[2]); g.addColorStop(0.08, C[0]); g.addColorStop(0.16, C[1]); g.addColorStop(0.6, C[1]); g.addColorStop(0.9, C[2]); g.addColorStop(1, C[3]);
+    x.fillStyle = g; x.fill(plate);
+    // brushed finish
+    x.save(); x.clip(plate); x.globalAlpha = 0.06; x.fillStyle = noisePat(x); x.fillRect(L, top, R - L, TH);
+    x.globalAlpha = 1; x.lineWidth = 2.4; x.strokeStyle = "rgba(255,255,255,.45)"; x.translate(-1, -1); x.stroke(plate); x.restore();
+    x.lineWidth = 1; x.strokeStyle = "rgba(0,0,0,.6)"; x.stroke(plate);
+    // rear lip (string-through holes) and mounting screws
+    g = x.createLinearGradient(L, 0, L + 16, 0); g.addColorStop(0, C[3]); g.addColorStop(0.4, C[0]); g.addColorStop(1, C[2]);
+    x.fillStyle = g; x.fillRect(L + 1, top + 2, 15, TH - top);
+    function screw(sx, sy, r) {
+      const q = x.createRadialGradient(sx - r * 0.3, sy - r * 0.3, 0.5, sx, sy, r);
+      q.addColorStop(0, "#fff"); q.addColorStop(0.5, C[1]); q.addColorStop(1, C[3]);
+      x.fillStyle = q; x.beginPath(); x.arc(sx, sy, r, 0, 7); x.fill();
+      x.strokeStyle = "rgba(0,0,0,.6)"; x.lineWidth = 1.1; x.beginPath(); x.moveTo(sx - r * 0.7, sy + r * 0.2); x.lineTo(sx + r * 0.7, sy - r * 0.2); x.moveTo(sx - r * 0.2, sy - r * 0.7); x.lineTo(sx + r * 0.2, sy + r * 0.7); x.stroke();
+    }
+    screw(R - 13, top + 13, 5.2);
+    const sw = Math.min(34, sp * 0.84);
+    for (let i = 0; i < n; i++) {
+      const y = ys[i], th = (G.thT && G.thT[i]) || 2;
+      // intonation screw + spring from the rear lip to the saddle
+      x.fillStyle = metalGrad(x, 0, y - 2.4, 0, y + 2.4, C); x.fillRect(L + 14, y - 2.2, 34, 4.4);
+      x.strokeStyle = "rgba(20,22,28,.75)"; x.lineWidth = 1;
+      for (let k = 0; k < 7; k++) { x.beginPath(); x.moveTo(L + 30 + k * 2.6, y - 3.6); x.lineTo(L + 31.5 + k * 2.6, y + 3.6); x.stroke(); }
+      screw(L + 8, y, 4.2);
+      // saddle block: knurled barrel with two height screws
+      const sx0 = L + 48, sx1 = BT + 3, sy0 = y - sw / 2;
+      x.save(); x.filter = "blur(2.5px)"; x.globalAlpha = 0.55; x.fillStyle = "#000"; x.fillRect(sx0 + 3, sy0 + 4, sx1 - sx0, sw); x.restore();
+      g = x.createLinearGradient(0, sy0, 0, sy0 + sw);
+      g.addColorStop(0, C[2]); g.addColorStop(0.2, C[0]); g.addColorStop(0.45, C[1]); g.addColorStop(0.75, C[2]); g.addColorStop(1, C[3]);
+      x.fillStyle = g; x.beginPath(); x.roundRect ? x.roundRect(sx0, sy0, sx1 - sx0, sw, 3) : x.rect(sx0, sy0, sx1 - sx0, sw); x.fill();
+      x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = 0.8; x.stroke();
+      x.save(); x.beginPath(); x.rect(sx0 + 4, sy0, 40, sw); x.clip(); x.strokeStyle = "rgba(0,0,0,.22)"; x.lineWidth = 0.8;
+      for (let k = sx0 + 5; k < sx0 + 44; k += 2.2) { x.beginPath(); x.moveTo(k, sy0); x.lineTo(k, sy0 + sw); x.stroke(); }
+      x.restore();
+      [-0.27, 0.27].forEach((f) => { const hx = sx0 + 62, hy = y + f * sw; x.fillStyle = "#16181c"; x.beginPath(); x.arc(hx, hy, Math.min(4, sw * 0.13), 0, 7); x.fill(); x.fillStyle = "rgba(255,255,255,.25)"; x.beginPath(); x.arc(hx - 0.8, hy - 0.8, 1.2, 0, 7); x.fill(); });
+      // string groove + ball end, string from the rear lip over the saddle crown
+      x.fillStyle = "rgba(0,0,0,.55)"; x.fillRect(sx0 + 40, y - th * 0.7, sx1 - sx0 - 40, th * 1.4);
+      x.fillStyle = "#b5893a"; x.beginPath(); x.arc(L + 2, y, 3.6, 0, 7); x.fill();
+      x.lineCap = "round"; x.strokeStyle = "rgba(0,0,0,.45)"; x.lineWidth = th * 1.1; x.beginPath(); x.moveTo(L + 4, y + 3); x.lineTo(BT, y + 3); x.stroke();
+      x.strokeStyle = "#c9cfd8"; x.lineWidth = th; x.beginPath(); x.moveTo(L + 4, y); x.lineTo(BT, y); x.stroke();
+      x.strokeStyle = "rgba(255,255,255,.75)"; x.lineWidth = th * 0.35; x.beginPath(); x.moveTo(L + 4, y - th * 0.25); x.lineTo(BT, y - th * 0.25); x.stroke();
+    }
+    cache.top = { c: c, x0: X0, w: w }; cache.topKey = key;
+    return cache.top;
+  }
+  function drawStage(ctx, o) {
+    const G = o.G;
+    try {
+      const t = stageTop(G, o.n, o.TH);
+      ctx.drawImage(t.c, t.x0, 0, t.w, o.TH);
+      const b = stageBot(G, o.look, o.n, o.bgBot, o.BH);
+      ctx.drawImage(b.c, b.x0, o.BOT, b.w, o.BH);
+    } catch (e) { /* hardware overlay is cosmetic */ }
+  }
+  /* ---------- tuner page: returns an image + peg geometry in tuner SVG space ---------- */
+  function tunerArt(o) {
+    const m = model(), S = o.S, ox = o.nutX, oy = o.cy, k = 2.4;
+    const X0 = -12, Y0 = -132, w = 352, h = 264;
+    const c = document.createElement("canvas"); c.width = Math.round(w * S * k); c.height = Math.round(h * S * k);
+    const x = c.getContext("2d"); x.scale(S * k, S * k); x.translate(-X0, -Y0);
+    const pegs = paintHead(x, { model: m, n: o.n, color: headColor(o.look), ys: o.ys, gauge: o.ys.map((_, i) => 2.6 - i * 0.22), skipStrings: true, hot: -1 });
+    return {
+      url: c.toDataURL("image/png"), x: ox + X0 * S, y: oy + Y0 * S, w: w * S, h: h * S, model: m,
+      pegs: pegs.map((p) => ({ s: p.s, side: p.side, x: ox + p.x * S, y: oy + p.y * S, kx: ox + p.kx * S, ky: oy + p.ky * S, ex: ox + (p.x - 1.3) * S, ey: oy + (p.y - p.side * 7.4) * S }))
+    };
+  }
+  window.XBassHead38 = { model: model, layout: layout, label: label, LAY: LAY, drawStage: drawStage, tunerArt: tunerArt, headColor: headColor };
+})();

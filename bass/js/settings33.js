@@ -4,7 +4,7 @@
   const KEY = "xbass.prefs33";
   const DEF = {
     sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1, hand: "right",
-    strings: 4, rings: false, bracelet: false, metal: "silver", tat: null, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
+    strings: 4, strAuto: true, hs: "fender", rings: false, bracelet: false, metal: "silver", tat: null, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
     mix: 1, overlay: true, latency: 0
   };
@@ -21,11 +21,12 @@
   let P = Object.assign({}, DEF);
   Object.assign(P, readProfile(who));
   if ([4, 5, 6].indexOf(+P.strings) < 0) P.strings = 4;
+  if (P.strAuto == null) P.strAuto = +P.strings === 4;   // 3.8: a 3.7 manual 5/6 pick stays locked
   if (!P.tat && window.XBassTat37) P.tat = Object.assign({}, XBassTat37.DEF);
   if (!P.finish) P.finish = P.gloss === false ? "matte" : "gloss";   // 3.6: finish replaces the old gloss toggle
   window.XBassPrefs33 = P;
   const MAKERS = {
-    fender: { name: "Fender", sub: "P/J · 4 in line", body: "", guard: "", neck: "" },
+    fender: { name: "Fender", sub: "4 in line", body: "", guard: "", neck: "" },
     musicman: { name: "Music Man", sub: "colour preset", body: "#17171b", guard: "#f1f1f1", neck: "#8d939c" },
     ibanez: { name: "Ibanez", sub: "colour preset", body: "#1d3f8f", guard: "#121318", neck: "#3a2c25" },
     rick: { name: "Rickenbacker", sub: "colour preset", body: "#b3121b", guard: "#f3efe4", neck: "#2c1f18" }
@@ -39,6 +40,7 @@
     Object.keys(P).forEach((k) => { delete P[k]; });
     Object.assign(P, DEF, d && typeof d === "object" ? d : {});
     if ([4, 5, 6].indexOf(+P.strings) < 0) P.strings = 4;
+    if (d && d.strAuto == null) P.strAuto = +P.strings === 4;
     if (!P.tat && window.XBassTat37) P.tat = Object.assign({}, XBassTat37.DEF);
     if (!P.finish) P.finish = P.gloss === false ? "matte" : "gloss";
     const el = $("set33"); if (el) refresh(el);
@@ -135,13 +137,21 @@
       '<label class="s3-cc' + (!known ? " on" : "") + '"><input type="color" data-c="nail" value="' + (cur && cur !== "none" ? cur : "#d0101c") + '" aria-label="Nail polish custom colour"></label></div></div>' +
       '<div class="s3-fin">' + seg("finish", [["gloss", "Gloss"], ["matte", "Matte"], ["chipped", "Chipped"], ["pattern", "Pattern"]], P.finish) + "</div>";
   }
+  function strSub() {
+    const S = window.XBassStrings37, n = S ? S.n() : 4;
+    return (P.strAuto !== false ? n + " (Auto) · " : n + " locked · ") + (n === 4 ? "E-A-D-G" : n === 5 ? "B-E-A-D-G" : "B-E-A-D-G-C");
+  }
+  // 3.8: the Auto pill shows the count it picked for the loaded song, e.g. "Auto 4"
+  function autoLbl() { const S = window.XBassStrings37; return "Auto" + (P.strAuto !== false && S ? ' <i class="s3-autoN">' + S.n() + "</i>" : ""); }
+  function curModel() { return MAKERS[P.maker] ? P.maker : MAKERS[P.hs] ? P.hs : "fender"; }
+  function makerSub(k) { return window.XBassHead38 ? XBassHead38.label(k, window.XBassStrings37 ? XBassStrings37.n() : 4) : MAKERS[k].sub; }
   function mini(label, name) { return '<div class="s3-mini"><b>' + label + "</b>" + tog(name, P[name]) + "</div>"; }
   function build() {
     const el = document.createElement("div");
     el.id = "set33"; el.className = "set33"; el.hidden = true;
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back" data-x="1" aria-label="Back">‹</button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 3.7 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 3.8 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
       '<section class="s3-card"><h3>Player &amp; Hands</h3>' +
@@ -157,10 +167,10 @@
       '<div class="s3-prev"><canvas id="s3-prev" width="640" height="206"></canvas><span class="s3-live">● LIVE PREVIEW</span></div>' +
       swRow("body", "Body") + swRow("guard", "Pickguard") + swRow("neck", "Neck") + swRow("theme", "Theme / BG") +
       row("Matching headstock", tog("matchHead", P.matchHead)) +
-      '<div class="s3-lbl">Guitar maker</div><div class="s3-makers">' + Object.keys(MAKERS).map((k) => '<button type="button" data-maker="' + k + '"' + (P.maker === k ? ' class="on"' : "") + "><b>" + MAKERS[k].name + "</b><small>" + MAKERS[k].sub + "</small></button>").join("") + "</div>" +
+      '<div class="s3-lbl">Guitar maker</div><div class="s3-makers">' + Object.keys(MAKERS).map((k) => '<button type="button" data-maker="' + k + '"' + (curModel() === k ? ' class="on"' : "") + "><b>" + MAKERS[k].name + "</b><small>" + makerSub(k) + "</small></button>").join("") + "</div>" +
       "</section>" +
       '<section class="s3-card"><h3>App Preferences</h3>' +
-      row("Bass strings", seg("strings", [[4, "4"], [5, "5"], [6, "6"]], P.strings), "E-A-D-G · +low B · +high C") +
+      row("Bass strings", seg("strings", [["auto", autoLbl()], [4, "4"], [5, "5"], [6, "6"]], P.strAuto !== false ? "auto" : P.strings), '<span id="s3-strsub">' + strSub() + "</span>") +
       row("Notation", seg("notation", [["std", "Std"], ["tab", "Tab"], ["both", "Both"]], P.notation)) +
       '<div class="s3-tri">' + mini("Lyrics", "lyrics") + mini("Fingers", "numbers") + mini("Glow", "glow") + "</div>" +
       '<div class="s3-tri">' + mini("Metronome", "metronome") + mini("Video", "overlay") + "</div>" +
@@ -174,11 +184,13 @@
     return el;
   }
   function refresh(el) {
-    el.querySelectorAll(".s3-seg").forEach((s) => { const k = s.dataset.k; s.querySelectorAll("button").forEach((b) => b.classList.toggle("on", String(P[k]) === b.dataset.v)); });
+    el.querySelectorAll(".s3-seg").forEach((s) => { const k = s.dataset.k, cur = k === "strings" && P.strAuto !== false ? "auto" : String(P[k]); s.querySelectorAll("button").forEach((b) => b.classList.toggle("on", cur === b.dataset.v)); });
+    const ss = $("s3-strsub"); if (ss) ss.textContent = strSub();
+    const ab = el.querySelector('.s3-seg[data-k="strings"] [data-v="auto"]'); if (ab) ab.innerHTML = autoLbl();
     el.querySelectorAll(".s3-tog").forEach((b) => { b.classList.toggle("on", !!P[b.dataset.t]); b.setAttribute("aria-pressed", P[b.dataset.t] ? "true" : "false"); });
     el.querySelectorAll("[data-skin]").forEach((b) => b.classList.toggle("on", +b.dataset.skin === P.skin));
     el.querySelectorAll("[data-chip]").forEach((b) => b.classList.toggle("on", !!P[b.dataset.chip]));
-    el.querySelectorAll("[data-maker]").forEach((b) => b.classList.toggle("on", b.dataset.maker === P.maker));
+    el.querySelectorAll("[data-maker]").forEach((b) => { b.classList.toggle("on", b.dataset.maker === curModel()); const sm = b.querySelector("small"); if (sm) sm.textContent = makerSub(b.dataset.maker); });
     el.querySelectorAll(".s3-col").forEach((l) => { const i = l.querySelector("input"); const k = i.dataset.c; if (P[k]) i.value = P[k]; l.querySelector("em").textContent = P[k] ? P[k].toUpperCase() : "Original"; });
     el.querySelectorAll(".s3-swrow").forEach((r) => {
       const k = r.dataset.sr, cur = (P[k] || "").toLowerCase(); let known = false;
@@ -197,13 +209,13 @@
     if (b.parentNode.classList.contains("s3-seg")) {
       const k = b.parentNode.dataset.k; let v = b.dataset.v;
       if (v === "true") v = true; else if (v === "false") v = false; else if (/^\d+$/.test(v)) v = +v;
+      if (k === "strings" && window.XBass && XBass.setStrings) { XBass.setStrings(v); refresh(el); return; }
       P[k] = v;
       if (k === "notation" && window.XBass && XBass.rerender) XBass.rerender();
-      if (k === "strings" && window.XBass && XBass.setStrings) { refresh(el); XBass.setStrings(v); return; }
     } else if (b.dataset.t) P[b.dataset.t] = !P[b.dataset.t];
     else if (b.dataset.skin != null) P.skin = +b.dataset.skin;
     else if (b.dataset.sw) { P[b.dataset.sw] = b.dataset.val; if (b.dataset.sw !== "theme" && b.dataset.sw !== "nail") P.maker = ""; }
-    else if (b.dataset.maker) { const m = MAKERS[b.dataset.maker]; P.maker = b.dataset.maker; P.body = m.body; P.guard = m.guard; P.neck = m.neck; }
+    else if (b.dataset.maker) { const m = MAKERS[b.dataset.maker]; P.maker = b.dataset.maker; P.hs = b.dataset.maker; P.body = m.body; P.guard = m.guard; P.neck = m.neck; }
     else if (b.dataset.r) P[b.dataset.r] = b.dataset.r === "nail" ? "#d0101c" : "";
     else if (b.dataset.lat) P.latency = Math.max(-300, Math.min(300, P.latency + +b.dataset.lat));
     else return;
