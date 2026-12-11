@@ -28,8 +28,12 @@
   function layout(m, n) {
     const L = LAY[m] || LAY.fender, s = L[count(n)], out = [];
     const tx = L.top[s[0]], bx = s[1] ? L.bot[s[1]] : [];
-    for (let k = 0; k < s[0]; k++) out.push({ s: k, side: -1, x: tx[k], y: -PY, kx: tx[k], ky: -KY });
-    for (let k = 0; k < s[1]; k++) out.push({ s: count(n) - 1 - k, side: 1, x: bx[k], y: PYB, kx: bx[k], ky: KYB });
+    // 4.1 Rickenbacker 3+3 / 3+2: the posts follow the cresting-wave edge inward so strings fan cleanly (no post crossings)
+    const fan = m === "rick" ? 9 : 0;
+    // the wide cresting-wave head would hide the keys: on the Rick they stand out past its edge (as on the real 4003)
+    const kT = m === "rick" ? 132 : KY, kB = m === "rick" ? 132 : KYB;
+    for (let k = 0; k < s[0]; k++) out.push({ s: k, side: -1, x: tx[k], y: -PY + fan * k, kx: tx[k], ky: -kT });
+    for (let k = 0; k < s[1]; k++) out.push({ s: count(n) - 1 - k, side: 1, x: bx[k], y: PYB - fan * k, kx: bx[k], ky: kB });
     return out.sort((a, b) => a.s - b.s);
   }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -37,7 +41,9 @@
   function rgb(c, k, a) { return "rgba(" + c.map((v) => Math.max(0, Math.min(255, Math.round(v * k)))).join(",") + "," + (a == null ? 1 : a) + ")"; }
   function headColor(look) {
     look = look || {};
-    const body = look.body || "#f2a9bd", neck = look.neck || "#a2a8b0";
+    // 4.1: with no neck colour picked the headstock is the model's real natural wood (maple / dark satin / walnut-maple)
+    const NAT = { fender: "#d8a45e", musicman: "#d39c58", ibanez: "#4a3426", rick: "#c98c4e" };
+    const body = look.body || "#f2a9bd", neck = look.neck || NAT[model()] || "#d8a45e";
     return hex(look.matchHead ? (look.body || look.neck || body) : neck) || [162, 168, 176];
   }
   const HW = { chrome: ["#f7f9fc", "#c9cfd8", "#7d858f", "#3a4048"], black: ["#8a8f98", "#3b3f46", "#1d2026", "#08090b"] };
@@ -84,9 +90,19 @@
     g.addColorStop(0, C[0]); g.addColorStop(0.35, C[1]); g.addColorStop(0.55, C[2]); g.addColorStop(0.8, C[1]); g.addColorStop(1, C[3]);
     x.fillStyle = g; x.fill();
     x.lineWidth = 0.9; x.strokeStyle = "rgba(0,0,0,.55)"; x.stroke();
+    // 4.1 brushed metal: fine concentric turning marks + a sharp environment reflection band
+    x.save(); x.clip();
+    for (let r = 2; r < 20; r += 1.1) { x.beginPath(); x.arc(-1, -2, r, 0, 7); x.lineWidth = 0.45; x.strokeStyle = r % 2.2 < 1.1 ? "rgba(255,255,255,.09)" : "rgba(0,0,0,.08)"; x.stroke(); }
+    const rb = x.createLinearGradient(-w / 2, h / 2, w / 2, -h / 2); rb.addColorStop(0.44, "rgba(255,255,255,0)"); rb.addColorStop(0.5, "rgba(255,255,255,.5)"); rb.addColorStop(0.56, "rgba(255,255,255,0)");
+    x.fillStyle = rb; x.fillRect(-w, -h, 2 * w, 2 * h);
+    x.restore();
     // embossed rim + specular
     x.save(); x.clip(); x.lineWidth = 2.2; x.strokeStyle = "rgba(255,255,255,.35)"; x.translate(-0.8, -0.8); (kind === "fly" ? flyPath : cloverPath)(x, w - 3, h - 3); x.stroke(); x.restore();
     x.fillStyle = "rgba(255,255,255,.75)"; x.beginPath(); x.ellipse(-w * 0.22, h * 0.1, 4, 1.6, -0.6, 0, 7); x.fill();
+    // gear housing peeking out from under the headstock edge (cast metal with a parting line)
+    const hy0 = -(p.ky * dir - Math.abs(p.y)) + 2;
+    x.save(); x.fillStyle = metalGrad(x, -9, 0, 9, 0, C); x.beginPath(); x.roundRect ? x.roundRect(-9, hy0, 18, 10, 2.5) : x.rect(-9, hy0, 18, 10); x.fill();
+    x.strokeStyle = "rgba(0,0,0,.45)"; x.lineWidth = 0.7; x.stroke(); x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(-7, hy0 + 1.5, 14, 1); x.restore();
     // collar
     x.fillStyle = metalGrad(x, -5, 0, 5, 0, C); x.beginPath(); x.roundRect ? x.roundRect(-5, -h * 0.66, 10, 6, 2) : x.rect(-5, -h * 0.66, 10, 6); x.fill();
     if (hot) { x.lineWidth = 2.4; x.strokeStyle = "#ff2a3c"; x.shadowColor = "rgba(255,40,60,.9)"; x.shadowBlur = 8; (kind === "fly" ? flyPath : cloverPath)(x, w + 6, h + 6); x.stroke(); x.shadowBlur = 0; }
@@ -101,6 +117,7 @@
     g.addColorStop(0, C[0]); g.addColorStop(0.55, C[1]); g.addColorStop(0.85, C[2]); g.addColorStop(1, C[3]);
     x.fillStyle = g; x.beginPath(); x.arc(0, 0, 12, 0, 7); x.fill();
     x.lineWidth = 0.8; x.strokeStyle = "rgba(0,0,0,.5)"; x.stroke();
+    for (let a = 0; a < 6.28; a += 0.26) { x.beginPath(); x.moveTo(Math.cos(a) * 10.6, Math.sin(a) * 10.6); x.lineTo(Math.cos(a) * 12, Math.sin(a) * 12); x.lineWidth = 0.6; x.strokeStyle = a % 0.52 < 0.26 ? "rgba(0,0,0,.35)" : "rgba(255,255,255,.3)"; x.stroke(); }
     // string wraps (wound steel coils around the post)
     for (let r = 9.6; r > 6; r -= 1.25) {
       x.beginPath(); x.arc(0, 0, r, 0, 7); x.lineWidth = 1.3; x.strokeStyle = hot ? "#ff5a64" : "#d9dee6"; x.stroke();
@@ -123,6 +140,33 @@
     }
     return x.createPattern(noise, "repeat");
   }
+  /* 4.1 macro wood: long flowing grain lines, medullary flecks, open pores (dark satin) or flame figure (maple),
+     baked once per model + colour into a texture that is multiplied into the painted face */
+  const grainC = {};
+  function grain(m, hc) {
+    const key = m + hc.join(","); if (grainC[key]) return grainC[key];
+    const c = document.createElement("canvas"); c.width = 720; c.height = 480; const x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, 720, 480);
+    let seed = 7; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const dark = m === "ibanez", rick = m === "rick";
+    const lines = dark ? 150 : 110;
+    for (let i = 0; i < lines; i++) {
+      const y0 = R() * 520 - 20, amp = 3 + R() * (rick ? 14 : 9), fr = 0.004 + R() * 0.008, ph = R() * 6.3;
+      const a = dark ? 0.1 + R() * 0.22 : 0.05 + R() * (rick ? 0.2 : 0.13);
+      x.strokeStyle = "rgba(" + (dark ? "20,12,8," : "120,70,30,") + a.toFixed(3) + ")"; x.lineWidth = 0.6 + R() * (rick ? 2.6 : 1.6);
+      x.beginPath();
+      for (let xx = -10; xx <= 730; xx += 12) { const y = y0 + Math.sin(xx * fr + ph) * amp + Math.sin(xx * fr * 3.1 + ph * 2) * amp * 0.25; xx < 0 ? x.moveTo(xx, y) : x.lineTo(xx, y); }
+      x.stroke();
+    }
+    if (!dark && !rick) for (let i = 0; i < 26; i++) { // faint flame / birdseye figure in the maple
+      const cx = R() * 720, cy = R() * 480, r = 1 + R() * 2.2; x.fillStyle = "rgba(140,80,35,.16)"; x.beginPath(); x.ellipse(cx, cy, r * 1.6, r, 0, 0, 7); x.fill();
+    }
+    for (let i = 0; i < (dark ? 2600 : 900); i++) { // pores / flecks
+      x.fillStyle = dark ? "rgba(8,5,3," + (0.15 + R() * 0.35).toFixed(2) + ")" : "rgba(110,60,25," + (0.05 + R() * 0.12).toFixed(2) + ")";
+      x.fillRect(R() * 720, R() * 480, 1 + R() * (dark ? 4 : 2.5), 0.7);
+    }
+    return (grainC[key] = c);
+  }
   /* full headstock: keys (under), shadow, painted wood face with gloss + bevel, nut, strings nut->post, posts */
   function paintHead(x, o) {
     const m = o.model, C = hwOf(m), kind = LAY[m].key, pegs = layout(m, o.n), path = new Path2D(PATHS[m]);
@@ -135,7 +179,12 @@
     g.addColorStop(0, rgb(hc, 0.78)); g.addColorStop(0.22, rgb(hc, 1.06)); g.addColorStop(0.55, rgb(hc, 1.0)); g.addColorStop(1, rgb(hc, 0.7));
     x.fillStyle = g; x.fillRect(-10, -120, 360, 240);
     x.globalAlpha = 0.05; x.globalCompositeOperation = "overlay"; x.fillStyle = noisePat(x); x.fillRect(-10, -120, 360, 240);
+    x.globalCompositeOperation = "multiply"; x.globalAlpha = m === "ibanez" ? 0.85 : 0.9; x.drawImage(grain(m, hc), -10, -120, 360, 240);
     x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+    // lacquer depth: a deep amber/clear-coat body tone pooling toward the lower edge
+    g = x.createRadialGradient(130, -30, 20, 130, -10, 230);
+    g.addColorStop(0, "rgba(255,240,210,0)"); g.addColorStop(1, m === "ibanez" ? "rgba(0,0,0,.28)" : "rgba(90,40,10,.22)");
+    x.fillStyle = g; x.fillRect(-10, -120, 360, 240);
     // clear-coat gloss: broad soft sheen + a crisp highlight streak
     g = x.createLinearGradient(40, -90, 150, 90);
     g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.42, "rgba(255,255,255,.16)"); g.addColorStop(0.5, "rgba(255,255,255,.34)"); g.addColorStop(0.58, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(255,255,255,0)");
@@ -149,6 +198,10 @@
     // near-nut darkening where the neck meets the headstock + rim light / bevel
     g = x.createLinearGradient(0, 0, 34, 0); g.addColorStop(0, "rgba(0,0,0,.22)"); g.addColorStop(1, "rgba(0,0,0,0)");
     x.fillStyle = g; x.fillRect(0, -120, 40, 240);
+    // 4.1 rounded-over bevel: the face edge rolls off - lit from upper-left, falling into shadow lower-right
+    x.save(); x.lineWidth = 16;
+    g = x.createLinearGradient(0, -110, 60, 110); g.addColorStop(0, "rgba(255,248,232,.30)"); g.addColorStop(0.5, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,.42)");
+    x.strokeStyle = g; x.stroke(path); x.restore();
     // sculpted edge: dark inner bevel, then a crisp lacquer rim light on the upper-left facing edges
     x.lineWidth = 9; x.strokeStyle = "rgba(0,0,0,.26)"; x.stroke(path);
     x.lineWidth = 3.5; x.strokeStyle = "rgba(0,0,0,.22)"; x.save(); x.translate(1.5, 2); x.stroke(path); x.restore();
@@ -295,7 +348,7 @@
   /* ---------- tuner page: returns an image + peg geometry in tuner SVG space ---------- */
   function tunerArt(o) {
     const m = model(), S = o.S, ox = o.nutX, oy = o.cy, k = 2.4;
-    const X0 = -12, Y0 = -132, w = 352, h = 264;
+    const X0 = -12, Y0 = -162, w = 352, h = 324;
     const c = document.createElement("canvas"); c.width = Math.round(w * S * k); c.height = Math.round(h * S * k);
     const x = c.getContext("2d"); x.scale(S * k, S * k); x.translate(-X0, -Y0);
     const pegs = paintHead(x, { model: m, n: o.n, color: headColor(o.look), ys: o.ys, gauge: o.ys.map((_, i) => 2.6 - i * 0.22), skipStrings: true, hot: -1 });
