@@ -11,13 +11,13 @@
   const SC = M.sc;
   const gT = G.syT[1] - G.syT[0], gB = G.syB[1] - G.syB[0];
   const IMG = "img33/";
-  const V = "?v=3.5";
+  const V = "?v=3.6";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
   let bgTop = null, bgBot = null, tinted = {};
   const look = {
-    body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, skin: 1,
+    body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1,
     numbers: true, glow: true, slap: false, autoSlap: true, rings: false, sex: "female", tats: false
   };
   const isMale = () => look.sex === "male";
@@ -126,19 +126,44 @@
     return P.c;
   }
   const SKIN = [[1.06, 1.04, 1.04], [1, 1, 1], [0.9, 0.84, 0.8], [0.74, 0.64, 0.58], [0.55, 0.45, 0.4]];
+  /* 3.6 nails: polish (gloss / matte / chipped / pattern) or "No polish" natural nails. Natural nails are rebuilt per
+     pixel from the nail's own axis: translucent plate over a warm nail bed tuned per skin tone (pinkish-taupe /
+     mauve-brown on deep skin), a soft lunula at the cuticle, a creamy free edge at the tip and a darker cuticle rim. */
+  const NBED = [[236, 178, 172], [224, 160, 150], [200, 136, 124], [166, 110, 102], [134, 90, 88]];
+  const NEDGE = [[246, 238, 228], [242, 232, 218], [236, 224, 208], [226, 212, 196], [214, 198, 184]];
+  const NLUN = [[248, 228, 224], [244, 220, 212], [230, 200, 190], [204, 170, 160], [176, 144, 138]];
+  function nailAxis(name, m, kx, ky) {
+    let kk = null;
+    if (name[0] === "f" && /^f_[1-4]$/.test(name)) kk = FK[name.slice(2)];
+    else if (/^p_[imrp]$/.test(name)) kk = PK[name.slice(2)];
+    else if (name === "f_thumb" && m.tip) kk = [m.x + m.w * 0.35, m.y + m.h, m.tip[0], m.tip[1] + m.y];
+    if (!kk || kk.length < 4) return null;
+    const K = [(kk[0] - m.x) * kx, (kk[1] - m.y) * ky], T = [(kk[2] - m.x) * kx, (kk[3] - m.y) * ky];
+    const l = Math.hypot(T[0] - K[0], T[1] - K[1]) || 1;
+    return { K: K, u: [(T[0] - K[0]) / l, (T[1] - K[1]) / l], len: l };
+  }
+  function hash2(x, y) { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+  function vnoise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  }
   function tintHand(name) {
     const im = imgs[name]; if (!im) return null;
     const P = pixels(im); const d = P.d.data;
+    const m = M[name] || { x: 0, y: 0, w: P.c.width, h: P.c.height };
     const male = isMale();
-    const N = male ? [196, 140, 124] : (hex(look.nail) || [208, 16, 28]);
-    const sk0 = SKIN[clamp(look.skin | 0, 0, 4)];
-    // male: slightly deeper, ruddier, less luminous skin
+    const polish = male ? null : hex(look.nail);
+    const fin = look.finish || (look.gloss ? "gloss" : "matte");
+    const si = clamp(look.skin | 0, 0, 4);
+    const sk0 = SKIN[si];
     const sk = male ? [sk0[0] * 0.97, sk0[1] * 0.9, sk0[2] * 0.86] : sk0;
-    // slap sprites: reddish skin creases pass the loose nail test, so only polish (strict red) plus a 2 px rim counts
     const strictOnly = !!(M[name] && M[name].nails);
+    const Wd = P.c.width, Ht = P.c.height;
     let core = null;
     if (strictOnly) {
-      const Wd = P.c.width, Ht = P.c.height, m0 = new Uint8Array(Wd * Ht);
+      const m0 = new Uint8Array(Wd * Ht);
       for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; if (d[i + 3] > 4 && r > 120 && g < 0.32 * r && b < 0.42 * r) m0[i >> 2] = 1; }
       core = new Uint8Array(Wd * Ht);
       for (let y = 2; y < Ht - 2; y++) for (let x = 2; x < Wd - 2; x++) {
@@ -147,18 +172,92 @@
       }
     }
     const nearNail = (i) => !core || core[i >> 2] === 1;
+    // pass 1: nail mask + extent along the finger axis
+    const mask = new Uint8Array(Wd * Ht);
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 4) continue;
       const r = d[i], g = d[i + 1], b = d[i + 2];
-      const nail = r > 120 && g < 0.55 * r && b < 0.62 * r && r - g > 60 && nearNail(i);
-      if (nail) {
+      if (r > 120 && g < 0.55 * r && b < 0.62 * r && r - g > 60 && nearNail(i)) mask[i >> 2] = 1;
+    }
+    // drop stray reddish skin pixels (creases / knuckles): a nail pixel needs nail neighbours
+    const iso = [];
+    for (let y = 1; y < Ht - 1; y++) for (let x = 1; x < Wd - 1; x++) {
+      const p = y * Wd + x; if (!mask[p]) continue;
+      let n = 0; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) n += mask[p + oy * Wd + ox];
+      if (n < 5) iso.push(p);
+    }
+    iso.forEach((p) => { mask[p] = 0; });
+    const ax = nailAxis(name, m, Wd / m.w, Ht / m.h);
+    let pMin = 1e9, pMax = -1e9;
+    const proj = (x, y) => ax ? (x - ax.K[0]) * ax.u[0] + (y - ax.K[1]) * ax.u[1] : y;
+    if (ax) {
+      const ps = [];
+      for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) if (mask[y * Wd + x]) ps.push(proj(x, y));
+      if (ps.length) { ps.sort((a, b) => a - b); pMin = ps[Math.floor(ps.length * 0.03)]; pMax = ps[Math.floor(ps.length * 0.985)]; }
+      pMin = Math.max(pMin, pMax - 0.3 * ax.len);   // the nail is the last ~30 % of the finger: ignore stray pixels nearer the knuckle
+    }
+    const span = pMax - pMin;
+    const perp = (x, y) => ax ? -(x - ax.K[0]) * ax.u[1] + (y - ax.K[1]) * ax.u[0] : x;
+    let wMin = 0, wMax = 1;
+    if (ax) {
+      const ws = [];
+      for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) if (mask[y * Wd + x]) ws.push(perp(x, y));
+      if (ws.length) { ws.sort((a, b) => a - b); wMin = ws[Math.floor(ws.length * 0.03)]; wMax = ws[Math.floor(ws.length * 0.97)]; }
+    }
+    const wC = (wMin + wMax) / 2, wH = Math.max(1, (wMax - wMin) / 2);
+    const bed = NBED[si].map((c, j) => male ? c * [0.98, 0.94, 0.93][j] : c), edgeC = NEDGE[si], lun = NLUN[si];
+    const PC = polish || [208, 16, 28];
+    const contrast = (0.3 * PC[0] + 0.59 * PC[1] + 0.11 * PC[2]) > 140 ? [34, 30, 36] : [246, 240, 232];
+    function natural(i, x, y, L, spec, v, edge) {
+      let c = bed.slice();
+      const wq = (perp(x, y) - wC) / wH, half = Math.max(0, 1 - wq * wq);
+      if (v < 0.22 && !edge) { const k = 0.38 * (1 - v / 0.22) * half; c = c.map((q, j) => q + (lun[j] - q) * k); }
+      if (v > 0.78) { const k = ss((v - 0.78) / 0.2); c = c.map((q, j) => q + (edgeC[j] - q) * k); }
+      const shade = edge ? clamp(L, 0.45, 0.9) : clamp(L, 0.5, 1.12);
+      if (edge) spec = 0;
+      let dark = 1;
+      if (edge) dark = v < 0.4 ? (si >= 3 ? 0.6 : 0.74) : 0.86;
+      const sheen = fin === "matte" ? 0.05 : fin === "gloss" ? 0.3 : 0.2;
+      for (let j = 0; j < 3; j++) d[i + j] = clamp(c[j] * shade * dark + spec * sheen, 0, 255);
+    }
+    for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) {
+      const p = y * Wd + x, i = p * 4;
+      if (d[i + 3] < 4) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (mask[p]) {
         const L = (0.3 * r + 0.59 * g + 0.11 * b) / 70;
-        let spec = Math.max(0, (g + b) / 2 - 70) * 1.6;
-        if (!look.gloss || male) spec *= male ? 0.08 : 0.15;
-        for (let j = 0; j < 3; j++) d[i + j] = clamp(N[j] * Math.min(male ? L * 0.92 : L, 1.25) + spec, 0, 255);
+        const spec = Math.max(0, (g + b) / 2 - 70) * 1.6;
+        const v = ax && span > 2 ? clamp((proj(x, y) - pMin) / span, 0, 1) : 0.5;
+        const edge = !(x > 0 && x < Wd - 1 && y > 0 && y < Ht - 1 && mask[p - 1] && mask[p + 1] && mask[p - Wd] && mask[p + Wd]);
+        if (!polish) { natural(i, x, y, L, spec, v, edge); continue; }
+        if (fin === "chipped") {
+          // worn polish: ragged bare patches grow toward the free edge and along the side walls
+          const n = vnoise(x / 3.2, y / 3.2) * 0.75 + vnoise(x / 1.4, y / 1.4) * 0.25;
+          if (n < (v - 0.62) * 2.4 || (edge && n < 0.22)) { natural(i, x, y, L, spec, v, false); continue; }
+        }
+        let N = PC;
+        if (fin === "pattern" && v > 0.76) N = contrast;   // French-tip design in a contrasting colour
+        let sp2 = spec;
+        if (fin === "matte") sp2 *= 0.15;
+        for (let j = 0; j < 3; j++) d[i + j] = clamp(N[j] * Math.min(L, 1.25) + sp2, 0, 255);
+        if (fin === "pattern" && v > 0.72 && v <= 0.76) for (let j = 0; j < 3; j++) d[i + j] = clamp(d[i + j] * 0.7, 0, 255);
       } else if (sk[0] !== 1) {
         d[i] = clamp(r * sk[0], 0, 255); d[i + 1] = clamp(g * sk[1], 0, 255); d[i + 2] = clamp(b * sk[2], 0, 255);
       }
+    }
+    // anti-aliased polish fringe around each nail (not in the mask): re-tone it so no red halo survives a colour change
+    if (!strictOnly) for (let y = 2; y < Ht - 2; y++) for (let x = 2; x < Wd - 2; x++) {
+      const p = y * Wd + x, i = p * 4;
+      if (mask[p] || d[i + 3] < 4) continue;
+      let near = false;
+      for (let oy = -2; oy <= 2 && !near; oy++) for (let ox = -2; ox <= 2; ox++) if (mask[p + oy * Wd + ox]) { near = true; break; }
+      if (!near) continue;
+      const r = d[i] / (sk[0] || 1), g = d[i + 1] / (sk[1] || 1);
+      const w = clamp((r - g - 45) / 70, 0, 1);
+      if (w <= 0) continue;
+      const v = ax && span > 2 ? clamp((proj(x, y) - pMin) / span, 0, 1) : 0.5;
+      const tgt = polish && fin !== "chipped" ? PC.map((c) => c * 0.72) : bed.map((c) => c * (v < 0.4 ? (si >= 3 ? 0.55 : 0.7) : 0.8));
+      for (let j = 0; j < 3; j++) d[i + j] = clamp(d[i + j] * (1 - w) + tgt[j] * w, 0, 255);
     }
     P.x.putImageData(P.d, 0, 0);
     if (look.tats) inkLayer(name, P.c);
@@ -614,73 +713,147 @@
   /* ---------------- fret rig ---------------- */
   const FK = M.fk;
   const F_NEU = {};
-  function fretPlan(shape) {
+  function fretPlan(shape, press) {
     const fr = shape.frets || [1, 2, 3, 3];
     const x = fr.map((f) => pressX(f));
-    if (fr[2] === fr[3]) { const a = wireB(fr[3]), b = wireB(fr[3] - 1); x[2] = x[3] + 0.36 * (b - a); }
+    if (fr[2] === fr[3]) { const a = wireB(fr[3]), b = wireB(fr[3] - 1); x[2] = x[3] + Math.max(19, 0.4 * (b - a)); }
+    // 3.6: fingers keep a natural spread (never stacked) - the pressing finger never moves, its neighbours make room
+    const GP = 19, p = press >= 0 && press <= 3 ? press : 0;
+    for (let i = p + 1; i < 4; i++) if (x[i - 1] - x[i] < GP) x[i] = x[i - 1] - GP;
+    for (let i = p - 1; i >= 0; i--) if (x[i] - x[i + 1] < GP) x[i] = x[i + 1] + GP;
     return x;
   }
+  /* 3.6 finger shading: each finger is rendered off-screen so joint creases (PIP / DIP), knuckle catch-lights and
+     fingertip pressure blush are painted only on skin - an arched, multi-joint finger instead of a flat stick. */
+  const fcv = {};
+  function drawFingerShaded(name, A, bendK, pressK, sh) {
+    const m = M[name], im = tinted[name] || imgs[name];
+    if (!im || !m) return;
+    if (sh) {
+      const s = imgs[name + "_sh"];
+      if (s) { ctx.globalAlpha = baseA * sh.a; setT(A, sh.dx, sh.dy); ctx.drawImage(s, m.x - m.shpad, m.y - m.shpad, m.w + 2 * m.shpad, m.h + 2 * m.shpad); }
+    }
+    let c = fcv[name];
+    if (!c) c = fcv[name] = document.createElement("canvas");
+    if (c.width !== im.width || c.height !== im.height) { c.width = im.width; c.height = im.height; }
+    const x = c.getContext("2d");
+    x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0);
+    const kx = c.width / m.w, ky = c.height / m.h, kk = FK[name.slice(2)];
+    const K = [(kk[0] - m.x) * kx, (kk[1] - m.y) * ky], T = [(kk[2] - m.x) * kx, (kk[3] - m.y) * ky];
+    const b = clamp(bendK, 0, 1), pk = clamp(pressK, 0, 1);
+    if (b > 0.02 || pk > 0.02) {
+      x.globalCompositeOperation = "source-atop";
+      const g = x.createLinearGradient(K[0], K[1], T[0], T[1]);
+      const d = (a) => "rgba(34,12,8," + a.toFixed(3) + ")", l = (a) => "rgba(255,238,224," + a.toFixed(3) + ")";
+      g.addColorStop(0, d(0.2 * b)); g.addColorStop(0.16, d(0.04 * b)); g.addColorStop(0.3, l(0.1 * b));
+      g.addColorStop(0.4, d(0.3 * b)); g.addColorStop(0.47, l(0.2 * b)); g.addColorStop(0.56, d(0.02 * b));
+      g.addColorStop(0.65, d(0.22 * b)); g.addColorStop(0.71, l(0.12 * b)); g.addColorStop(0.8, d(0));
+      g.addColorStop(1, "rgba(150,40,40," + (0.12 * pk).toFixed(3) + ")");
+      x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+    }
+    ctx.globalAlpha = baseA; setT(A); ctx.drawImage(c, m.x, m.y, m.w, m.h);
+  }
+  /* 3.6 thumb behind the neck: the pad rises over the bass-side edge of the neck, leaning toward the headstock,
+     darkened by the neck's occlusion where it disappears behind the edge, with a warm rim light at the tip. */
+  let tcv = null;
+  function drawThumb(A, dt, s, peek, boardTop, grip, tilt) {
+    const m = M.f_thumb, im = tinted.f_thumb || imgs.f_thumb;
+    if (!im || !m) return;
+    const k1 = ap(A, FK[1].slice(0, 2)), k2 = ap(A, FK[2].slice(0, 2));
+    const kxT = 0.6 * k1[0] + 0.4 * k2[0] + 4;
+    const kx = sp("thx").to(kxT, 7, dt, 0.9);
+    const vis = 3 + 12 * peek;                             // how far the tip rises above the edge (stage px)
+    const ang = 6 + 6 * (grip - 0.5) + 0.5 * tilt;          // tip leans toward the headstock, more when wrapped tight
+    const tip = m.tip;
+    const ts = s * 0.9;
+    const At = handA(ts, ang, tip[0], tip[1] + m.y, kx, boardTop - vis);
+    const bx0 = kx - 80, by0 = boardTop - 60, bw = 160, bh = 62;
+    if (!tcv) tcv = document.createElement("canvas");
+    const cw = Math.ceil(bw * fit.s), ch = Math.ceil(bh * fit.s);
+    if (tcv.width !== cw || tcv.height !== ch) { tcv.width = cw; tcv.height = ch; }
+    const x = tcv.getContext("2d");
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.globalAlpha = 1; x.clearRect(0, 0, cw, ch);
+    const f = fit.s;
+    x.setTransform(f * At[0], f * At[1], f * At[2], f * At[3], f * (At[4] - bx0), f * (At[5] - by0));
+    x.drawImage(im, m.x, m.y, m.w, m.h);
+    x.setTransform(f, 0, 0, f, -bx0 * f, -by0 * f);
+    x.globalCompositeOperation = "source-atop";
+    // occlusion: the neck's rounded back edge shades the thumb where it disappears behind it
+    const g = x.createLinearGradient(0, boardTop + 1, 0, boardTop - 10);
+    g.addColorStop(0, "rgba(10,6,8,.72)"); g.addColorStop(0.45, "rgba(18,10,10,.3)"); g.addColorStop(1, "rgba(18,10,10,0)");
+    x.fillStyle = g; x.fillRect(bx0, boardTop - 12, bw, 14);
+    // warm key-light rim on the upper (headstock-facing) side of the tip
+    const tp = [kx, boardTop - vis];
+    const r = x.createRadialGradient(tp[0] + 4, tp[1] + 2, 1, tp[0] + 4, tp[1] + 2, 16);
+    r.addColorStop(0, "rgba(255,236,222,.22)"); r.addColorStop(1, "rgba(255,236,222,0)");
+    x.fillStyle = r; x.fillRect(tp[0] - 16, tp[1] - 14, 40, 32);
+    // keep only what is above the neck edge (soft 1 px edge)
+    x.globalCompositeOperation = "destination-out";
+    const e = x.createLinearGradient(0, boardTop - 1.2, 0, boardTop + 0.6);
+    e.addColorStop(0, "rgba(0,0,0,0)"); e.addColorStop(1, "rgba(0,0,0,1)");
+    x.fillStyle = e; x.fillRect(bx0, boardTop - 1.2, bw, bh);
+    x.globalCompositeOperation = "source-over";
+    const a = ss(peek / 0.22);
+    // soft ambient shadow the thumb casts on the dark backdrop behind the bass
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 0.28 * a; ctx.filter = "blur(" + (3 * f).toFixed(1) + "px)";
+    ctx.drawImage(tcv, fit.ox + (bx0 + 3) * f, fit.oy + (by0 + 2) * f);
+    ctx.filter = "none";
+    ctx.globalAlpha = a;
+    ctx.drawImage(tcv, fit.ox + bx0 * f, fit.oy + by0 * f);
+    ctx.globalAlpha = 1;
+    dbg.thumb = { x: kx, vis: vis, peek: peek };
+  }
+  const dbg = { tips: [], tg: [], press: -1, thumb: null, tinted: () => tinted };
   function drawFret(t, dt, shapeNow, shapeAhead, onsetT, notes) {
     const s = G.fret.scale * (isMale() ? 1.05 : 1);
     const still = mot.stillF;
     const wb = isMale() ? 1.1 : 1;
-    let xs = fretPlan(shapeAhead);
+    const pressNow = still ? -1 : shapeNow.press;
+    let xs = fretPlan(shapeAhead, shapeAhead.press);
     // technique context for the fretting hand
     let cur = null, nxt = null, mate = null;
     for (let k = 0; k < (notes || []).length; k++) { if (notes[k].t <= t + 0.035) cur = notes[k]; else { nxt = notes[k]; break; } }
     if (cur && cur.tq && cur.tq.strum) {
-      // the other half of a strum / double-stop (sounding within 45 ms)
       for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n !== cur && n.string !== cur.string && Math.abs(n.t - cur.t) < 0.045) mate = n; }
     }
     const dn = nxt ? nxt.t - t : 9;
-    // slide: the pressing finger keeps the string down and glides into the next fret, arriving on the beat
     const sliding = !still && cur && nxt && nxt.tq && nxt.tq.lg === "slide" && dn < 0.16 && cur.fret > 0 && shapeNow.press >= 0;
     if (sliding) {
       const g = ss((0.16 - dn) / 0.16), d = (pressX(nxt.fret) - pressX(cur.fret)) * g;
-      xs = fretPlan(shapeNow).map((x) => x + d);
+      xs = fretPlan(shapeNow, shapeNow.press).map((x) => x + d);
     }
-    // neutral tips at hand origin
-    const A0 = handA(s, G.fret.rot, 400, 500, 0, 0);
-    let mx = 0;
-    for (let f = 1; f <= 4; f++) { const T = FK[f].slice(2, 4); F_NEU[f] = ap(A0, T); mx += xs[f - 1] - F_NEU[f][0]; }
-    mx /= 4;
-    const press = still ? -1 : shapeNow.press;   // silence: every finger lifts off the strings
+    const BASE = G.fret.rot + 14;                         // 3.6: forearm from lower-left - fingers lean toward the headstock
+    const A0 = handA(s, BASE, 400, 500, 0, 0);
+    for (let f = 1; f <= 4; f++) F_NEU[f] = ap(A0, FK[f].slice(2, 4));
+    const press = pressNow;
     const string = clamp(shapeNow.string | 0, 0, 3);
     const sy = G.syB[string] + BOT;
-    const hx = sp("fhx").to(mx, sliding ? 22 : 9, dt, sliding ? 0.95 : 0.82);
+    // hand x: the planned fingertips sit over their frets (pressing finger weighted double)
+    let mx = 0, wsum = 0;
+    for (let f = 1; f <= 4; f++) { const w = press === f - 1 ? 2 : 1; mx += w * (xs[f - 1] - F_NEU[f][0]); wsum += w; }
+    mx /= wsum;
+    const hx = sp("fhx").to(mx, sliding ? 22 : 11, dt, sliding ? 0.95 : 0.92);
     const slideV = sp("fhx").v;
-    // grip: tight when pressing low strings or stretching, loose on open strings
+    const shiftK = sliding ? 0 : clamp((Math.abs(slideV) - 60) / 500, 0, 1);   // fingers float up during a position shift
     const gripT = press >= 0 ? (string <= 1 ? 1 : 0.55) : 0.15;
     const grip = sp("grip").to(gripT, 5, dt, 0.9);
-    const tipYs = [1, 2, 3, 4].map((f) => F_NEU[f][1]);
-    const meanTip = tipYs.reduce((a, b) => a + b, 0) / 4;
-    const wantY = (press >= 0 ? sy : BOT + (G.syB[1] + G.syB[2]) / 2) - meanTip + 10 - 4 * grip;
-    // no idle bob: the hand only breathes with the groove while notes sound, and is dead still on rests
-    const hy = sp("fhy").to(wantY, 8, dt, 0.84) + Math.sin(2 * Math.PI * t / ((mot.beat || 0.5) * 2)) * 0.7 * mot.actF;
-    // wrist angle follows the finger used and the string height (E..G)
-    const tilt = clamp(-slideV * 0.012, -4, 4) + sp("lean").to(press >= 0 ? (press - 1.5) * 1.2 + (string - 1.5) * 1.5 : 0, 7, dt, 0.85);
-    const A = handA(s, G.fret.rot + tilt, 400, 500, hx, hy);
-    // thumb behind neck: subtle peek only when the grip wraps high
+    // hand y: the knuckle line stays below the neck (palm never covers the board); it pushes up a little for the
+    // bass-side strings. The fingers reach - and if the pressing finger runs out of reach, the exact solve lifts the hand.
+    const wantY = press >= 0 ? BOT + 190 - 16 * (3 - string) / 3 - 4 * grip : BOT + 196;
+    const hy = sp("fhy").to(wantY, 9, dt, 0.9) + Math.sin(2 * Math.PI * t / ((mot.beat || 0.5) * 2)) * 0.6 * mot.actF;
+    // wrist: deeper bend at the high frets (toward the body), flatter near the nut; leans with the string and the finger used
+    const highK = clamp((G.nut - (hx + 400 * s)) / 1100, 0, 1);
+    const tilt = clamp(-slideV * 0.01, -4, 4) + sp("lean").to((press >= 0 ? (press === 3 ? 7 : press === 2 ? 3.5 : press === 0 ? -1.5 : 0) + (string - 1.5) * 1.6 : 0) + 6 * highK, 6, dt, 0.9);
+    let A = handA(s, BASE + tilt, 400, 500, hx, hy);
+    // thumb behind the neck: shows on E/A notes and mid-neck positions when the grip wraps; tucked on D/G and wide stretches
     const fr0 = (shapeNow.frets || [1])[0], span = (shapeNow.frets || [1, 1, 1, 1])[3] - fr0;
-    const peekT = grip > 0.6 && string <= 1 && fr0 <= 9 && span <= 3 ? 4 + 7 * (grip - 0.6) / 0.4 : 0;
-    const peek = sp("peek").to(peekT, 9, dt);
+    const wrap = press >= 0 ? clamp((grip - 0.5) / 0.45, 0, 1) * (string === 0 ? 1 : string === 1 ? 0.75 : 0.12) * (fr0 <= 12 ? 1 : 0.35) * (span <= 3 ? 1 : 0.5) : 0;
+    const peek = sp("peek").to(still ? 0 : wrap, 6, dt, 0.95);
     const boardTop = BOT + G.boardTopB;
-    if (peek > 0.4) {
-      const kx = (ap(A, FK[2].slice(0, 2))[0] + ap(A, FK[3].slice(0, 2))[0]) / 2;
-      const tip = M.f_thumb.tip;
-      const At = handA(s * 1.0, -14, tip[0], tip[1] + M.f_thumb.y, kx, boardTop - peek);
-      ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, boardTop - BOT + 0.5); ctx.clip();
-      drawLayer("f_thumb", At, 0.96, { a: 0.35, dx: 2, dy: 3 });
-      ctx.restore();
-    }
-    // palm
-    drawLayer("f_palm", A, 1, { a: 0.5, dx: 9, dy: 14 });
-    const info = [];
-    // vibrato on sustained notes: micro finger roll + sideways string push, only while the note sounds
     const vOn = !still && !mot.rest && cur && cur.tq && cur.tq.vib && press >= 0 ? ss((t - cur.t - 0.14) / 0.12) : 0;
     const vib5 = vOn * Math.sin(2 * Math.PI * 5.2 * (t - (cur ? cur.t : 0)));
     const ham = sp("hammer").to(0, 24, dt, 0.45), poff = sp("pulloff").to(0, 20, dt, 0.5);
-    // second finger for a double-stop: the shape finger sitting nearest the partner's fret (max 1 fret off)
     let mateI = -1;
     if (mate && press >= 0 && mate.fret > 0) {
       const fr = shapeNow.frets || [];
@@ -688,30 +861,45 @@
       for (let i = 0; i < 4; i++) { const dd = Math.abs((fr[i] | 0) - mate.fret); if (i !== press && dd < best) { best = dd; mateI = i; } }
     }
     bend.s = -1; bend.a = 0;
+    // springs first (targets), geometry second so the pressing finger can be solved exactly
+    const tg = [];
     for (let f = 1; f <= 4; f++) {
       const i = f - 1;
       const second = mateI === i && mateI !== press && !still;
       const pressing = press === i || second;
       const fsy = second ? BOT + G.syB[mate.string] : sy;
-      // press fast and firm, release with a slower, softer ease (finger pads peel off the string)
-      const lift = sp("lift" + f).to(pressing ? 0 : 1, pressing ? 30 : (still ? 11 : 16), dt, pressing ? 0.95 : 0.88);
-      const tx = sp("fx" + f).to(second ? pressX(mate.fret) : xs[i], sliding && pressing ? 34 : 20 - 2 * i, dt, 0.82);
-      // idle neighbours curl with the active string: closer to the string next to the pressing finger
-      const hoverY = sy + (still ? 13 : press >= 0 ? 5 + 2.5 * Math.abs(i - press) : 9);
-      const ty = sp("fy" + f).to(pressing ? fsy : hoverY, 20 - 2 * i, dt, 0.86) + (pressing ? 1.6 * vib5 + 0.6 * ham : 0.5 * poff * (1 - 0.5 * i / 3));
-      const K = FK[f].slice(0, 2), T = FK[f].slice(2, 4);
-      const Ko = ap(A, K), To = ap(A, T);
-      const tgt = [tx, ty + 6 * lift];
-      const v0 = [To[0] - Ko[0], To[1] - Ko[1]], v1 = [tgt[0] - Ko[0], tgt[1] - Ko[1]];
-      let rot = (Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0])) * 180 / Math.PI;
-      rot = clamp(rot, -24, 24);
-      let a = clamp(Math.hypot(v1[0], v1[1]) / Math.hypot(v0[0], v0[1]), 0.74, 1.3);
-      a *= 1 - 0.03 * (1 - lift);
-      const u = unit(K, T);
-      const Af = mul(A, fingerA(K, u, a, rot, wb));
-      info.push({ f: f, A: Af, lift: lift, tip: ap(Af, T), pressing: pressing, sy: fsy, fret: second ? mate.fret : null });
-      if (press === i && vOn > 0) { bend.s = string; bend.a = 2.4 * vib5; bend.x = info[i].tip[0]; }
+      const lift = Math.max(sp("lift" + f).to(pressing ? 0 : (!still && press === 3 && i === 2 && shapeNow.support) ? 0.15 : 1, pressing ? 30 : (still ? 11 : 16), dt, pressing ? 0.95 : 0.9), pressing ? 0 : 0.6 * shiftK);
+      const tx = sp("fx" + f).to(second ? pressX(mate.fret) : xs[i], sliding && pressing ? 34 : 22 - 2 * i, dt, 0.9);
+      // idle fingers hover in a relaxed curve just above the strings, the neighbours closest to the pressing finger lowest
+      // Simandl: the ring finger braces the pinky on the same string, right behind it
+      const brace = !still && press === 3 && i === 2 && shapeNow.support;
+      const hoverY = brace ? sy + 1.5 : sy + (still ? 12 : press >= 0 ? 4 + 2.2 * Math.abs(i - press) : 8);
+      const ty = sp("fy" + f).to(pressing ? fsy : hoverY, 22 - 2 * i, dt, 0.9) + (pressing ? 1.6 * vib5 + 0.6 * ham : 0.5 * poff * (1 - 0.5 * i / 3));
+      tg.push({ f: f, pressing: pressing, second: second, lift: lift, x: tx, y: ty + 6 * lift, sy: fsy });
     }
+    function solve(A) {
+      return tg.map(function (q) {
+        const K = FK[q.f].slice(0, 2), T = FK[q.f].slice(2, 4);
+        const Ko = ap(A, K), To = ap(A, T);
+        const v0 = [To[0] - Ko[0], To[1] - Ko[1]], v1 = [q.x - Ko[0], q.y - Ko[1]];
+        let rot = (Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0])) * 180 / Math.PI;
+        rot = q.f === 4 ? clamp(rot, -34, 34) : clamp(rot, -26, 26);
+        const a = clamp(Math.hypot(v1[0], v1[1]) / Math.hypot(v0[0], v0[1]), 0.66, q.f === 4 ? 1.5 : 1.26);
+        const Af = mul(A, fingerA(K, unit(K, T), a, rot, wb));
+        return { f: q.f, A: Af, lift: q.lift, tip: ap(Af, T), pressing: q.pressing, sy: q.sy, fret: q.second ? mate.fret : null, a: a, want: [q.x, q.y] };
+      });
+    }
+    let info = solve(A);
+    // exact landing: if the pressing finger hit its reach limit, the whole hand moves so the pad still lands on the target
+    if (press >= 0) {
+      const q = info[press], ex = q.want[0] - q.tip[0], ey = q.want[1] - q.tip[1];
+      if (Math.abs(ex) + Math.abs(ey) > 0.4) { A = A.slice(); A[4] += ex; A[5] += ey; info = solve(A); }
+    }
+    if (press >= 0 && vOn > 0) { bend.s = string; bend.a = 2.4 * vib5; bend.x = info[press].tip[0]; }
+    dbg.press = press; dbg.tips = info.map((q) => q.tip.map((v) => +v.toFixed(1))); dbg.tg = tg.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]);
+    dbg.fretX = shapeNow.frets && press >= 0 ? [+wireB(shapeNow.frets[press]).toFixed(1), +wireB(shapeNow.frets[press] - 1).toFixed(1)] : null; dbg.sy = sy;
+    if (peek > 0.03) { drawThumb(A, dt, s, peek, boardTop, grip, tilt); setStage(); } else dbg.thumb = null;
+    drawLayer("f_palm", A, 1, { a: 0.5, dx: 9, dy: 14 });
     // inner palm depth between finger spaces when arching
     const arch = 1 - info.reduce((m, q) => Math.min(m, q.lift), 1);
     if (arch > 0.05 || grip > 0.3) {
@@ -725,30 +913,31 @@
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, 22, 0, 7); ctx.fill();
       }
     }
-    // contact cues under fingers
+    // contact: pad shadow + ambient occlusion on the board, the string pressed down to the wood behind the fret wire
     info.forEach(function (q) {
-      if (q.lift > 0.6 || still || Math.abs(q.tip[1] - q.sy) > 12) return;   // no cue unless the pad really reaches the string
+      const k = clamp(1 - q.lift / 0.6, 0, 1);
+      if (k <= 0 || still || Math.abs(q.tip[1] - q.sy) > 12) return;
       const fret = q.fret != null ? q.fret : shapeNow.frets ? shapeNow.frets[q.f - 1] : 0;
-      // the string is held just behind the fret wire (the wire stays where it is while a slide glides)
       const wx = sliding && q.pressing ? q.tip[0] - 0.3 * (wireB(fret - 1) - wireB(fret)) : wireB(fret);
-      const k = 1 - q.lift, y = q.sy + (q.pressing && bend.s >= 0 && q.f - 1 === press ? bend.a : 0);
+      const y = q.sy + (q.pressing && bend.s >= 0 && q.f - 1 === press ? bend.a : 0);
       setStage();
-      // fingertip contact shadow + string pressed into the board (darker, kinked segment under the pad)
-      ctx.globalAlpha = 0.5 * k;
-      ctx.fillStyle = "#05070c";
-      ctx.beginPath(); ctx.ellipse(q.tip[0] + 1, y + 3, 10, 4.2, 0, 0, 7); ctx.fill();
-      ctx.globalAlpha = 0.55 * k; ctx.strokeStyle = "#1a1e26"; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(q.tip[0] + 14, y - 0.4); ctx.lineTo(q.tip[0], y + 1.1); ctx.lineTo(wx + 2, y + 0.4); ctx.stroke();
+      const ao = ctx.createRadialGradient(q.tip[0] + 1, y + 3, 1, q.tip[0] + 1, y + 3, 15);
+      ao.addColorStop(0, "rgba(3,5,10," + (0.55 * k).toFixed(3) + ")"); ao.addColorStop(1, "rgba(3,5,10,0)");
+      ctx.fillStyle = ao; ctx.beginPath(); ctx.ellipse(q.tip[0] + 1, y + 3, 15, 7, 0, 0, 7); ctx.fill();
+      if (!q.pressing) return;
+      ctx.globalAlpha = 0.6 * k; ctx.strokeStyle = "#1a1e26"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(q.tip[0] + 16, y - 0.3); ctx.lineTo(q.tip[0] + 2, y + 1.2); ctx.lineTo(wx + 2, y + 0.5); ctx.stroke();
       ctx.globalAlpha = 0.85 * k;
-      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.moveTo(wx + 1, y); ctx.lineTo(q.tip[0] - 6, y + 0.8); ctx.stroke();
-      ctx.fillStyle = "#fff6e8"; ctx.beginPath(); ctx.arc(wx, y, 2.4, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(wx + 1, y); ctx.lineTo(q.tip[0] - 6, y + 0.9); ctx.stroke();
+      ctx.fillStyle = "#fff6e8"; ctx.beginPath(); ctx.arc(wx, y, 2.2, 0, 7); ctx.fill();
       ctx.globalAlpha = 1;
     });
-    // fingers back to front: pinky first
+    // fingers back to front: pinky first; arched joints shaded on pressing and hovering fingers
     for (let k = 3; k >= 0; k--) {
       const q = info[k];
-      drawLayer("f_" + q.f, q.A, 1, { a: 0.62 - 0.26 * q.lift, dx: 2 + 8 * q.lift, dy: 3 + 12 * q.lift });
+      const bendK = clamp(0.35 + 0.65 * (1 - q.lift) + (1 - q.a) * 1.5, 0, 1);
+      drawFingerShaded("f_" + q.f, q.A, bendK, q.pressing ? 1 - q.lift : 0, { a: 0.62 - 0.26 * q.lift, dx: 2 + 8 * q.lift, dy: 3 + 12 * q.lift });
       if (look.rings && q.f === 3) {
         const K = FK[3].slice(0, 2), T = FK[3].slice(2, 4);
         const p = ap(q.A, [K[0] + (T[0] - K[0]) * 0.22, K[1] + (T[1] - K[1]) * 0.22]);
@@ -883,7 +1072,7 @@
   }
   function setLook(o) { Object.assign(look, o || {}); retint(); }
   window.XBassStage33 = {
-    mount: mount, frame: frame, resize: resize, setLook: setLook, look: look, canvas: function () { return cv; }, geo: G,
+    mount: mount, frame: frame, resize: resize, setLook: setLook, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
     motion: function () { return { stillF: mot.stillF, stillP: mot.stillP, rest: mot.rest, actF: mot.actF, actP: mot.actP, energy: motionEnergy() }; }
   };
 })();
