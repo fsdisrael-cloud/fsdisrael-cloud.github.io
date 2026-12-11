@@ -10,7 +10,7 @@
 <title>X-BASS</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/app.css?v=3.2">
+<link rel="stylesheet" href="css/app.css?v=3.3b">
 <script>
 (function () {
   function fit() {
@@ -35,7 +35,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
     <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
     <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v3.2</div>
+    <div class="ver">v3.3</div>
   </section>
 
   <section id="view-players" class="view">
@@ -119,75 +119,86 @@
         </svg>
       </div>
       <div class="stage">
-      <svg id="stage-svg" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMid meet">
+      <svg id="stage-svg" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMid slice">
         <defs>
-          <linearGradient id="pink" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#f9c9d8"/>
-            <stop offset="1" stop-color="#f29db8"/>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e7f7fd"/>
+            <stop offset="1" stop-color="#7ec4ea"/>
+          </linearGradient>
+          <linearGradient id="pink" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffd0de"/>
+            <stop offset=".45" stop-color="#f7b4cc"/>
+            <stop offset="1" stop-color="#e48aaa"/>
+          </linearGradient>
+          <linearGradient id="guard" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff"/>
+            <stop offset=".55" stop-color="#f4f7fb"/>
+            <stop offset="1" stop-color="#d5dde6"/>
           </linearGradient>
           <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#f8e2c2"/>
-            <stop offset=".5" stop-color="#e8c392"/>
-            <stop offset="1" stop-color="#d9b07a"/>
+            <stop offset="0" stop-color="#f8e6c8"/>
+            <stop offset=".18" stop-color="#f3d7ae"/>
+            <stop offset=".5" stop-color="#e2b888"/>
+            <stop offset=".82" stop-color="#f0d2a4"/>
+            <stop offset="1" stop-color="#c9966a"/>
           </linearGradient>
           <linearGradient id="wood2" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#f8e6c8"/>
-            <stop offset="1" stop-color="#e4c094"/>
+            <stop offset="0" stop-color="#fbe8c8"/>
+            <stop offset=".5" stop-color="#e7c396"/>
+            <stop offset="1" stop-color="#c99862"/>
+          </linearGradient>
+          <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff"/>
+            <stop offset=".35" stop-color="#c5ced6"/>
+            <stop offset=".62" stop-color="#f7f9fb"/>
+            <stop offset="1" stop-color="#8e99a3"/>
           </linearGradient>
           <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="#F6D3BE"/>
             <stop offset=".5" stop-color="#E9B48F"/>
             <stop offset="1" stop-color="#D7A07A"/>
           </linearGradient>
-          <radialGradient id="nail" cx="32%" cy="28%" r="80%">
-            <stop offset="0" stop-color="#ffe4e8"/>
-            <stop offset=".2" stop-color="#ff6674"/>
-            <stop offset=".5" stop-color="#e1062c"/>
-            <stop offset="1" stop-color="#8e0c20"/>
-          </radialGradient>
-          <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#f7f9fb"/>
-            <stop offset=".5" stop-color="#d5dbe3"/>
-            <stop offset="1" stop-color="#f4f6f8"/>
-          </linearGradient>
+          <filter id="soft" x="-15%" y="-20%" width="140%" height="150%">
+            <feDropShadow dx="0" dy="7" stdDeviation="5" flood-color="#3c5160" flood-opacity=".38"/>
+          </filter>
           <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
-            <feGaussianBlur stdDeviation="5" result="b"/>
+            <feGaussianBlur stdDeviation="3.2" result="b"/>
             <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
           </filter>
         </defs>
-        <rect width="1600" height="250" fill="#6ec4ee"/>
-        <path fill="#f7b4cc" stroke="#e892ae" stroke-width="2" d="M6 92C6 36 78 10 168 14L900 8C1008 6 1072 30 1104 68L1116 156C1100 206 1010 236 888 238L168 234C48 230 6 176 6 124Z"/>
-        <path fill="#fde4ee" d="M40 48C120 28 280 22 420 26L860 22C940 24 980 40 990 58L40 70Z"/>
-        <path fill="#fff" stroke="#e6eaef" stroke-width="2" d="M340 30C560 14 820 20 980 56L1012 96C998 156 900 202 748 212L400 208C286 198 236 140 262 82C276 52 304 36 340 30Z"/>
-        <g fill="#d5dbe2" stroke="#b7bec6">
-          <circle cx="390" cy="48" r="5"/><circle cx="860" cy="46" r="5"/>
-          <circle cx="372" cy="188" r="5"/><circle cx="848" cy="184" r="5"/>
+        <rect width="1600" height="250" fill="url(#sky)"/>
+        <path fill="#6a8796" opacity=".28" transform="translate(0,9)" d="M-40 252L-40-8C140-24 420-12 720 10C960 28 1060 2 1140 34C1200 56 1170 128 1240 156C1320 190 1240 36 1360 6C1440-14 1500 72 1540 140L1540 252Z"/>
+        <path fill="url(#pink)" stroke="#e59ab4" stroke-width="2" d="M-40 252L-40-8C140-24 420-12 720 10C960 28 1060 2 1140 34C1200 56 1170 128 1240 156C1320 190 1240 36 1360 6C1440-14 1500 72 1540 140L1540 252Z"/>
+        <ellipse cx="430" cy="26" rx="280" ry="20" fill="#fff" opacity=".5"/>
+        <path fill="url(#guard)" stroke="#d5dde6" stroke-width="2" d="M150 16C320 0 680 8 940 30C1060 46 1090 100 1020 150C950 204 760 226 500 222C240 218 70 176 62 112C54 58 70 30 150 16Z"/>
+        <path fill="#fff" opacity=".55" d="M210 28C400 16 700 22 900 40C820 48 480 46 250 52C200 40 190 32 210 28Z"/>
+        <g fill="url(#metal)" stroke="#8b95a0" stroke-width="1">
+          <circle cx="188" cy="42" r="6"/><circle cx="930" cy="48" r="6"/>
+          <circle cx="150" cy="186" r="6"/><circle cx="900" cy="196" r="6"/>
         </g>
-        <rect x="1088" y="40" width="500" height="172" fill="url(#wood)"/>
-        <rect x="1080" y="40" width="16" height="172" rx="2" fill="#f7f1e6" stroke="#e2c396"/>
-        <path fill="#f3d7b0" stroke="#d7b48a" stroke-width="2" d="M1576 36h24v180h-24z"/>
+        <g id="bridge" transform="translate(8,62)" filter="url(#soft)">
+          <rect width="96" height="150" rx="5" fill="url(#metal)" stroke="#8b95a0" stroke-width="1.6"/>
+          <rect x="7" y="8" width="82" height="134" rx="3" fill="#f4f7fa" stroke="#c5ced6"/>
+          <rect x="10" y="10" width="18" height="128" fill="#fff" opacity=".55"/>
+          <g>
+            <rect x="14" y="16" width="68" height="16" rx="3" fill="url(#metal)" stroke="#9aa3ad"/>
+            <rect x="14" y="50" width="68" height="16" rx="3" fill="url(#metal)" stroke="#9aa3ad"/>
+            <rect x="14" y="84" width="68" height="16" rx="3" fill="url(#metal)" stroke="#9aa3ad"/>
+            <rect x="14" y="118" width="68" height="16" rx="3" fill="url(#metal)" stroke="#9aa3ad"/>
+          </g>
+        </g>
+        <rect x="1188" y="46" width="420" height="176" fill="#8ea4b4" opacity=".25"/>
+        <rect x="1176" y="34" width="424" height="184" rx="3" fill="url(#wood)"/>
+        <rect x="1176" y="34" width="424" height="11" fill="#fff" opacity=".5"/>
+        <rect x="1176" y="206" width="424" height="12" fill="#000" opacity=".1"/>
+        <rect x="1160" y="30" width="22" height="192" rx="2" fill="#f7f1e6" stroke="#e2c396"/>
         <g id="top-frets"></g>
         <g id="pickups"></g>
         <g id="top-strings"></g>
-        <g transform="translate(8,62)">
-          <rect width="58" height="150" rx="4" fill="#eef1f4" stroke="#9aa3ad" stroke-width="2"/>
-          <rect x="7" y="8" width="44" height="134" rx="2" fill="#fbfcfd" stroke="#c5ccd4"/>
-          <g fill="#9aa3ad">
-            <rect x="10" y="16" width="38" height="9" rx="2"/>
-            <rect x="10" y="44" width="38" height="9" rx="2"/>
-            <rect x="10" y="72" width="38" height="9" rx="2"/>
-            <rect x="10" y="100" width="38" height="9" rx="2"/>
-          </g>
-          <g fill="#d5dbe2">
-            <rect x="48" y="22" width="16" height="6" rx="1"/>
-            <rect x="48" y="50" width="16" height="6" rx="1"/>
-            <rect x="48" y="78" width="16" height="6" rx="1"/>
-            <rect x="48" y="106" width="16" height="6" rx="1"/>
-          </g>
-        </g>
         <g id="pluck-hand"></g>
-        <rect x="0" y="250" width="1600" height="18" fill="#d9f4fc"/>
+        <rect width="1600" height="252" y="248" fill="url(#sky)"/>
         <g id="board"></g>
+        <g id="note-dots"></g>
         <g id="fret-hand"></g>
       </svg>
       </div>
@@ -315,7 +326,7 @@
     </form>
   </div>
 </main>
-<script src="js/score.js?v=3.2"></script>
-<script src="js/app.js?v=3.2"></script>
+<script src="js/score.js?v=3.3"></script>
+<script src="js/app.js?v=3.3b"></script>
 </body>
 </html>

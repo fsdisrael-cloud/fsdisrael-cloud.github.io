@@ -1,4 +1,4 @@
-/* X-BASS v3.2
+/* X-BASS v3.3
    Note source: default eighth-note groove at the BPM, locked to media currentTime.
    A real transcription plugs in as absolute media times:
      XBass.setTrack([{t: 0.0, string: 0, fret: 0}, {t: 0.5, string: 0, fret: 3}]);
@@ -25,8 +25,8 @@
     ["hit-go", 470, 564, 410, 80, "continue"],
     ["hit-gear", 1180, 14, 70, 90, "settings"]
   ];
-  const GEO = { nut: 1496, scale: 1900, boardY: 256, boardH: 228, boardL: 0, strings: [286, 346, 406, 466] };
-  const TOP_Y = [128, 154, 180, 206];
+  const GEO = { nut: 1340, scale: 2000, boardY: 258, boardH: 230, boardL: 28, strings: [308, 358, 408, 458] };
+  const TOP_Y = [86, 120, 154, 188];
   const I18N = {
     en: {
       dir: "ltr",
@@ -92,7 +92,8 @@
   let rafId = 0;
   let lastTs = 0;
   const vis = {
-    key: "", pf: "index", pluckStart: -1e9, shape: null, left: null, rY: null
+    key: "", pf: "index", pluckStart: -1e9, shape: null, left: null, rY: null,
+    hopT: 1, landKey: "", ax: null, ay: null
   };
   const mutes = { guitar: false, piano: false, vocals: false, drums: false };
   let taps = [];
@@ -338,41 +339,140 @@
     return n;
   }
   // Sprite pixels. Fret tips are index, middle, ring, pinky. Pinky is leftmost.
-  const FRET_TIP = [[282, 71], [195, 32], [115, 22], [26, 88]];
-  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.2" };
-  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.2", tipX: 156, tipY: 486 };
-
+  // Nail contact, the lower edge of each red nail, so the dot sits on the fingertip.
+  const FRET_TIP = [[282, 86], [194, 48], [115, 38], [26, 102]];
+  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.3" };
+  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.3", tipY: 486, indexX: 160, middleX: 138 };
+  const HAND_SCALE = 0.42;
+  function glide(cur, target, dt) {
+    if (cur == null || !isFinite(cur)) return target;
+    const k = 1 - Math.exp(-7 * Math.max(0.016, dt || 0.016));
+    return cur + (target - cur) * k;
+  }
+  function fretSpot(fret) {
+    const f = Math.max(0, fret | 0);
+    if (f <= 0) return GEO.nut - 16;
+    const wire = fretX(f);
+    const prev = fretX(f - 1);
+    return wire + Math.max(8, Math.min(16, (prev - wire) * 0.22));
+  }
+  function childByClass(g, name) {
+    for (const c of g.children) if (c.getAttribute("class") === name) return c;
+    return null;
+  }
+  function poseSprite(g, href, w, h, transform) {
+    let pose = childByClass(g, "pose");
+    if (!pose) {
+      const keep = [];
+      for (const c of g.children) keep.push(c);
+      g.replaceChildren();
+      pose = svg("g", { class: "pose", filter: "url(#soft)" });
+      pose.appendChild(handSprite(href, 0, 0, w, h));
+      g.appendChild(pose);
+      keep.forEach((n) => { if (n.getAttribute("class") !== "pose") g.appendChild(n); });
+    }
+    const im = pose.querySelector("image");
+    im.setAttribute("width", n1(w));
+    im.setAttribute("height", n1(h));
+    pose.setAttribute("transform", transform);
+  }
+  function fingerMarks(g, className, points) {
+    let box = childByClass(g, className);
+    if (!box) {
+      box = svg("g", { class: className });
+      g.appendChild(box);
+    }
+    box.replaceChildren();
+    points.forEach((p) => {
+      const dot = svg("g", { transform: "translate(" + n1(p.x) + " " + n1(p.y) + ")", opacity: p.on ? "1" : "0.72" });
+      dot.appendChild(svg("circle", { r: p.on ? "9" : "7", fill: "#ff4d5c", filter: "url(#glow)" }));
+      dot.appendChild(svg("circle", { r: p.on ? "5.5" : "4.2", fill: "#ff2438" }));
+      const label = svg("text", {
+        x: "0", y: "4", "text-anchor": "middle", fill: "#fff",
+        "font-size": p.on ? "12" : "10", "font-weight": "800", "font-family": "Arial, sans-serif"
+      });
+      label.textContent = String(p.n);
+      dot.appendChild(label);
+      box.appendChild(dot);
+    });
+  }
   function drawLeftHand(dt, shape) {
     const g = $("fret-hand");
-    g.replaceChildren();
     const finger = shape.press >= 0 ? clamp(shape.press | 0, 0, 3) : 1;
-    const fret = Math.max(1, (shape.press >= 0 ? shape.frets[finger] : shape.p) | 0);
+    const fret = Math.max(0, (shape.press >= 0 ? shape.frets[finger] : shape.p) | 0);
     const tip = FRET_TIP[finger];
-    const span = Math.abs(fretX(fret) - fretX(fret + 3));
-    const scale = Math.max(0.7, Math.min(1.25, span / (FRET_TIP[0][0] - FRET_TIP[3][0])));
+    const scale = HAND_SCALE;
     const stringY = GEO.strings[clamp(shape.string | 0, 0, 3)];
-    const x = fretX(fret) - tip[0] * scale;
-    const y = stringY - tip[1] * scale;
-    g.appendChild(handSprite(FRET_IMG.src, x, y, FRET_IMG.w * scale, FRET_IMG.h * scale));
-    if (shape.press >= 0) g.appendChild(stringGlow(fretX(fret), stringY));
+    const tx = fretSpot(fret) - tip[0] * scale;
+    const ty = stringY - tip[1] * scale;
+    const land = fret + ":" + (shape.string | 0) + ":" + finger;
+    if (land !== vis.landKey) { vis.landKey = land; vis.hopT = 0; }
+    vis.hopT = Math.min(1, vis.hopT + Math.max(0.016, dt || 0.016) / 0.32);
+    const arc = Math.sin(vis.hopT * Math.PI);
+    const lift = arc * 36;
+    const rot = arc * -12;
+    vis.fx = glide(vis.fx, tx, dt);
+    vis.fy = glide(vis.fy, ty, dt);
+    const gx = vis.fx + tip[0] * scale;
+    const gy = vis.fy + tip[1] * scale - lift;
+    poseSprite(g, FRET_IMG.src, FRET_IMG.w * scale, FRET_IMG.h * scale,
+      "translate(" + n1(gx) + " " + n1(gy) + ") rotate(" + n1(rot) + ") translate(" + n1(-tip[0] * scale) + " " + n1(-tip[1] * scale) + ")");
+    const marks = [];
+    for (let i = 0; i < 4; i++) {
+      const t = FRET_TIP[i];
+      const dx = (t[0] - tip[0]) * scale;
+      const dy = (t[1] - tip[1]) * scale;
+      const rad = rot * Math.PI / 180;
+      const cs = Math.cos(rad), sn = Math.sin(rad);
+      marks.push({ x: gx + dx * cs + dy * sn, y: gy - dx * sn + dy * cs, n: i + 1, on: shape.press >= 0 && i === finger });
+    }
+    fingerMarks(g, "fdots", marks);
   }
   function drawRightHand(dt, note, now) {
     const g = $("pluck-hand");
-    g.replaceChildren();
-    const stringY = TOP_Y[clamp(note.string | 0, 0, 3)];
-    const age = (now - vis.pluckStart) / 240;
-    let env = 0;
+    const s = clamp(note.string | 0, 0, 3);
+    const stringY = TOP_Y[s];
+    const age = (now - vis.pluckStart) / 280;
+    const nextY = s < 3 ? TOP_Y[s + 1] : stringY + 26;
+    let wantY = stringY - 12;
     if (!note.rest && age >= 0 && age <= 1) {
-      env = age < 0.28 ? Math.sin((age / 0.28) * Math.PI / 2) : Math.cos(((age - 0.28) / 0.72) * Math.PI / 2);
+      if (age < 0.38) wantY = (stringY - 18) + 18 * Math.sin((age / 0.38) * Math.PI / 2);
+      else wantY = stringY + (nextY - stringY) * Math.sin(((age - 0.38) / 0.62) * Math.PI / 2);
     }
-    const scale = 0.46;
-    const w = PLUCK_IMG.w * scale;
-    const h = PLUCK_IMG.h * scale;
-    const bob = env * 12;
-    const x = 346 - PLUCK_IMG.tipX * scale;
-    const y = Math.min(-4, stringY - PLUCK_IMG.tipY * scale) + bob;
-    g.appendChild(handSprite(PLUCK_IMG.src, x, y, w, h));
-    if (!note.rest) g.appendChild(stringGlow(x + PLUCK_IMG.tipX * scale, stringY));
+    const art = (note.tech || note.art || "");
+    const slap = art === "slap";
+    const picked = art === "pick";
+    const fourth = s === 0;
+    const scale = HAND_SCALE;
+    const thumb = { x: 280, y: 343 };
+    const tipPx = vis.pf === "index" ? PLUCK_IMG.indexX : PLUCK_IMG.middleX;
+    const relX = tipPx - thumb.x, relY = PLUCK_IMG.tipY - thumb.y;
+    const anchor = (fourth || slap || picked) ? { x: 420, y: stringY - 48 } : { x: 612, y: Math.max(88, Math.min(160, stringY - 50)) };
+    if (slap) wantY = stringY + (age >= 0 && age < 0.45 ? Math.sin(age / 0.45 * Math.PI) * 28 : -6);
+    vis.ax = glide(vis.ax, anchor.x, dt);
+    vis.ay = glide(vis.ay, anchor.y, dt);
+    const R = Math.hypot(relX, relY) * scale;
+    const dy = Math.max(-R + 0.8, Math.min(R - 0.8, wantY - vis.ay));
+    const dx = -Math.sqrt(Math.max(0, R * R - dy * dy));
+    let deg = (Math.atan2(dy, dx) - Math.atan2(relY, relX)) * 180 / Math.PI;
+    if (deg > 180) deg -= 360;
+    if (deg < -180) deg += 360;
+    deg = Math.max(-16, Math.min(16, deg));
+    poseSprite(g, PLUCK_IMG.src, PLUCK_IMG.w * scale, PLUCK_IMG.h * scale,
+      "translate(" + n1(vis.ax) + " " + n1(vis.ay) + ") rotate(" + n1(deg) + ") translate(" + n1(-thumb.x * scale) + " " + n1(-thumb.y * scale) + ")");
+    let glow = childByClass(g, "pg");
+    if (!glow) {
+      glow = stringGlow(0, 0);
+      glow.setAttribute("class", "pg");
+      g.appendChild(glow);
+    }
+    const gx = vis.ax + dx, gy = vis.ay + dy;
+    glow.querySelectorAll("circle").forEach((c) => { c.setAttribute("cx", n1(gx)); c.setAttribute("cy", n1(gy)); });
+    glow.setAttribute("visibility", note.rest ? "hidden" : "visible");
+  }
+  function drawNoteDots() {
+    const g = $("note-dots");
+    if (g) g.replaceChildren();
   }
   function buildHands() {
     ["fret-hand", "pluck-hand"].forEach(function (id) {
@@ -383,42 +483,62 @@
     });
   }
 
+  function metalString(id, x1, y, x2, w) {
+    const g = svg("g", { id: id });
+    g.appendChild(svg("line", {
+      class: "sh", x1: x1, y1: y + 2.1, x2: x2, y2: y + 2.1,
+      stroke: "#5e6772", "stroke-width": w + 1.3, "stroke-linecap": "round"
+    }));
+    g.appendChild(svg("line", {
+      class: "core", x1: x1, y1: y, x2: x2, y2: y,
+      stroke: "#f4f7fa", "stroke-width": w, "stroke-linecap": "round"
+    }));
+    g.appendChild(svg("line", {
+      class: "hi", x1: x1, y1: y - 1.1, x2: x2, y2: y - 1.1,
+      stroke: "#ffffff", "stroke-width": Math.max(1.3, w * 0.34), "stroke-linecap": "round"
+    }));
+    return g;
+  }
   function buildStage() {
     const frets = $("top-frets");
-    const nutX = 1564;
-    const neckScale = 520;
-    for (let n = 0; n <= 12; n++) {
+    const nutX = 1584;
+    const neckScale = 620;
+    for (let n = 0; n <= 16; n++) {
       const x = nutX - (n ? (1 - Math.pow(2, -n / 12)) * neckScale : 0);
-      if (x < 1100) break;
-      frets.appendChild(svg("line", { x1: x, y1: 44, x2: x, y2: 208, stroke: n ? "#c5c9d0" : "#f7f4ee", "stroke-width": n ? 2 : 7 }));
-      if (n === 3 || n === 5 || n === 7 || n === 9) {
+      if (x < 1188) break;
+      frets.appendChild(svg("line", { x1: x, y1: 38, x2: x, y2: 214, stroke: n ? "#b7c2cc" : "#f7f4ee", "stroke-width": n ? 2.6 : 7 }));
+      if (n) frets.appendChild(svg("line", { x1: x - 1.3, y1: 38, x2: x - 1.3, y2: 214, stroke: "#fff", "stroke-width": 1 }));
+      if (n === 3 || n === 5 || n === 7 || n === 9 || n === 12) {
         const prev = nutX - (1 - Math.pow(2, -(n - 1) / 12)) * neckScale;
         frets.appendChild(svg("circle", { cx: (x + prev) / 2, cy: 126, r: 5.5, fill: "#fffdf8" }));
       }
     }
     const pk = $("pickups");
-    [210, 455].forEach((x) => {
-      const g = svg("g", { transform: "translate(" + x + ",86)" });
-      g.appendChild(svg("rect", { width: 44, height: 140, rx: 6, fill: "#111" }));
-      g.appendChild(svg("rect", { x: 18, y: 6, width: 8, height: 128, rx: 2, fill: "#1c1c1c" }));
-      for (let i = 0; i < 8; i++) {
-        const cy = 14 + i * 16;
-        g.appendChild(svg("circle", { cx: 12, cy: cy, r: 3.3, fill: "#f2f4f7", stroke: "#9aa", "stroke-width": 0.5 }));
-        g.appendChild(svg("circle", { cx: 32, cy: cy, r: 3.3, fill: "#f2f4f7", stroke: "#9aa", "stroke-width": 0.5 }));
+    [[210, 58], [560, 54]].forEach((p) => {
+      const g = svg("g", { transform: "translate(" + p[0] + "," + p[1] + ")" });
+      const h = 156;
+      g.appendChild(svg("rect", { x: -3, y: -3, width: 64, height: h + 6, rx: 8, fill: "url(#metal)" }));
+      g.appendChild(svg("rect", { width: 58, height: h, rx: 6, fill: "#16181c" }));
+      g.appendChild(svg("rect", { x: 4, y: 5, width: 8, height: h - 12, rx: 2, fill: "#fff", opacity: ".16" }));
+      for (let i = 0; i < 6; i++) {
+        const cy = 16 + i * 24;
+        g.appendChild(svg("circle", { cx: 14, cy: cy, r: 3.4, fill: "#eef2f6", stroke: "#9aa3ad", "stroke-width": 0.6 }));
+        g.appendChild(svg("circle", { cx: 44, cy: cy + 8, r: 3.4, fill: "#eef2f6", stroke: "#9aa3ad", "stroke-width": 0.6 }));
       }
       pk.appendChild(g);
     });
     const ts = $("top-strings");
-    TOP_Y.forEach((y, i) => {
-      ts.appendChild(svg("line", {
-        id: "ts" + i, x1: 70, y1: y, x2: 1588, y2: y,
-        stroke: "#c5ced8", "stroke-width": 1.7 + (3 - i) * 0.35, "stroke-linecap": "round"
-      }));
-    });
+    TOP_Y.forEach((y, i) => ts.appendChild(metalString("ts" + i, 96, y, 1590, 4.6 + (3 - i) * 0.6)));
 
     const board = $("board");
     const y = GEO.boardY, h = GEO.boardH, left = GEO.boardL;
-    board.appendChild(svg("rect", { x: left, y: y, width: GEO.nut - left + 6, height: h, rx: 16, fill: "url(#wood)" }));
+    board.appendChild(svg("path", {
+      d: "M0 " + (y + 8) + " C80 " + (y + 18) + " 120 " + (y + 80) + " 90 " + (y + h - 16) + " L0 " + (y + h) + " Z",
+      fill: "url(#pink)"
+    }));
+    board.appendChild(svg("rect", { x: left + 5, y: y + 8, width: GEO.nut - left, height: h, rx: 6, fill: "#8ea4b4", opacity: ".28" }));
+    board.appendChild(svg("rect", { x: left, y: y, width: GEO.nut - left + 6, height: h, rx: 8, fill: "url(#wood)", filter: "url(#soft)" }));
+    board.appendChild(svg("rect", { x: left, y: y, width: GEO.nut - left + 6, height: 9, fill: "#fff", opacity: ".4" }));
     board.appendChild(svg("rect", { x: left + 7, y: y + 8, width: GEO.nut - left - 10, height: h - 16, rx: 10, fill: "none", stroke: "#f8efdf", "stroke-width": 4 }));
     for (let n = 0; n <= 24; n++) {
       const x = fretX(n);
@@ -443,14 +563,16 @@
     board.appendChild(svg("circle", { cx: x12, cy: y + h / 2 - 28, r: 8, fill: "#fffdf8" }));
     board.appendChild(svg("circle", { cx: x12, cy: y + h / 2 + 28, r: 8, fill: "#fffdf8" }));
     board.appendChild(svg("path", {
-      d: "M" + (GEO.nut - 2) + " " + (y + 16) + " L1520 " + (y - 6) + " L1588 " + (y + 24) + " L1588 " + (y + h - 18) + " L1520 " + (y + h + 8) + " L" + (GEO.nut - 2) + " " + (y + h - 14) + " Z",
+      d: "M" + (GEO.nut - 2) + " " + (y + 18) + " L1488 " + (y + 4) + " L1592 " + (y + 28) + " L1592 " + (y + h - 24) + " L1488 " + (y + h - 4) + " L" + (GEO.nut - 2) + " " + (y + h - 16) + " Z",
       fill: "url(#wood2)", stroke: "#c9a06a", "stroke-width": 2
     }));
+    [1410, 1472, 1534, 1584].forEach((px, i) => {
+      const py = y + 36 + (i % 2) * 8;
+      board.appendChild(svg("circle", { cx: px, cy: py, r: 11, fill: "url(#metal)", stroke: "#8b95a1", "stroke-width": 1.4 }));
+      board.appendChild(svg("circle", { cx: px, cy: py, r: 3.5, fill: "#9aa3ad" }));
+    });
     GEO.strings.forEach((sy, i) => {
-      board.appendChild(svg("line", {
-        id: "bs" + i, x1: left + 12, y1: sy, x2: GEO.nut, y2: sy,
-        stroke: "#d5dbe3", "stroke-width": 1.6 + (3 - i) * 0.35, "stroke-linecap": "round"
-      }));
+      board.appendChild(metalString("bs" + i, left + 8, sy, GEO.nut, 4.4 + (3 - i) * 0.6));
     });
 
     buildHands();
@@ -950,22 +1072,20 @@
     const age = (now - vis.pluckStart) / 240;
     const wob = !note.rest && age >= 0 && age < 2 ? Math.sin(age * 14) * Math.exp(-age * 2.2) * 2.4 : 0;
     for (let i = 0; i < 4; i++) {
+      const dy = i === note.string ? wob : 0;
       const top = $("ts" + i);
-      const y = TOP_Y[i] + (i === note.string ? wob : 0);
-      top.setAttribute("y1", y);
-      top.setAttribute("y2", y);
-      top.setAttribute("stroke", i === note.string ? "#fff" : "#c5ced8");
+      top.setAttribute("transform", "translate(0," + n1(dy) + ")");
+      top.querySelector(".core").setAttribute("stroke", i === note.string ? "#ffffff" : "#f4f7fa");
       const bot = $("bs" + i);
-      const by = GEO.strings[i] + (i === note.string ? wob : 0);
-      bot.setAttribute("y1", by);
-      bot.setAttribute("y2", by);
-      bot.setAttribute("stroke", i === note.string ? "#fff" : "#d5dbe3");
+      bot.setAttribute("transform", "translate(0," + n1(dy) + ")");
+      bot.querySelector(".core").setAttribute("stroke", i === note.string ? "#ffffff" : "#f4f7fa");
     }
 
     const shape = planShape(note, noteT);
     vis.shape = shape;
     drawLeftHand(dt, shape);
     drawRightHand(dt, note, now);
+    drawNoteDots(noteT, shape);
   }
 
   function startLoop() {

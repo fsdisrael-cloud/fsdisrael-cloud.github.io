@@ -163,7 +163,19 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
 .song-card span { padding-bottom: 1px; }
 .song-card small { display: block; padding: 0 8px 8px; font-size: 10px; font-weight: 700; color: #5c6770; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-#view-play { background: #b9e6f6; position: relative; }
+#view-play { background: #8ecae8; position: relative; }
+#view-play .side-logo { display: none; }
+#view-play .strip-box { height: 84px; }
+#view-play .lyric-bar { height: 22px; }
+#view-play .sync-btn { height: 26px; font-size: 10px; min-width: 40px; }
+#view-play .lyric-lane .sync-btn { height: 20px; }
+#view-play .transport { min-height: 48px; gap: 8px; padding-top: 3px; padding-bottom: 3px; }
+#view-play .pill { height: 28px; padding: 0 10px; border-radius: 8px; }
+#view-play .round { width: 34px; height: 34px; }
+#view-play .bpm button { width: 26px; height: 26px; font-size: 14px; }
+#view-play .bpm-read b { font-size: 14px; }
+#view-play .fader .stem { height: 16px; }
+#view-play .fader { font-size: 8px; }
 .top-band {
   display: flex; align-items: stretch; background: #d7f3fc; direction: ltr;
   padding-top: env(safe-area-inset-top, 0px);
@@ -231,9 +243,9 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
   color: #b7bec8; letter-spacing: .4em; font-weight: 600; font-size: 15px;
 }
 @media (max-height: 430px) {
-  .strip-box { height: 72px; }
-  .lyric-bar { height: 22px; }
-  .lyric-word, .lyric-ph { font-size: 13px; top: 2px; }
+  .strip-box { height: 64px; }
+  .lyric-bar { height: 18px; }
+  .lyric-word, .lyric-ph { font-size: 12px; top: 1px; }
 }
 .stage-row { flex: 1; min-height: 0; display: flex; align-items: stretch; direction: ltr; }
 .side-logo {
