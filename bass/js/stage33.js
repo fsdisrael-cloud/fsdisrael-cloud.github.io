@@ -32,7 +32,7 @@
   }
   let noteMap = new WeakMap();
   const IMG = "img33/";
-  const V = "?v=3.7";
+  const V = "?v=3.8";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
@@ -844,6 +844,7 @@
       if (!pl) { inkAs = "fret"; try { im = tintHand(n) || im; } finally { inkAs = null; } }
       if (m && im) x.drawImage(im, m.x, m.y, m.w, m.h);
     });
+    sealSeams(x, c.width, c.height);
     const saveCtx = ctx, saveFit = fit, saveBA = baseA;
     ctx = x; fit = { s: 1, ox: 0, oy: 0 }; baseA = 1;
     const I = [k, 0, 0, k, -box[0] * k, -box[1] * k];
@@ -856,6 +857,38 @@
     } finally { ctx = saveCtx; fit = saveFit; baseA = saveBA; }
     if (!pl) { const c2 = document.createElement("canvas"); c2.width = c.width; c2.height = c.height; const y = c2.getContext("2d"); y.translate(c.width, 0); y.scale(-1, 1); y.drawImage(c, 0, 0); return c2; }
     return c;
+  }
+  /* 3.8: the palm and finger layers each fade out at the knuckles, so where they overlap the combined alpha dips and the
+     steel table / shadow showed through as a thin line. Close any vertical alpha gap that has solid skin above AND below. */
+  function sealSeams(x, w, h) {
+    const id = x.getImageData(0, 0, w, h), d = id.data, R = Math.max(10, Math.round(h * 0.08)), E = 2, SOL = 250;
+    const mk = x.createImageData(w, h), md = mk.data, so = x.createImageData(w, h), sd = so.data;
+    const up = new Uint8Array(h), dn = new Uint8Array(h), band = new Uint8Array(h);
+    let any = false;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] >= SOL) { sd[i] = d[i]; sd[i + 1] = d[i + 1]; sd[i + 2] = d[i + 2]; sd[i + 3] = 255; }
+    for (let cx = 0; cx < w; cx++) {
+      let bi = -1;
+      for (let y = 0; y < h; y++) { if (d[(y * w + cx) * 4 + 3] >= SOL) bi = y; up[y] = bi >= 0 && y - bi <= R ? 1 : 0; }
+      bi = -1;
+      for (let y = h - 1; y >= 0; y--) { if (d[(y * w + cx) * 4 + 3] >= SOL) bi = y; dn[y] = bi >= 0 && bi - y <= R ? 1 : 0; }
+      band.fill(0);
+      for (let y = 0; y < h; y++) if (d[(y * w + cx) * 4 + 3] < SOL && up[y] && dn[y]) { for (let k = Math.max(0, y - E); k <= Math.min(h - 1, y + E); k++) band[k] = 1; }
+      for (let y = 0; y < h; y++) if (band[y]) { md[(y * w + cx) * 4 + 3] = 255; any = true; }
+    }
+    if (!any) return;
+    // replace the knuckle band with skin pulled in from the solid pixels just above and below it (nearest wins)
+    const sc = document.createElement("canvas"); sc.width = w; sc.height = h; sc.getContext("2d").putImageData(so, 0, 0);
+    const u = document.createElement("canvas"); u.width = w; u.height = h;
+    const ux = u.getContext("2d");
+    for (let k = R + E; k >= 1; k--) { ux.drawImage(sc, 0, -k); ux.drawImage(sc, 0, k); }
+    ux.drawImage(sc, 0, 0);
+    const v = document.createElement("canvas"); v.width = w; v.height = h;
+    const vx = v.getContext("2d"); vx.filter = "blur(" + Math.max(0.8, R * 0.1).toFixed(1) + "px)"; vx.drawImage(u, 0, 0); vx.filter = "none";
+    const mc = document.createElement("canvas"); mc.width = w; mc.height = h; mc.getContext("2d").putImageData(mk, 0, 0);
+    const m2 = document.createElement("canvas"); m2.width = w; m2.height = h;
+    const m2x = m2.getContext("2d"); m2x.filter = "blur(1px)"; m2x.drawImage(mc, 0, 0);
+    vx.globalCompositeOperation = "destination-in"; vx.drawImage(m2, 0, 0);
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(v, 0, 0); x.restore();
   }
   function drawRingAt(x, I, K, T, u) {
     x.save(); x.setTransform(I[0], I[1], I[2], I[3], I[4], I[5]);
@@ -1287,6 +1320,8 @@
     ctx.drawImage(bgTop || imgs["stage_top.webp"], 0, 0, W, TH);
     ctx.fillStyle = "#05070d"; ctx.fillRect(0, TH, W, GAP);
     ctx.drawImage(bgBot || imgs["stage_bot.webp"], 0, BOT, W, BH);
+    // 3.8: per-model headstock + tuning keys and the 4/5/6-saddle bridge, aligned to the live strings
+    if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: bgBot || imgs["stage_bot.webp"] }); setStage(); }
     popPrep(t, dt, notes);
     pluckPull(t, notes);
     drawStrings(t, mot.rest ? null : o.note);
