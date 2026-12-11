@@ -1,4 +1,4 @@
-/* X-BASS v3.2
+/* X-BASS v3.3
    Note source: default eighth-note groove at the BPM, locked to media currentTime.
    A real transcription plugs in as absolute media times:
      XBass.setTrack([{t: 0.0, string: 0, fret: 0}, {t: 0.5, string: 0, fret: 3}]);
@@ -339,8 +339,8 @@
   }
   // Sprite pixels. Fret tips are index, middle, ring, pinky. Pinky is leftmost.
   const FRET_TIP = [[282, 71], [195, 32], [115, 22], [26, 88]];
-  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.2" };
-  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.2", tipX: 156, tipY: 486 };
+  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.3" };
+  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.3", tipX: 156, tipY: 486 };
 
   function drawLeftHand(dt, shape) {
     const g = $("fret-hand");
@@ -384,6 +384,11 @@
   }
 
   function buildStage() {
+    const host = $("stage-host");
+    if (host && window.XBassStage33) { XBassStage33.mount(host); return; }
+    buildStageSvg();
+  }
+  function buildStageSvg() {
     const frets = $("top-frets");
     const nutX = 1564;
     const neckScale = 520;
@@ -866,7 +871,9 @@
     }
     return real;
   }
-  function noteScore() { return XBassScore.scoreTime(mediaTime(), state.noteOffset); }
+  function latency() { const p = window.XBassPrefs33; return p && isFinite(+p.latency) ? (+p.latency) / 1000 : 0; }
+  function noteScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }
+  function firstBeatT() { return state.track && state.track.length ? state.track[0].t : 0; }
   function lyricScore() { return XBassScore.scoreTime(mediaTime(), state.lyricOffset); }
   function seekTo(sec, soft) {
     const dest = Math.max(0, sec);
@@ -897,6 +904,11 @@
     $("btn-play").setAttribute("aria-label", on ? t("pause") : t("play"));
   }
   function togglePlay() {
+    const starting = state.source ? !mediaPlaying : !freeRun;
+    if (starting && window.XBassSettings33 && XBassSettings33.countIn(state.bpm || 96, togglePlayRaw)) return;
+    togglePlayRaw();
+  }
+  function togglePlayRaw() {
     if (!state.source) {
       freeRun = !freeRun;
       setPlayingFlag(freeRun);
@@ -947,25 +959,28 @@
         vis.pf = vis.pf === "index" ? "middle" : "index";
       }
     }
-    const age = (now - vis.pluckStart) / 240;
-    const wob = !note.rest && age >= 0 && age < 2 ? Math.sin(age * 14) * Math.exp(-age * 2.2) * 2.4 : 0;
-    for (let i = 0; i < 4; i++) {
-      const top = $("ts" + i);
-      const y = TOP_Y[i] + (i === note.string ? wob : 0);
-      top.setAttribute("y1", y);
-      top.setAttribute("y2", y);
-      top.setAttribute("stroke", i === note.string ? "#fff" : "#c5ced8");
-      const bot = $("bs" + i);
-      const by = GEO.strings[i] + (i === note.string ? wob : 0);
-      bot.setAttribute("y1", by);
-      bot.setAttribute("y2", by);
-      bot.setAttribute("stroke", i === note.string ? "#fff" : "#d5dbe3");
-    }
-
-    const shape = planShape(note, noteT);
+    const tAhead = noteT + 0.035;
+    const pressNote = noteAt(tAhead);
+    const shape = planShape(pressNote, tAhead);
     vis.shape = shape;
-    drawLeftHand(dt, shape);
-    drawRightHand(dt, note, now);
+    let shapeAhead = shape;
+    const slideNote = noteAt(noteT + 0.12);
+    if (slideNote.key !== pressNote.key) {
+      shapeAhead = planShape(slideNote, noteT + 0.12);
+      vis.shape = shape;
+    }
+    if (window.XBassStage33) {
+      const all = soundedNotes();
+      const win = [];
+      for (let i = 0; i < all.length; i++) {
+        const n = all[i];
+        if (n.t < noteT - 2) continue;
+        if (n.t > noteT + 3) break;
+        win.push(n);
+      }
+      XBassStage33.frame({ t: noteT, dt: dt, note: note, shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
+    }
+    if (window.XBassSettings33) XBassSettings33.tick(noteT, mediaPlaying || freeRun, 60 / (state.bpm || 96), firstBeatT());
   }
 
   function startLoop() {
@@ -1172,6 +1187,13 @@
   }
 
   window.XBass = {
+    setVolume: function (v) {
+      v = clamp(+v || 0, 0, 1);
+      try { if (ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(Math.round(v * 100)); } catch (e) {}
+      if (mediaEl) { try { mediaEl.volume = v; } catch (e) {} }
+    },
+    playing: function () { return state.source ? mediaPlaying : freeRun; },
+    rerender: function () { const el = $("note-strip"); if (el) el.dataset.key = ""; },
     setTrack: function (notes) {
       vis.shape = null; vis.left = null; vis.rh = null; vis.key = ""; vis.rY = null;
       if (!notes) { state.track = null; state.staffFrame = null; return; }
@@ -1508,7 +1530,7 @@
 
   const PITCHES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
   const PPS = 118;
-  const PLAYHEAD = 64;
+  const PLAYHEAD = 150;
   function pitchName(string, fret) {
     const midi = [28, 33, 38, 43][string] + fret;
     return PITCHES[((midi % 12) + 12) % 12];
@@ -1622,138 +1644,211 @@
       return String(label || "").length * size * 0.55;
     }
   }
+  // ---- 3.3 engraved notation (Bravura outlines): clef, key, 4/4, beams, flags, rests, barlines ----
+  const SHARP_PC = [6, 1, 8, 3, 10, 5, 0];
+  const FLAT_PC = [10, 3, 8, 1, 6, 11, 4];
+  const SHARP_POS = [6, 3, 7, 4, 1, 5, 2];
+  const FLAT_POS = [2, 5, 1, 4, 0, 3, -1];
+  const DIA_SHARP = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+  const DIA_FLAT = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6];
+  const LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
+  function keyOf(notes) {
+    const cnt = new Array(12).fill(0);
+    (notes || []).forEach((n) => { if (n && !n.rest) cnt[((XBassScore.midiOf(n.string, n.fret) % 12) + 12) % 12]++; });
+    let best = { n: 0, type: "#", miss: 1e9 };
+    for (let type = 0; type < 2; type++) {
+      for (let n = 0; n <= 5; n++) {
+        if (type === 1 && n === 0) continue;
+        const scale = new Set(LETTER_PC);
+        const order = type ? FLAT_PC : SHARP_PC;
+        for (let i = 0; i < n; i++) { const pc = order[i]; scale.delete(type ? (pc + 1) % 12 : (pc + 11) % 12); scale.add(pc); }
+        let miss = 0;
+        for (let pc = 0; pc < 12; pc++) if (!scale.has(pc)) miss += cnt[pc];
+        miss += n * 0.01;
+        if (miss < best.miss) best = { n: n, type: type ? "b" : "#", miss: miss };
+      }
+    }
+    return best;
+  }
+  function spell(midi, key) {
+    const pc = ((midi % 12) + 12) % 12;
+    const oct = Math.floor(midi / 12) - 1;
+    const flat = key.type === "b";
+    const dia = (flat ? DIA_FLAT : DIA_SHARP)[pc];
+    const letterPc = LETTER_PC[dia];
+    let acc = pc - letterPc; if (acc > 6) acc -= 12; if (acc < -6) acc += 12;
+    const order = key.type === "b" ? FLAT_PC : SHARP_PC;
+    let keyAcc = 0;
+    for (let i = 0; i < key.n; i++) {
+      const kp = order[i];
+      const kl = key.type === "b" ? (kp + 1) % 12 : (kp + 11) % 12;
+      if (kl === letterPc) keyAcc = key.type === "b" ? -1 : 1;
+    }
+    return { pos: oct * 7 + dia - 18, acc: acc, show: acc !== keyAcc ? (acc > 0 ? "sharp" : acc < 0 ? "flat" : "natural") : "" };
+  }
+  function glyph(root, name, x, y, sp, color) {
+    const g = window.XBassGlyphs && XBassGlyphs.g[name];
+    if (!g) return 0;
+    const k = sp / 250;
+    root.appendChild(svg("path", { d: g.d, fill: color, transform: "translate(" + x.toFixed(2) + "," + y.toFixed(2) + ") scale(" + k.toFixed(4) + "," + (-k).toFixed(4) + ")" }));
+    return g.w * k;
+  }
   function renderStaff(score, notes, curIdx) {
     const el = $("note-strip");
     if (!el) return;
     const w = Math.max(80, el.clientWidth || 300);
     const h = Math.max(64, el.clientHeight || 96);
     let root = el.querySelector("svg");
-    if (!root) {
-      root = svg("svg", { class: "staff-svg" });
-      el.appendChild(root);
-    }
+    if (!root) { root = svg("svg", { class: "staff-svg" }); el.appendChild(root); }
     root.setAttribute("viewBox", "0 0 " + w + " " + h);
     root.setAttribute("preserveAspectRatio", "none");
     while (root.firstChild) root.removeChild(root.firstChild);
-    const frame = state.staffFrame || grooveFrame();
-    const top = 8;
-    const bottom = h - 8;
-    const yFor = (pos) => XBassScore.yOnStaff(pos, frame, top, bottom);
-    const step = Math.max(3, yFor(0) - yFor(1));
-    XBassScore.LINES.forEach((line) => {
-      const y = yFor(line);
-      root.appendChild(svg("line", {
-        class: "staff-line", "data-line": String(line),
-        x1: 34, y1: y.toFixed(2), x2: w, y2: y.toFixed(2),
-        stroke: "#222", "stroke-width": 1.35
-      }));
-    });
-    const yF = yFor(6);
-    const clefScale = Math.max(0.7, (2 * step) / 10);
-    const clef = svg("g", {
-      transform: "translate(1," + yF.toFixed(2) + ") scale(" + clefScale.toFixed(3) + ") translate(0,-18.5)"
-    });
-    clef.appendChild(svg("path", {
-      d: "M16,1 C7,4 3,14 7,24 C11,34 20,34 22,24 C24,16 16,12 12,18 C8,26 12,36 20,38",
-      fill: "none", stroke: "#111", "stroke-width": 2.4, "stroke-linecap": "round"
-    }));
-    clef.appendChild(svg("circle", { cx: 26, cy: 14, r: 2.15, fill: "#111" }));
-    clef.appendChild(svg("circle", { cx: 26, cy: 23, r: 2.15, fill: "#111" }));
-    root.appendChild(clef);
-    if (frame.shift) {
-      const mark = svg("text", {
-        x: 8, y: (yFor(-1)).toFixed(1),
-        "font-size": Math.max(9, step * 1.7),
-        fill: "#111", "font-weight": 800, "font-family": "Georgia, serif"
-      });
-      mark.textContent = frame.shift >= 14 ? "15" : "8";
-      root.appendChild(mark);
-    }
+    const P = window.XBassPrefs33 || {};
+    const mode = P.notation || "std";
+    const INK = "#eef2f8", LINE = "rgba(196,206,224,.55)", NOW = "#ff3448";
+    const beat = 60 / (state.bpm || 96);
     const t0 = score - (PLAYHEAD + 28) / PPS;
     const t1 = score + (w - PLAYHEAD) / PPS + 0.45;
-    const beat = 60 / (state.bpm || 96);
-    const acc = { 1: "#", 3: "b", 6: "#", 8: "b", 10: "b" };
-    const rx = Math.max(4, step * 1.05);
-    const ry = Math.max(2.8, step * 0.9);
+    const origin = state.track && state.track.length ? state.track[0].t : 0;
+    const xOf = (t) => PLAYHEAD + (t - score) * PPS;
+    if (mode === "tab") {
+      const top = 14, bot = h - 14, gap = (bot - top) / 3;
+      for (let i = 0; i < 4; i++) root.appendChild(svg("line", { x1: 6, y1: (top + i * gap).toFixed(1), x2: w, y2: (top + i * gap).toFixed(1), stroke: LINE, "stroke-width": 1.2 }));
+      ["G", "D", "A", "E"].forEach((L, i) => { const tx = svg("text", { x: 10, y: (top + i * gap + 4).toFixed(1), fill: "#8ea0bd", "font-size": 11, "font-weight": 800 }); tx.textContent = L; root.appendChild(tx); });
+      for (let i = 0; i < notes.length; i++) {
+        const n = notes[i];
+        if (n.t < t0 || n.t > t1) continue;
+        const x = xOf(n.t), y = top + (3 - n.string) * gap;
+        root.appendChild(svg("rect", { x: (x - 8).toFixed(1), y: (y - 8).toFixed(1), width: 16, height: 16, rx: 4, fill: "#0d1322" }));
+        const tx = svg("text", { x: x.toFixed(1), y: (y + 5).toFixed(1), "text-anchor": "middle", fill: i === curIdx ? NOW : INK, "font-size": 14, "font-weight": 800 });
+        tx.textContent = String(n.fret); root.appendChild(tx);
+      }
+      root.appendChild(svg("line", { class: "playhead", x1: PLAYHEAD, y1: 1, x2: PLAYHEAD, y2: h - 1, stroke: NOW, "stroke-width": 2 }));
+      return;
+    }
+    const frame = state.staffFrame || grooveFrame();
+    const top = mode === "both" ? 10 : 12;
+    const bottom = mode === "both" ? h - 22 : h - 12;
+    const yFor = (pos) => XBassScore.yOnStaff(pos, frame, top, bottom);
+    const step = Math.max(3, yFor(0) - yFor(1));
+    const sp = step * 2;
+    XBassScore.LINES.forEach((line) => {
+      const y = yFor(line);
+      root.appendChild(svg("line", { class: "staff-line", "data-line": String(line), x1: 4, y1: y.toFixed(2), x2: w, y2: y.toFixed(2), stroke: LINE, "stroke-width": 1.1 }));
+    });
+    if (!renderStaff.key || renderStaff.keyFor !== state.track) {
+      renderStaff.key = keyOf(state.track && state.track.length ? state.track : notes);
+      renderStaff.keyFor = state.track;
+    }
+    const key = renderStaff.key;
+    // barlines
+    const bar = beat * 4;
+    for (let b = Math.ceil((t0 - origin) / bar); origin + b * bar <= t1; b++) {
+      const x = xOf(origin + b * bar) - sp * 0.9;
+      root.appendChild(svg("line", { x1: x.toFixed(1), y1: yFor(8).toFixed(1), x2: x.toFixed(1), y2: yFor(0).toFixed(1), stroke: "rgba(210,220,236,.8)", "stroke-width": 1.3 }));
+    }
+    // classify + spell visible notes
+    const vis2 = [];
     for (let i = 0; i < notes.length; i++) {
       const n = notes[i];
-      if (n.t < t0 || n.t > t1) continue;
+      if (n.t < t0 - 1 || n.t > t1 + 1) continue;
       const midi = XBassScore.midiOf(n.string, n.fret);
-      const pos = XBassScore.staffPos(midi) + (frame.shift || 0);
-      const y = yFor(pos);
-      const x = PLAYHEAD + (n.t - score) * PPS;
+      const sp2 = spell(midi, key);
       const nextT = notes[i + 1] ? notes[i + 1].t : n.t + beat;
-      const dur = Math.max(0.05, nextT - n.t);
-      const color = i === curIdx ? "#e1061c" : "#111";
-      const whole = dur >= beat * 3.5;
-      const half = !whole && dur >= beat * 1.6;
-      if (pos <= -2) {
-        const last = Math.floor(pos / 2) * 2;
-        for (let p = -2; p >= last; p -= 2) {
-          const ly = yFor(p);
-          root.appendChild(svg("line", {
-            x1: (x - rx - 4).toFixed(1), y1: ly.toFixed(2),
-            x2: (x + rx + 4).toFixed(1), y2: ly.toFixed(2),
-            stroke: "#222", "stroke-width": 1.2
-          }));
-        }
-      }
-      if (pos >= 10) {
-        const last = Math.floor(pos / 2) * 2;
-        for (let p = 10; p <= last; p += 2) {
-          const ly = yFor(p);
-          root.appendChild(svg("line", {
-            x1: (x - rx - 4).toFixed(1), y1: ly.toFixed(2),
-            x2: (x + rx + 4).toFixed(1), y2: ly.toFixed(2),
-            stroke: "#222", "stroke-width": 1.2
-          }));
-        }
-      }
-      const sign = acc[((midi % 12) + 12) % 12];
-      if (sign) {
-        const at = svg("text", {
-          x: (x - rx - 8).toFixed(1), y: (y + ry * 0.85).toFixed(1),
-          "font-size": Math.max(10, step * 2.2),
-          fill: color, "font-weight": 700, "font-family": "Georgia, serif"
-        });
-        at.textContent = sign;
-        root.appendChild(at);
-      }
-      const g = svg("g", {
-        "data-pos": String(pos),
-        "data-y": y.toFixed(2),
-        "data-now": i === curIdx ? "1" : "0",
-        transform: "translate(" + x.toFixed(2) + "," + y.toFixed(2) + ")"
-      });
-      g.appendChild(svg("ellipse", {
-        cx: 0, cy: 0, rx: rx.toFixed(2), ry: ry.toFixed(2),
-        transform: "rotate(-18)",
-        fill: half || whole ? "#fff" : color,
-        stroke: color, "stroke-width": 1.45
-      }));
-      root.appendChild(g);
-      if (!whole) {
-        const up = pos < 4;
-        const dir = up ? -1 : 1;
-        const sx = x + (up ? rx * 0.7 : -rx * 0.7);
-        const sy = y + dir * step * 3.1;
-        root.appendChild(svg("line", {
-          x1: sx.toFixed(2), y1: y.toFixed(2), x2: sx.toFixed(2), y2: sy.toFixed(2),
-          stroke: color, "stroke-width": 1.35
-        }));
-        if (dur < beat * 0.75) {
-          const flag = up
-            ? "M" + sx.toFixed(1) + "," + sy.toFixed(1) + " c4,2 7,5 3,8"
-            : "M" + sx.toFixed(1) + "," + sy.toFixed(1) + " c4,-2 7,-5 3,-8";
-          root.appendChild(svg("path", { d: flag, fill: "none", stroke: color, "stroke-width": 1.3 }));
-        }
+      const dur = Math.max(0.05, nextT - n.t) / beat;
+      const kind = dur >= 3.5 ? "w" : dur >= 1.6 ? "h" : dur >= 0.75 ? "q" : dur >= 0.375 ? "8" : "16";
+      vis2.push({ i: i, n: n, x: xOf(n.t), pos: sp2.pos + (frame.shift || 0), acc: sp2.show, kind: kind, color: i === curIdx ? NOW : INK, grp: Math.floor((n.t - origin + 1e-3) / (beat * 2)) });
+      // rests in long gaps
+      if (dur >= 1.5 && kind !== "h" && kind !== "w") {
+        const rx = xOf(n.t + beat);
+        glyph(root, "restQuarter", rx, yFor(4), sp, "rgba(230,236,246,.85)");
       }
     }
-    root.appendChild(svg("line", {
-      class: "playhead",
-      x1: PLAYHEAD, y1: 1, x2: PLAYHEAD, y2: h - 1,
-      stroke: "#e1061c", "stroke-width": 1.6
-    }));
+    // beam groups (eighths and sixteenths within each half bar)
+    const groups = [];
+    let cur = null;
+    vis2.forEach((v) => {
+      const beamable = v.kind === "8" || v.kind === "16";
+      if (beamable && cur && cur.grp === v.grp && cur.items.length < 4) cur.items.push(v);
+      else { cur = beamable ? { grp: v.grp, items: [v] } : null; if (cur) groups.push(cur); }
+    });
+    const stemLen = sp * 3.4;
+    const headW = sp * 1.18;
+    vis2.forEach((v) => {
+      const y = yFor(v.pos);
+      if (v.pos <= -2) for (let p = -2; p >= Math.floor(v.pos / 2) * 2; p -= 2) root.appendChild(svg("line", { x1: (v.x - headW * 0.85).toFixed(1), y1: yFor(p).toFixed(2), x2: (v.x + headW * 0.85).toFixed(1), y2: yFor(p).toFixed(2), stroke: INK, "stroke-width": 1.2 }));
+      if (v.pos >= 10) for (let p = 10; p <= Math.floor(v.pos / 2) * 2; p += 2) root.appendChild(svg("line", { x1: (v.x - headW * 0.85).toFixed(1), y1: yFor(p).toFixed(2), x2: (v.x + headW * 0.85).toFixed(1), y2: yFor(p).toFixed(2), stroke: INK, "stroke-width": 1.2 }));
+      if (v.acc) glyph(root, v.acc, v.x - headW * 0.5 - sp * 1.15, y, sp, v.color);
+      const head = v.kind === "w" ? "headWhole" : v.kind === "h" ? "headHalf" : "headBlack";
+      glyph(root, head, v.x - headW / 2, y, sp, v.color);
+      v.y = y;
+      if (mode === "both") {
+        const tx = svg("text", { x: v.x.toFixed(1), y: (h - 6).toFixed(1), "text-anchor": "middle", fill: v.color === NOW ? NOW : "#9fb0cc", "font-size": 11, "font-weight": 800 });
+        tx.textContent = String(v.n.fret); root.appendChild(tx);
+      }
+    });
+    const inGroup = new Set();
+    groups.forEach((g) => {
+      if (g.items.length < 2) return;
+      g.items.forEach((v) => inGroup.add(v));
+      const avg = g.items.reduce((a, v) => a + v.pos, 0) / g.items.length;
+      const up = avg < 4;
+      const dir = up ? -1 : 1;
+      const sx = (v) => v.x + (up ? headW / 2 - 0.6 : -headW / 2 + 0.6);
+      const a = g.items[0], b = g.items[g.items.length - 1];
+      let ya = a.y + dir * stemLen, yb = b.y + dir * stemLen;
+      const slope = clamp(yb - ya, -sp, sp);
+      const ext = up ? Math.min.apply(null, g.items.map((v) => v.y + dir * stemLen)) : Math.max.apply(null, g.items.map((v) => v.y + dir * stemLen));
+      ya = ext - slope / 2; yb = ext + slope / 2;
+      if (up) { const m = Math.min(ya, yb); if (m > ext) { ya -= m - ext; yb -= m - ext; } }
+      const x0 = sx(a), x1 = sx(b);
+      const yAt = (x) => ya + (yb - ya) * (x1 === x0 ? 0 : (x - x0) / (x1 - x0));
+      const th = sp * 0.5;
+      const beamColor = g.items.some((v) => v.color === NOW) ? INK : INK;
+      g.items.forEach((v) => {
+        const x = sx(v);
+        root.appendChild(svg("line", { x1: x.toFixed(2), y1: v.y.toFixed(2), x2: x.toFixed(2), y2: yAt(x).toFixed(2), stroke: v.color, "stroke-width": Math.max(1.1, sp * 0.12) }));
+      });
+      const poly = (xa, xb, off) => {
+        const p1 = yAt(xa) - dir * off, p2 = yAt(xb) - dir * off;
+        const d = up ? th : -th;
+        return "M" + xa.toFixed(2) + "," + p1.toFixed(2) + "L" + xb.toFixed(2) + "," + p2.toFixed(2) + "L" + xb.toFixed(2) + "," + (p2 + d).toFixed(2) + "L" + xa.toFixed(2) + "," + (p1 + d).toFixed(2) + "Z";
+      };
+      root.appendChild(svg("path", { d: poly(x0, x1, 0), fill: beamColor }));
+      for (let k = 0; k < g.items.length; k++) {
+        const v = g.items[k];
+        if (v.kind !== "16") continue;
+        const x = sx(v);
+        const nx = g.items[k + 1] && g.items[k + 1].kind === "16" ? sx(g.items[k + 1]) : null;
+        if (nx != null) root.appendChild(svg("path", { d: poly(x, nx, -sp * 0.75 * (up ? 1 : -1) * -1), fill: beamColor }));
+        else if (!(k > 0 && g.items[k - 1].kind === "16")) root.appendChild(svg("path", { d: poly(x - sp * 0.9, x, -sp * 0.75 * (up ? 1 : -1) * -1), fill: beamColor }));
+      }
+    });
+    vis2.forEach((v) => {
+      if (inGroup.has(v) || v.kind === "w") return;
+      const up = v.pos < 4, dir = up ? -1 : 1;
+      const x = v.x + (up ? headW / 2 - 0.6 : -headW / 2 + 0.6);
+      const ye = v.y + dir * stemLen;
+      root.appendChild(svg("line", { x1: x.toFixed(2), y1: v.y.toFixed(2), x2: x.toFixed(2), y2: ye.toFixed(2), stroke: v.color, "stroke-width": Math.max(1.1, sp * 0.12) }));
+      if (v.kind === "8" || v.kind === "16") glyph(root, (v.kind === "8" ? "flag8" : "flag16") + (up ? "Up" : "Down"), x - 0.4, ye, sp, v.color);
+    });
+    // header (clef, key, time) on glass so scrolling notes pass beneath it
+    let hx = 6;
+    const headerW = sp * (3.2 + key.n * 1.05 + 2.2);
+    root.appendChild(svg("rect", { x: 0, y: 0, width: (headerW + 8).toFixed(1), height: h, fill: "#0d1322" }));
+    XBassScore.LINES.forEach((line) => { const y = yFor(line); root.appendChild(svg("line", { x1: 4, y1: y.toFixed(2), x2: (headerW + 8).toFixed(1), y2: y.toFixed(2), stroke: LINE, "stroke-width": 1.1 })); });
+    hx += glyph(root, "fClef", hx, yFor(6), sp, INK) + sp * 0.5;
+    const kp = key.type === "b" ? FLAT_POS : SHARP_POS;
+    for (let i = 0; i < key.n; i++) hx += glyph(root, key.type === "b" ? "flat" : "sharp", hx, yFor(kp[i] + (frame.shift || 0) * 0), sp, INK) + sp * 0.12;
+    hx += sp * 0.4;
+    glyph(root, "ts4", hx, yFor(6), sp, INK);
+    glyph(root, "ts4", hx, yFor(2), sp, INK);
+    if (frame.shift) {
+      const mark = svg("text", { x: 6, y: (yFor(-1)).toFixed(1), "font-size": Math.max(9, step * 1.6), fill: INK, "font-weight": 800, "font-family": "Georgia, serif" });
+      mark.textContent = frame.shift >= 14 ? "15" : "8"; root.appendChild(mark);
+    }
+    root.appendChild(svg("line", { class: "playhead", x1: PLAYHEAD, y1: 1, x2: PLAYHEAD, y2: h - 1, stroke: NOW, "stroke-width": 2 }));
+    root.appendChild(svg("path", { d: "M" + (PLAYHEAD - 5) + ",0 L" + (PLAYHEAD + 5) + ",0 L" + PLAYHEAD + ",7 Z", fill: NOW }));
   }
   function renderLyricStrip(score) {
     const el = $("lyric-strip");
