@@ -32,7 +32,7 @@
   }
   let noteMap = new WeakMap();
   const IMG = "img33/";
-  const V = "?v=3.8";
+  const V = "?v=3.9";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
@@ -523,9 +523,12 @@
     const u0 = clamp(((x0 || 1060) - G.bridgeT) / Lt, 0.06, 0.94);
     const slap = kind === "slap", pop = kind === "pop";
     // pop releases from the pulled-out position (negative), slap drives the string down into the frets
-    const aT = pop ? -POP_P : slap ? 6.2 : 3.4;
-    vib.top[string].push({ t0: t, fret: fret, a: aT, kind: kind, x0: x0 || 1060, c: modes(u0), tau: pop || slap ? 0.6 : 0.9 });
-    vib.bot[string].push({ t0: t, fret: fret, a: pop ? 4.6 : slap ? 4 : 2.4, kind: kind, tau: pop || slap ? 0.6 : 0.9 });
+    const aT = pop ? -POP_P : slap ? 6.2 : 4.4;
+    // 3.9: thick low strings ring longer and swing wider (~1.1 s on B/E), thin high strings shimmer tight and die sooner (~0.7 s on G/C)
+    const gk = clamp(((G.thT[string] || 2) - 1.4) / 1.5, 0, 1);
+    const tau = (pop || slap ? 0.55 : 0.7) + 0.4 * gk;
+    vib.top[string].push({ t0: t, fret: fret, a: aT * (0.85 + 0.35 * gk), kind: kind, x0: x0 || 1060, c: modes(u0), tau: tau });
+    vib.bot[string].push({ t0: t, fret: fret, a: (pop ? 4.6 : slap ? 4 : 3.4) * (0.8 + 0.45 * gk), kind: kind, tau: tau });
     ["top", "bot"].forEach((p) => { if (vib[p][string].length > 3) vib[p][string].shift(); });
     if (slap || pop) flash.push({ t0: t, s: string, x0: x0, kind: kind });
     if (flash.length > 4) flash.shift();
@@ -533,20 +536,21 @@
   function envAt(e, t) {
     const dt = t - e.t0;
     if (dt < 0) return 0;
-    let a = e.a * Math.exp(-dt / (e.tau || 0.9));
+    // 3.9: decays to silence over ~3 tau (0.7 - 1.1 s), then fades out to exactly zero
+    let a = e.a * Math.exp(-dt / ((e.tau || 0.9) * 0.36)) * (dt > 1.25 ? Math.max(0, 1 - (dt - 1.25) / 0.2) : 1);
     if (!e.kind || e.kind === "finger") a *= 1 - Math.exp(-dt / 0.012);
     if (e.mute && t > e.mute) a *= Math.exp(-(t - e.mute) / 0.07);
     return a;
   }
   function stringPath(panel, i, t, y0, x0, x1, segs) {
     const list = vib[panel][i];
-    const pts = [], lift = [];
+    const pts = [], lift = [], env = [];
     let maxA = 0, maxL = 0;
     const pl = panel === "top" && pull.s === i && pull.p > 0.05 ? pull : null;
     const plL = pl ? G.LT * Math.pow(2, -pl.fret / 12) : 1, plU = pl ? clamp((pl.x0 - G.bridgeT) / plL, 0.05, 0.95) : 0;
     for (let k = 0; k <= segs; k++) {
       const x = x0 + (x1 - x0) * k / segs;
-      let y = y0, lf = 0;
+      let y = y0, lf = 0, ev = 0;
       if (pl) {
         // rubber band: string hooked at x0 and pulled out, straight lines to bridge and fret
         const u = (x - G.bridgeT) / plL;
@@ -585,6 +589,7 @@
           disp = A * ampK * (Math.sin(Math.PI * u) * Math.cos(w * dt) + 0.34 * Math.exp(-dt / 0.35) * Math.sin(2 * Math.PI * u) * Math.cos(2.03 * w * dt + 0.8) + 0.16 * Math.exp(-dt / 0.2) * Math.sin(3 * Math.PI * u) * Math.cos(3.1 * w * dt + 1.9));
         }
         y += disp;
+        ev += Math.abs(A) * ampK * Math.sin(Math.PI * u);
         maxA = Math.max(maxA, Math.abs(A) * Math.sin(Math.PI * u));
       }
       if (panel === "bot" && bend.s === i && bend.a) {
@@ -592,9 +597,9 @@
         const d = (x - bend.x) / 70;
         if (x < bend.x + 6) y += bend.a * Math.exp(-d * d);
       }
-      pts.push(x, y); lift.push(lf); maxL = Math.max(maxL, lf);
+      pts.push(x, y); lift.push(lf); env.push(ev); maxL = Math.max(maxL, lf);
     }
-    return { pts: pts, maxA: maxA, lift: lift, maxL: maxL };
+    return { pts: pts, maxA: maxA, lift: lift, maxL: maxL, env: maxA > 0.25 ? env : null };
   }
   const bend = { s: -1, a: 0, x: 0 };
   function strokePts(pts) {
@@ -620,6 +625,20 @@
           for (let k = 0; k < r.pts.length; k += 2) { const l = r.lift[k >> 1]; ctx[k ? "lineTo" : "moveTo"](r.pts[k] + 2.5 + 0.9 * l, r.pts[k + 1] + 5 + 2.2 * l); }
           ctx.globalAlpha = 0.85; ctx.stroke(); ctx.globalAlpha = 1;
         } else { ctx.save(); ctx.translate(p ? 1.5 : 2.5, p ? 3 : 5); strokePts(r.pts); ctx.restore(); }
+        if (r.maxA > 0.25 && r.env) {
+          // 3.9 camera-shutter shimmer: the ringing string smears into a translucent double image between its two
+          // extreme excursions - widest at the antinode, pinned at the fret (or nut) and the bridge saddle
+          const ga = Math.min(0.42, 0.1 + r.maxA * 0.07);
+          const up = [], dn = [];
+          for (let k = 0; k < r.pts.length; k += 2) { const e = r.env[k >> 1]; up.push(r.pts[k], y0 - 1.15 * e); dn.push(r.pts[k], y0 + 1.15 * e); }
+          ctx.strokeStyle = "rgba(236,241,248," + (ga * 0.8).toFixed(3) + ")"; ctx.lineWidth = th * 0.8;
+          strokePts(up); strokePts(dn);
+          ctx.fillStyle = "rgba(220,228,240," + (ga * 0.22).toFixed(3) + ")";
+          ctx.beginPath(); ctx.moveTo(up[0], up[1]);
+          for (let k = 2; k < up.length; k += 2) ctx.lineTo(up[k], up[k + 1]);
+          for (let k = dn.length - 2; k >= 0; k -= 2) ctx.lineTo(dn[k], dn[k + 1]);
+          ctx.closePath(); ctx.fill();
+        }
         if (r.maxA > 0.25) {
           ctx.globalAlpha = Math.min(0.35, r.maxA * 0.09);
           ctx.strokeStyle = "#e9eef6"; ctx.lineWidth = th + r.maxA * 1.6;
@@ -687,7 +706,7 @@
   /* 3.7 pluck model: every stroke is touch -> load -> pull-through -> recoil.
      The fingertip pad lands exactly on the active string (same stage Y), pre-loads it toward the thumb (the string
      visibly bends with the finger), releases through to rest on the next string (apoyando) and recoils to ready. */
-  const PL = { sweet: 965, touch: 0.11, load: 0.04, thru: 0.055, back: 0.17, pad: 3.5, loadPx: 3.2 };
+  const PL = { sweet: 965, touch: 0.085, load: 0.035, thru: 0.055, back: 0.17, pad: 3.5, loadPx: 3.2 };   // 3.9: pad lands ~60-85 ms before the onset
   function evFor(f, t, notes) {
     let last = null, next = null;
     for (let k = 0; k < notes.length; k++) {
@@ -744,8 +763,9 @@
     let tgtS = 0;
     for (let k = 0; k < notes.length; k++) { if (notes[k].t <= t + 0.12) tgtS = notes[k].string; else break; }
     if (still) tgtS = OFF;
-    const low = tgtS <= OFF;   // lowest string played: thumb anchors on the pickup edge
-    const thumbY = sp("thumbY").to(low ? G.pickTop - (G.syT[0] < BASE.syT[0] ? BASE.syT[0] - G.syT[0] : 0) : G.syT[Math.max(0, tgtS - 2)] - 4, still ? 8 : 12, dt, 0.9);
+    // 3.9: thumb rests on the pickup edge while plucking B / E / A, floats anchored on the lowest string for D / G / C
+    const low = tgtS <= OFF + 1;
+    const thumbY = sp("thumbY").to(low ? G.pickTop - (G.syT[0] < BASE.syT[0] ? BASE.syT[0] - G.syT[0] : 0) : G.syT[Math.max(0, Math.min(OFF, tgtS - 2))] - 4, still ? 8 : 12, dt, 0.9);
     const thumbX = sp("thumbX").to(G.pickJ[0] - (low ? 0 : 4), still ? 8 : 12, dt, 0.9);
     const act = mot.actP;
     const sway = Math.sin(2 * Math.PI * t / (beat * 2)) * 1.0 * act;
@@ -758,6 +778,11 @@
     const hxo = sp("pxo").to(PL.sweet - tipX, 10, dt, 0.95);
     A = A.slice(); A[4] += hxo;
     const tg = pluckTargets(t, notes, still);
+    // 3.9 palm micro-recoil: each pull-through kicks the palm a hair toward the thumb and back on a soft spring
+    let kickT = 0;
+    if (!still) ["i", "m"].forEach(function (f) { const e = evFor(f, t, notes); if (e.last && e.dl < PL.thru + 0.06) kickT = Math.max(kickT, Math.sin(Math.PI * clamp(e.dl / (PL.thru + 0.06), 0, 1))); });
+    const kick = sp("recoil").to(kickT, 38, dt, 0.7);
+    A[4] += 1.2 * kick; A[5] -= 2.2 * kick;
     const af = {};
     // tip y follows the stroke tightly (stiff spring, no lag at the contact)
     const ty = {};
@@ -1077,6 +1102,7 @@
     const wb = isMale() ? 1.1 : 1;
     const pressNow = still ? -1 : shapeNow.press;
     let xs = fretPlan(shapeAhead, shapeAhead.press);
+    let glideK = 1;
     // technique context for the fretting hand
     let cur = null, nxt = null, mate = null;
     for (let k = 0; k < (notes || []).length; k++) { if (notes[k].t <= t + 0.035) cur = notes[k]; else { nxt = notes[k]; break; } }
@@ -1084,6 +1110,12 @@
       for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n !== cur && n.string !== cur.string && Math.abs(n.t - cur.t) < 0.045) mate = n; }
     }
     const dn = nxt ? nxt.t - t : 9;
+    // 3.9 anticipatory shift: the hand starts gliding toward the next position ~110 ms early and arrives just before the note
+    if (!still && shapeAhead !== shapeNow && shapeNow.frets && shapeAhead.frets) {
+      glideK = ss((0.11 - dn) / 0.085);
+      const a = fretPlan(shapeNow, shapeNow.press), b = xs;
+      xs = a.map((v, i) => v + (b[i] - v) * glideK);
+    }
     const sliding = !still && cur && nxt && nxt.tq && nxt.tq.lg === "slide" && dn < 0.16 && cur.fret > 0 && shapeNow.press >= 0;
     if (sliding) {
       const g = ss((0.16 - dn) / 0.16), d = (pressX(nxt.fret) - pressX(cur.fret)) * g;
@@ -1118,7 +1150,9 @@
     const wrap = press >= 0 ? clamp((grip - 0.5) / 0.45, 0, 1) * (rs <= 0 ? 1 : rs === 1 ? 0.75 : 0.12) * (fr0 <= 12 ? 1 : 0.35) * (span <= 3 ? 1 : 0.5) : 0;
     const peek = sp("peek").to(still ? 0 : wrap, 6, dt, 0.95);
     const boardTop = BOT + G.boardTopB;
-    const vOn = !still && !mot.rest && cur && cur.tq && cur.tq.vib && press >= 0 ? ss((t - cur.t - 0.14) / 0.12) : 0;
+    // 3.9: notes held longer than 0.45 s get a subtle natural vibrato even when the chart has no vibrato mark
+    const held = cur && cur.fret > 0 && (nxt ? nxt.t - cur.t : 9) > 0.45 && t - cur.t > 0.22;
+    const vOn = !still && !mot.rest && cur && press >= 0 ? (cur.tq && cur.tq.vib ? ss((t - cur.t - 0.14) / 0.12) : held ? 0.45 * ss((t - cur.t - 0.22) / 0.16) : 0) : 0;
     const vib5 = vOn * Math.sin(2 * Math.PI * 5.2 * (t - (cur ? cur.t : 0)));
     const ham = sp("hammer").to(0, 24, dt, 0.45), poff = sp("pulloff").to(0, 20, dt, 0.5);
     let mateI = -1;
@@ -1349,7 +1383,7 @@
   }
   function setLook(o) { Object.assign(look, o || {}); retint(); }
   window.XBassStage33 = {
-    mount: mount, frame: frame, resize: resize, setLook: setLook, handArt: handArt, artSpots: function () { return { box: [200, 0, 750, 830], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 6, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 92], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.36), wrist: TSPOT.p_palm.wrist, side: TSPOT.p_palm.side }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
+    mount: mount, frame: frame, resize: resize, setLook: setLook, handArt: handArt, artSpots: function () { return { box: [200, 0, 750, 830], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 6, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 92], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.36), wrist: TSPOT.p_palm.wrist, side: TSPOT.p_palm.side, tips: [(PK.i[2] + PK.m[2]) / 2, (PK.i[3] + PK.m[3]) / 2] }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
     motion: function () { return { stillF: mot.stillF, stillP: mot.stillP, rest: mot.rest, actF: mot.actF, actP: mot.actP, energy: motionEnergy() }; }
   };
 })();
