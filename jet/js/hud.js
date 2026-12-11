@@ -203,6 +203,11 @@ export function createHud() {
           ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = k >= 1 ? 2.8 : 1.8; ctx.strokeRect(pr.x - R, pr.y - R, R * 2, R * 2); ctx.restore();
           label(pr.x, pr.y - R - 8, k >= 1 ? "LOCKED" : "LOCK", col, 10);
         }
+        if (t.kind === "boss") {
+          const R = Math.max(28, Math.min(70, 4200 / Math.max(d, 1)));
+          diamond(pr.x, pr.y, R, "#ff3b3b");
+          label(pr.x, pr.y - R - 12, "BOSS", "#ffb28f", 14);
+        }
         if (t === s.lockTarget) {
           const R = Math.max(16, Math.min(46, 2600 / Math.max(d, 1) * (t.radius / 8) + 10)), pu = 1 + 0.06 * Math.sin(s.elapsed * 8);
           const lc = air ? "#ff3b3b" : t.kind === "ship" ? "#bd6aff" : "#ff9c35";   // b30: lock = red air / purple sea / orange ground
@@ -460,9 +465,11 @@ export function createHud() {
       const hx = -Math.sin(t.yaw), hz = -Math.cos(t.yaw);
       const rx = hx * cs - hz * sn, rz = hx * sn + hz * cs;
       rctx.save(); rctx.translate(q.x, q.y); rctx.rotate(Math.atan2(rx, -rz));
-      const z = 8.4 * u;
+      const bossBlip = t.kind === "boss";
+      const z = (bossBlip ? 14 : 8.4) * u;
       rctx.beginPath(); rctx.moveTo(0, -z * 1.15); rctx.lineTo(z * 0.85, z * 0.8); rctx.lineTo(-z * 0.85, z * 0.8); rctx.closePath();
-      rctx.fillStyle = "#ff2e2e"; rctx.fill(); outline(2); rctx.strokeStyle = "rgba(255,255,255,0.9)"; rctx.lineWidth = 1.2 * u; rctx.stroke();
+      rctx.fillStyle = bossBlip ? "#ffd23a" : "#ff2e2e"; rctx.fill(); outline(2); rctx.strokeStyle = "rgba(255,255,255,0.9)"; rctx.lineWidth = 1.2 * u; rctx.stroke();
+      if (bossBlip) { rctx.beginPath(); rctx.arc(0, 0, z * 1.8, 0, 7); rctx.strokeStyle = "#ffd23a"; rctx.lineWidth = 2 * u; rctx.stroke(); }
       rctx.beginPath(); rctx.arc(0, 0, z * (1.3 + 0.35 * Math.sin(s.elapsed * 6)), 0, 7); rctx.strokeStyle = "rgba(255,60,60,0.55)"; rctx.stroke(); rctx.restore();
     }
     for (const gft of s.gifts || []) {

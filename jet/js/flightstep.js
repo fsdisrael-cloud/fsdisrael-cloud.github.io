@@ -8,7 +8,10 @@ export const ROLL_RATE = 2.8;
 
 export function expoStick(v, p) {
   const a = Math.min(1, Math.abs(v));
-  return a < 0.02 ? 0 : Math.sign(v) * Math.pow(a, p);
+  if (a < 0.001) return 0;
+  // Linear through the first 30% so a small stick is not flattened a second time. The ramp is only the rest of the throw.
+  const u = a <= 0.3 ? a : 0.3 + ((a - 0.3) / 0.7) ** Math.max(1, p) * 0.7;
+  return Math.sign(v) * u;
 }
 
 const dq = [0, 0, 0, 1];
@@ -40,8 +43,8 @@ export function coastRates(st, dt, pitchStick, rollStick) {
   const pitCmd = expoStick(pitchStick, 1.15) * PITCH_RATE;
   const rollCmd = expoStick(rollStick, 1.05) * ROLL_RATE;
   const pAbs = Math.abs(pitchStick), rAbs = Math.abs(rollStick);
-  const pK = 1 - Math.exp(-dt * (pAbs > 0.78 ? 22 : pAbs > 0.05 ? 10 : 0.5));
-  const rK = 1 - Math.exp(-dt * (rAbs > 0.78 ? 24 : rAbs > 0.05 ? 12 : 1.8));
+  const pK = 1 - Math.exp(-dt * (pAbs > 0.78 ? 22 : pAbs > 0.001 ? 12 : 0.5));
+  const rK = 1 - Math.exp(-dt * (rAbs > 0.78 ? 24 : rAbs > 0.001 ? 14 : 1.8));
   st.pitch += (pitCmd - st.pitch) * pK;
   st.roll += (rollCmd - st.roll) * rK;
   return st;

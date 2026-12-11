@@ -98,6 +98,7 @@ export function createBossMesh(kind, variant = 0) {
     g.userData.span = 80;
   }
   g.userData.flames = flames;
+  g.traverse((o) => { o.frustumCulled = false; });
   g.userData.burn = (k) => {
     const s = 0.75 + (k || 1) * 0.45 + Math.random() * 0.12;
     for (const e of flames) e.scale.setScalar(s);

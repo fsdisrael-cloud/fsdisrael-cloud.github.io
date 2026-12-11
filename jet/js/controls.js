@@ -10,14 +10,14 @@
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
 const D2R = Math.PI / 180;
 
-/** A small nudge stays small but still moves the jet. The last part of the throw is sharp. Same curve for tilt. */
+/** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
 export function expoAxis(v) {
-  const dz = 0.03, a = Math.abs(v);
+  const dz = 0.035, a = Math.abs(v);
   if (a <= dz) return 0;
-  const u = Math.min(1, (a - dz) / (1 - dz));
-  const expo = Math.pow(u, 1.75);
-  const kick = u > 0.72 ? Math.pow((u - 0.72) / 0.28, 0.55) : 0;
-  return Math.sign(v) * Math.min(1, expo + (u - expo) * kick);
+  // Raw deflection, not a renormalized curve: 10% stick stays about 10% rate. Linear until 30%, then a ramp to full.
+  const u = Math.min(1, a);
+  const out = u <= 0.3 ? u : 0.3 + ((u - 0.3) / 0.7) ** 1.65 * 0.7;
+  return Math.sign(v) * Math.min(1, out);
 }
 
 // ---- easy-to-adjust configuration ----

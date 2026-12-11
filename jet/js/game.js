@@ -12,9 +12,9 @@ import { setQuality, FX as FXQ } from "./tex.js?v=48";
 import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=48";
 import { createGiftObject } from "./giftslook.js?v=56";
 import { giftPoints } from "./giftspawn.js?v=56";
-import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=61";
+import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=62";
 import { bossPlan } from "./bossplan.js?v=59";
-import { createBossMesh } from "./bosslook.js?v=59";
+import { createBossMesh } from "./bosslook.js?v=62";
 
 const V = () => new THREE.Vector3();
 const tA = V(), tB = V(), tC = V(), tD = V(), tE = V();
@@ -1177,7 +1177,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const ARC_PITCH = 1.25;
   function expoStick(v, p) {
     const a = Math.min(1, Math.abs(v));
-    return a < 0.02 ? 0 : Math.sign(v) * Math.pow(a, p);
+    if (a < 0.001) return 0;
+    const u = a <= 0.3 ? a : 0.3 + ((a - 0.3) / 0.7) ** Math.max(1, p) * 0.7;
+    return Math.sign(v) * u;
   }
   function headingErr(t) {
     tB.subVectors(t.pos, player.pos);
@@ -1271,7 +1273,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     // bounds: steer back toward the map centre around world-up
     const dx = player.pos.x - center.x, dz = player.pos.z - center.z;
     const reach = Math.max(Math.abs(dx), Math.abs(dz));
-    const stickOn = Math.max(Math.abs(controls.stick.pitch), Math.abs(controls.stick.roll)) > 0.08;
+    const stickOn = Math.max(Math.abs(controls.stick.pitch), Math.abs(controls.stick.roll)) > 0.03;
     if (!maneuver && !stickOn && reach > half * 0.62) {
       const want = Math.atan2(dx, dz);
       const err = wrapPi(want - player.yaw);
@@ -1658,12 +1660,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (c.kind === "boss") {
       const b = c.at;
       const back = fwdFrom(player.yaw, 0, tA);
-      const dist = 34;
-      camera.position.set(player.pos.x - back.x * dist, player.pos.y + dist, player.pos.z - back.z * dist);
+      camera.position.set(player.pos.x - back.x * 52, player.pos.y + 28, player.pos.z - back.z * 52);
       const gy = groundAt(camera.position.x, camera.position.z) + 8;
       if (camera.position.y < gy) camera.position.y = gy;
       camera.up.set(0, 1, 0);
-      camera.lookAt(b.x, b.y + 10, b.z);
+      const boss = targets.find((t) => t.alive && t.kind === "boss");
+      const look = boss && boss.obj ? boss.obj.position : b;
+      camera.lookAt(look.x, look.y + 6, look.z);
       camera.fov = 66;
       camera.updateProjectionMatrix();
       return;
@@ -2573,6 +2576,20 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (fight && ops && !crashing) landCombat(dt);
       updateEffects(dt); updateCamera(dt); sky.update(dt, camera.position, player.vel);
       return;
+    }
+    if (!bossSpawned && L && (L.n || 0) % 5 === 0 && elapsed > 0.6) {
+      bossSpawned = true;
+      spawnBoss();
+      const b = targets.find((t) => t.alive && t.kind === "boss");
+      if (b && player) {
+        const nose = fwdFrom(b.yaw, 0, V());
+        player.pos.copy(b.obj.position).addScaledVector(nose, -340);
+        player.pos.y = Math.max(b.obj.position.y - 12, groundAt(player.pos.x, player.pos.z) + 160);
+        player.q.setFromEuler(_eu.set(0.06, b.yaw, 0, "YXZ"));
+        syncAngles();
+        player.speed = Math.max(player.speed, 150);
+        player.vel.set(0, 0, -1).applyQuaternion(player.q).multiplyScalar(player.speed);
+      }
     }
     if (landing) {
       controls.consumeLoop(); controls.consumeRocket(); controls.consumeBomb(); controls.consumeView();
