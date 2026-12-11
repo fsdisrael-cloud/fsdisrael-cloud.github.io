@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>X-CALL</title>
+<meta name="description" content="X-CALL - real conversations with synthetic AI personas over chat, voice and video.">
+<meta name="theme-color" content="#04060f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="X-CALL">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./assets/favicon.png">
+<link rel="manifest" href="./manifest.json">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="nebula" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+
+<main class="app" id="app">
+
+  <!-- ============ SCREEN 1: HOME ============ -->
+  <section class="screen active" id="home" data-screen="home">
+    <header class="topbar">
+      <div class="lang-wrap">
+        <button class="glass-btn round lang-btn" id="langBtn" aria-label="Language" aria-haspopup="true">
+          <span data-icon="globe"></span><span class="lang-code sheen" id="langCode">EN</span>
+        </button>
+        <div class="lang-menu glass" id="langMenu" role="menu">
+          <button data-lang="en" role="menuitem"><span class="sheen">English</span><em>EN</em></button>
+          <button data-lang="he" role="menuitem"><span class="sheen">עברית</span><em>HE</em></button>
+          <button data-lang="es" role="menuitem"><span class="sheen">Español</span><em>ES</em></button>
+          <button data-lang="fr" role="menuitem"><span class="sheen">Français</span><em>FR</em></button>
+        </div>
+      </div>
+      <button class="glass-btn icon-only" data-goto="settings" aria-label="Settings"><span data-icon="gear"></span></button>
+    </header>
+
+    <div class="hero">
+      <img class="hero-logo" src="./assets/xcall-logo-3d.jpg" alt="X-CALL" width="1280" height="720">
+    </div>
+
+    <div class="home-bottom">
+      <p class="tagline sheen" data-i18n="tagline">Real calls. Real presence.</p>
+      <div class="mode-row" id="homeModes">
+        <button class="mode-btn" data-mode="chat"><span class="disc"><span data-icon="chat"></span></span><span class="lbl sheen" data-i18n="chat">Chat</span></button>
+        <button class="mode-btn" data-mode="voice"><span class="disc"><span data-icon="voice"></span></span><span class="lbl sheen" data-i18n="voice">Voice</span></button>
+        <button class="mode-btn" data-mode="video"><span class="disc"><span data-icon="video"></span></span><span class="lbl sheen" data-i18n="video">Video</span></button>
+      </div>
+      <p class="hint" data-i18n="home_hint">Choose how to connect</p>
+    </div>
+  </section>
+
+  <!-- ============ SCREEN 2: CHARACTER GRID ============ -->
+  <section class="screen" id="chars" data-screen="chars">
+    <header class="topbar inner">
+      <div class="nav-left">
+        <button class="glass-btn icon-only" data-home aria-label="Home"><span data-icon="home"></span></button>
+        <button class="glass-btn icon-only" data-back aria-label="Back"><span data-icon="back"></span></button>
+      </div>
+      <div class="brand"><img src="./assets/favicon.png" alt=""><span class="sheen">X-CALL</span></div>
+      <button class="glass-btn icon-only" data-goto="settings" aria-label="Settings"><span data-icon="gear"></span></button>
+    </header>
+    <div class="scroll">
+      <h1 class="page-title sheen" data-i18n="choose_char">Choose Character</h1>
+      <div class="char-grid" id="charGrid"></div>
+      <p class="fine" data-i18n="synthetic_note">All characters are synthetic AI personas. They always disclose they are AI.</p>
+    </div>
+
+    <div class="sheet-backdrop" id="designerBackdrop"></div>
+    <div class="sheet glass" id="designer" role="dialog" aria-modal="true">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <h2 class="sheen" data-i18n="designer_title">Custom Character & Voice</h2>
+        <button class="glass-btn icon-only sm" id="designerClose" aria-label="Close"><span data-icon="close"></span></button>
+      </div>
+      <div class="sheet-body">
+        <div class="field"><label data-i18n="gender">Gender</label><div class="seg" data-group="gender"></div></div>
+        <div class="field"><label data-i18n="age">Age</label><div class="seg" data-group="age"></div></div>
+        <div class="field"><label data-i18n="style">Style</label><div class="seg wrap" data-group="style"></div></div>
+        <div class="field"><label data-i18n="accent">Accent</label><div class="seg wrap" data-group="accent"></div></div>
+        <div class="field"><label data-i18n="language">Language</label><div class="seg wrap" data-group="clang"></div></div>
+        <div class="field"><label data-i18n="tone">Tone</label><div class="seg" data-group="tone"></div></div>
+        <div class="sheet-actions">
+          <button class="pill-btn ghost" id="previewVoice"><span data-icon="wave"></span><span class="sheen" data-i18n="preview_voice">Preview Voice Aura</span></button>
+          <button class="pill-btn primary" id="useCustom"><span class="sheen" data-i18n="use_char">Use this character</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SCREEN 3: CONTACT / START ============ -->
+  <section class="screen" id="contact" data-screen="contact">
+    <header class="topbar inner">
+      <div class="nav-left">
+        <button class="glass-btn icon-only" data-home aria-label="Home"><span data-icon="home"></span></button>
+        <button class="glass-btn icon-only" data-back aria-label="Back"><span data-icon="back"></span></button>
+      </div>
+      <div class="brand"><img src="./assets/favicon.png" alt=""><span class="sheen">X-CALL</span></div>
+      <button class="glass-btn icon-only" data-goto="settings" aria-label="Settings"><span data-icon="gear"></span></button>
+    </header>
+    <div class="scroll">
+      <h1 class="page-title sheen" data-i18n="contact_title">Who to call</h1>
+      <div class="contact-grid">
+        <div class="char-badge glass">
+          <div class="badge-av" id="badgeAv"></div>
+          <div class="badge-txt">
+            <strong class="sheen" id="badgeName">Nova</strong>
+            <span id="badgeMeta">Female - 30s - Warm</span>
+          </div>
+          <button class="glass-btn round sm" id="badgeChange"><span class="sheen" data-i18n="change">Change</span></button>
+        </div>
+
+        <div class="card glass">
+          <div class="field">
+            <label data-i18n="platform">Platform</label>
+            <div class="seg wrap" id="platforms"></div>
+          </div>
+          <div class="field">
+            <label for="target" data-i18n="target_label">Number, contact or handle</label>
+            <div class="input-wrap"><span data-icon="phone"></span><input id="target" type="text" inputmode="tel" autocomplete="off" data-i18n-ph="target_ph" placeholder="+1 555 010 0199"></div>
+            <div class="chips" id="presets">
+              <button class="chip" data-preset="pizza" data-i18n="pizza">Pizza</button>
+              <button class="chip" data-preset="hotel" data-i18n="hotel">Hotel</button>
+              <button class="chip" data-preset="support" data-i18n="support">Support</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="topic" data-i18n="topic_label">Topic / call brief</label>
+            <textarea id="topic" rows="2" data-i18n-ph="topic_ph" placeholder="Book a table for two, Friday 20:00"></textarea>
+          </div>
+          <button class="consent-pill" id="consentPill" aria-pressed="true"><span data-icon="shield"></span><span class="ctxt"><span data-i18n="consent">Device phone permission</span><em id="consentState" data-i18n="granted">Granted</em></span><span class="knob"></span></button>
+        </div>
+
+        <div class="start-block">
+          <p class="start-label" data-i18n="start_as">Start session as</p>
+          <div class="mode-row" id="contactModes">
+            <button class="mode-btn" data-mode="chat"><span class="disc"><span data-icon="chat"></span></span><span class="lbl sheen" data-i18n="chat">Chat</span></button>
+            <button class="mode-btn" data-mode="voice"><span class="disc"><span data-icon="voice"></span></span><span class="lbl sheen" data-i18n="voice">Voice</span></button>
+            <button class="mode-btn" data-mode="video"><span class="disc"><span data-icon="video"></span></span><span class="lbl sheen" data-i18n="video">Video</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SCREEN 4: LIVE ============ -->
+  <section class="screen" id="live" data-screen="live">
+    <div class="live-layout" id="liveLayout">
+      <div class="stage" id="stage">
+        <div class="scene-bg" id="sceneBg"><i class="sc-a"></i><i class="sc-b"></i></div>
+        <div class="avatar-wrap" id="avatarWrap"><img class="avatar" id="avatarImg" alt="" src="./assets/avatar-female.jpg"></div>
+        <div class="scene-fx" id="sceneFx"></div>
+        <canvas id="aura" class="aura"></canvas>
+        <div class="stage-shade"></div>
+        <div class="stage-grain"></div>
+        <div class="burst-layer" id="burstLayer"></div>
+
+        <header class="topbar inner live-top">
+          <div class="nav-left">
+            <button class="glass-btn icon-only" data-home aria-label="Home"><span data-icon="home"></span></button>
+            <button class="glass-btn icon-only" data-back aria-label="Back"><span data-icon="back"></span></button>
+          </div>
+          <div class="brand"><img src="./assets/favicon.png" alt=""><span class="sheen">X-CALL</span></div>
+          <button class="glass-btn icon-only" data-goto="settings" aria-label="Settings"><span data-icon="gear"></span></button>
+        </header>
+
+        <div class="status-pill glass" id="statusPill"><i class="rec"></i><span id="timer">00:00</span><span class="sep"></span><span id="modeTag" class="sheen">Video</span><span class="ai-tag" data-i18n="ai_badge">AI persona</span></div>
+        <div class="name-tag"><strong class="sheen" id="liveName">Nova</strong><span id="liveTo">-</span></div>
+        <div class="ready-tag" id="readyTag"><i></i><span data-i18n="ready">Ready</span></div>
+        <div class="scene-badge" id="sceneBadge"></div>
+        <div class="caption" id="caption"></div>
+
+
+        <div class="live-controls">
+          <div class="tray glass" id="tray">
+            <div class="tray-row"><span class="tray-lbl" data-i18n="framing">Framing</span><div class="seg pills" id="framingPills"></div></div>
+            <div class="tray-row"><span class="tray-lbl" data-i18n="scene">Scene</span><div class="seg pills" id="scenePills"></div></div>
+          </div>
+          <button class="dial-btn" id="dialBtn"><span class="ring"></span><span data-icon="phone"></span><span class="sheen" data-i18n="dial">Start call</span></button>
+          <div class="react-bar glass" id="reactBar"></div>
+          <div class="whisper glass" id="whisperBar">
+            <span data-icon="lock"></span>
+            <input id="whisperInput" type="text" autocomplete="off" data-i18n-ph="whisper_ph" placeholder="Whisper to bot - only bot hears">
+            <button class="send" id="whisperSend" aria-label="Send"><span data-icon="send"></span></button>
+          </div>
+          <div class="ctrl-row" id="ctrlRow">
+            <button class="ctrl glass-btn round" id="ctrlMic" aria-pressed="false"><span data-icon="mic"></span></button>
+            <button class="ctrl glass-btn round" id="ctrlChat" aria-pressed="false"><span data-icon="chat"></span></button>
+            <button class="ctrl glass-btn round" id="ctrlReact"><span data-icon="smile"></span></button>
+            <button class="ctrl glass-btn round" id="ctrlTune" aria-pressed="false"><span data-icon="sliders"></span></button>
+            <button class="end-btn" id="endBtn"><span data-icon="hangup"></span><span data-i18n="end">End</span></button>
+          </div>
+        </div>
+        <div class="whisper-toast" id="whisperToast"></div>
+      </div>
+
+      <aside class="chat-panel glass" id="chatPanel">
+        <div class="chat-head"><strong class="sheen" data-i18n="chat">Chat</strong><button class="glass-btn icon-only sm" id="chatClose" aria-label="Close"><span data-icon="close"></span></button></div>
+        <div class="chat-log" id="chatLog"></div>
+        <form class="chat-form" id="chatForm"><input id="chatInput" type="text" autocomplete="off" data-i18n-ph="chat_ph" placeholder="Type a message"><button class="send" aria-label="Send"><span data-icon="send"></span></button></form>
+      </aside>
+    </div>
+
+    <div class="modal-backdrop" id="reportModal">
+      <div class="modal glass">
+        <div class="modal-icon"><span data-icon="check"></span></div>
+        <h2 class="sheen" data-i18n="report_title">Call report</h2>
+        <ul class="report" id="reportList"></ul>
+        <div class="modal-actions">
+          <button class="pill-btn ghost" id="replayBtn"><span data-icon="play"></span><span class="sheen" data-i18n="replay">Replay summary</span></button>
+          <button class="pill-btn primary" id="doneBtn"><span class="sheen" data-i18n="done">Done</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="screen" id="settings" data-screen="settings">
+    <header class="topbar inner">
+      <div class="nav-left">
+        <button class="glass-btn icon-only" data-home aria-label="Home"><span data-icon="home"></span></button>
+        <button class="glass-btn icon-only" data-back aria-label="Back"><span data-icon="back"></span></button>
+      </div>
+      <div class="brand"><img src="./assets/favicon.png" alt=""><span class="sheen">X-CALL</span></div>
+      <button class="glass-btn icon-only" id="settingsClose" aria-label="Close"><span data-icon="close"></span></button>
+    </header>
+    <div class="scroll">
+      <h1 class="page-title sheen" data-i18n="settings">Settings</h1>
+      <div class="settings-list" id="settingsList"></div>
+      <p class="fine center">X-CALL - prototype preview</p>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="./app.js"></script>
+</body>
+</html>
