@@ -10,7 +10,25 @@
 <title>X-BASS</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/app.css?v=3.6">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <script>
+    (function(){
+      var cur = '3.6';
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(d){
+          if (d && d.build && d.build !== cur && sessionStorage.getItem('xbass_reloaded') !== d.build) {
+            sessionStorage.setItem('xbass_reloaded', d.build);
+            var u = new URL(location.href);
+            u.searchParams.set('v', d.build);
+            location.replace(u.toString());
+          }
+        }).catch(function(){});
+    })();
+  </script>
+  <link rel="stylesheet" href="css/app.css?v=3.6">
 <link rel="stylesheet" href="css/studio33.css?v=3.6">
 <script>
 (function () {
