@@ -15,7 +15,7 @@
   <meta http-equiv="Expires" content="0">
   <script>
     (function(){
-      var cur = '3.6';
+      var cur = '3.7';
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
         .then(function(r){ return r.ok ? r.json() : null; })
         .then(function(d){
@@ -28,8 +28,8 @@
         }).catch(function(){});
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=3.6">
-<link rel="stylesheet" href="css/studio33.css?v=3.6">
+  <link rel="stylesheet" href="css/app.css?v=3.7">
+<link rel="stylesheet" href="css/studio33.css?v=3.7">
 <script>
 (function () {
   function fit() {
@@ -54,7 +54,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
     <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
     <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v3.6</div>
+    <div class="ver">v3.7</div>
   </section>
 
   <section id="view-players" class="view">
@@ -176,6 +176,7 @@
       <button class="nav-btn" type="button" data-nav="back" data-aria="back" aria-label="Back">←</button>
       <button class="nav-btn light" type="button" data-nav="home" data-aria="home" aria-label="Home">⌂</button>
       <h1 class="logo-type">X-BASS <span class="pipe">|</span> <span data-i="tuner">TUNER</span></h1>
+      <div class="str-count" id="tuner-count" role="group" aria-label="Number of strings"><button type="button" data-sc="4">4</button><button type="button" data-sc="5">5</button><button type="button" data-sc="6">6</button><span>STRINGS</span></div>
     </header>
     <div class="tune-body">
       <div class="gauge-col">
@@ -267,12 +268,15 @@
     </form>
   </div>
 </main>
-<script src="js/glyphs33.js?v=3.6"></script>
-<script src="js/meta33.js?v=3.6"></script>
-<script src="js/score.js?v=3.6"></script>
-<script src="js/tech35.js?v=3.6"></script>
-<script src="js/stage33.js?v=3.6"></script>
-<script src="js/app.js?v=3.6"></script>
-<script src="js/settings33.js?v=3.6"></script>
+<script src="js/glyphs33.js?v=3.7"></script>
+<script src="js/meta33.js?v=3.7"></script>
+<script src="js/score.js?v=3.7"></script>
+<script src="js/tech35.js?v=3.7"></script>
+<script src="js/strings37.js?v=3.7"></script>
+<script src="js/tattoo37.js?v=3.7"></script>
+<script src="js/stage33.js?v=3.7"></script>
+<script src="js/app.js?v=3.7"></script>
+<script src="js/settings33.js?v=3.7"></script>
+<script src="js/studio37.js?v=3.7"></script>
 </body>
 </html>
