@@ -3,13 +3,14 @@
   "use strict";
   const KEY = "xbass.prefs33";
   const DEF = {
-    sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, skin: 1, hand: "right",
+    sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1, hand: "right",
     rings: false, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
     mix: 1, overlay: true, latency: 0
   };
   let P = Object.assign({}, DEF);
   try { Object.assign(P, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+  if (!P.finish) P.finish = P.gloss === false ? "matte" : "gloss";   // 3.6: finish replaces the old gloss toggle
   window.XBassPrefs33 = P;
   const MAKERS = {
     fender: { name: "Fender", sub: "P/J · 4 in line", body: "", guard: "", neck: "" },
@@ -22,7 +23,7 @@
   function $(id) { return document.getElementById(id); }
   function apply() {
     if (window.XBassStage33) XBassStage33.setLook({
-      body: P.body, guard: P.guard, neck: P.neck, theme: P.theme, matchHead: P.matchHead, nail: P.nail, gloss: P.gloss,
+      body: P.body, guard: P.guard, neck: P.neck, theme: P.theme, matchHead: P.matchHead, nail: P.nail, gloss: P.finish !== "matte", finish: P.finish,
       skin: P.skin, numbers: P.numbers, glow: P.glow, slap: P.slap, autoSlap: P.autoSlap, rings: P.rings,
       sex: P.sex === "male" ? "male" : "female", tats: !!P.tats
     });
@@ -100,20 +101,30 @@
   function color(name, label, val, fallback) {
     return '<label class="s3-col">' + (label ? "<span>" + label + "</span>" : "") + '<input type="color" data-c="' + name + '" value="' + (val || fallback) + '"><em>' + (val ? val.toUpperCase() : "Original") + "</em>" + '<button type="button" class="s3-reset" data-r="' + name + '">↺</button></label>';
   }
+  // 3.6 nail picker: "Natural" (no polish) first, polish presets, full custom colour, then the finish
+  const NAILS = ["#d0101c", "#0d0d10", "#d9a08c", "#f3efe8"];
+  function nailRow() {
+    const cur = (P.nail || "").toLowerCase(), known = cur === "none" || NAILS.indexOf(cur) >= 0;
+    return '<div class="s3-swrow s3-nails" data-sr="nail"><b>Nails</b><div class="s3-sw2">' +
+      '<button type="button" class="s3-nat' + (cur === "none" ? " on" : "") + '" data-sw="nail" data-val="none" aria-label="No polish (natural nails)"><i></i>Natural</button>' +
+      NAILS.map((c) => '<button type="button" data-sw="nail" data-val="' + c + '" aria-label="Nail polish ' + c + '" style="background:' + c + '"' + (cur === c ? ' class="on"' : "") + "></button>").join("") +
+      '<label class="s3-cc' + (!known ? " on" : "") + '"><input type="color" data-c="nail" value="' + (cur && cur !== "none" ? cur : "#d0101c") + '" aria-label="Nail polish custom colour"></label></div></div>' +
+      '<div class="s3-fin">' + seg("finish", [["gloss", "Gloss"], ["matte", "Matte"], ["chipped", "Chipped"], ["pattern", "Pattern"]], P.finish) + "</div>";
+  }
   function mini(label, name) { return '<div class="s3-mini"><b>' + label + "</b>" + tog(name, P[name]) + "</div>"; }
   function build() {
     const el = document.createElement("div");
     el.id = "set33"; el.className = "set33"; el.hidden = true;
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back" data-x="1" aria-label="Back">‹</button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 3.5 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 3.6 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
       '<section class="s3-card"><h3>Player &amp; Hands</h3>' +
       row("Hands", seg("sex", [["female", "Female"], ["male", "Male"]], P.sex)) +
       row("Tattoos", seg("tats", [[true, "On"], [false, "Off"]], P.tats)) +
       row("Skin tone", '<div class="s3-sw">' + SKINS.map((c, i) => '<button type="button" data-skin="' + i + '" style="background:' + c + '"' + (P.skin === i ? ' class="on"' : "") + "></button>").join("") + "</div>") +
-      '<div class="s3-row s3-nail"><b>Nails</b>' + color("nail", "", P.nail, "#d0101c") + seg("gloss", [[true, "Gloss"], [false, "Matte"]], P.gloss) + "</div>" +
+      nailRow() +
       row("Playing hand", seg("hand", [["right", "Right"], ["left", "Left"]], P.hand)) +
       row("Rings", tog("rings", P.rings)) +
       row("Slap mode", tog("slap", P.slap)) + row("Auto slap", tog("autoSlap", P.autoSlap), "Follows T / P notes") +
@@ -146,7 +157,7 @@
     el.querySelectorAll(".s3-swrow").forEach((r) => {
       const k = r.dataset.sr, cur = (P[k] || "").toLowerCase(); let known = false;
       r.querySelectorAll("[data-sw]").forEach((b) => { const on = b.dataset.val === cur; if (on) known = true; b.classList.toggle("on", on); });
-      const cc = r.querySelector(".s3-cc"), inp = cc.querySelector("input"); cc.classList.toggle("on", !!cur && !known); if (cur) inp.value = cur;
+      const cc = r.querySelector(".s3-cc"), inp = cc.querySelector("input"); cc.classList.toggle("on", !!cur && !known); if (cur && cur !== "none") inp.value = cur;
     });
     const lat = $("s3-lat"); if (lat) lat.textContent = (P.latency > 0 ? "+" : "") + P.latency + " ms";
   }
@@ -162,7 +173,7 @@
       if (k === "notation" && window.XBass && XBass.rerender) XBass.rerender();
     } else if (b.dataset.t) P[b.dataset.t] = !P[b.dataset.t];
     else if (b.dataset.skin != null) P.skin = +b.dataset.skin;
-    else if (b.dataset.sw) { P[b.dataset.sw] = b.dataset.val; if (b.dataset.sw !== "theme") P.maker = ""; }
+    else if (b.dataset.sw) { P[b.dataset.sw] = b.dataset.val; if (b.dataset.sw !== "theme" && b.dataset.sw !== "nail") P.maker = ""; }
     else if (b.dataset.maker) { const m = MAKERS[b.dataset.maker]; P.maker = b.dataset.maker; P.body = m.body; P.guard = m.guard; P.neck = m.neck; }
     else if (b.dataset.r) P[b.dataset.r] = b.dataset.r === "nail" ? "#d0101c" : "";
     else if (b.dataset.lat) P.latency = Math.max(-300, Math.min(300, P.latency + +b.dataset.lat));

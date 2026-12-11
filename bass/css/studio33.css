@@ -120,3 +120,13 @@
   .gear-col { width: 44px; }
   #view-play .media-slot { right: 50px; }
 }
+
+/* 3.6 nail picker */
+.s3-nails .s3-sw2 { gap: 5px; }
+.s3-nat { width: auto !important; height: 22px !important; border-radius: 11px !important; padding: 0 8px 0 4px !important; display: inline-flex; align-items: center; gap: 4px;
+  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04)) !important; color: #e8eef8; font-size: 10.5px; font-weight: 800; letter-spacing: .2px; }
+.s3-nat i { width: 11px; height: 14px; border-radius: 6px 6px 4px 4px; background: radial-gradient(70% 40% at 50% 88%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%), linear-gradient(180deg, #f6ece2 0 22%, #e3aaa0 30%, #c98d86 100%);
+  box-shadow: inset 0 0 0 1px rgba(90,40,36,.45), inset 2px 0 2px rgba(255,255,255,.45); }
+.s3-fin { padding: 0 0 4px; }
+.s3-fin .s3-seg { width: 100%; }
+.s3-fin .s3-seg button { flex: 1; padding: 4px 2px; font-size: 10.5px; }
