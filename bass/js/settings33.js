@@ -4,12 +4,24 @@
   const KEY = "xbass.prefs33";
   const DEF = {
     sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1, hand: "right",
-    rings: false, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
+    strings: 4, rings: false, bracelet: false, metal: "silver", tat: null, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
     mix: 1, overlay: true, latency: 0
   };
+  /* 3.7: settings are remembered per player ("default" when no player is named); the old global prefs seed them once */
+  function curPlayer() { try { const a = JSON.parse(localStorage.getItem("xbass.v1") || "null"); return (a && a.current) || ""; } catch (e) { return ""; } }
+  const pkey = (name) => KEY + "@" + (name || "default");
+  let who = curPlayer();
+  function readProfile(name) {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(pkey(name)) || "null"); } catch (e) {}
+    if (!d) { try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {} }
+    return d && typeof d === "object" ? d : {};
+  }
   let P = Object.assign({}, DEF);
-  try { Object.assign(P, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+  Object.assign(P, readProfile(who));
+  if ([4, 5, 6].indexOf(+P.strings) < 0) P.strings = 4;
+  if (!P.tat && window.XBassTat37) P.tat = Object.assign({}, XBassTat37.DEF);
   if (!P.finish) P.finish = P.gloss === false ? "matte" : "gloss";   // 3.6: finish replaces the old gloss toggle
   window.XBassPrefs33 = P;
   const MAKERS = {
@@ -19,12 +31,24 @@
     rick: { name: "Rickenbacker", sub: "colour preset", body: "#b3121b", guard: "#f3efe4", neck: "#2c1f18" }
   };
   const SKINS = ["#f6dccb", "#e9b896", "#c98e66", "#9a6447", "#6b4430"];
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} }
+  function save() { try { localStorage.setItem(pkey(who), JSON.stringify(P)); localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} }
+  function loadProfile(name) {
+    who = name || "";
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(pkey(who)) || "null"); } catch (e) {}
+    Object.keys(P).forEach((k) => { delete P[k]; });
+    Object.assign(P, DEF, d && typeof d === "object" ? d : {});
+    if ([4, 5, 6].indexOf(+P.strings) < 0) P.strings = 4;
+    if (!P.tat && window.XBassTat37) P.tat = Object.assign({}, XBassTat37.DEF);
+    if (!P.finish) P.finish = P.gloss === false ? "matte" : "gloss";
+    const el = $("set33"); if (el) refresh(el);
+    apply();
+  }
   function $(id) { return document.getElementById(id); }
   function apply() {
     if (window.XBassStage33) XBassStage33.setLook({
       body: P.body, guard: P.guard, neck: P.neck, theme: P.theme, matchHead: P.matchHead, nail: P.nail, gloss: P.finish !== "matte", finish: P.finish,
-      skin: P.skin, numbers: P.numbers, glow: P.glow, slap: P.slap, autoSlap: P.autoSlap, rings: P.rings,
+      skin: P.skin, numbers: P.numbers, glow: P.glow, slap: P.slap, autoSlap: P.autoSlap, rings: P.rings, bracelet: P.bracelet, metal: P.metal, tat: P.tat,
       sex: P.sex === "male" ? "male" : "female", tats: !!P.tats
     });
     const v = $("view-play");
@@ -117,17 +141,17 @@
     el.id = "set33"; el.className = "set33"; el.hidden = true;
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back" data-x="1" aria-label="Back">‹</button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 3.6 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 3.7 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
       '<section class="s3-card"><h3>Player &amp; Hands</h3>' +
       row("Hands", seg("sex", [["female", "Female"], ["male", "Male"]], P.sex)) +
-      row("Tattoos", seg("tats", [[true, "On"], [false, "Off"]], P.tats)) +
+      row("Tattoos", '<div class="s3-tatctl">' + seg("tats", [[true, "On"], [false, "Off"]], P.tats) + '<button type="button" class="s3-studio" data-studio="1"><i aria-hidden="true"></i>Studio</button></div>') +
+      row("Accessories", '<div class="s3-chips"><button type="button" class="s3-chip' + (P.rings ? " on" : "") + '" data-chip="rings"><i class="ic-ring"></i>Rings</button><button type="button" class="s3-chip' + (P.bracelet ? " on" : "") + '" data-chip="bracelet"><i class="ic-brace"></i>Bracelets</button></div>') +
       row("Skin tone", '<div class="s3-sw">' + SKINS.map((c, i) => '<button type="button" data-skin="' + i + '" style="background:' + c + '"' + (P.skin === i ? ' class="on"' : "") + "></button>").join("") + "</div>") +
       nailRow() +
       row("Playing hand", seg("hand", [["right", "Right"], ["left", "Left"]], P.hand)) +
-      row("Rings", tog("rings", P.rings)) +
-      row("Slap mode", tog("slap", P.slap)) + row("Auto slap", tog("autoSlap", P.autoSlap), "Follows T / P notes") +
+      '<div class="s3-tri s3-duo">' + mini("Slap mode", "slap") + mini("Auto slap", "autoSlap") + "</div>" +
       "</section>" +
       '<section class="s3-card s3-mid"><h3>Guitar Design</h3>' +
       '<div class="s3-prev"><canvas id="s3-prev" width="640" height="206"></canvas><span class="s3-live">● LIVE PREVIEW</span></div>' +
@@ -136,6 +160,7 @@
       '<div class="s3-lbl">Guitar maker</div><div class="s3-makers">' + Object.keys(MAKERS).map((k) => '<button type="button" data-maker="' + k + '"' + (P.maker === k ? ' class="on"' : "") + "><b>" + MAKERS[k].name + "</b><small>" + MAKERS[k].sub + "</small></button>").join("") + "</div>" +
       "</section>" +
       '<section class="s3-card"><h3>App Preferences</h3>' +
+      row("Bass strings", seg("strings", [[4, "4"], [5, "5"], [6, "6"]], P.strings), "E-A-D-G · +low B · +high C") +
       row("Notation", seg("notation", [["std", "Std"], ["tab", "Tab"], ["both", "Both"]], P.notation)) +
       '<div class="s3-tri">' + mini("Lyrics", "lyrics") + mini("Fingers", "numbers") + mini("Glow", "glow") + "</div>" +
       '<div class="s3-tri">' + mini("Metronome", "metronome") + mini("Video", "overlay") + "</div>" +
@@ -152,6 +177,7 @@
     el.querySelectorAll(".s3-seg").forEach((s) => { const k = s.dataset.k; s.querySelectorAll("button").forEach((b) => b.classList.toggle("on", String(P[k]) === b.dataset.v)); });
     el.querySelectorAll(".s3-tog").forEach((b) => { b.classList.toggle("on", !!P[b.dataset.t]); b.setAttribute("aria-pressed", P[b.dataset.t] ? "true" : "false"); });
     el.querySelectorAll("[data-skin]").forEach((b) => b.classList.toggle("on", +b.dataset.skin === P.skin));
+    el.querySelectorAll("[data-chip]").forEach((b) => b.classList.toggle("on", !!P[b.dataset.chip]));
     el.querySelectorAll("[data-maker]").forEach((b) => b.classList.toggle("on", b.dataset.maker === P.maker));
     el.querySelectorAll(".s3-col").forEach((l) => { const i = l.querySelector("input"); const k = i.dataset.c; if (P[k]) i.value = P[k]; l.querySelector("em").textContent = P[k] ? P[k].toUpperCase() : "Original"; });
     el.querySelectorAll(".s3-swrow").forEach((r) => {
@@ -166,11 +192,14 @@
     const el = $("set33");
     audio();
     if (b.dataset.x) { close(); return; }
+    if (b.dataset.studio) { if (window.XBassStudio37) XBassStudio37.open(); return; }
+    if (b.dataset.chip) { P[b.dataset.chip] = !P[b.dataset.chip]; refresh(el); apply(); return; }
     if (b.parentNode.classList.contains("s3-seg")) {
       const k = b.parentNode.dataset.k; let v = b.dataset.v;
       if (v === "true") v = true; else if (v === "false") v = false; else if (/^\d+$/.test(v)) v = +v;
       P[k] = v;
       if (k === "notation" && window.XBass && XBass.rerender) XBass.rerender();
+      if (k === "strings" && window.XBass && XBass.setStrings) { refresh(el); XBass.setStrings(v); return; }
     } else if (b.dataset.t) P[b.dataset.t] = !P[b.dataset.t];
     else if (b.dataset.skin != null) P.skin = +b.dataset.skin;
     else if (b.dataset.sw) { P[b.dataset.sw] = b.dataset.val; if (b.dataset.sw !== "theme" && b.dataset.sw !== "nail") P.maker = ""; }
@@ -216,6 +245,6 @@
     }
     setTimeout(apply, 0);
   }
-  window.XBassSettings33 = { open: open, close: close, tick: tick, countIn: countIn, prefs: P, apply: apply };
+  window.XBassSettings33 = { open: open, close: close, tick: tick, countIn: countIn, prefs: P, apply: apply, loadProfile: loadProfile, refresh: function () { const e = $("set33"); if (e) refresh(e); } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
