@@ -1,4 +1,4 @@
-/* X-BASS v3.3
+/* X-BASS v3.4
    Note source: default eighth-note groove at the BPM, locked to media currentTime.
    A real transcription plugs in as absolute media times:
      XBass.setTrack([{t: 0.0, string: 0, fret: 0}, {t: 0.5, string: 0, fret: 3}]);
@@ -339,8 +339,8 @@
   }
   // Sprite pixels. Fret tips are index, middle, ring, pinky. Pinky is leftmost.
   const FRET_TIP = [[282, 71], [195, 32], [115, 22], [26, 88]];
-  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.3" };
-  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.3", tipX: 156, tipY: 486 };
+  const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.4" };
+  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.4", tipX: 156, tipY: 486 };
 
   function drawLeftHand(dt, shape) {
     const g = $("fret-hand");
@@ -590,12 +590,20 @@
     });
   }
 
-  function riffLoop(hits, step, count, bars) {
+  // 3.4: hits may carry rests ([step, "r"]); every `brk`-th cycle is a short bass break (first half only, then silence)
+  // so both hands visibly stop and come back in on the beat.
+  function riffLoop(hits, step, count, bars, brk) {
     const bar = step * count;
     const out = [];
     for (let n = 0; n < bars; n++) {
       const t0 = n * bar;
-      hits.forEach((h) => out.push({ t: +(t0 + h[0] * step).toFixed(3), string: h[1], fret: h[2] }));
+      const isBreak = brk && n % brk === brk - 1;
+      let restAt = -1;
+      hits.forEach((h) => {
+        if (isBreak && h[0] >= count / 2) { if (restAt < 0) { restAt = h[0]; out.push({ t: +(t0 + h[0] * step).toFixed(3), string: 0, fret: 0, rest: true }); } return; }
+        if (h[1] === "r") out.push({ t: +(t0 + h[0] * step).toFixed(3), string: 0, fret: 0, rest: true });
+        else out.push({ t: +(t0 + h[0] * step).toFixed(3), string: h[1], fret: h[2] });
+      });
     }
     return out;
   }
@@ -603,35 +611,35 @@
     {
       id: "dust", title: "Another One Bites the Dust", artist: "Queen", video: "rY0WxgSXdEE",
       notes: riffLoop([
-        [0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 3], [4, 0, 5], [5, 0, 3], [6, 0, 0], [7, 0, 0]
-      ], 0.273, 8, 40)
+        [0, 0, 0], [1, 0, 0], [2, 0, 0], [3, "r"], [6, 0, 0], [7, 0, 0], [8, 0, 0], [9, 0, 3], [10, 0, 0], [11, 0, 5], [12, "r"]
+      ], 0.273, 16, 20, 4)
     },
     {
       id: "together", title: "Come Together", artist: "The Beatles", video: "45cYwDMibGo",
       notes: riffLoop([
         [0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 1, 2], [4, 1, 0], [5, 0, 3], [6, 0, 2], [7, 0, 0],
-        [8, 0, 0], [9, 0, 0], [10, 0, 0], [11, 1, 2], [12, 1, 0], [13, 0, 4], [14, 0, 0], [15, 1, 2]
-      ], 0.375, 16, 20)
+        [8, 0, 0], [9, 0, 0], [10, 0, 0], [11, 1, 2], [12, 1, 0], [13, "r"]
+      ], 0.375, 16, 20, 4)
     },
     {
       id: "billie", title: "Billie Jean", artist: "Michael Jackson", video: "Zi_XLOBDo_Y",
       notes: riffLoop([
         [0, 1, 9], [1, 1, 9], [2, 1, 9], [3, 1, 9], [4, 0, 9], [5, 0, 9], [6, 0, 9], [7, 0, 9],
         [8, 1, 9], [9, 1, 9], [10, 1, 9], [11, 1, 9], [12, 1, 11], [13, 1, 12], [14, 1, 11], [15, 1, 9]
-      ], 0.256, 16, 28)
+      ], 0.256, 16, 28, 4)
     },
     {
       id: "army", title: "Seven Nation Army", artist: "The White Stripes", video: "0J2QdDbelmY",
       notes: riffLoop([
-        [0, 0, 7], [1, 0, 7], [3, 0, 10], [5, 0, 7], [6, 0, 5], [7, 0, 3], [9, 0, 2]
-      ], 0.242, 16, 30)
+        [0, 0, 7], [2, "r"], [3, 0, 7], [4, "r"], [6, 0, 10], [8, 0, 7], [10, 0, 5], [12, 0, 3], [14, 0, 2], [15, "r"]
+      ], 0.242, 16, 30, 4)
     },
     {
       id: "money", title: "Money", artist: "Pink Floyd", video: "-0kcet4aPpQ",
       notes: riffLoop([
         [0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 1, 2], [4, 1, 4], [5, 1, 2], [6, 0, 0],
-        [7, 0, 0], [8, 0, 0], [9, 0, 3], [10, 0, 5], [11, 0, 3], [12, 0, 0], [13, 0, 0]
-      ], 0.476, 14, 18)
+        [7, 0, 0], [8, 0, 0], [9, 0, 3], [10, 0, 5], [11, 0, 3], [12, "r"]
+      ], 0.476, 14, 18, 4)
     }
   ];
   function playLibrary(song) {
@@ -978,7 +986,7 @@
         if (n.t > noteT + 3) break;
         win.push(n);
       }
-      XBassStage33.frame({ t: noteT, dt: dt, note: note, shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
+      XBassStage33.frame({ t: noteT, dt: dt, note: note, rest: !!note.rest, playing: !!(mediaPlaying || freeRun), shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
     }
     if (window.XBassSettings33) XBassSettings33.tick(noteT, mediaPlaying || freeRun, 60 / (state.bpm || 96), firstBeatT());
   }
@@ -1868,7 +1876,7 @@
     const width = el.clientWidth || 280;
     let cur = -1;
     for (let i = 0; i < words.length; i++) {
-      if (words[i].t <= score + 0.04) cur = i;
+      if (words[i].t <= score + 1e-4) cur = i;
       else break;
     }
     el.dataset.win = "live";
@@ -1896,7 +1904,7 @@
     const notes = soundedNotes();
     let cur = -1;
     for (let i = 0; i < notes.length; i++) {
-      if (notes[i].t <= noteT + 0.04) cur = i;
+      if (notes[i].t <= noteT + 1e-4) cur = i;   // 3.4: same threshold as noteAt() -> red note == finger strike
       else break;
     }
     renderStaff(noteT, notes, cur);
