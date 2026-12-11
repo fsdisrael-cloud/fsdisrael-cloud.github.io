@@ -2582,13 +2582,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       spawnBoss();
       const b = targets.find((t) => t.alive && t.kind === "boss");
       if (b && player) {
-        const nose = fwdFrom(b.yaw, 0, V());
-        player.pos.copy(b.obj.position).addScaledVector(nose, -340);
-        player.pos.y = Math.max(b.obj.position.y - 12, groundAt(player.pos.x, player.pos.z) + 160);
-        player.q.setFromEuler(_eu.set(0.06, b.yaw, 0, "YXZ"));
+        // b63: duel start. The boss hangs broadside right ahead of you, you sit behind it, level, with a clear view.
+        const pf = fwdFrom(player.yaw, 0, V());
+        player.pos.copy(b.pos).addScaledVector(pf, -DUEL_GAP);
+        player.pos.y = Math.max(b.pos.y - 8, groundAt(player.pos.x, player.pos.z) + 160);
+        player.q.setFromEuler(_eu.set(0.04, player.yaw, 0, "YXZ"));
         syncAngles();
         player.speed = Math.max(player.speed, 150);
         player.vel.set(0, 0, -1).applyQuaternion(player.q).multiplyScalar(player.speed);
+        b.obj.position.copy(b.pos); b.obj.rotation.set(0, b.yaw, 0, "YXZ"); b.obj.updateMatrixWorld(true);
       }
     }
     if (landing) {
@@ -2984,6 +2986,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     return g;
   }
+  const DUEL_GAP = 520, DUEL_TURN = Math.PI / 2;   // b63: boss is turned broadside to the player
   function spawnBoss() {
     const plan = bossPlan(L.n || 5) || { kind: "bomber", name: "STRATOFORTRESS", variant: 0 };
     const kind = plan.kind === "seven" ? "form" : plan.kind;
@@ -2992,9 +2995,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const scale = plan.kind === "seven" ? 1.35 : plan.kind === "dread" ? 4.1 : plan.kind === "bomber" ? 3.7 : 3.5;
     obj.scale.setScalar(scale);
     obj.userData.radius = 90;
-    const p = player.pos.clone().addScaledVector(fwdFrom(player.yaw, 0, V()), 460);
+    const p = player.pos.clone().addScaledVector(fwdFrom(player.yaw, 0, V()), DUEL_GAP);
     p.y = Math.max(p.y + 30, groundAt(p.x, p.z) + 260);
-    const b = addTarget("boss", obj, p, { hp: 48 + rank * 8, maxHp: 48 + rank * 8, yaw: player.yaw, pitch: 0, speed: 120, clock: 0, missileAt: 4, pods: [], name: plan.name, objective: true, form: kind === "form" });
+    const b = addTarget("boss", obj, p, { hp: 48 + rank * 8, maxHp: 48 + rank * 8, yaw: player.yaw + DUEL_TURN, pitch: 0, speed: 120, clock: 0, missileAt: 4, anchor: p.clone(), laserDir: new THREE.Vector3(0, 0, 1), pods: [], name: plan.name, objective: true, form: kind === "form" });
     progress.boss = 0; L.objectives.push({ kind: "boss", need: 1, label: `Destroy ${b.name}` });
     const span = obj.userData.span || 40;
     const slots = [
@@ -3031,22 +3034,25 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const pf = fwdFrom(player.yaw, 0, V()), ahead = b.pos.clone().sub(player.pos).dot(pf);
     const desired = THREE.MathUtils.clamp(player.speed * (ahead > 700 ? 0.8 : 1.02), 110, 190);
     b.speed += (desired - b.speed) * dt * 0.35;
-    b.yaw += wrapPi(player.yaw + Math.sin(b.clock * 0.4) * 0.12 - b.yaw) * dt * 0.3;
+    b.yaw += wrapPi(player.yaw + DUEL_TURN + Math.sin(b.clock * 0.4) * 0.06 - b.yaw) * dt * 0.3;   // b63: stays broadside to you
     b.pitch = Math.sin(b.clock * 0.5) * 0.04;
-    if (b.pos.y < groundAt(b.pos.x, b.pos.z) + 220) b.pitch = 0.25;
-    fwdFrom(b.yaw, b.pitch, b.vel).multiplyScalar(b.speed); b.pos.addScaledVector(b.vel, dt);
-    const sway = Math.sin(b.clock * 0.62) * 110;
+    const A = b.anchor;   // b63: b.pos is the mesh position, so the sway/bob offsets must not be integrated into it
+    if (A.y < groundAt(A.x, A.z) + 220) b.pitch = 0.25;
+    fwdFrom(player.yaw, b.pitch, b.vel).multiplyScalar(b.speed); A.addScaledVector(b.vel, dt);   // b63: it travels along your heading while turned sideways
+    { const dx = A.x - player.pos.x, dz = A.z - player.pos.z, d = Math.hypot(dx, dz);
+      if (d > 950) { const k = Math.min(1, (d - 950) / 600) * dt * 0.6; A.x -= (dx - pf.x * DUEL_GAP) * k; A.z -= (dz - pf.z * DUEL_GAP) * k; } }   // never leaves you searching for it
+    const sway = Math.sin(b.clock * 0.62) * 70;
     const bob = Math.sin(b.clock * 0.85) * 26;
-    const rx = Math.cos(b.yaw), rz = -Math.sin(b.yaw);
-    b.obj.position.set(b.pos.x + rx * sway, b.pos.y + bob, b.pos.z + rz * sway);
-    b.obj.rotation.set(b.pitch, b.yaw, Math.sin(b.clock * 0.62) * 0.16, "YXZ");
+    const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);   // b63: sway is left-right across your view
+    b.obj.position.set(A.x + rx * sway, A.y + bob, A.z + rz * sway);
+    b.obj.rotation.set(b.pitch, b.yaw, Math.sin(b.clock * 0.62) * 0.07, "YXZ");
     b.obj.userData.burn?.(1);
     b.obj.updateMatrixWorld(true);
     const turn = Math.floor(b.clock / 2.8) % 5, order = ["gun", "msl", "flare", "mine", "laser"];
     for (const p of b.pods) if (p.alive) {
       if (b.form) {
         const w = b.clock * 0.9 + p.lane;
-        p.local.set(p.lane * 96 + Math.sin(w) * 28, Math.cos(w * 1.3) * 24, 24 + Math.sin(w * 0.7) * 16);
+        { const lx = p.lane * 96 + Math.sin(w) * 28, lz = 24 + Math.sin(w * 0.7) * 16; p.local.set(-lz, Math.cos(w * 1.3) * 24, lx); }   // b63: squadron stays spread across your view
         p.obj.rotation.set(Math.sin(w) * 0.2, b.yaw + Math.cos(w) * 0.4, Math.sin(w) * 0.5, "YXZ");
       }
       p.pos.copy(p.local).multiplyScalar(b.obj.scale.x || 1).applyEuler(b.obj.rotation).add(b.obj.position);
@@ -3061,9 +3067,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     const lp = b.laserPod && b.laserPod.alive, phase = b.clock % 14, laser = lp && phase > 12.2;
     if (b.beam) b.beam.visible = !!laser;
+    if (lp && phase <= 12.2 && b.beam) { const wd = V().subVectors(player.pos, b.pos).normalize(); b.laserDir.copy(wd); const ld = wd.clone().applyQuaternion(b.obj.quaternion.clone().invert()); b.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), ld); b.beam.position.copy(ld).multiplyScalar(860); }   // b63: laser locks on while charging, then fires where you were
     if (lp && phase > 10.5 && phase <= 12.2) setAlert("BOSS LASER - BREAK AWAY", 0.3);
     if (laser) {
-      const dir = fwdFrom(b.yaw, b.pitch, V()).negate(), rel = V().subVectors(player.pos, b.pos), along = rel.dot(dir);
+      const dir = b.laserDir, rel = V().subVectors(player.pos, b.pos), along = rel.dot(dir);
       if (along > 0 && along < 1600 && rel.addScaledVector(dir, -along).length() < 28) damagePlayer(16 * dt, null, true);
     }
   }

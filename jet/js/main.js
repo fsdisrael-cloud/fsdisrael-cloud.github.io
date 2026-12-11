@@ -1,8 +1,8 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=62";
-import { createHud } from "./hud.js?v=62";
-import { createControls } from "./controls.js?v=62";
+import { createGame } from "./game.js?v=63";
+import { createHud } from "./hud.js?v=63";
+import { createControls } from "./controls.js?v=63";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=48";
 import { createAudio, trackFor } from "./audio.js?v=58";
 import { createHaptics } from "./haptics.js?v=48";
