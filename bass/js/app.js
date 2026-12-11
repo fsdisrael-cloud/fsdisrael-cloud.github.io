@@ -25,8 +25,8 @@
     ["hit-go", 470, 564, 410, 80, "continue"],
     ["hit-gear", 1180, 14, 70, 90, "settings"]
   ];
-  const GEO = { nut: 1340, scale: 2000, boardY: 268, boardH: 214, boardL: 96, strings: [302, 354, 406, 458] };
-  const TOP_Y = [99, 125, 151, 177];
+  const GEO = { nut: 1340, scale: 2000, boardY: 258, boardH: 230, boardL: 28, strings: [308, 358, 408, 458] };
+  const TOP_Y = [86, 120, 154, 188];
   const I18N = {
     en: {
       dir: "ltr",
@@ -339,10 +339,11 @@
     return n;
   }
   // Sprite pixels. Fret tips are index, middle, ring, pinky. Pinky is leftmost.
-  const FRET_TIP = [[282, 71], [195, 32], [115, 22], [26, 88]];
+  // Nail contact, the lower edge of each red nail, so the dot sits on the fingertip.
+  const FRET_TIP = [[282, 86], [194, 48], [115, 38], [26, 102]];
   const FRET_IMG = { w: 331, h: 512, src: "img/fret-hand.png?v=3.3" };
-  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.3", tipY: 486, indexX: 173, middleX: 138 };
-  const HAND_SCALE = 0.58;
+  const PLUCK_IMG = { w: 299, h: 512, src: "img/pluck-hand.png?v=3.3", tipY: 486, indexX: 160, middleX: 138 };
+  const HAND_SCALE = 0.42;
   function glide(cur, target, dt) {
     if (cur == null || !isFinite(cur)) return target;
     const k = 1 - Math.exp(-7 * Math.max(0.016, dt || 0.016));
@@ -365,7 +366,7 @@
       const keep = [];
       for (const c of g.children) keep.push(c);
       g.replaceChildren();
-      pose = svg("g", { class: "pose" });
+      pose = svg("g", { class: "pose", filter: "url(#soft)" });
       pose.appendChild(handSprite(href, 0, 0, w, h));
       g.appendChild(pose);
       keep.forEach((n) => { if (n.getAttribute("class") !== "pose") g.appendChild(n); });
@@ -384,8 +385,8 @@
     box.replaceChildren();
     points.forEach((p) => {
       const dot = svg("g", { transform: "translate(" + n1(p.x) + " " + n1(p.y) + ")", opacity: p.on ? "1" : "0.72" });
-      dot.appendChild(svg("circle", { r: p.on ? "13" : "10", fill: "#ff4d5c", filter: "url(#glow)" }));
-      dot.appendChild(svg("circle", { r: p.on ? "8" : "6.5", fill: "#ff2438" }));
+      dot.appendChild(svg("circle", { r: p.on ? "9" : "7", fill: "#ff4d5c", filter: "url(#glow)" }));
+      dot.appendChild(svg("circle", { r: p.on ? "5.5" : "4.2", fill: "#ff2438" }));
       const label = svg("text", {
         x: "0", y: "4", "text-anchor": "middle", fill: "#fff",
         "font-size": p.on ? "12" : "10", "font-weight": "800", "font-family": "Arial, sans-serif"
@@ -423,7 +424,7 @@
       const dy = (t[1] - tip[1]) * scale;
       const rad = rot * Math.PI / 180;
       const cs = Math.cos(rad), sn = Math.sin(rad);
-      marks.push({ x: gx + dx * cs - dy * sn, y: gy + dx * sn + dy * cs, n: i + 1, on: shape.press >= 0 && i === finger });
+      marks.push({ x: gx + dx * cs + dy * sn, y: gy - dx * sn + dy * cs, n: i + 1, on: shape.press >= 0 && i === finger });
     }
     fingerMarks(g, "fdots", marks);
   }
@@ -443,17 +444,20 @@
     const picked = art === "pick";
     const fourth = s === 0;
     const scale = HAND_SCALE;
-    const thumb = { x: 280, y: 344 };
+    const thumb = { x: 280, y: 343 };
     const tipPx = vis.pf === "index" ? PLUCK_IMG.indexX : PLUCK_IMG.middleX;
     const relX = tipPx - thumb.x, relY = PLUCK_IMG.tipY - thumb.y;
-    const anchor = (fourth || slap || picked) ? { x: 430, y: stringY - 20 } : { x: 548, y: 108 };
+    const anchor = (fourth || slap || picked) ? { x: 420, y: stringY - 48 } : { x: 612, y: Math.max(88, Math.min(160, stringY - 50)) };
     if (slap) wantY = stringY + (age >= 0 && age < 0.45 ? Math.sin(age / 0.45 * Math.PI) * 28 : -6);
     vis.ax = glide(vis.ax, anchor.x, dt);
     vis.ay = glide(vis.ay, anchor.y, dt);
     const R = Math.hypot(relX, relY) * scale;
     const dy = Math.max(-R + 0.8, Math.min(R - 0.8, wantY - vis.ay));
     const dx = -Math.sqrt(Math.max(0, R * R - dy * dy));
-    const deg = (Math.atan2(dy, dx) - Math.atan2(relY, relX)) * 180 / Math.PI;
+    let deg = (Math.atan2(dy, dx) - Math.atan2(relY, relX)) * 180 / Math.PI;
+    if (deg > 180) deg -= 360;
+    if (deg < -180) deg += 360;
+    deg = Math.max(-16, Math.min(16, deg));
     poseSprite(g, PLUCK_IMG.src, PLUCK_IMG.w * scale, PLUCK_IMG.h * scale,
       "translate(" + n1(vis.ax) + " " + n1(vis.ay) + ") rotate(" + n1(deg) + ") translate(" + n1(-thumb.x * scale) + " " + n1(-thumb.y * scale) + ")");
     let glow = childByClass(g, "pg");
@@ -466,31 +470,9 @@
     glow.querySelectorAll("circle").forEach((c) => { c.setAttribute("cx", n1(gx)); c.setAttribute("cy", n1(gy)); });
     glow.setAttribute("visibility", note.rest ? "hidden" : "visible");
   }
-  function drawNoteDots(noteT, shape) {
+  function drawNoteDots() {
     const g = $("note-dots");
-    if (!g) return;
-    g.replaceChildren();
-    const upcoming = contextNotes(noteT).filter((n) => n && !n.rest && n.fret > 0 && n.t > noteT + 0.06 && n.t < noteT + 1.8);
-    const seen = {};
-    upcoming.slice(0, 4).forEach((n) => {
-      const key = n.string + ":" + n.fret;
-      if (seen[key]) return;
-      seen[key] = 1;
-      let finger = pressFinger(shape, n);
-      if (finger < 0) finger = clamp((n.fret | 0) - (shape.frets ? shape.frets[0] : 1), 0, 3);
-      const x = fretSpot(n.fret);
-      const y = GEO.strings[clamp(n.string | 0, 0, 3)];
-      const dot = svg("g", { transform: "translate(" + n1(x) + " " + n1(y) + ")" });
-      dot.appendChild(svg("circle", { r: "15", fill: "#ff4d5c", filter: "url(#glow)" }));
-      dot.appendChild(svg("circle", { r: "11", fill: "#ff2438" }));
-      const label = svg("text", {
-        x: "0", y: "4", "text-anchor": "middle", fill: "#fff",
-        "font-size": "13", "font-weight": "800", "font-family": "Arial, sans-serif"
-      });
-      label.textContent = String(finger + 1);
-      dot.appendChild(label);
-      g.appendChild(dot);
-    });
+    if (g) g.replaceChildren();
   }
   function buildHands() {
     ["fret-hand", "pluck-hand"].forEach(function (id) {
@@ -519,39 +501,44 @@
   }
   function buildStage() {
     const frets = $("top-frets");
-    const nutX = 1568;
-    const neckScale = 460;
-    for (let n = 0; n <= 12; n++) {
+    const nutX = 1584;
+    const neckScale = 620;
+    for (let n = 0; n <= 16; n++) {
       const x = nutX - (n ? (1 - Math.pow(2, -n / 12)) * neckScale : 0);
-      if (x < 1096) break;
-      frets.appendChild(svg("line", { x1: x, y1: 40, x2: x, y2: 208, stroke: n ? "#c4a06a" : "#f7f4ee", "stroke-width": n ? 2.2 : 6 }));
-      if (n === 3 || n === 5 || n === 7 || n === 9) {
+      if (x < 1188) break;
+      frets.appendChild(svg("line", { x1: x, y1: 38, x2: x, y2: 214, stroke: n ? "#b7c2cc" : "#f7f4ee", "stroke-width": n ? 2.6 : 7 }));
+      if (n) frets.appendChild(svg("line", { x1: x - 1.3, y1: 38, x2: x - 1.3, y2: 214, stroke: "#fff", "stroke-width": 1 }));
+      if (n === 3 || n === 5 || n === 7 || n === 9 || n === 12) {
         const prev = nutX - (1 - Math.pow(2, -(n - 1) / 12)) * neckScale;
-        frets.appendChild(svg("circle", { cx: (x + prev) / 2, cy: 124, r: 5, fill: "#fffdf8" }));
+        frets.appendChild(svg("circle", { cx: (x + prev) / 2, cy: 126, r: 5.5, fill: "#fffdf8" }));
       }
     }
     const pk = $("pickups");
-    [230, 520].forEach((x) => {
-      const g = svg("g", { transform: "translate(" + x + ",72)" });
-      g.appendChild(svg("rect", { width: 44, height: 140, rx: 6, fill: "#111" }));
-      g.appendChild(svg("rect", { x: 18, y: 6, width: 8, height: 128, rx: 2, fill: "#1c1c1c" }));
-      for (let i = 0; i < 8; i++) {
-        const cy = 14 + i * 16;
-        g.appendChild(svg("circle", { cx: 12, cy: cy, r: 3.3, fill: "#f2f4f7", stroke: "#9aa", "stroke-width": 0.5 }));
-        g.appendChild(svg("circle", { cx: 32, cy: cy, r: 3.3, fill: "#f2f4f7", stroke: "#9aa", "stroke-width": 0.5 }));
+    [[210, 58], [560, 54]].forEach((p) => {
+      const g = svg("g", { transform: "translate(" + p[0] + "," + p[1] + ")" });
+      const h = 156;
+      g.appendChild(svg("rect", { x: -3, y: -3, width: 64, height: h + 6, rx: 8, fill: "url(#metal)" }));
+      g.appendChild(svg("rect", { width: 58, height: h, rx: 6, fill: "#16181c" }));
+      g.appendChild(svg("rect", { x: 4, y: 5, width: 8, height: h - 12, rx: 2, fill: "#fff", opacity: ".16" }));
+      for (let i = 0; i < 6; i++) {
+        const cy = 16 + i * 24;
+        g.appendChild(svg("circle", { cx: 14, cy: cy, r: 3.4, fill: "#eef2f6", stroke: "#9aa3ad", "stroke-width": 0.6 }));
+        g.appendChild(svg("circle", { cx: 44, cy: cy + 8, r: 3.4, fill: "#eef2f6", stroke: "#9aa3ad", "stroke-width": 0.6 }));
       }
       pk.appendChild(g);
     });
     const ts = $("top-strings");
-    TOP_Y.forEach((y, i) => ts.appendChild(metalString("ts" + i, 78, y, 1588, 4.2 + (3 - i) * 0.55)));
+    TOP_Y.forEach((y, i) => ts.appendChild(metalString("ts" + i, 96, y, 1590, 4.6 + (3 - i) * 0.6)));
 
     const board = $("board");
     const y = GEO.boardY, h = GEO.boardH, left = GEO.boardL;
     board.appendChild(svg("path", {
-      d: "M0 " + y + " C70 " + (y + 16) + " 110 " + (y + 70) + " 96 " + (y + h - 10) + " L0 " + (y + h) + " Z",
-      fill: "#f7b4cc"
+      d: "M0 " + (y + 8) + " C80 " + (y + 18) + " 120 " + (y + 80) + " 90 " + (y + h - 16) + " L0 " + (y + h) + " Z",
+      fill: "url(#pink)"
     }));
-    board.appendChild(svg("rect", { x: left, y: y, width: GEO.nut - left + 6, height: h, rx: 8, fill: "url(#wood)" }));
+    board.appendChild(svg("rect", { x: left + 5, y: y + 8, width: GEO.nut - left, height: h, rx: 6, fill: "#8ea4b4", opacity: ".28" }));
+    board.appendChild(svg("rect", { x: left, y: y, width: GEO.nut - left + 6, height: h, rx: 8, fill: "url(#wood)", filter: "url(#soft)" }));
+    board.appendChild(svg("rect", { x: left, y: y, width: GEO.nut - left + 6, height: 9, fill: "#fff", opacity: ".4" }));
     board.appendChild(svg("rect", { x: left + 7, y: y + 8, width: GEO.nut - left - 10, height: h - 16, rx: 10, fill: "none", stroke: "#f8efdf", "stroke-width": 4 }));
     for (let n = 0; n <= 24; n++) {
       const x = fretX(n);
