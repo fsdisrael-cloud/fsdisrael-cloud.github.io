@@ -395,7 +395,11 @@
 
   function buildStage() {
     const host = $("stage-host");
-    if (host && window.XBassStage33) { XBassStage33.mount(host); return; }
+    if (host && window.XBassStage33) {
+      XBassStage33.mount(host);
+      if (!host.dataset.tap40) { host.dataset.tap40 = "1"; host.addEventListener("pointerdown", practiceTap); }
+      return;
+    }
     buildStageSvg();
   }
   function buildStageSvg() {
@@ -982,6 +986,68 @@
     return { string: g.string, fret: g.fret, key: "g" + idx, idx: idx };
   }
 
+  /* 4.0 bass synth + touchable fretboard practice */
+  const prac = { t: 0, until: -1, notes: [] };
+  let synthPrevT = null;
+  function synthPref() { const p = window.XBassPrefs33; return !p || p.bassAudio !== false; }
+  function songAudible() {
+    if (!state.source) return false;
+    const p = window.XBassPrefs33; if (p && +p.mix === 0) return false;
+    try { if (state.source.type === "yt" && ytPlayer) { if (ytPlayer.isMuted && ytPlayer.isMuted()) return false; if (ytPlayer.getVolume && ytPlayer.getVolume() === 0) return false; return true; } } catch (e) {}
+    if (mediaEl) return !(mediaEl.muted || mediaEl.volume === 0);
+    return false;
+  }
+  function midiOf(n) {
+    if (n.midi != null && isFinite(+n.midi)) return +n.midi;
+    const S = window.XBassStrings37, phys = S ? S.map(n.string | 0) : (n.string | 0), open = S ? S.midi() : [28, 33, 38, 43];
+    return (open[clamp(phys, 0, open.length - 1)] || 28) + (n.fret | 0);
+  }
+  function synthTick(noteT, playing) {
+    if (!window.XBassSynth40 || !playing || !synthPref() || songAudible()) { synthPrevT = noteT; return; }
+    if (synthPrevT != null && noteT > synthPrevT && noteT - synthPrevT < 0.25) {
+      const all = soundedNotes();
+      for (let i = 0; i < all.length; i++) {
+        const n = all[i]; if (n.t <= synthPrevT || n.t > noteT) continue;
+        const nx = all[i + 1], dur = n.d || (nx ? Math.min(2.4, Math.max(0.12, nx.t - n.t)) : 1.2);
+        XBassSynth40.pluck(midiOf(n), { string: n.string | 0, dur: dur / (state.speed || 1), vel: n.accent ? 1 : 0.85 });
+      }
+    }
+    synthPrevT = noteT;
+  }
+  function pracShape(note) {
+    if (!note || note.fret <= 0) {
+      const base = vis.shape && vis.shape.system !== "octave" ? vis.shape : simandlShape(1);
+      return { system: base.system, p: base.p, frets: base.frets.slice(), support: !!base.support, press: -1, string: note ? note.string | 0 : 0 };
+    }
+    const src = vis.shape && shapeCovers(vis.shape, note.fret) ? vis.shape : chooseNewShape(note, [], 0);
+    const sh = Object.assign({}, src, { frets: src.frets.slice() });
+    sh.press = pressFinger(sh, note); sh.string = note.string | 0;
+    return sh;
+  }
+  function pracNoteAt(t) { let c = null; for (let i = 0; i < prac.notes.length; i++) { if (prac.notes[i].t <= t + 1e-4) c = prac.notes[i]; else break; } return c; }
+  function practiceTap(e) {
+    if (!window.XBassStage33 || !XBassStage33.hit) return;
+    const h = XBassStage33.hit(e.clientX, e.clientY); if (!h) return;
+    window.__xbassWantAudio = true;
+    if (window.XBassSynth40) XBassSynth40.unlock();
+    const S = window.XBassStrings37, off = S ? S.off() : 0, open = S ? S.midi() : [28, 33, 38, 43];
+    const midi = (open[h.string] || 28) + h.fret;
+    const lead = 0.045;
+    if (window.XBassSynth40 && synthPref()) XBassSynth40.pluck(midi, { string: h.string, when: lead, dur: 2.2, vel: 0.9 });
+    if (mediaPlaying || freeRun) return;   // during playback a tap only sounds the note
+    if (prac.t > prac.until + 0.5) prac.notes = [];
+    prac.notes = prac.notes.filter((n) => n.t > prac.t - 2.5);
+    prac.notes.push({ t: prac.t + lead, string: h.string - off, fret: h.fret, midi: midi, key: "p" + Math.round(prac.t * 1000) });
+    prac.until = prac.t + 2.6;
+  }
+  function practiceFrame(dt) {
+    prac.t += dt;
+    const t = prac.t, cur = pracNoteAt(t + 0.035), ahead = pracNoteAt(t + 0.12);
+    const shape = pracShape(cur), shapeAhead = ahead && ahead !== cur ? pracShape(ahead) : shape;
+    if (cur && cur.fret > 0) vis.shape = shape;
+    const note = cur ? { string: cur.string, fret: cur.fret, key: cur.key } : { string: 0, fret: 0, key: "rest", rest: true };
+    XBassStage33.frame({ t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
+  }
   function tick(dt, now) {
     holdLoop();
     if (!state.source && freeRun) freeTime += dt * (state.speed || 1);
@@ -1005,7 +1071,9 @@
       shapeAhead = planShape(slideNote, noteT + 0.12);
       vis.shape = shape;
     }
-    if (window.XBassStage33) {
+    synthTick(noteT, !!(mediaPlaying || freeRun));
+    if (window.XBassStage33 && !(mediaPlaying || freeRun) && prac.until > 0 && prac.t < prac.until + 1.2) { practiceFrame(dt); }
+    else if (window.XBassStage33) {
       const all = soundedNotes();
       const win = [];
       for (let i = 0; i < all.length; i++) {
@@ -1307,6 +1375,7 @@
     },
     getTrack: function () { return state.track; },
     setClock: function (t) { clockOverride = t == null || t === "" ? null : +t; },
+    practice: function () { return { t: prac.t, until: prac.until, notes: prac.notes.slice() }; },
     hand: function () {
       const L = vis.left;
       return {

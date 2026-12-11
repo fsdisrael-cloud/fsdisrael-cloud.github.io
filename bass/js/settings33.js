@@ -6,7 +6,7 @@
     sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1, hand: "right",
     strings: 4, strAuto: true, hs: "fender", rings: false, bracelet: false, metal: "silver", tat: null, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
-    mix: 1, overlay: true, latency: 0
+    mix: 1, overlay: true, latency: 0, bassAudio: true
   };
   /* 3.7: settings are remembered per player ("default" when no player is named); the old global prefs seed them once */
   function curPlayer() { try { const a = JSON.parse(localStorage.getItem("xbass.v1") || "null"); return (a && a.current) || ""; } catch (e) { return ""; } }
@@ -151,7 +151,7 @@
     el.id = "set33"; el.className = "set33"; el.hidden = true;
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back" data-x="1" aria-label="Back">‹</button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 3.9 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 4.0 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
       '<section class="s3-card"><h3>Player &amp; Hands</h3>' +
@@ -173,7 +173,7 @@
       row("Bass strings", seg("strings", [["auto", autoLbl()], [4, "4"], [5, "5"], [6, "6"]], P.strAuto !== false ? "auto" : P.strings), '<span id="s3-strsub">' + strSub() + "</span>") +
       row("Notation", seg("notation", [["std", "Std"], ["tab", "Tab"], ["both", "Both"]], P.notation)) +
       '<div class="s3-tri">' + mini("Lyrics", "lyrics") + mini("Fingers", "numbers") + mini("Glow", "glow") + "</div>" +
-      '<div class="s3-tri">' + mini("Metronome", "metronome") + mini("Video", "overlay") + "</div>" +
+      '<div class="s3-tri">' + mini("Metronome", "metronome") + mini("Video", "overlay") + mini("Bass synth", "bassAudio") + "</div>" +
       row("Count-in", seg("countIn", [[0, "Off"], [1, "1 bar"], [2, "2 bars"]], P.countIn)) +
       row("Music volume", '<input type="range" min="0" max="1" step="0.05" data-n="mix" value="' + P.mix + '">') +
       row("Sync &amp; latency", '<div class="s3-step"><button type="button" data-lat="-10">−</button><span id="s3-lat">' + (P.latency > 0 ? "+" : "") + P.latency + ' ms</span><button type="button" data-lat="10">+</button></div>') +

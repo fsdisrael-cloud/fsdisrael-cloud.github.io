@@ -32,11 +32,11 @@
   }
   let noteMap = new WeakMap();
   const IMG = "img33/";
-  const V = "?v=3.9";
+  const V = "?v=4.0";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
-  let bgTop = null, bgBot = null, tinted = {};
+  let bgTop = null, bgBot = null, bgTopB = null, bgBotB = null, tinted = {};
   const look = {
     body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1,
     numbers: true, glow: true, slap: false, autoSlap: true, rings: false, sex: "female", tats: false
@@ -90,7 +90,7 @@
   function load() {
     if (loading) return; loading = true;
     const jobs = [];
-    ["stage_top.webp", "stage_bot.webp", "mask_top.png", "mask_bot.png", "mask_head.png"].forEach((n) => jobs.push(loadImg(IMG + n + V).then((im) => { imgs[n] = im; })));
+    ["stage_top.webp", "stage_bot.webp", "mask_top.png", "mask_bot.png", "mask_head.png", "stage_top_gb.webp", "mask_top_gb.png", "stage_bot_gb.webp", "mask_bot_gb.png"].forEach((n) => jobs.push(loadImg(IMG + n + V).then((im) => { imgs[n] = im; })));
     LAYERS.forEach((n) => {
       jobs.push(loadImg(IMG + n + ".webp" + V).then((im) => { imgs[n] = im; }));
       jobs.push(loadImg(IMG + n + "_sh.webp" + V).then((im) => { imgs[n + "_sh"] = im; }));
@@ -378,7 +378,7 @@
     p_palm: { back: null, wrist: [405, 205, 0], side: [272, 420, -1.25] },
     f_palm: { back: null, wrist: [428, 820, 0], side: [282, 640, -1.45] }
   };
-  let inkAs = null;
+  let inkAs = null, studioInk = false;
   function inkLayer(name, hc) {
     const m = M[name]; const TT = window.XBassTat37; if (!m || !TT) return;
     const tat = Object.assign({}, TT.DEF, look.tat || {});
@@ -392,53 +392,61 @@
     const L = (x, y) => [(x - m.x) * kx, (y - m.y) * ky];
     const T = document.createElement("canvas"); T.width = hc.width; T.height = hc.height;
     const x = T.getContext("2d");
-    const ink = "rgba(20,24,34,.9)";
+    const ink = "rgba(16,20,30,.92)";
     x.strokeStyle = ink; x.fillStyle = ink;
     const style = tat.desc ? TT.fromDesc(tat.desc, tat.style) : tat.style;
+    const armStyle = tat.styleArm || style;
+    const fing = TT.fingers ? TT.fingers(tat) : [];
     const text = String(tat.text || "").trim();
     let drew = false;
+    // 4.0: 10-finger lettering, upside down (artist-facing across the table); slots run left pinky -> right pinky
+    function letterAt(ch, c, ang, size) {
+      x.save(); x.translate(c[0], c[1]); x.rotate(ang + Math.PI / 2 + Math.PI);
+      x.fillStyle = ink; TT.letters(x, ch, tat.font, size * sc, size * 1.08 * sc, !!inkAs && handK === "fret");
+      x.restore(); drew = true;
+    }
     if (isPalm) {
       const pk = name === "p_palm";
       if (spots.indexOf("back") >= 0) {
         let c;
-        if (pk) { const kxm = (PK.i[0] + PK.m[0] + PK.r[0]) / 3, kym = (PK.i[1] + PK.m[1] + PK.r[1]) / 3; c = L(kxm + 6, kym - 92); }
-        else { const kxm = (FK[1][0] + FK[2][0] + FK[3][0]) / 3, kym = (FK[1][1] + FK[2][1] + FK[3][1]) / 3; c = L(kxm + 4, kym + 92); }
-        x.save(); x.translate(c[0], c[1]); x.rotate(pk ? Math.PI - 0.35 : 0.1);
-        TT.motif(x, style, 46 * sc);
-        if (text && spots.indexOf("fingers") < 0) { x.translate(0, 74 * sc); TT.letters(x, text, tat.font, 34 * sc, 150 * sc, !!inkAs); }
+        if (pk) { const kxm = (PK.i[0] + PK.m[0] + PK.r[0]) / 3, kym = (PK.i[1] + PK.m[1] + PK.r[1]) / 3; c = L(kxm + 2, kym - 150); }
+        else { const kxm = (FK[1][0] + FK[2][0] + FK[3][0]) / 3, kym = (FK[1][1] + FK[2][1] + FK[3][1]) / 3; c = L(kxm + 4, kym + 150); }
+        x.save(); x.translate(c[0], c[1]); x.rotate(pk ? Math.PI - 0.12 : 0.1);
+        TT.motif(x, style, 118 * sc);
         x.restore(); drew = true;
       }
       const sp2 = TSPOT[name];
-      if (spots.indexOf("wrist") >= 0) {
-        const w = sp2.wrist, c = L(w[0], w[1]);
+      if (spots.indexOf("wrist") >= 0 && !studioInk) {
+        const w = sp2.wrist, c = L(w[0], w[1] + (pk ? -40 : 40));
         x.save(); x.translate(c[0], c[1]); if (pk) x.rotate(Math.PI);
-        if (text) TT.letters(x, text, tat.font, 38 * sc, 170 * sc, !!inkAs);
-        else { for (let k = -2; k <= 2; k++) { x.save(); x.translate(k * 36 * sc, 0); TT.motif(x, style, 13 * sc); x.restore(); } }
+        TT.motif(x, armStyle, 96 * sc);
         x.restore(); drew = true;
       }
       if (spots.indexOf("side") >= 0) {
         const w = sp2.side, c = L(w[0], w[1]);
         x.save(); x.translate(c[0], c[1]); x.rotate(w[2] + (pk ? Math.PI : 0));
         if (text) TT.letters(x, text, tat.font, 24 * sc, 120 * sc, !!inkAs);
-        else TT.motif(x, style, 16 * sc);
+        else TT.motif(x, style, 22 * sc);
         x.restore(); drew = true;
+      }
+      // thumb letter (slot 4 on the left hand, slot 5 on the right)
+      if (pk && spots.indexOf("fingers") >= 0) {
+        const ch = fing[handK === "fret" ? 4 : 5];
+        if (ch) letterAt(ch, L(PK.thumb_pad[0] - 12, PK.thumb_pad[1] - 34), Math.atan2(168, 68), 40);
       }
     } else if (spots.indexOf("fingers") >= 0) {
       const f = name.slice(2);
-      const order = name[0] === "f" ? ["1", "2", "3", "4"] : ["i", "m", "r", "p"];
       const kk = name[0] === "f" ? FK[f] : PK[f];
       const K = kk.slice(0, 2), Tp = kk.slice(2, 4);
       const at = (u) => L(K[0] + (Tp[0] - K[0]) * u, K[1] + (Tp[1] - K[1]) * u);
       const ang = Math.atan2(Tp[1] - K[1], Tp[0] - K[0]);
       const pnt = at(name[0] === "f" ? 0.4 : 0.36);
-      // letters read left-to-right on the dorsal hand with fingertips up: index->pinky on the right hand,
-      // pinky->index on the left (fretting) hand
-      x.save(); x.translate(pnt[0], pnt[1]); x.rotate(ang + Math.PI / 2);
-      const idx = handK === "fret" ? 3 - order.indexOf(f) : order.indexOf(f);
-      const ch = text ? text.replace(/\s+/g, "").toUpperCase().charAt(idx) : "";
-      if (text) { if (ch) TT.letters(x, ch, tat.font, 46 * sc, 52 * sc, !!inkAs); }
-      else TT.motif(x, style, 12 * sc);
-      x.restore(); drew = !!(ch || !text);
+      let slot;
+      if (name[0] === "f") slot = { "4": 0, "3": 1, "2": 2, "1": 3 }[f];
+      else if (handK === "fret") slot = { p: 0, r: 1, m: 2, i: 3 }[f];
+      else slot = { i: 6, m: 7, r: 8, p: 9 }[f];
+      const ch = fing[slot];
+      if (ch) letterAt(ch, pnt, ang, 46);
     }
     if (!drew) return;
     // clip the ink to the hand pixels, then multiply so pores and knuckle light show through (slightly healed blur)
@@ -452,6 +460,8 @@
     try {
       bgTop = tintPanel("stage_top.webp", "mask_top.png", null);
       bgBot = tintPanel("stage_bot.webp", "mask_bot.png", "mask_head.png");
+      bgTopB = imgs["stage_top_gb.webp"] && imgs["mask_top_gb.png"] ? tintPanel("stage_top_gb.webp", "mask_top_gb.png", null) : null;
+      bgBotB = imgs["stage_bot_gb.webp"] && imgs["mask_bot_gb.png"] ? tintPanel("stage_bot_gb.webp", "mask_bot_gb.png", "mask_head.png") : null;
       LAYERS.forEach((n) => { tinted[n] = tintHand(n) || imgs[n]; });
     } catch (e) {
       bgTop = imgs["stage_top.webp"]; bgBot = imgs["stage_bot.webp"];
@@ -720,26 +730,26 @@
   const readyY = (s) => G.syT[s] + 0.36 * gT;               // poised just behind the string (G side)
   const restY = (s) => s > 0 ? G.syT[s - 1] + PL.pad + 1 : G.syT[0] - 0.42 * gT;
   function pluckPhase(f, t, notes, still) {
-    if (still) return { y: f === "i" ? G.syT[1 + OFF] + 0.22 * gT : G.syT[1 + OFF] + 0.4 * gT, fl: 0, load: 0, s: -1 };
+    if (still) return { y: f === "i" ? G.syT[1 + OFF] + 0.22 * gT : G.syT[1 + OFF] + 0.4 * gT, fl: 0, load: 0, s: -1, cu: 0.1, h: 0.6 };
     const e = evFor(f, t, notes);
     if (e.next && e.dn < PL.touch && (!e.last || e.dl > PL.thru)) {
       const s = e.next.string | 0;
-      if (e.dn < PL.load) { const k = 1 - e.dn / PL.load; return { y: padY(s) - PL.loadPx * k, fl: 0.15 * k, load: PL.loadPx * k, s: s }; }
+      if (e.dn < PL.load) { const k = 1 - e.dn / PL.load; return { y: padY(s) - PL.loadPx * k, fl: 0.15 * k, load: PL.loadPx * k, s: s, cu: 0.3 + 0.4 * k, h: 0.04 }; }
       const u = ss(1 - (e.dn - PL.load) / (PL.touch - PL.load));
       const from = e.last && e.dl < PL.thru + PL.back ? restY(e.last.string | 0) : readyY(s);
-      return { y: from + (padY(s) - from) * u, fl: 0, load: 0, s: s };
+      return { y: from + (padY(s) - from) * u, fl: 0, load: 0, s: s, cu: 0.22 + 0.08 * u, h: 0.08 + 0.4 * (1 - u) };
     }
     if (e.last && e.dl < PL.thru) {
       const s = e.last.string | 0, k = eOut(e.dl / PL.thru);
-      return { y: padY(s) - PL.loadPx + (restY(s) - padY(s) + PL.loadPx) * k, fl: 1 - k * 0.6, load: 0, s: s };
+      return { y: padY(s) - PL.loadPx + (restY(s) - padY(s) + PL.loadPx) * k, fl: 1 - k * 0.6, load: 0, s: s, cu: 1, h: 0.05 + 0.25 * k };
     }
     if (e.last && e.dl < PL.thru + PL.back) {
       const s = e.last.string | 0, k = ss((e.dl - PL.thru) / PL.back);
       const tgt = e.next && e.dn < 0.9 ? readyY(e.next.string | 0) : readyY(s);
-      return { y: restY(s) + (tgt - restY(s)) * k, fl: 0.4 * (1 - k), load: 0, s: s };
+      return { y: restY(s) + (tgt - restY(s)) * k, fl: 0.4 * (1 - k), load: 0, s: s, cu: -0.08, h: 0.35 + 0.2 * k };
     }
     const s = e.next && e.dn < 0.9 ? e.next.string | 0 : e.last ? e.last.string | 0 : 1 + OFF;
-    return { y: readyY(s), fl: 0, load: 0, s: s };
+    return { y: readyY(s), fl: 0, load: 0, s: s, cu: 0.15, h: 0.55 };
   }
   function pluckTargets(t, notes, still) {
     return { i: pluckPhase("i", t, notes, still), m: pluckPhase("m", t, notes, still) };
@@ -769,7 +779,8 @@
     const thumbX = sp("thumbX").to(G.pickJ[0] - (low ? 0 : 4), still ? 8 : 12, dt, 0.9);
     const act = mot.actP;
     const sway = Math.sin(2 * Math.PI * t / (beat * 2)) * 1.0 * act;
-    const rot = G.pluck.rot + sp("prot").to(0, 8, dt, 0.8) + Math.sin(2 * Math.PI * t / (beat * 4)) * 0.4 * act;
+    const reachT = sp("ptilt").to(still ? 0 : (tgtS - (OFF + 1.5)) * 0.9, 6, dt, 0.9);   // 4.0: wrist tilts reaching for low B/E vs high G/C
+    const rot = G.pluck.rot + reachT + sp("prot").to(0, 8, dt, 0.8) + Math.sin(2 * Math.PI * t / (beat * 4)) * 0.4 * act;
     const bob = sp("bob").to(0, 11, dt, 0.8);
     const sweep = sp("sweep").to(0, 14, dt, 0.8);
     let A = handA(s, rot, PK.thumb_pad[0], PK.thumb_pad[1], thumbX + sway * 0.4 + sweep, thumbY + bob + sway * 0.3 - 0.35 * sweep);
@@ -787,15 +798,18 @@
     // tip y follows the stroke tightly (stiff spring, no lag at the contact)
     const ty = {};
     ["i", "m"].forEach(function (f) { ty[f] = sp("py" + f).to(tg[f].y, still ? 10 : 150, dt, 1); });
+    // 4.0 articulated curl: the distal segment flexes through the pull and springs back past straight on release
+    const cu = {};
+    ["i", "m"].forEach(function (f) { cu[f] = clamp(sp("cu" + f).to(tg[f].cu, still ? 12 : 46, dt, still ? 0.95 : 0.42), -0.4, 1.15); });
     function solveAf(A) {
       const err = {};
       ["i", "m"].forEach(function (f) {
         const K = PK[f].slice(0, 2), T = PK[f].slice(2, 4), u = unit(K, T);
         const base = ap(A, T)[1];
         const dirY = (A[1] * u[0] + A[3] * u[1]) * u[2];
-        const raw = 1 + (ty[f] - base) / dirY;
-        af[f] = clamp(raw, 0.66, 1.16);
-        err[f] = (raw - af[f]) * dirY;
+        const raw = 1 + (ty[f] - base) / dirY, sh = reach(cu[f]);
+        af[f] = clamp(raw / sh, 0.66, 1.24);
+        err[f] = (raw - af[f] * sh) * dirY;
       });
       return err;
     }
@@ -809,17 +823,29 @@
     const wb = isMale() ? 1.1 : 1;
     const order = ["r", "p", "m", "i"];
     const shadow = { a: 0.5, dx: 10, dy: 16 };
-    drawLayer("p_palm", A, 1, shadow);
+    const FI = {};
     order.forEach(function (f) {
       const K = PK[f].slice(0, 2), T = PK[f].slice(2, 4);
       const u = unit(K, T);
       const flex = f === "i" || f === "m" ? sp("fl" + f).to(tg[f].fl, 60, dt, 0.9) : 0;
       const Af = mul(A, fingerA(K, u, af[f], -4 * flex, wb));
-      if (f === "i" || f === "m") { pick["x" + f] = ap(Af, T)[0]; dbg["pk" + f] = ap(Af, T).map((v) => +v.toFixed(1)); dbg["pt" + f] = +tg[f].y.toFixed(1); }
-      drawLayer("p_" + f, Af, 1, { a: 0.45, dx: 6 + 6 * (1 - af[f]), dy: 9 + 8 * (1 - af[f]) });
-      if (look.rings && f === "m") drawRing(Af, K, T, 0.24);
+      const c = f === "i" || f === "m" ? cu[f] : 0.12 + 0.1 * mot.actP;
+      const ch = chainMats(K, T, c);
+      const tip = ap(Af, ap(ch[ch.length - 1].M, T));
+      FI[f] = { K: K, T: T, Af: Af, c: c, ch: ch, tip: tip };
+      if (f === "i" || f === "m") { pick["x" + f] = tip[0]; dbg["pk" + f] = tip.map((v) => +v.toFixed(1)); dbg["pt" + f] = +tg[f].y.toFixed(1); dbg["cu" + f] = +c.toFixed(2); }
+    });
+    // 4.0 dynamic contact shadows: tight and dark as each pad meets its string, soft and wide as it lifts away
+    ["i", "m"].forEach(function (f) { const h = clamp(sp("ph" + f).to(tg[f].h, still ? 8 : 34, dt, 0.9), 0, 1); dbg["h" + f] = +h.toFixed(2); contactShadow(FI[f].tip, h, 1); });
+    ["r", "p"].forEach(function (f) { contactShadow(FI[f].tip, 0.75, 0.55); });
+    const tp = ap(A, PK.thumb_pad); contactShadow([tp[0] - 4, tp[1] + 2], 0.06, 0.85);
+    drawLayer("p_palm", A, 1, shadow);
+    order.forEach(function (f) {
+      const q = FI[f];
+      drawBent("p_" + f, q.Af, q.ch, q.K, q.T, q.c, { a: 0.45, dx: 6 + 6 * (1 - af[f]), dy: 9 + 8 * (1 - af[f]) });
+      if (look.rings && f === "m") drawRing(q.Af, q.K, q.T, 0.24);
       if (af[f] < 0.95 && (f === "i" || f === "m")) {
-        const tip = ap(Af, T);
+        const tip = q.tip;
         setStage();
         const gr = ctx.createRadialGradient(tip[0], tip[1], 2, tip[0], tip[1], 22);
         gr.addColorStop(0, "rgba(40,16,12," + (0.3 * (0.95 - af[f]) / 0.3).toFixed(3) + ")");
@@ -835,6 +861,73 @@
       drawStrings(t, null, pull.s); ctx.restore();
     }
     return A;
+  }
+  /* 4.0 articulated finger: a bone chain along the finger axis (PIP -> DIP -> tip). Each band of the sprite past the
+     joint is rotated + foreshortened about its own boundary, so the distal segment visibly curls instead of the whole
+     finger sliding like a rigid stick. Bands overlap a hair and are drawn base -> tip, so no seams. */
+  const BND = [0.46, 0.55, 0.63, 0.7, 0.77, 0.84, 0.91];
+  function reach(c) { return c >= 0 ? 1 - 0.085 * c : 1 - 0.03 * c; }
+  function chainMats(K, T, c) {
+    const u = unit(K, T), L = u[2], d = [u[0], u[1]];
+    const out = [{ s: -2, M: [1, 0, 0, 1, 0, 0] }];
+    let M = [1, 0, 0, 1, 0, 0];
+    for (let k = 0; k < BND.length; k++) {
+      const s = BND[k], B = [K[0] + d[0] * L * s, K[1] + d[1] * L * s];
+      const comp = (s < 0.6 ? 0.07 : 0.2) * c, ph = (s < 0.6 ? 0.5 : 1.0) * c * Math.PI / 180;
+      const S00 = 1 - comp * d[0] * d[0], S01 = -comp * d[0] * d[1], S11 = 1 - comp * d[1] * d[1];
+      const cs = Math.cos(ph), sn = Math.sin(ph);
+      const a = cs * S00 - sn * S01, b = sn * S00 + cs * S01, cc = cs * S01 - sn * S11, dd = sn * S01 + cs * S11;
+      M = mul(M, [a, b, cc, dd, B[0] - (a * B[0] + cc * B[1]), B[1] - (b * B[0] + dd * B[1])]);
+      out.push({ s: s, M: M.slice() });
+    }
+    return out;
+  }
+  const bcv = {};
+  function shadedPluck(name, c) {
+    const m = M[name], im = tinted[name] || imgs[name];
+    if (Math.abs(c) < 0.06) return im;
+    let cv2 = bcv[name]; if (!cv2) cv2 = bcv[name] = document.createElement("canvas");
+    if (cv2.width !== im.width || cv2.height !== im.height) { cv2.width = im.width; cv2.height = im.height; }
+    const x = cv2.getContext("2d");
+    x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, cv2.width, cv2.height); x.drawImage(im, 0, 0);
+    const kx = cv2.width / m.w, ky = cv2.height / m.h, kk = PK[name.slice(2)];
+    const K = [(kk[0] - m.x) * kx, (kk[1] - m.y) * ky], T = [(kk[2] - m.x) * kx, (kk[3] - m.y) * ky];
+    const b = clamp(c, 0, 1), hx = clamp(-c, 0, 1);
+    x.globalCompositeOperation = "source-atop";
+    const g = x.createLinearGradient(K[0], K[1], K[0] + (T[0] - K[0]) * 1.08, K[1] + (T[1] - K[1]) * 1.08);
+    const d = (a) => "rgba(34,12,8," + a.toFixed(3) + ")", l = (a) => "rgba(255,238,224," + a.toFixed(3) + ")";
+    g.addColorStop(0, d(0)); g.addColorStop(0.5, d(0.1 * b)); g.addColorStop(0.56, l(0.1 * b)); g.addColorStop(0.62, d(0.05 * b));
+    g.addColorStop(0.69, d(0.26 * b)); g.addColorStop(0.73, l(0.16 * b + 0.06 * hx)); g.addColorStop(0.8, d(0.1 * b));
+    g.addColorStop(1, d(0.22 * b));
+    x.fillStyle = g; x.fillRect(0, 0, cv2.width, cv2.height);
+    return cv2;
+  }
+  function drawBent(name, Af, ch, K, T, c, sh) {
+    const m = M[name], im = shadedPluck(name, c);
+    if (!im || !m) return;
+    if (sh) {
+      const s = imgs[name + "_sh"];
+      if (s) { ctx.globalAlpha = baseA * sh.a; setT(mul(Af, ch[3].M), sh.dx, sh.dy); ctx.drawImage(s, m.x - m.shpad, m.y - m.shpad, m.w + 2 * m.shpad, m.h + 2 * m.shpad); }
+    }
+    ctx.globalAlpha = baseA;
+    if (Math.abs(c) < 0.02) { setT(Af); ctx.drawImage(im, m.x, m.y, m.w, m.h); return; }
+    const u = unit(K, T), L = u[2], d = [u[0], u[1]], n = [-u[1], u[0]];
+    for (let k = 0; k < ch.length; k++) {
+      const s0 = k === 0 ? -1.5 : ch[k].s - 0.012, s1 = k + 1 < ch.length ? ch[k + 1].s : 1.8;
+      const P = (s, w) => [K[0] + d[0] * L * s + n[0] * w, K[1] + d[1] * L * s + n[1] * w];
+      const a = P(s0, -260), b = P(s1, -260), cc = P(s1, 260), dd = P(s0, 260);
+      ctx.save(); setT(mul(Af, ch[k].M));
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(cc[0], cc[1]); ctx.lineTo(dd[0], dd[1]); ctx.closePath(); ctx.clip();
+      ctx.drawImage(im, m.x, m.y, m.w, m.h);
+      ctx.restore();
+    }
+  }
+  function contactShadow(p, h, k) {
+    setStage();
+    const ox = p[0] + 2 + 9 * h, oy = p[1] + 3 + 13 * h, r = 6 + 16 * h, a = (0.5 - 0.3 * h) * k * baseA;
+    const g = ctx.createRadialGradient(ox, oy, 0.5, ox, oy, r * 1.25);
+    g.addColorStop(0, "rgba(4,3,6," + a.toFixed(3) + ")"); g.addColorStop(0.5, "rgba(4,3,6," + (a * 0.45).toFixed(3) + ")"); g.addColorStop(1, "rgba(4,3,6,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(ox, oy, r * 1.25, r, 0.55, 0, 7); ctx.fill();
   }
   /* 3.7 accessories: polished metal rings and a fine bracelet, drawn in hand space so they move with the rig */
   function drawRing(Af, K, T, u) {
@@ -856,27 +949,75 @@
   function handArt(which, k) {
     if (!ready) return null;
     const pl = which === "pluck";
-    const box = [200, 0, 750, 830];
+    // 4.0 studio hands: longer natural fingers, full forearm down to the table edge, large forearm tattoo
+    const box = [200, -340, 750, 905];
     const c = document.createElement("canvas"); k = k || 0.5;
     c.width = Math.ceil((box[2] - box[0]) * k); c.height = Math.ceil((box[3] - box[1]) * k);
     const x = c.getContext("2d");
-    x.setTransform(k, 0, 0, k, -box[0] * k, -box[1] * k);
-    // both studio hands use the full dorsal hand (with thumb + forearm); the fretting (left) hand is its mirror,
-    // re-inked with the fretting-hand tattoo choices
+    const I = [k, 0, 0, k, -box[0] * k, -box[1] * k];
+    const FST = { i: 1.13, m: 1.12, r: 1.12, p: 1.14 };
+    const FA = {};
+    ["i", "m", "r", "p"].forEach((f) => { const K = PK[f].slice(0, 2), T = PK[f].slice(2, 4); FA[f] = mul(I, fingerA(K, unit(K, T), FST[f], 0, 1)); });
     const names = ["p_palm", "p_p", "p_r", "p_m", "p_i"];
-    names.forEach((n) => {
-      const m = M[n]; let im = tinted[n] || imgs[n];
-      if (!pl) { inkAs = "fret"; try { im = tintHand(n) || im; } finally { inkAs = null; } }
-      if (m && im) x.drawImage(im, m.x, m.y, m.w, m.h);
-    });
+    studioInk = true;
+    try {
+      names.forEach((n) => {
+        const m = M[n]; let im = null;
+        inkAs = pl ? "pluck" : "fret"; try { im = tintHand(n); } finally { inkAs = null; }
+        im = im || tinted[n] || imgs[n];
+        if (!m || !im) return;
+        const A = n === "p_palm" ? I : FA[n.slice(2)];
+        x.setTransform(A[0], A[1], A[2], A[3], A[4], A[5]);
+        x.drawImage(im, m.x, m.y, m.w, m.h);
+      });
+    } finally { studioInk = false; }
+    x.setTransform(1, 0, 0, 1, 0, 0);
     sealSeams(x, c.width, c.height);
+    // forearm: extend the wrist cross-section up to the canvas edge (slight taper toward the elbow), then sculpt it
+    const y0 = Math.round(-box[1] * k), row = x.getImageData(0, y0 + 3, c.width, 1).data;
+    let xl = -1, xr = -1;
+    for (let i = 0; i < c.width; i++) if (row[i * 4 + 3] > 200) { if (xl < 0) xl = i; xr = i; }
+    if (xl >= 0) {
+      const cx = (xl + xr) / 2, hw = (xr - xl) / 2;
+      const st = document.createElement("canvas"); st.width = c.width; st.height = 6;
+      const sx = st.getContext("2d"); sx.drawImage(c, 0, y0 + 14, c.width, 6, 0, 0, c.width, 6);
+      const arm = document.createElement("canvas"); arm.width = c.width; arm.height = y0 + 16;
+      const ax = arm.getContext("2d");
+      for (let yy = 0; yy < y0 + 16; yy += 2) {
+        const d = clamp((y0 + 15 - yy) / y0, 0, 1), s = 1 + 0.1 * d * d;
+        ax.drawImage(st, 0, 2, c.width, 2, cx - cx * s, yy, c.width * s, 2.6);
+      }
+      ax.filter = "blur(" + (0.9).toFixed(1) + "px)"; ax.globalCompositeOperation = "copy"; ax.drawImage(arm, 0, 0); ax.filter = "none";
+      ax.globalCompositeOperation = "source-atop";
+      const g = ax.createLinearGradient(cx - hw * 1.1, 0, cx + hw * 1.1, 0);
+      g.addColorStop(0, "rgba(40,18,12,.5)"); g.addColorStop(0.16, "rgba(40,18,12,.12)"); g.addColorStop(0.42, "rgba(255,240,228,.10)");
+      g.addColorStop(0.58, "rgba(255,240,228,.06)"); g.addColorStop(0.84, "rgba(40,18,12,.14)"); g.addColorStop(1, "rgba(40,18,12,.55)");
+      ax.fillStyle = g; ax.fillRect(0, 0, arm.width, arm.height);
+      // soft pore texture so the extension reads as skin, not a smear
+      for (let i = 0; i < 900; i++) { ax.fillStyle = "rgba(60,30,20," + (0.03 + Math.random() * 0.04).toFixed(3) + ")"; ax.fillRect(cx - hw + Math.random() * hw * 2, Math.random() * y0, 1, 1); }
+      // fade the extension into the original wrist so there is no seam
+      ax.globalCompositeOperation = "destination-out";
+      const fg = ax.createLinearGradient(0, y0 + 4, 0, y0 + 15); fg.addColorStop(0, "rgba(0,0,0,0)"); fg.addColorStop(1, "rgba(0,0,0,1)");
+      ax.fillStyle = fg; ax.fillRect(0, y0 + 4, arm.width, 13);
+      x.drawImage(arm, 0, 0);
+      // large forearm tattoo, upright for the viewer of the studio table
+      const TT = window.XBassTat37, tat = Object.assign({}, TT ? TT.DEF : {}, look.tat || {});
+      if (look.tats && TT && (tat.spots || []).indexOf("wrist") >= 0 && (tat.hand === "both" || tat.hand === which)) {
+        const T2 = document.createElement("canvas"); T2.width = c.width; T2.height = c.height;
+        const tx = T2.getContext("2d"); tx.fillStyle = tx.strokeStyle = "rgba(16,20,30,.92)";
+        tx.translate(cx, y0 * 0.72); tx.rotate(Math.PI);
+        TT.motif(tx, tat.styleArm || tat.style, Math.min(hw * 0.86, y0 * 0.25));
+        tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalCompositeOperation = "destination-in"; tx.drawImage(c, 0, 0);
+        x.save(); x.globalCompositeOperation = "multiply"; x.globalAlpha = 0.25; x.filter = "blur(0.8px)"; x.drawImage(T2, 0, 0);
+        x.filter = "none"; x.globalAlpha = 0.82; x.drawImage(T2, 0, 0); x.restore();
+      }
+    }
     const saveCtx = ctx, saveFit = fit, saveBA = baseA;
     ctx = x; fit = { s: 1, ox: 0, oy: 0 }; baseA = 1;
-    const I = [k, 0, 0, k, -box[0] * k, -box[1] * k];
     try {
       if (look.rings) {
-        if (pl) drawRingAt(x, I, PK.m.slice(0, 2), PK.m.slice(2, 4), 0.24);
-        else { drawRingAt(x, I, PK.r.slice(0, 2), PK.r.slice(2, 4), 0.22); drawRingAt(x, I, PK.i.slice(0, 2), PK.i.slice(2, 4), 0.26); }
+        if (pl) drawRingAt(x, FA.m, PK.m.slice(0, 2), PK.m.slice(2, 4), 0.24);
+        else { drawRingAt(x, FA.r, PK.r.slice(0, 2), PK.r.slice(2, 4), 0.22); drawRingAt(x, FA.i, PK.i.slice(0, 2), PK.i.slice(2, 4), 0.26); }
       }
       if (look.bracelet) { const w = TSPOT.p_palm.wrist; braceletAt(x, I, [w[0] - 108, w[1] + 28], [w[0] + 108, w[1] + 28], true); }
     } finally { ctx = saveCtx; fit = saveFit; baseA = saveBA; }
@@ -1164,17 +1305,22 @@
     bend.s = -1; bend.a = 0;
     // springs first (targets), geometry second so the pressing finger can be solved exactly
     const tg = [];
+    // 4.0: the finger that plays next hovers low over its target ~120 ms early; open strings keep a relaxed hover
+    const aheadS = clamp(shapeAhead.string | 0, 0, NS - 1);
+    const anticF = !still && shapeAhead !== shapeNow && shapeAhead.press >= 0 && nxt && dn < 0.14 && nxt.fret > 0 ? shapeAhead.press : -1;
+    const openH = !still && press < 0;
     for (let f = 1; f <= 4; f++) {
       const i = f - 1;
       const second = mateI === i && mateI !== press && !still;
       const pressing = press === i || second;
       const fsy = second ? BOT + G.syB[mate.string] : sy;
-      const lift = Math.max(sp("lift" + f).to(pressing ? 0 : (!still && press === 3 && i === 2 && shapeNow.support) ? 0.15 : 1, pressing ? 30 : (still ? 11 : 16), dt, pressing ? 0.95 : 0.9), pressing ? 0 : 0.6 * shiftK);
+      const antic = anticF === i && !pressing;
+      const lift = Math.max(sp("lift" + f).to(pressing ? 0 : (!still && press === 3 && i === 2 && shapeNow.support) ? 0.15 : antic ? 0.3 : openH ? 0.78 : 1, pressing ? 30 : (still ? 11 : 16), dt, pressing ? 0.95 : 0.9), pressing ? 0 : 0.6 * shiftK);
       const tx = sp("fx" + f).to(second ? pressX(mate.fret) : xs[i], sliding && pressing ? 34 : 22 - 2 * i, dt, 0.9);
       // idle fingers hover in a relaxed curve just above the strings, the neighbours closest to the pressing finger lowest
       // Simandl: the ring finger braces the pinky on the same string, right behind it
       const brace = !still && press === 3 && i === 2 && shapeNow.support;
-      const hoverY = brace ? sy + 1.5 : sy + (still ? 12 : press >= 0 ? 4 + 2.2 * Math.abs(i - press) : 8);
+      const hoverY = brace ? sy + 1.5 : antic ? BOT + G.syB[aheadS] + 2.5 : sy + (still ? 12 : press >= 0 ? 4 + 2.2 * Math.abs(i - press) : 7);
       const ty = sp("fy" + f).to(pressing ? fsy : hoverY, 22 - 2 * i, dt, 0.9) + (pressing ? 1.6 * vib5 + 0.6 * ham : 0.5 * poff * (1 - 0.5 * i / 3));
       tg.push({ f: f, pressing: pressing, second: second, lift: lift, x: tx, y: ty + 6 * lift, sy: fsy });
     }
@@ -1217,6 +1363,14 @@
     // contact: pad shadow + ambient occlusion on the board, the string pressed down to the wood behind the fret wire
     info.forEach(function (q) {
       const k = clamp(1 - q.lift / 0.6, 0, 1);
+      if (!still && q.lift > 0.04) {
+        // 4.0 hover shadow: offset, wide and faint when high, pulling in under the pad as the finger drops
+        const hh = clamp(q.lift, 0, 1), ox = q.tip[0] + 3 + 8 * hh, oy = q.tip[1] + 4 + 10 * hh, r = 7 + 12 * hh, a = 0.4 - 0.24 * hh;
+        setStage();
+        const hg = ctx.createRadialGradient(ox, oy, 0.5, ox, oy, r * 1.2);
+        hg.addColorStop(0, "rgba(3,5,10," + a.toFixed(3) + ")"); hg.addColorStop(1, "rgba(3,5,10,0)");
+        ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(ox, oy, r * 1.2, r * 0.8, 0, 0, 7); ctx.fill();
+      }
       if (k <= 0 || still || Math.abs(q.tip[1] - q.sy) > 12) return;
       const fret = q.fret != null ? q.fret : shapeNow.frets ? shapeNow.frets[q.f - 1] : 0;
       const wx = sliding && q.pressing ? q.tip[0] - 0.3 * (wireB(fret - 1) - wireB(fret)) : wireB(fret);
@@ -1226,6 +1380,10 @@
       ao.addColorStop(0, "rgba(3,5,10," + (0.55 * k).toFixed(3) + ")"); ao.addColorStop(1, "rgba(3,5,10,0)");
       ctx.fillStyle = ao; ctx.beginPath(); ctx.ellipse(q.tip[0] + 1, y + 3, 15, 7, 0, 0, 7); ctx.fill();
       if (!q.pressing) return;
+      // fret-wire occlusion: the fingertip's shadow falls across the wire it presses behind
+      const og = ctx.createLinearGradient(wx - 5, 0, wx + 3, 0);
+      og.addColorStop(0, "rgba(0,0,0,0)"); og.addColorStop(0.6, "rgba(0,0,0," + (0.38 * k).toFixed(3) + ")"); og.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = og; ctx.fillRect(wx - 5, y - 12, 8, 24);
       ctx.globalAlpha = 0.6 * k; ctx.strokeStyle = "#1a1e26"; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(q.tip[0] + 16, y - 0.3); ctx.lineTo(q.tip[0] + 2, y + 1.2); ctx.lineTo(wx + 2, y + 0.5); ctx.stroke();
       ctx.globalAlpha = 0.85 * k;
@@ -1351,11 +1509,16 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#070a12"; ctx.fillRect(0, 0, cv.width, cv.height);
     setStage();
-    ctx.drawImage(bgTop || imgs["stage_top.webp"], 0, 0, W, TH);
+    // 4.0: other makers / string counts paint their own guard + pickups over the cleaned, body-tinted plate
+    const pick40 = window.XBassPick40 && bgTopB && XBassPick40.wants(NS);
+    ctx.drawImage(pick40 ? bgTopB : (bgTop || imgs["stage_top.webp"]), 0, 0, W, TH);
+    if (pick40) { XBassPick40.draw(ctx, { G: G, n: NS, look: look, TH: TH }); setStage(); }
     ctx.fillStyle = "#05070d"; ctx.fillRect(0, TH, W, GAP);
-    ctx.drawImage(bgBot || imgs["stage_bot.webp"], 0, BOT, W, BH);
+    const botImg = pick40 && bgBotB ? bgBotB : (bgBot || imgs["stage_bot.webp"]);
+    ctx.drawImage(botImg, 0, BOT, W, BH);
+    if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
     // 3.8: per-model headstock + tuning keys and the 4/5/6-saddle bridge, aligned to the live strings
-    if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: bgBot || imgs["stage_bot.webp"] }); setStage(); }
+    if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
     popPrep(t, dt, notes);
     pluckPull(t, notes);
     drawStrings(t, mot.rest ? null : o.note);
@@ -1382,8 +1545,25 @@
     baseA = alpha; drawPluck(t, dt, notes, beat); baseA = 1; ctx.globalAlpha = 1;
   }
   function setLook(o) { Object.assign(look, o || {}); retint(); }
+  /* 4.0 touch -> string / fret on either panel (left-handed mode mirrors the canvas) */
+  function hit(cx, cy) {
+    if (!cv) return null;
+    const r = cv.getBoundingClientRect(); if (!r.width) return null;
+    let x = cx - r.left; const y = cy - r.top;
+    if (cv.closest && cv.closest("#view-play.lefty")) x = r.width - x;
+    const k = cv.width / r.width, sx = (x * k - fit.ox) / fit.s, sy = (y * k - fit.oy) / fit.s;
+    const near = (ys, v, g) => { let bi = -1, bd = 1e9; ys.forEach((q, i) => { const d = Math.abs(q - v); if (d < bd) { bd = d; bi = i; } }); return bd <= g * 0.75 ? bi : -1; };
+    if (sy >= BOT && sy <= BOT + BH) {
+      const s = near(G.syB, sy - BOT, gB); if (s < 0) return null;
+      if (sx >= G.nut - 2) return { panel: "bot", string: s, fret: 0 };
+      for (let n = 1; n <= 24; n++) if (sx >= wireB(n) && sx < wireB(n - 1)) return { panel: "bot", string: s, fret: n };
+      return null;
+    }
+    if (sy >= 0 && sy <= TH) { const s = near(G.syT, sy, gT); return s < 0 ? null : { panel: "top", string: s, fret: 0 }; }
+    return null;
+  }
   window.XBassStage33 = {
-    mount: mount, frame: frame, resize: resize, setLook: setLook, handArt: handArt, artSpots: function () { return { box: [200, 0, 750, 830], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 6, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 92], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.36), wrist: TSPOT.p_palm.wrist, side: TSPOT.p_palm.side, tips: [(PK.i[2] + PK.m[2]) / 2, (PK.i[3] + PK.m[3]) / 2] }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
+    mount: mount, frame: frame, resize: resize, setLook: setLook, hit: hit, handArt: handArt, artSpots: function () { return { box: [200, -340, 750, 905], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 2, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 150], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.36), wrist: [TSPOT.p_palm.wrist[0], -92], fing: ["p", "r", "m", "i"].map((f) => PK[f].slice(0, 2).map((v, i) => v + (PK[f][i + 2] - v) * 0.36 * 1.12)), thumb: [PK.thumb_pad[0] - 12, PK.thumb_pad[1] - 34], side: TSPOT.p_palm.side, tips: [(PK.i[2] + PK.m[2]) / 2, (PK.i[3] + PK.m[3]) / 2] }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
     motion: function () { return { stillF: mot.stillF, stillP: mot.stillP, rest: mot.rest, actF: mot.actF, actP: mot.actP, energy: motionEnergy() }; }
   };
 })();

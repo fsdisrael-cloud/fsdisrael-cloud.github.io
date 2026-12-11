@@ -148,7 +148,7 @@
 /* 3.7 Tattoo Studio (full-screen, single page, no scroll) */
 .studio37 { position: absolute; inset: 0; z-index: 60; overflow: hidden; color: #eef2f8; font-family: -apple-system, "SF Pro Text", "Segoe UI", sans-serif; display: flex; flex-direction: column; background: #121418; }
 .studio37[hidden] { display: none; }
-.ts-bg { position: absolute; inset: 0; background: url(../img/tattoo_table.webp?v=3.9) 100% 62% / 120% auto no-repeat #2b2c2f; }
+.ts-bg { position: absolute; inset: 0; background: url(../img/tattoo_table.webp?v=4.0) 100% 62% / 120% auto no-repeat #2b2c2f; }
 .ts-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,0) 55%, rgba(6,8,12,.35) 100%), radial-gradient(120% 90% at 40% 55%, rgba(0,0,0,0) 60%, rgba(0,0,0,.35)); }
 .ts-head { position: relative; z-index: 2; flex: none; height: 46px; display: flex; align-items: center; gap: 8px; padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
   background: linear-gradient(180deg, rgba(14,17,26,.92), rgba(14,17,26,.72)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 1px 0 rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.35); }
@@ -198,3 +198,14 @@
 .str-count span#tuner-auto { min-width: 58px; text-align: center; }
 .s3-autoN { font-style: normal; font-size: 9px; font-weight: 800; margin-left: 3px; padding: 0 4px; border-radius: 6px; background: rgba(47,140,255,.22); color: #7fb6ff; }
 .s3-seg .on .s3-autoN { background: rgba(0,0,0,.12); color: #1d5fd6; }
+
+/* 4.0 studio: zone label, 10 finger slots with a hidden typing field */
+.ts-search em { flex: none; font-style: normal; font-size: 9px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #ff4d6a, #7a5cff); padding: 2px 7px; border-radius: 8px; letter-spacing: .03em; }
+.ts-slots { position: relative; flex: 1; display: flex; gap: 2px; height: 26px; }
+.ts-slots span { flex: 1; display: grid; place-items: center; border-radius: 6px; background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #fff; font-weight: 800; font-size: 12px; transform: rotate(180deg); }
+.ts-slots span.gap { margin-left: 5px; }
+.ts-slots span.cur { box-shadow: inset 0 0 0 1.5px #4fb4ff, 0 0 8px rgba(79,180,255,.55); }
+.ts-type { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.011; border: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; padding: 0; }
+.ts-clr { flex: none; width: 24px; height: 24px; border-radius: 12px; border: 0; background: rgba(0,0,0,.45); color: #c9d3e4; font-size: 11px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.ts-styles button canvas { width: 26px; height: 26px; }
+

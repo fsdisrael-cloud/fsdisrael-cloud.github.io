@@ -4,18 +4,20 @@
    Canonical headstock space: nut at x=0, neck centre y=0, neck edges y=+-57 (stage px), headstock grows to +x. */
 (function () {
   "use strict";
+  /* 4.0 sculpted silhouettes: Fender swooping scroll with the stepped notch + lower bulb, compact StingRay with the flat
+     angled treble edge and tucked lower ear, sharp angular Ibanez SR with a pointed bevelled tip, Rickenbacker cresting wave */
   const PATHS = {
-    fender: "M0,-57 C8,-57 14,-55 20,-61 C27,-67 34,-69 46,-69 C130,-70 210,-71 292,-69 C312,-68 322,-56 322,-40 C322,-6 314,30 300,52 C288,68 262,70 236,76 C200,86 156,101 118,101 C90,101 70,90 50,72 C38,61 22,57 0,57 Z",
-    musicman: "M0,-57 C8,-57 14,-56 20,-62 C26,-68 34,-70 46,-70 C110,-72 170,-72 210,-66 C240,-60 256,-44 258,-14 C260,20 252,56 228,78 C206,96 176,100 148,98 C110,96 82,90 58,76 C40,66 22,57 0,57 Z",
-    ibanez: "M0,-57 C10,-57 18,-57 26,-64 C34,-70 44,-72 58,-72 C120,-74 180,-72 214,-64 C238,-58 256,-46 270,-24 C280,-8 280,8 272,20 C258,44 238,72 214,86 C190,98 160,100 130,98 C96,96 68,90 48,76 C32,66 18,57 0,57 Z",
-    rick: "M0,-57 C10,-57 18,-57 26,-64 C34,-70 46,-72 60,-72 C110,-73 150,-72 178,-70 C204,-68 220,-80 240,-84 C258,-87 274,-80 282,-64 C292,-50 294,-20 294,6 C294,40 284,68 264,84 C244,98 214,102 184,100 C136,98 88,94 56,80 C36,70 18,57 0,57 Z"
+    fender: "M0,-57 C10,-57 16,-60 24,-66 C30,-70 40,-71 54,-71 L292,-71 C314,-71 328,-62 332,-45 C335,-30 329,-13 317,-5 C307,2 301,12 305,25 C309,38 320,47 320,63 C320,84 301,99 275,100 C246,101 216,93 188,82 C152,69 114,63 80,63 C52,63 30,60 0,57 Z",
+    musicman: "M0,-57 C10,-58 18,-64 28,-70 C44,-80 72,-83 112,-83 C152,-83 188,-79 208,-69 C224,-61 230,-49 228,-37 L214,42 C208,72 190,94 160,100 C130,106 102,101 86,92 C70,82 56,67 36,62 C22,59 10,57 0,57 Z",
+    ibanez: "M0,-57 C14,-58 26,-62 40,-68 L66,-77 L214,-77 C226,-77 234,-73 242,-67 L284,-34 C292,-27 292,-17 286,-10 L234,72 C227,83 217,100 200,100 L78,100 C63,100 51,93 41,85 L22,67 C14,60 8,57 0,57 Z",
+    rick: "M0,-57 C14,-57 24,-62 34,-70 C52,-82 80,-76 108,-70 C140,-64 168,-86 196,-102 C226,-118 262,-110 280,-86 C296,-64 300,-30 300,0 C300,30 296,64 280,86 C262,110 226,118 196,102 C168,86 140,64 108,70 C80,76 52,82 34,70 C24,62 14,57 0,57 Z"
   };
   // pegs per side [top, bottom] and post x positions (top row: lowest string nearest the nut; bottom row: highest string nearest the nut)
   const LAY = {
-    fender: { 4: [4, 0], 5: [4, 1], 6: [4, 2], top: { 4: [58, 112, 166, 220] }, bot: { 1: [92], 2: [86, 140] }, key: "clover", name: "Fender" },
+    fender: { 4: [4, 0], 5: [4, 1], 6: [4, 2], top: { 4: [58, 112, 166, 220] }, bot: { 1: [270], 2: [232, 284] }, key: "clover", name: "Fender" },
     musicman: { 4: [3, 1], 5: [4, 1], 6: [4, 2], top: { 3: [62, 114, 166], 4: [52, 96, 140, 184] }, bot: { 1: [116], 2: [96, 152] }, key: "clover", name: "Music Man" },
     ibanez: { 4: [2, 2], 5: [3, 2], 6: [3, 3], top: { 2: [76, 140], 3: [62, 116, 170] }, bot: { 2: [80, 144], 3: [66, 120, 174] }, key: "fly", name: "Ibanez" },
-    rick: { 4: [2, 2], 5: [3, 2], 6: [3, 3], top: { 2: [84, 156], 3: [70, 128, 186] }, bot: { 2: [84, 156], 3: [70, 128, 186] }, key: "fly", name: "Rickenbacker" }
+    rick: { 4: [2, 2], 5: [3, 2], 6: [3, 3], top: { 2: [160, 236], 3: [140, 196, 252] }, bot: { 2: [160, 236], 3: [140, 196, 252] }, key: "fly", name: "Rickenbacker" }
   };
   const PY = 52, PYB = 74, KY = 90, KYB = 112;   // post / key distance from the neck centre (top, bottom)
   function P() { return window.XBassPrefs33 || {}; }
@@ -30,6 +32,7 @@
     for (let k = 0; k < s[1]; k++) out.push({ s: count(n) - 1 - k, side: 1, x: bx[k], y: PYB, kx: bx[k], ky: KYB });
     return out.sort((a, b) => a.s - b.s);
   }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function hex(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; }
   function rgb(c, k, a) { return "rgba(" + c.map((v) => Math.max(0, Math.min(255, Math.round(v * k)))).join(",") + "," + (a == null ? 1 : a) + ")"; }
   function headColor(look) {
@@ -126,6 +129,7 @@
     const hc = o.color;
     pegs.forEach((p) => drawKey(x, p, kind, C, o.hot === p.s));
     x.save(); x.filter = "blur(9px)"; x.globalAlpha = 0.6; x.translate(7, 11); x.fillStyle = "#000"; x.fill(path); x.restore();
+    x.save(); x.translate(1.4, 2.6); x.fillStyle = rgb(hc, 0.3); x.fill(path); x.restore();
     x.save(); x.clip(path);
     let g = x.createLinearGradient(0, -100, 0, 104);
     g.addColorStop(0, rgb(hc, 0.78)); g.addColorStop(0.22, rgb(hc, 1.06)); g.addColorStop(0.55, rgb(hc, 1.0)); g.addColorStop(1, rgb(hc, 0.7));
@@ -135,13 +139,32 @@
     // clear-coat gloss: broad soft sheen + a crisp highlight streak
     g = x.createLinearGradient(40, -90, 150, 90);
     g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.42, "rgba(255,255,255,.16)"); g.addColorStop(0.5, "rgba(255,255,255,.34)"); g.addColorStop(0.58, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(255,255,255,0)");
-    x.fillStyle = g; x.fillRect(-10, -120, 360, 240);
+    x.globalAlpha = m === "ibanez" ? 0.45 : 1; x.fillStyle = g; x.fillRect(-10, -120, 360, 240); x.globalAlpha = 1;
+    if (m === "rick") {
+      // neck-through laminate: darker centre stripe with pale glue lines running through the headstock
+      x.fillStyle = rgb(hc, 0.55); x.fillRect(-10, -7, 360, 14);
+      x.fillStyle = "rgba(255,240,215,.35)"; x.fillRect(-10, -8, 360, 1.4); x.fillRect(-10, 6.6, 360, 1.4);
+    }
+    if (m === "ibanez") { x.globalAlpha = 0.09; x.globalCompositeOperation = "overlay"; x.fillStyle = noisePat(x); x.fillRect(-10, -120, 360, 240); x.globalCompositeOperation = "source-over"; x.globalAlpha = 1; }
     // near-nut darkening where the neck meets the headstock + rim light / bevel
     g = x.createLinearGradient(0, 0, 34, 0); g.addColorStop(0, "rgba(0,0,0,.22)"); g.addColorStop(1, "rgba(0,0,0,0)");
     x.fillStyle = g; x.fillRect(0, -120, 40, 240);
-    x.lineWidth = 7; x.strokeStyle = "rgba(0,0,0,.28)"; x.stroke(path);
-    x.translate(-1.2, -1.6); x.lineWidth = 2.4; x.strokeStyle = "rgba(255,255,255,.38)"; x.stroke(path);
+    // sculpted edge: dark inner bevel, then a crisp lacquer rim light on the upper-left facing edges
+    x.lineWidth = 9; x.strokeStyle = "rgba(0,0,0,.26)"; x.stroke(path);
+    x.lineWidth = 3.5; x.strokeStyle = "rgba(0,0,0,.22)"; x.save(); x.translate(1.5, 2); x.stroke(path); x.restore();
+    x.translate(-1.2, -1.6); x.lineWidth = 2.4; x.strokeStyle = m === "ibanez" ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.42)"; x.stroke(path);
     x.restore();
+    // outer edge thickness (the headstock's side wall catches a thin dark line below / right)
+    if (m === "rick") {
+      // classic white triangular truss-rod cover with two screws
+      x.save(); x.translate(10, 0);
+      x.save(); x.filter = "blur(2px)"; x.globalAlpha = 0.5; x.fillStyle = "#000"; x.beginPath(); x.moveTo(2, -27); x.lineTo(64, 2); x.lineTo(2, 31); x.closePath(); x.fill(); x.restore();
+      let tg = x.createLinearGradient(0, -26, 0, 26); tg.addColorStop(0, "#ffffff"); tg.addColorStop(1, "#d9d6cc");
+      x.fillStyle = tg; x.beginPath(); x.moveTo(0, -26); x.quadraticCurveTo(-2, -28, 2, -26); x.lineTo(60, -1.5); x.quadraticCurveTo(63, 0, 60, 1.5); x.lineTo(2, 26); x.quadraticCurveTo(-2, 28, 0, 24); x.closePath(); x.fill();
+      x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = 1; x.stroke();
+      [[10, -15], [10, 15]].forEach((q) => { const sg = x.createRadialGradient(q[0] - 1, q[1] - 1, 0.4, q[0], q[1], 3.2); sg.addColorStop(0, "#fff"); sg.addColorStop(1, "#7d858f"); x.fillStyle = sg; x.beginPath(); x.arc(q[0], q[1], 3, 0, 7); x.fill(); });
+      x.restore();
+    }
     x.lineWidth = 1.1; x.strokeStyle = rgb(hc, 0.38); x.stroke(path);
     // bone nut
     g = x.createLinearGradient(-4, 0, 6, 0); g.addColorStop(0, "#cfc2a8"); g.addColorStop(0.45, "#fbf6ea"); g.addColorStop(1, "#bfb196");
@@ -160,6 +183,21 @@
       x.strokeStyle = hot ? "rgba(255,190,190,.8)" : "rgba(255,255,255,.7)"; x.lineWidth = th * 0.35; x.beginPath(); x.moveTo(-6, y0 - th * 0.22); x.lineTo(ex, ey - th * 0.22); x.stroke();
     });
     pegs.forEach((p) => drawPost(x, p, C, o.hot === p.s));
+    // string retainer (Fender round tree on the D/G strings, Music Man bar) - chrome, sitting on the strings
+    if ((m === "fender" || m === "musicman") && pegs.length >= 4 && !o.skipStrings) {
+      const nn = pegs.length, a = pegs[nn - 2], b = pegs[nn - 1];
+      const tx = m === "fender" ? 150 : 128;
+      const yAt = (p) => { const y0 = ys[p.s], ey = p.y - p.side * 7.4; return y0 + (ey - y0) * clamp(tx / p.x, 0, 1); };
+      if (a.side < 0 && b.side < 0 && b.x > tx && a.x > tx) {
+        const ya = yAt(a), yb = yAt(b), cy = (ya + yb) / 2;
+        x.save(); x.filter = "blur(2px)"; x.globalAlpha = 0.5; x.fillStyle = "#000"; x.beginPath(); x.ellipse(tx + 2.5, cy + 3.5, m === "fender" ? 8 : 6, Math.abs(yb - ya) / 2 + 6, 0, 0, 7); x.fill(); x.restore();
+        const gg = x.createRadialGradient(tx - 2, cy - 3, 1, tx, cy, 10); gg.addColorStop(0, "#ffffff"); gg.addColorStop(0.5, C[1]); gg.addColorStop(1, C[3]);
+        x.fillStyle = gg; x.beginPath();
+        if (m === "fender") x.arc(tx, cy, 7.5, 0, 7); else x.roundRect ? x.roundRect(tx - 5, Math.min(ya, yb) - 5, 10, Math.abs(yb - ya) + 10, 4) : x.rect(tx - 5, Math.min(ya, yb) - 5, 10, Math.abs(yb - ya) + 10);
+        x.fill(); x.strokeStyle = "rgba(0,0,0,.5)"; x.lineWidth = 0.8; x.stroke();
+        x.fillStyle = "#2a2e35"; x.beginPath(); x.arc(tx, cy, 1.8, 0, 7); x.fill();
+      }
+    }
     return pegs;
   }
   /* ---------- playing stage ---------- */
