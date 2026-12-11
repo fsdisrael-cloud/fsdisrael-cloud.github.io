@@ -1131,38 +1131,48 @@
      the studio art and pinching the active key between its fingertips. Top-edge keys: it reaches down from above with
      the forearm fading out off the top; bottom-edge keys: it comes in from the right so the string buttons stay clear. */
   const TH39 = { key: "", url: "", w: 0, h: 0, tip: [0, 0], tries: 0 };
+  /* 4.1 real pinch grip: a pre-baked hyper-real photo hand turns the key the way bassists actually do - the flat paddle
+     pinched between the thumb pad and the side of the curled index finger (door-key grip), middle/ring/pinky curled
+     beneath. Tinted to the player's skin tone, polish on the visible thumb nail, real-size against the key. */
+  const PINCH = { src: "img/tune_pinch41.webp?v=4.1", pt: [287, 745], nail: [309, 698, 21, 31, -0.12], img: null, ok: false };
+  const SKIN41 = [[1.06, 1.04, 1.04], [1, 1, 1], [0.9, 0.84, 0.8], [0.74, 0.64, 0.58], [0.55, 0.45, 0.4]];
   function buildTunerHand(force) {
     const hand = $("hs-hand");
-    if (!hand || !window.XBassStage33 || !XBassStage33.handArt) return false;
+    if (!hand) return false;
     const P = window.XBassPrefs33 || {};
     const key = JSON.stringify([P.skin, P.nail, P.nailFin, P.rings, P.bracelet, P.tats, P.tat, P.male]);
     if (!force && TH39.url && TH39.key === key && hand.firstChild) return true;
-    let c = null;
-    try { c = XBassStage33.ready() ? XBassStage33.handArt("pluck", 0.36) : null; } catch (e) { c = null; }
-    if (!c) {
-      hand.replaceChildren();
-      if (TH39.tries++ < 40) setTimeout(() => { if (buildTunerHand(true)) placeHand(); }, 250);
-      return false;
+    if (!PINCH.img) { PINCH.img = new Image(); PINCH.img.onload = () => { PINCH.ok = true; if (buildTunerHand(true)) placeHand(); }; PINCH.img.src = PINCH.src; }
+    if (!PINCH.ok) { hand.replaceChildren(); return false; }
+    const im = PINCH.img, c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+    const male = P.sex === "male", sk0 = SKIN41[Math.max(0, Math.min(4, P.skin == null ? 1 : P.skin | 0))];
+    const sk = male ? [sk0[0] * 0.97, sk0[1] * 0.9, sk0[2] * 0.86] : sk0;
+    try {
+      if (sk[0] !== 1 || sk[1] !== 1 || sk[2] !== 1) {
+        const D = x.getImageData(0, 0, c.width, c.height), d = D.data;
+        for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * sk[0]); d[i + 1] = Math.min(255, d[i + 1] * sk[1]); d[i + 2] = Math.min(255, d[i + 2] * sk[2]); }
+        x.putImageData(D, 0, 0);
+      }
+    } catch (e) {}
+    const pol = !male && /^#[0-9a-f]{6}$/i.test(P.nail || "") ? P.nail : null;
+    if (pol) {
+      const n = PINCH.nail;
+      x.save(); x.globalCompositeOperation = "source-atop"; x.translate(n[0], n[1]); x.rotate(n[4]);
+      x.beginPath(); x.ellipse(0, 2, n[2], n[3], 0, 0, 7); x.clip();
+      x.fillStyle = pol; x.globalAlpha = 0.94; x.fillRect(-40, -40, 80, 80);
+      const g = x.createLinearGradient(-n[2], 0, n[2], 0); g.addColorStop(0, "rgba(0,0,0,.35)"); g.addColorStop(0.35, "rgba(255,255,255,.0)"); g.addColorStop(0.5, "rgba(255,255,255,.45)"); g.addColorStop(0.62, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,.4)");
+      x.globalAlpha = P.finish === "matte" ? 0.4 : 1; x.fillStyle = g; x.fillRect(-40, -40, 80, 80);
+      x.restore();
     }
-    TH39.tries = 0;
-    const k = 0.36, sp = XBassStage33.artSpots(), box = sp.box, tips = sp.tips || [449, 801];
-    // forearm fades out softly (no hard sprite edge)
-    const x = c.getContext("2d");
-    x.setTransform(1, 0, 0, 1, 0, 0);
-    x.globalCompositeOperation = "destination-in";
-    const g = x.createLinearGradient(0, 0, 0, c.height * 0.6);
-    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.45, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,1)");
-    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
-    x.globalCompositeOperation = "source-over";
-    TH39.key = key; TH39.url = c.toDataURL("image/png"); TH39.w = c.width; TH39.h = c.height;
-    TH39.tip = [(tips[0] - box[0]) * k, (tips[1] - box[1]) * k];
+    TH39.key = key; TH39.url = c.toDataURL("image/png"); TH39.w = c.width; TH39.h = c.height; TH39.tip = PINCH.pt.slice();
     hand.replaceChildren();
-    // hand-art pixels -> svg units: about one key-and-a-half wide at the fingertips
-    const sc = 0.5, w = TH39.w * sc, h = TH39.h * sc, ox = -TH39.tip[0] * sc, oy = -TH39.tip[1] * sc;
-    hand.appendChild(svg("ellipse", { cx: 4, cy: 6, rx: 30, ry: 14, fill: "rgba(0,0,0,.38)", filter: "url(#th39blur)" }));
-    const im = svg("image", { x: ox, y: oy, width: w, height: h, preserveAspectRatio: "none", filter: "url(#th39shadow)" });
-    im.setAttribute("href", TH39.url);
-    hand.appendChild(im);
+    // real-size: the photo's key paddle is ~100 px wide, the painted key is 33 svg units -> ~0.36 svg units per px
+    const sc = 0.36, w = TH39.w * sc, h = TH39.h * sc, ox = -TH39.tip[0] * sc, oy = -TH39.tip[1] * sc;
+    hand.appendChild(svg("ellipse", { cx: 10, cy: -40, rx: 52, ry: 90, fill: "rgba(0,0,0,.34)", filter: "url(#th39blur)" }));
+    const ie = svg("image", { x: ox, y: oy, width: w, height: h, preserveAspectRatio: "none", filter: "url(#th39shadow)" });
+    ie.setAttribute("href", TH39.url);
+    hand.appendChild(ie);
     return true;
   }
   function placeHand() {

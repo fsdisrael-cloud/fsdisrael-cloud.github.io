@@ -253,6 +253,40 @@
         if (w > 0) d[i + 3] = d[i + 3] * (1 - w);
       }
     }
+    /* 4.1: the plucking palm crop carries neighbour-nail fragments (a red blob where the thumb meets the index and a
+       tiny red speck mid-thumb). Keep only the red component nearest the thumb pad; repaint the rest as the local skin. */
+    if (!strictOnly && name === "p_palm") {
+      const red = new Uint8Array(Wd * Ht);
+      for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; if (d[i + 3] > 4 && r > 105 && r - g > 55 && g < 0.58 * r && b < 0.64 * r) red[i >> 2] = 1; }
+      const lab = new Int32Array(Wd * Ht), comps = [];
+      const tpx = (PK.thumb_pad[0] - m.x) * Wd / m.w, tpy = (PK.thumb_pad[1] - m.y) * Ht / m.h;
+      for (let p0 = 0; p0 < Wd * Ht; p0++) {
+        if (!red[p0] || lab[p0]) continue;
+        const id = comps.length + 1, st = [p0]; lab[p0] = id; let n = 0, sx = 0, sy = 0;
+        while (st.length) {
+          const p = st.pop(), x = p % Wd, y = (p / Wd) | 0; n++; sx += x; sy += y;
+          for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) { const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= Wd || yy >= Ht) continue; const q = yy * Wd + xx; if (red[q] && !lab[q]) { lab[q] = id; st.push(q); } }
+        }
+        comps.push({ id: id, n: n, d: Math.hypot(sx / n - tpx, sy / n - tpy) - Math.sqrt(n) * 0.6 });
+      }
+      let keep = 0, bd = 1e9; comps.forEach((c) => { if (c.n > 40 && c.d < bd) { bd = c.d; keep = c.id; } });
+      // local skin: average of opaque non-red pixels in a ring around each stray component
+      for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) {
+        const p = y * Wd + x; let hit = false;
+        for (let oy = -3; oy <= 3 && !hit; oy++) for (let ox = -3; ox <= 3; ox++) { const xx = x + ox, yy = y + oy; if (xx >= 0 && yy >= 0 && xx < Wd && yy < Ht) { const q = yy * Wd + xx; if (lab[q] && lab[q] !== keep) { hit = true; break; } } }
+        if (!hit) continue;
+        mask[p] = 0;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let rr = 6; rr <= 14 && n < 6; rr += 4) for (let a = 0; a < 16; a++) {
+          const xx = Math.round(x + Math.cos(a * 0.3927) * rr), yy = Math.round(y + Math.sin(a * 0.3927) * rr);
+          if (xx < 0 || yy < 0 || xx >= Wd || yy >= Ht) continue; const q = yy * Wd + xx, j = q * 4;
+          if (d[j + 3] > 200 && !red[q] && d[j + 1] > 0.5 * d[j] && d[j + 2] > 0.4 * d[j]) { r += d[j]; g += d[j + 1]; b += d[j + 2]; n++; }
+        }
+        if (!n) continue; const i = p * 4;
+        const w = lab[p] && lab[p] !== keep ? 1 : clamp((d[i] - d[i + 1] - 25) / 45, 0, 1);
+        if (w > 0) { d[i] = d[i] * (1 - w) + r / n * w; d[i + 1] = d[i + 1] * (1 - w) + g / n * w; d[i + 2] = d[i + 2] * (1 - w) + b / n * w; }
+      }
+    }
     // thin semi-transparent wisps along the crop edges (neighbour-finger outlines) read as dark streaks: drop them
     if (!strictOnly && /^(p_[imrp]|f_[1-4])$/.test(name)) {
       const A0 = new Uint8Array(Wd * Ht); for (let p = 0; p < Wd * Ht; p++) A0[p] = d[p * 4 + 3];
@@ -367,6 +401,15 @@
       const tgt = near && polish && fin !== "chipped" ? PC.map((c) => c * 0.72) : skinC.map((c) => c * 0.9);
       for (let j = 0; j < 3; j++) d[i + j] = clamp(d[i + j] * (1 - w) + tgt[j] * w, 0, 255);
     }
+    // 4.1 hyper-macro skin: fine deterministic pore + micro-crease grain baked into the tinted skin (never on the nail)
+    for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) {
+      const p = y * Wd + x, i = p * 4; if (d[i + 3] < 30 || mask[p]) continue;
+      let hsh = (x * 374761393 + y * 668265263 + name.length * 2147483647) | 0; hsh = (hsh ^ (hsh >>> 13)) * 1274126177; hsh = (hsh ^ (hsh >>> 16)) >>> 0;
+      const n = (hsh & 255) / 255, pore = n > 0.93 ? -0.075 : n < 0.04 ? 0.035 : (n - 0.5) * 0.03;
+      const cr = vnoise(x / 1.7, y / 6.5) < 0.12 ? -0.03 : 0;
+      const k = 1 + pore + cr;
+      d[i] = clamp(d[i] * k, 0, 255); d[i + 1] = clamp(d[i + 1] * (k - 0.004), 0, 255); d[i + 2] = clamp(d[i + 2] * (k - 0.006), 0, 255);
+    }
     P.x.putImageData(P.d, 0, 0);
     if (look.tats) inkLayer(name, P.c);
     return P.c;
@@ -392,7 +435,9 @@
     const L = (x, y) => [(x - m.x) * kx, (y - m.y) * ky];
     const T = document.createElement("canvas"); T.width = hc.width; T.height = hc.height;
     const x = T.getContext("2d");
-    const ink = "rgba(16,20,30,.92)";
+    const colorInk = tat.ink === "color";
+    TT.mode = colorInk ? "color" : "bw";
+    const ink = "rgba(22,30,40,.9)";   // 4.1 aged blue-black: healed ink drifts cool and soft
     x.strokeStyle = ink; x.fillStyle = ink;
     const style = tat.desc ? TT.fromDesc(tat.desc, tat.style) : tat.style;
     const armStyle = tat.styleArm || style;
@@ -448,12 +493,21 @@
       const ch = fing[slot];
       if (ch) letterAt(ch, pnt, ang, 46);
     }
+    TT.mode = "bw";
     if (!drew) return;
-    // clip the ink to the hand pixels, then multiply so pores and knuckle light show through (slightly healed blur)
-    x.globalCompositeOperation = "destination-in"; x.drawImage(hc, 0, 0);
+    settleInk(hc, T, sc, colorInk);
+  }
+  /* 4.1 lived-in tattoo: ink clipped to the skin, a wide soft epidermal bloom, the line work slightly spread and muted,
+     multiplied INTO the skin so pores, creases and knuckle light show through (never a glossy sticker on top) */
+  function settleInk(hc, T, sc, colorInk) {
+    const x = T.getContext("2d");
+    x.globalCompositeOperation = "destination-in"; x.drawImage(hc, 0, 0); x.globalCompositeOperation = "source-over";
     const h = hc.getContext("2d");
-    h.save(); h.globalCompositeOperation = "multiply"; h.globalAlpha = 0.25; h.filter = "blur(" + (1.2 * sc).toFixed(2) + "px)"; h.drawImage(T, 0, 0);
-    h.filter = "none"; h.globalAlpha = 0.8; h.drawImage(T, 0, 0); h.restore();
+    h.save(); h.globalCompositeOperation = "multiply";
+    h.globalAlpha = 0.34; h.filter = "blur(" + (2.4 * sc + 0.6).toFixed(2) + "px) saturate(" + (colorInk ? 0.7 : 0.4) + ")"; h.drawImage(T, 0, 0);
+    h.globalAlpha = colorInk ? 0.88 : 0.74; h.filter = "blur(" + (0.55 * sc + 0.25).toFixed(2) + "px) saturate(" + (colorInk ? 1.05 : 0.5) + ") contrast(0.94)"; h.drawImage(T, 0, 0);
+    h.filter = "none"; h.globalCompositeOperation = "soft-light"; h.globalAlpha = 0.22; h.drawImage(T, 0, 0);
+    h.restore();
   }
   function retint() {
     if (!ready) return;
@@ -955,7 +1009,7 @@
     c.width = Math.ceil((box[2] - box[0]) * k); c.height = Math.ceil((box[3] - box[1]) * k);
     const x = c.getContext("2d");
     const I = [k, 0, 0, k, -box[0] * k, -box[1] * k];
-    const FST = { i: 1.13, m: 1.12, r: 1.12, p: 1.14 };
+    const FST = { i: 1.03, m: 1.03, r: 1.03, p: 1.04 };
     const FA = {};
     ["i", "m", "r", "p"].forEach((f) => { const K = PK[f].slice(0, 2), T = PK[f].slice(2, 4); FA[f] = mul(I, fingerA(K, unit(K, T), FST[f], 0, 1)); });
     const names = ["p_palm", "p_p", "p_r", "p_m", "p_i"];
@@ -1004,12 +1058,12 @@
       const TT = window.XBassTat37, tat = Object.assign({}, TT ? TT.DEF : {}, look.tat || {});
       if (look.tats && TT && (tat.spots || []).indexOf("wrist") >= 0 && (tat.hand === "both" || tat.hand === which)) {
         const T2 = document.createElement("canvas"); T2.width = c.width; T2.height = c.height;
-        const tx = T2.getContext("2d"); tx.fillStyle = tx.strokeStyle = "rgba(16,20,30,.92)";
+        const tx = T2.getContext("2d"); tx.fillStyle = tx.strokeStyle = "rgba(22,30,40,.9)";
         tx.translate(cx, y0 * 0.72); tx.rotate(Math.PI);
-        TT.motif(tx, tat.styleArm || tat.style, Math.min(hw * 0.86, y0 * 0.25));
-        tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalCompositeOperation = "destination-in"; tx.drawImage(c, 0, 0);
-        x.save(); x.globalCompositeOperation = "multiply"; x.globalAlpha = 0.25; x.filter = "blur(0.8px)"; x.drawImage(T2, 0, 0);
-        x.filter = "none"; x.globalAlpha = 0.82; x.drawImage(T2, 0, 0); x.restore();
+        TT.mode = tat.ink === "color" ? "color" : "bw";
+        try { TT.motif(tx, tat.styleArm || tat.style, Math.min(hw * 0.86, y0 * 0.25)); } finally { TT.mode = "bw"; }
+        tx.setTransform(1, 0, 0, 1, 0, 0);
+        settleInk(c, T2, k * 2, tat.ink === "color");
       }
     }
     const saveCtx = ctx, saveFit = fit, saveBA = baseA;
@@ -1237,6 +1291,58 @@
     dbg.thumb = { x: kx, vis: vis, peek: peek };
   }
   const dbg = { tips: [], tg: [], press: -1, thumb: null, tinted: () => tinted };
+  /* 4.1 palm cradle: between the finger bases the fleshy palm (under the index -> pinky knuckles) presses up against the
+     neck's lower edge. Skin sampled from the player's own tinted hand, a contact crease where wood meets skin, the
+     neck's cast shadow on the palm and a warm subsurface rim. Grip tightness pushes the flesh up a hair. */
+  let cradleSkin = null, cradleKey = "";
+  function skinOf() {
+    const im = tinted.f_palm, m = M.f_palm; if (!im || !m) return [205, 150, 125];
+    const key = (look.skin | 0) + "|" + isMale(); if (cradleSkin && cradleKey === key) return cradleSkin;
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 8; const y = c.getContext("2d");
+      y.drawImage(im, im.width * 0.35, im.height * 0.25, im.width * 0.3, im.height * 0.12, 0, 0, 8, 8);
+      const d = y.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+      cradleSkin = n ? [r / n, g / n, b / n] : [205, 150, 125]; cradleKey = key;
+    } catch (e) { cradleSkin = [205, 150, 125]; }
+    return cradleSkin;
+  }
+  function drawCradle(A, grip, still) {
+    const edge = BOT + G.boardBotB;
+    const k4 = ap(A, FK[4].slice(0, 2)), k1 = ap(A, FK[1].slice(0, 2));
+    const x0 = k4[0] - 16, x1 = k1[0] + 22, ky = (k1[1] + k4[1]) / 2;
+    if (ky - edge < 6) return;
+    const sk = skinOf(), c = (f, a) => "rgba(" + sk.map((v) => Math.round(Math.min(255, v * f))).join(",") + "," + a + ")";
+    const up = 2.2 + 2.2 * grip;
+    setStage(); ctx.save();
+    // the palm mass rising from the knuckle line up to the neck edge (fingers are drawn over it)
+    ctx.beginPath();
+    ctx.moveTo(x0, ky + 6);
+    ctx.bezierCurveTo(x0 - 4, edge + 14, x0 + 6, edge - up * 0.4, x0 + 22, edge - up);
+    ctx.bezierCurveTo((x0 + x1) / 2 - 20, edge - up - 1.6, (x0 + x1) / 2 + 20, edge - up - 1.2, x1 - 14, edge - up * 0.8);
+    ctx.bezierCurveTo(x1 + 2, edge + 2, x1 + 6, ky - 6, x1, ky + 6);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, edge - up, 0, ky + 6);
+    g.addColorStop(0, c(0.62, 0.96)); g.addColorStop(0.16, c(0.86, 0.98)); g.addColorStop(0.45, c(1.02, 0.95)); g.addColorStop(1, c(0.92, 0));
+    ctx.fillStyle = g; ctx.fill();
+    ctx.clip();
+    // pores on the palm flesh
+    ctx.globalAlpha = 0.07; ctx.fillStyle = "#3a1e14";
+    for (let i = 0; i < 70; i++) { const px = x0 + ((i * 97) % 100) / 100 * (x1 - x0), py = edge + ((i * 61) % 100) / 100 * (ky - edge); ctx.fillRect(px, py, 0.9, 0.9); }
+    // the neck's edge shadow lying across the top of the palm
+    ctx.globalAlpha = 1;
+    const sh = ctx.createLinearGradient(0, edge - up, 0, edge + 9);
+    sh.addColorStop(0, "rgba(12,6,6," + (0.55 + 0.15 * grip).toFixed(2) + ")"); sh.addColorStop(1, "rgba(12,6,6,0)");
+    ctx.fillStyle = sh; ctx.fillRect(x0 - 10, edge - up - 2, x1 - x0 + 20, 12);
+    ctx.restore();
+    // contact crease on the wood: a thin dark line + soft occlusion just above the edge where flesh meets the neck
+    const oc = ctx.createLinearGradient(0, edge - up - 6, 0, edge - up + 1);
+    oc.addColorStop(0, "rgba(0,0,0,0)"); oc.addColorStop(1, "rgba(0,0,0," + (still ? 0.28 : 0.4).toFixed(2) + ")");
+    ctx.fillStyle = oc; ctx.fillRect(x0 + 16, edge - up - 6, x1 - x0 - 30, 7);
+    ctx.strokeStyle = "rgba(255,226,206,.28)"; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(x0 + 24, edge - up + 1.4); ctx.quadraticCurveTo((x0 + x1) / 2, edge - up - 0.2, x1 - 16, edge - up * 0.8 + 1.4); ctx.stroke();
+    dbg.cradle = [Math.round(x0), Math.round(x1), +(edge - up).toFixed(1)];
+  }
   function drawFret(t, dt, shapeNow, shapeAhead, onsetT, notes) {
     const s = G.fret.scale * (isMale() ? 1.05 : 1);
     const still = mot.stillF;
@@ -1280,7 +1386,8 @@
     const grip = sp("grip").to(gripT, 5, dt, 0.9);
     // hand y: the knuckle line stays below the neck (palm never covers the board); it pushes up a little for the
     // bass-side strings. The fingers reach - and if the pressing finger runs out of reach, the exact solve lifts the hand.
-    const wantY = press >= 0 ? BOT + 190 - 16 * (3 - string) / 3 - 4 * grip : BOT + 196;
+    // 4.1: the hand sits higher so the knuckles + palm heel visibly wrap the neck's lower edge (no fingers rising out of the air)
+    const wantY = press >= 0 ? BOT + 178 - 16 * (3 - string) / 3 - 5 * grip : BOT + 186;
     const hy = sp("fhy").to(wantY, 9, dt, 0.9) + Math.sin(2 * Math.PI * t / ((mot.beat || 0.5) * 2)) * 0.6 * mot.actF;
     // wrist: deeper bend at the high frets (toward the body), flatter near the nut; leans with the string and the finger used
     const highK = clamp((G.nut - (hx + 400 * s)) / 1100, 0, 1);
@@ -1347,6 +1454,7 @@
     dbg.fretX = shapeNow.frets && press >= 0 ? [+wireB(shapeNow.frets[press]).toFixed(1), +wireB(shapeNow.frets[press] - 1).toFixed(1)] : null; dbg.sy = sy;
     if (peek > 0.03) { drawThumb(A, dt, s, peek, boardTop, grip, tilt); setStage(); } else dbg.thumb = null;
     drawLayer("f_palm", A, 1, { a: 0.5, dx: 9, dy: 14 });
+    drawCradle(A, grip, still);
     // inner palm depth between finger spaces when arching
     const arch = 1 - info.reduce((m, q) => Math.min(m, q.lift), 1);
     if (arch > 0.05 || grip > 0.3) {

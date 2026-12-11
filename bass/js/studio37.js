@@ -29,7 +29,7 @@
       '<div class="ts-bg"></div><div class="ts-head">' +
       '<button type="button" class="ts-nav" data-tsnav="home" aria-label="Home">⌂</button>' +
       '<button type="button" class="ts-nav" data-tsnav="back" aria-label="Back">‹</button>' +
-      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.0 · INK YOUR PLAYING HANDS</small></div></div>' +
+      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.1 · INK YOUR PLAYING HANDS</small></div></div>' +
       '<button type="button" class="ts-nav ts-gear" data-tsnav="settings" aria-label="Settings">⚙</button>' +
       '<button type="button" class="ts-done" data-tsnav="done">Done</button></div>' +
       '<div class="ts-body"><div class="ts-table"><canvas id="ts-cv"></canvas><span class="ts-live">● LIVE · swipe a tattoo</span></div>' +
@@ -42,7 +42,7 @@
       '<div class="ts-row"><b>Fingers</b><div class="ts-slots" id="ts-slots">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => '<span data-slot="' + i + '"></span>').join("") +
       '<input id="ts-text" class="ts-type" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Type finger letters"></div>' +
       '<button type="button" class="ts-clr" data-clr="1" aria-label="Clear letters">✕</button></div>' +
-      '<div class="ts-row ts-foot"><b>Ink</b><div class="ts-seg" data-k="tats"><button data-v="on">On</button><button data-v="off">Off</button></div><span class="ts-hint">Type: one letter per finger, left pinky → right pinky · Space skips</span></div>' +
+      '<div class="ts-row ts-foot"><b>Ink</b><div class="ts-seg" data-k="tats"><button data-v="on">On</button><button data-v="off">Off</button></div><div class="ts-seg ts-ink" data-k="ink"><button data-v="bw">B&amp;W</button><button data-v="color">Color</button></div></div>' +
       "</div></div>";
     document.getElementById("app").appendChild(el);
     cv = $("ts-cv");
@@ -57,7 +57,7 @@
     cv.addEventListener("pointercancel", () => { drag = null; });
     window.addEventListener("resize", () => { if (!el.hidden) { dirty = true; draw(); } });
   }
-  function icon(c, id) { const x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height); x.translate(22, 22); x.fillStyle = x.strokeStyle = "#e9eef7"; TT.motif(x, id, 19); x.setTransform(1, 0, 0, 1, 0, 0); }
+  function icon(c, id) { const x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height); x.translate(22, 22); x.fillStyle = x.strokeStyle = "#e9eef7"; TT.mode = tat().ink === "color" ? "color" : "bw"; try { TT.motif(x, id, 19); } finally { TT.mode = "bw"; } x.setTransform(1, 0, 0, 1, 0, 0); }
   function curStyle() { const t = tat(); return zone === "wrist" ? t.styleArm : t.style; }
   function styles() {
     const q = $("ts-q").value;
@@ -75,7 +75,7 @@
   function refresh() {
     const P = S(), t = tat();
     el.querySelectorAll(".ts-seg").forEach((sg) => {
-      const k = sg.dataset.k, v = k === "tats" ? (P.tats ? "on" : "off") : t[k];
+      const k = sg.dataset.k, v = k === "tats" ? (P.tats ? "on" : "off") : k === "ink" ? (t.ink === "color" ? "color" : "bw") : t[k];
       sg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     });
     el.querySelectorAll("[data-spot]").forEach((b) => b.classList.toggle("on", t.spots.indexOf(b.dataset.spot) >= 0));
@@ -102,7 +102,8 @@
     if (b.dataset.clr) { t.fing = ["", "", "", "", "", "", "", "", "", ""]; cur = 0; refresh(); commit(true); return; }
     if (b.parentNode.classList.contains("ts-seg")) {
       const k = b.parentNode.dataset.k;
-      if (k === "tats") P.tats = b.dataset.v === "on"; else t[k] = b.dataset.v;
+      if (k === "tats") P.tats = b.dataset.v === "on"; else { t[k] = b.dataset.v; if (k === "ink") P.tats = true; }
+      if (k === "ink") { styles(); if (window.XBassSettings33 && XBassSettings33.save) XBassSettings33.save(); }
     } else if (b.dataset.spot) {
       const i = t.spots.indexOf(b.dataset.spot); if (i >= 0) t.spots.splice(i, 1); else t.spots.push(b.dataset.spot);
       if (b.dataset.spot === "back" || b.dataset.spot === "wrist") zone = b.dataset.spot;
@@ -154,10 +155,10 @@
     x.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); x.clearRect(0, 0, L.w, L.h);
     const sp = XBassStage33.artSpots(), box = sp.box, bw = box[2] - box[0], bh = box[3] - box[1];
     // scale: fingertips just under the top edge, wrist low on the table, forearm running off the near edge
-    const S2 = Math.min(L.h * 0.6 / 700, L.w * 0.4 / 470);
+    const S2 = Math.min(L.h * 0.56 / 700, L.w * 0.32 / 470);
     const t = tat(), P = S(); hot = []; zones = []; arrows = []; fingPts = [];
     const focus = document.activeElement === $("ts-text");
-    [["fret", L.w * 0.265, Math.PI - 0.035], ["pluck", L.w * 0.735, Math.PI + 0.035]].forEach(function (q) {
+    [["fret", L.w * 0.5, Math.PI - 0.06], ["pluck", L.w * 0.785, Math.PI + 0.06]].forEach(function (q) {
       const im = art[q[0]]; if (!im) return;
       const W = bw * S2, H = bh * S2, rot = q[2];
       const cx = q[1], cy = L.h * 0.035 + (box[3] - (box[1] + bh / 2)) * S2;
