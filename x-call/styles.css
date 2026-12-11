@@ -380,3 +380,57 @@ html[dir=rtl] .msg.bot{align-self:flex-end}html[dir=rtl] .msg.me{align-self:flex
 .land .caption{bottom:calc(var(--sab) + 128px)}
 .land .name-tag{bottom:calc(var(--sab) + 156px)}
 .land .stage.standby .name-tag{bottom:calc(var(--sab) + 130px)}
+
+/* ---------- Screen 2: header sort pill, roster scroll cue, + tile ---------- */
+#charsScroll{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;scroll-behavior:smooth;padding-bottom:calc(var(--sab) + 10px)}
+.chars-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:2px}
+.chars-head .page-title{padding-bottom:10px}
+.sort-wrap{position:relative;flex:none;z-index:40}
+.sort-pill{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 11px;border-radius:999px;font-size:12.5px;font-weight:600;color:#dbe5ff;
+  background:linear-gradient(165deg,rgba(255,255,255,.11),rgba(255,255,255,.03));-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 18px -8px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.22) inset;transition:transform .15s,border-color .2s}
+.sort-pill:active{transform:scale(.95)}
+.sort-pill[aria-expanded="true"]{border-color:rgba(130,150,255,.55);box-shadow:0 0 18px rgba(109,123,255,.35),0 1px 0 rgba(255,255,255,.25) inset}
+.sort-ico{display:inline-flex}.sort-ico svg{width:14px;height:14px;stroke:#a9bcff}
+.sort-chev{display:inline-flex;transition:transform .25s}.sort-chev svg{width:12px;height:12px;stroke:#a9bcff}
+.sort-pill[aria-expanded="true"] .sort-chev{transform:rotate(180deg)}
+.sort-lbl{white-space:nowrap;letter-spacing:.01em}
+html[dir=rtl] .sort-lbl{letter-spacing:0}
+.sort-menu{position:absolute;top:calc(100% + 6px);inset-inline-end:0;min-width:150px;padding:5px;border-radius:16px;display:flex;flex-direction:column;gap:2px;
+  background:linear-gradient(170deg,rgba(24,30,70,.96),rgba(8,10,28,.97));border:1px solid rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 20px 40px -12px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.18) inset;
+  opacity:0;visibility:hidden;transform:translateY(-6px) scale(.97);transform-origin:top right;transition:.2s ease}
+html[dir=rtl] .sort-menu{transform-origin:top left}
+.sort-menu.open{opacity:1;visibility:visible;transform:none}
+.sort-menu button{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 11px;border-radius:11px;font-size:13px;color:#cfd9ff;text-align:start;white-space:nowrap}
+.sort-menu button.on{color:#fff;background:linear-gradient(90deg,rgba(109,123,255,.38),rgba(79,216,255,.12))}
+.sort-menu button .ck{display:inline-flex;opacity:0}.sort-menu button.on .ck{opacity:1}
+.sort-menu button .ck svg{width:14px;height:14px;stroke:#8fe3ff}
+.chars-fade{position:absolute;left:0;right:0;bottom:0;height:64px;pointer-events:none;z-index:20;
+  background:linear-gradient(180deg,rgba(4,6,15,0) 0%,rgba(4,6,15,.45) 55%,rgba(3,4,11,.88) 100%);transition:opacity .3s}
+.chars-fade.end{opacity:0}
+.land .chars-fade{height:44px}
+.land .chars-head .page-title{padding-bottom:6px}
+.land .sort-pill{height:28px;font-size:12px}
+
+/* tile imagery: per-character focal point */
+.tile .ph{background-position:var(--pos,50% 30%)}
+.tile.kind-robot .tag,.tile.kind-alien .tag,.tile.kind-animal .tag{border-color:rgba(120,220,255,.28)}
+.tile .use{position:absolute;top:10px;inset-inline-end:10px;display:none}
+
+/* sculpted + : crisp, unmistakable */
+.tile.custom .plus{position:relative;width:62px;height:62px;
+  background:radial-gradient(circle at 34% 26%,#a3adff 0%,#6a78ff 28%,#3340c8 58%,#0d1240 100%);
+  box-shadow:0 0 30px rgba(109,123,255,.75),0 0 0 1px rgba(190,200,255,.35),0 2px 3px rgba(255,255,255,.55) inset,0 -6px 12px rgba(0,0,0,.45) inset,0 10px 18px -6px rgba(0,0,0,.85)}
+.tile.custom .plus::before{content:"";position:absolute;inset:4px;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 48%);pointer-events:none}
+.tile.custom .plus svg{position:relative;width:32px;height:32px;stroke:#fff;stroke-width:2.6;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55)) drop-shadow(0 0 6px rgba(200,220,255,.6))}
+.land .tile.custom .plus{width:54px;height:54px}
+.land .tile.custom .plus svg{width:28px;height:28px}
+
+/* Screen 2: keep title on one line; tile height tuned by fitChars() for the bottom-row peek */
+.chars-head .page-title{font-size:25px;min-width:0;flex:1 1 auto;padding-inline-end:4px}
+.chars-head .page-title.long{font-size:21px}
+.land .chars-head .page-title.long{font-size:19px}
+.land .chars-head .page-title{font-size:20px}
+#chars .char-grid .tile{aspect-ratio:auto;height:var(--tile-h,auto)}
+#chars .char-grid .tile:not([style*="--tile"]){}

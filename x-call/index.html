@@ -62,11 +62,20 @@
       <div class="brand"><img src="./assets/favicon.png" alt=""><span class="sheen">X-CALL</span></div>
       <button class="glass-btn icon-only" data-goto="settings" aria-label="Settings"><span data-icon="gear"></span></button>
     </header>
-    <div class="scroll">
-      <h1 class="page-title sheen" data-i18n="choose_char">Choose Character</h1>
+    <div class="scroll" id="charsScroll">
+      <div class="chars-head">
+        <h1 class="page-title sheen" data-i18n="choose_char">Choose Character</h1>
+        <div class="sort-wrap">
+          <button class="sort-pill" id="sortBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Sort">
+            <span class="sort-ico" data-icon="sort"></span><span class="sort-lbl" id="sortLabel">Most used</span><span class="sort-chev" data-icon="chev"></span>
+          </button>
+          <div class="sort-menu" id="sortMenu" role="listbox"></div>
+        </div>
+      </div>
       <div class="char-grid" id="charGrid"></div>
       <p class="fine" data-i18n="synthetic_note">All characters are synthetic AI personas. They always disclose they are AI.</p>
     </div>
+    <div class="chars-fade" aria-hidden="true"></div>
 
     <div class="sheet-backdrop" id="designerBackdrop"></div>
     <div class="sheet glass" id="designer" role="dialog" aria-modal="true">

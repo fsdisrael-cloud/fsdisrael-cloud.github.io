@@ -3,7 +3,7 @@
 /* ================= i18n ================= */
 const T = {
 en:{tagline:"Real calls. Real presence.",chat:"Chat",voice:"Voice",video:"Video",home_hint:"Choose how to connect",choose_char:"Choose Character",custom_tile:"Custom Character & Voice",
- photoreal:"Photoreal",stylized:"Stylized",synthetic_note:"All characters are synthetic AI personas. They always disclose they are AI.",designer_title:"Custom Character & Voice",
+ photoreal:"Photoreal",stylized:"Stylized", robot:"Robot",alien:"Alien",animal:"Animal",custom_short:"Custom",sort_used:"Most used",sort_recent:"Recent",sort_popular:"Popular",sort_newest:"Newest",synthetic_note:"All characters are synthetic AI personas. They always disclose they are AI.",designer_title:"Custom Character & Voice",
  gender:"Gender",female:"Female",male:"Male",age:"Age",style:"Style",accent:"Accent",language:"Language",tone:"Tone",preview_voice:"Preview Voice Aura",use_char:"Use this character",
  warm:"Warm",executive:"Executive",casual:"Casual",playful:"Playful",neutral:"Neutral",us:"US",uk:"UK",israeli:"Israeli",french:"French",hebrew:"Hebrew",english:"English",spanish:"Spanish",
  soft:"Soft",balanced:"Balanced",bold:"Bold",contact_title:"Who to call",change:"Change",platform:"Platform",any:"Any",phone:"Phone",target_label:"Number, contact or handle",
@@ -18,7 +18,7 @@ en:{tagline:"Real calls. Real presence.",chat:"Chat",voice:"Voice",video:"Video"
  cap1:"Hello, I am an AI assistant calling on behalf of a customer.",cap2:"Table for two this Friday at 8 PM, is that possible?",cap3:"Great, and what is the total?",
  sub_consent:"Calls only with your explicit consent",sub_aura:"Reactive ring around the character",sub_amb:"Soft background atmosphere"},
 he:{tagline:"שיחות אמיתיות. נוכחות אמיתית.",chat:"צ׳ט",voice:"קול",video:"וידאו",home_hint:"בחר איך להתחבר",choose_char:"בחר דמות",custom_tile:"דמות וקול מותאמים",
- photoreal:"פוטוריאליסטי",stylized:"מעוצב",synthetic_note:"כל הדמויות הן פרסונות AI סינתטיות. הן תמיד מגלות שהן AI.",designer_title:"דמות וקול מותאמים",
+ photoreal:"פוטוריאליסטי",stylized:"מעוצב", robot:"רובוט",alien:"חייזר",animal:"חיה",custom_short:"מותאם",sort_used:"הכי שימושי",sort_recent:"אחרונים",sort_popular:"פופולרי",sort_newest:"חדשים",synthetic_note:"כל הדמויות הן פרסונות AI סינתטיות. הן תמיד מגלות שהן AI.",designer_title:"דמות וקול מותאמים",
  gender:"מגדר",female:"נקבה",male:"זכר",age:"גיל",style:"סגנון",accent:"מבטא",language:"שפה",tone:"טון",preview_voice:"תצוגה מקדימה של הקול",use_char:"השתמש בדמות הזו",
  warm:"חם",executive:"מנהלי",casual:"קליל",playful:"שובב",neutral:"ניטרלי",us:"ארה״ב",uk:"בריטי",israeli:"ישראלי",french:"צרפתי",hebrew:"עברית",english:"אנגלית",spanish:"ספרדית",
  soft:"רך",balanced:"מאוזן",bold:"נחרץ",contact_title:"למי להתקשר",change:"החלף",platform:"פלטפורמה",any:"הכול",phone:"טלפון",target_label:"מספר, איש קשר או כינוי",
@@ -33,7 +33,7 @@ he:{tagline:"שיחות אמיתיות. נוכחות אמיתית.",chat:"צ׳ט
  cap1:"שלום, אני עוזר AI שמתקשר בשם לקוח.",cap2:"שולחן לשניים ביום שישי ב-8 בערב, אפשר?",cap3:"מעולה, ומה הסכום הכולל?",
  sub_consent:"שיחות רק בהסכמתך המפורשת",sub_aura:"טבעת תגובתית סביב הדמות",sub_amb:"אווירת רקע עדינה"},
 es:{tagline:"Llamadas reales. Presencia real.",chat:"Chat",voice:"Voz",video:"Vídeo",home_hint:"Elige cómo conectar",choose_char:"Elige personaje",custom_tile:"Personaje y voz a medida",
- photoreal:"Fotorrealista",stylized:"Estilizado",synthetic_note:"Todos los personajes son personas de IA sintéticas. Siempre se identifican como IA.",designer_title:"Personaje y voz a medida",
+ photoreal:"Fotorrealista",stylized:"Estilizado", robot:"Robot",alien:"Alienígena",animal:"Animal",custom_short:"A medida",sort_used:"Más usados",sort_recent:"Recientes",sort_popular:"Populares",sort_newest:"Más nuevos",synthetic_note:"Todos los personajes son personas de IA sintéticas. Siempre se identifican como IA.",designer_title:"Personaje y voz a medida",
  gender:"Género",female:"Mujer",male:"Hombre",age:"Edad",style:"Estilo",accent:"Acento",language:"Idioma",tone:"Tono",preview_voice:"Probar aura de voz",use_char:"Usar este personaje",
  warm:"Cálido",executive:"Ejecutivo",casual:"Casual",playful:"Divertido",neutral:"Neutro",us:"EE. UU.",uk:"Reino Unido",israeli:"Israelí",french:"Francés",hebrew:"Hebreo",english:"Inglés",spanish:"Español",
  soft:"Suave",balanced:"Equilibrado",bold:"Firme",contact_title:"A quién llamar",change:"Cambiar",platform:"Plataforma",any:"Cualquiera",phone:"Teléfono",target_label:"Número, contacto o usuario",
@@ -48,7 +48,7 @@ es:{tagline:"Llamadas reales. Presencia real.",chat:"Chat",voice:"Voz",video:"V�
  cap1:"Hola, soy un asistente de IA llamando en nombre de un cliente.",cap2:"¿Mesa para dos este viernes a las 8 de la noche?",cap3:"Perfecto, ¿y cuál es el total?",
  sub_consent:"Llamadas solo con tu consentimiento explícito",sub_aura:"Anillo reactivo alrededor del personaje",sub_amb:"Ambiente suave de fondo"},
 fr:{tagline:"Vrais appels. Vraie présence.",chat:"Chat",voice:"Voix",video:"Vidéo",home_hint:"Choisissez comment vous connecter",choose_char:"Choisir un personnage",custom_tile:"Personnage et voix sur mesure",
- photoreal:"Photoréaliste",stylized:"Stylisé",synthetic_note:"Tous les personnages sont des personas IA synthétiques. Ils se présentent toujours comme IA.",designer_title:"Personnage et voix sur mesure",
+ photoreal:"Photoréaliste",stylized:"Stylisé", robot:"Robot",alien:"Extraterrestre",animal:"Animal",custom_short:"Sur mesure",sort_used:"Plus utilisés",sort_recent:"Récents",sort_popular:"Populaires",sort_newest:"Plus récents",synthetic_note:"Tous les personnages sont des personas IA synthétiques. Ils se présentent toujours comme IA.",designer_title:"Personnage et voix sur mesure",
  gender:"Genre",female:"Femme",male:"Homme",age:"Âge",style:"Style",accent:"Accent",language:"Langue",tone:"Ton",preview_voice:"Aperçu aura vocale",use_char:"Utiliser ce personnage",
  warm:"Chaleureux",executive:"Exécutif",casual:"Décontracté",playful:"Enjoué",neutral:"Neutre",us:"US",uk:"UK",israeli:"Israélien",french:"Français",hebrew:"Hébreu",english:"Anglais",spanish:"Espagnol",
  soft:"Doux",balanced:"Équilibré",bold:"Affirmé",contact_title:"Qui appeler",change:"Changer",platform:"Plateforme",any:"Tous",phone:"Téléphone",target_label:"Numéro, contact ou pseudo",
@@ -77,7 +77,9 @@ back:`<svg viewBox="0 0 24 24" ${ST}><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>`,
 chat:`<svg viewBox="0 0 24 24" ${ST}><path d="M4 5.5h16a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-8l-4.5 3.5V17H4a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z"/><path d="M7.5 10h9M7.5 13h5.5"/></svg>`,
 voice:`<svg viewBox="0 0 24 24" ${ST}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/><path d="M2.5 10v3M21.5 10v3" opacity=".6"/></svg>`,
 video:`<svg viewBox="0 0 24 24" ${ST}><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 11 5-3v8l-5-3z"/><circle cx="7.5" cy="10.5" r=".8" fill="currentColor"/></svg>`,
-plus:`<svg viewBox="0 0 24 24" ${ST}><path d="M12 5v14M5 12h14"/></svg>`,
+plus:`<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round"><path d="M12 4.5v15M4.5 12h15"/></svg>`,
+sort:`<svg viewBox="0 0 24 24" ${ST}><path d="M4 7h16M7 12h10M10 17h4"/></svg>`,
+chev:`<svg viewBox="0 0 24 24" ${ST}><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>`,
 phone:`<svg viewBox="0 0 24 24" ${ST}><path d="M5 4h3.5l1.8 4.6-2.3 1.5a11 11 0 0 0 5.4 5.4l1.5-2.3L19.5 15v3.5a1.5 1.5 0 0 1-1.6 1.5A15.5 15.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/></svg>`,
 send:`<svg viewBox="0 0 24 24" ${ST}><path d="M4 12 20 4l-5 16-3-6.5z"/><path d="m12 13.5 8-9.5"/></svg>`,
 lock:`<svg viewBox="0 0 24 24" ${ST}><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>`,
@@ -101,14 +103,25 @@ smile:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7.500 
 const REACTS=[['heart','o-heart'],['fire','o-fire'],['star','o-star'],['bolt','o-bolt'],['smile','o-smile']];
 
 /* ================= state ================= */
+const DAY=86400000;
+/* roster: Nova & Orion stay hyper-real photos; the rest are original stylized personas (assets/chars/*).
+   use/pop/recent are seed values; live counts & timestamps persist in localStorage. */
 const CHARS=[
- {id:'nova',name:'Nova',g:'female',age:'30s',style:'warm',accent:'neutral',lang:'english',tone:'soft',img:'avatar-female',real:true,pos:'50% 12%',size:'cover',flip:false,filter:'none',tint:null,desc:'Female - 30s - Warm'},
- {id:'orion',name:'Orion',g:'male',age:'40s',style:'executive',accent:'us',lang:'english',tone:'balanced',img:'avatar-male',real:true,pos:'50% 12%',size:'cover',flip:false,filter:'none',tint:null,desc:'Male - 40s - Executive'},
- {id:'luna',name:'Luna',g:'female',age:'20s',style:'playful',accent:'uk',lang:'english',tone:'bold',img:'avatar-female',real:false,pos:'38% 18%',size:'210%',flip:true,filter:'hue-rotate(250deg) saturate(1.5) contrast(1.05)',tint:'#a05bff',desc:'Female - 20s - Playful'},
- {id:'atlas',name:'Atlas',g:'male',age:'50s',style:'executive',accent:'uk',lang:'english',tone:'balanced',img:'avatar-male',real:false,pos:'60% 22%',size:'150%',flip:true,filter:'grayscale(.75) contrast(1.15) brightness(.95)',tint:'#3fd0ff',desc:'Male - 50s - Executive'},
- {id:'aria',name:'Aria',g:'female',age:'30s',style:'casual',accent:'french',lang:'french',tone:'soft',img:'avatar-female',real:false,pos:'72% 15%',size:'175%',flip:false,filter:'sepia(.55) saturate(1.5) hue-rotate(-12deg)',tint:'#ff9a52',desc:'Female - 30s - Casual'},
- {id:'kai',name:'Kai',g:'male',age:'20s',style:'casual',accent:'neutral',lang:'english',tone:'bold',img:'avatar-male',real:false,pos:'40% 10%',size:'230%',flip:true,filter:'hue-rotate(150deg) saturate(1.7) contrast(1.1)',tint:'#ff4fa8',desc:'Male - 20s - Casual'}
-];
+ {id:'nova',name:'Nova',g:'female',age:'30s',style:'warm',kind:'photoreal',img:'avatar-female',real:true,pos:'50% 12%',use:48,pop:9100,ago:0.2,born:1},
+ {id:'orion',name:'Orion',g:'male',age:'40s',style:'executive',kind:'photoreal',img:'avatar-male',real:true,pos:'50% 12%',use:41,pop:9600,ago:1.1,born:2},
+ {id:'luna',name:'Luna',g:'female',age:'20s',style:'playful',kind:'stylized',img:'chars/luna',pos:'50% 30%',use:33,pop:7400,ago:3.4,born:3},
+ {id:'atlas',name:'Atlas',g:'male',age:'50s',style:'executive',kind:'stylized',img:'chars/atlas',pos:'50% 28%',use:27,pop:8200,ago:0.6,born:4},
+ {id:'vex',name:'Vex',g:null,age:'',style:'neutral',kind:'robot',img:'chars/vex',pos:'50% 30%',use:22,pop:8800,ago:5.2,born:5},
+ {id:'aria',name:'Aria',g:'female',age:'30s',style:'casual',kind:'stylized',img:'chars/aria',pos:'50% 30%',use:19,pop:6900,ago:2.0,born:6},
+ {id:'zara',name:'Zara',g:null,age:'',style:'soft',kind:'alien',img:'chars/zara',pos:'50% 32%',use:16,pop:6100,ago:8.0,born:7},
+ {id:'kai',name:'Kai',g:'male',age:'20s',style:'casual',kind:'stylized',img:'chars/kai',pos:'50% 30%',use:14,pop:7700,ago:0.9,born:8},
+ {id:'sable',name:'Sable',g:null,age:'',style:'executive',kind:'animal',img:'chars/sable',pos:'50% 34%',use:11,pop:9300,ago:4.1,born:9},
+ {id:'lyra',name:'Lyra',g:null,age:'',style:'warm',kind:'robot',img:'chars/lyra',pos:'50% 30%',use:9,pop:6600,ago:6.5,born:10},
+ {id:'mira',name:'Mira',g:'female',age:'30s',style:'casual',kind:'stylized',img:'chars/mira',pos:'50% 30%',use:7,pop:5800,ago:12.0,born:11},
+ {id:'nyx',name:'Nyx',g:null,age:'',style:'neutral',kind:'alien',img:'chars/nyx',pos:'50% 32%',use:5,pop:8400,ago:1.6,born:12},
+ {id:'ruki',name:'Ruki',g:null,age:'',style:'playful',kind:'animal',img:'chars/ruki',pos:'50% 36%',use:3,pop:7200,ago:9.3,born:13},
+ {id:'sol',name:'Sol',g:'male',age:'60s',style:'warm',kind:'stylized',img:'chars/sol',pos:'50% 30%',use:2,pop:5200,ago:15.0,born:14}
+].map(c=>Object.assign({flip:false,filter:'none',tint:null,size:'cover',accent:'neutral',lang:'english',tone:'balanced'},c));
 const DEF={lang:'en',quality:'hd',orient:'auto',aura:true,ambient:true,ui:true,consent:true,summary:'ultra',mode:'video'};
 let S=Object.assign({},DEF);
 try{const sv=JSON.parse(localStorage.getItem('xcall_settings')||'{}');Object.assign(S,sv);const l=localStorage.getItem('xcall_lang');if(l&&T[l])S.lang=l;}catch(e){}
@@ -149,9 +162,9 @@ function applyLang(){
   $$('[data-i18n-ph]').forEach(e=>e.placeholder=t(e.dataset.i18nPh));
   $('#langCode').textContent=LANGS[S.lang];
   $$('#langMenu button').forEach(b=>b.classList.toggle('on',b.dataset.lang===S.lang));
-  buildChars();buildDesigner();buildPlatforms();buildTray();buildSettings();updateBadge();updateLiveTexts();
+  buildChars();buildSort();buildDesigner();buildPlatforms();buildTray();buildSettings();updateBadge();updateLiveTexts();
 }
-function layout(){ const land=S.orient==='landscape'||(S.orient==='auto'&&innerWidth>innerHeight); document.documentElement.classList.toggle('land',land); sizeAura(); }
+function layout(){ const land=S.orient==='landscape'||(S.orient==='auto'&&innerWidth>innerHeight); document.documentElement.classList.toggle('land',land); sizeAura(); fitChars(); }
 addEventListener('resize',layout);addEventListener('orientationchange',()=>setTimeout(layout,200));
 
 /* ================= navigation ================= */
@@ -163,6 +176,7 @@ function go(name,push=true,from=active){
   active=name;
   if(name==='live'&&from!=='settings')enterLive();
   if(name==='settings'){}
+  if(name==='chars')requestAnimationFrame(fitChars);
   sfx.open();
 }
 function back(){ if(hist.length>1){hist.pop();} const prev=hist[hist.length-1]||'home'; go(prev,false); }
@@ -187,21 +201,80 @@ $$('#contactModes .mode-btn').forEach(b=>b.onclick=()=>{setMode(b.dataset.mode);
 
 /* ================= character grid ================= */
 function portrait(c){return `./assets/${c.img}.jpg`}
+const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+/* custom characters created in the designer (persist, join the roster & every sort) */
+let CUSTOMS=lsGet('xcall_custom_chars',[]); if(!Array.isArray(CUSTOMS))CUSTOMS=[];
+const allChars=()=>CHARS.concat(CUSTOMS);
+const findChar=id=>allChars().find(c=>c.id===id);
+/* usage counts + last-used timestamps */
+let USAGE=lsGet('xcall_char_usage',null), LAST=lsGet('xcall_char_recent',null);
+const NOW0=Date.now();
+if(!USAGE||typeof USAGE!=='object'){USAGE={};CHARS.forEach(c=>USAGE[c.id]=c.use);lsSet('xcall_char_usage',USAGE)}
+if(!LAST||typeof LAST!=='object'){LAST={};CHARS.forEach(c=>LAST[c.id]=NOW0-c.ago*DAY);lsSet('xcall_char_recent',LAST)}
+const SORTS=['used','recent','popular','newest'];
+let SORT=(()=>{try{const v=localStorage.getItem('xcall_char_sort');return SORTS.includes(v)?v:'used'}catch(e){return 'used'}})();
+function bump(c,launch){ if(!c||!c.id)return; USAGE[c.id]=(USAGE[c.id]||0)+(launch?1:1); LAST[c.id]=Date.now(); lsSet('xcall_char_usage',USAGE); lsSet('xcall_char_recent',LAST); }
+function sortedChars(){
+  const L=allChars(), idx=new Map(L.map((c,i)=>[c,i]));
+  const born=c=>c.born||0, use=c=>USAGE[c.id]||0, last=c=>LAST[c.id]||0, pop=c=>c.pop||0;
+  const cmp={
+    used:(a,b)=>use(b)-use(a)||last(b)-last(a)||idx.get(a)-idx.get(b),
+    recent:(a,b)=>last(b)-last(a)||use(b)-use(a)||idx.get(a)-idx.get(b),
+    popular:(a,b)=>pop(b)-pop(a)||use(b)-use(a)||idx.get(a)-idx.get(b),
+    newest:(a,b)=>born(b)-born(a)||idx.get(b)-idx.get(a)
+  }[SORT]||null;
+  return L.slice().sort(cmp);
+}
+function tagOf(c){return c.custom?t('custom_short'):c.real?t('photoreal'):t(c.kind||'stylized')}
 function buildChars(){
   const grid=$('#charGrid'); grid.innerHTML='';
-  const ct=document.createElement('button'); ct.className='tile custom'; ct.innerHTML=`<span class="plus">${IC.plus}</span><span class="nm sheen">${t('custom_tile')}</span>`;
+  const ct=document.createElement('button'); ct.className='tile custom'; ct.dataset.id='plus'; ct.innerHTML=`<span class="plus">${IC.plus}</span><span class="nm sheen">${t('custom_tile')}</span>`;
   ct.onclick=()=>{sfx.open();openDesigner(true)}; grid.appendChild(ct);
-  CHARS.forEach(c=>{
-    const b=document.createElement('button'); b.className='tile'+(c.id===cur.id?' sel':''); b.dataset.id=c.id;
+  sortedChars().forEach(c=>{
+    const b=document.createElement('button'); b.className='tile kind-'+(c.kind||'stylized')+(c.id===cur.id?' sel':''); b.dataset.id=c.id;
     const flip=c.flip?'transform:scaleX(-1);':'';
-    b.innerHTML=`<div class="ph" style="background-image:url(${portrait(c)});background-size:${c.size};background-position:${c.pos};${flip}filter:${c.filter}"></div>`+
-     (c.tint?`<div class="tint" style="background:${c.tint}"></div>`:'')+`<div class="shade"></div><span class="tag">${c.real?t('photoreal'):t('stylized')}</span>`+
-     `<div class="info"><span class="nm sheen">${c.name}</span><span class="ds">${descOf(c)}</span></div>`;
-    b.onclick=()=>{cur=c;$$('.tile',grid).forEach(x=>x.classList.toggle('sel',x===b));sfx.chime();setTimeout(()=>{go('contact')},260)};
+    b.innerHTML=`<div class="ph" style="background-image:url(${portrait(c)});background-size:${c.size||'cover'};background-position:${c.pos};${flip}filter:${c.filter||'none'}"></div>`+
+     (c.tint?`<div class="tint" style="background:${c.tint}"></div>`:'')+`<div class="shade"></div><span class="tag">${tagOf(c)}</span>`+
+     `<div class="info"><span class="nm sheen">${c.custom?t('custom_short')+(c.n>1?' '+c.n:''):c.name}</span><span class="ds">${descOf(c)}</span></div>`;
+    b.onclick=()=>{cur=c;bump(c,false);$$('.tile',grid).forEach(x=>x.classList.toggle('sel',x===b));sfx.chime();setTimeout(()=>{go('contact')},260)};
     grid.appendChild(b);
   });
+  fitChars();
 }
-function descOf(c){return [t(c.g),c.age,t(c.style)].join(' - ')}
+function descOf(c){return [c.g?t(c.g):t(c.kind||'stylized'),c.age,t(c.style)].filter(Boolean).join(' - ')}
+
+/* sort pill */
+function buildSort(){
+  $('#sortLabel').textContent=t('sort_'+SORT);
+  const m=$('#sortMenu'); m.innerHTML='';
+  SORTS.forEach(k=>{const b=document.createElement('button');b.setAttribute('role','option');b.dataset.sort=k;b.className=k===SORT?'on':'';b.setAttribute('aria-selected',k===SORT);
+    b.innerHTML=`<span>${t('sort_'+k)}</span><span class="ck">${IC.check}</span>`;
+    b.onclick=e=>{e.stopPropagation();SORT=k;try{localStorage.setItem('xcall_char_sort',k)}catch(err){};buildSort();closeSort();buildChars();$('#charsScroll').scrollTop=0;sfx.click()};
+    m.appendChild(b)});
+}
+function closeSort(){$('#sortMenu').classList.remove('open');$('#sortBtn').setAttribute('aria-expanded','false')}
+$('#sortBtn').onclick=e=>{e.stopPropagation();const o=!$('#sortMenu').classList.contains('open');$('#sortMenu').classList.toggle('open',o);$('#sortBtn').setAttribute('aria-expanded',o);sfx.click()};
+document.addEventListener('click',e=>{if(!e.target.closest('.sort-wrap'))closeSort()});
+/* size tiles so the bottom visible row is always ~28% cut off (scroll cue), independent of title height/language */
+function fitChars(){
+  const ti=$('#chars .page-title'); if(ti){ti.classList.remove('long'); if(ti.scrollWidth>ti.clientWidth+1||ti.getBoundingClientRect().height> (document.documentElement.classList.contains('land')?30:36)) ti.classList.add('long');}
+  const sc=$('#charsScroll'), grid=$('#charGrid'); if(!sc||!grid)return;
+  const land=document.documentElement.classList.contains('land');
+  const cols=land?4:2, fullRows=land?1:3, peek=land?.66:.72;
+  const gap=parseFloat(getComputedStyle(grid).rowGap)||14;
+  const top=grid.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+  const avail=sc.clientHeight - top;
+  let h=(avail - fullRows*gap)/(fullRows+peek);
+  const w=(grid.clientWidth - gap*(cols-1))/cols;
+  h=Math.max(w*.8, Math.min(h, w*1.25));
+  grid.style.setProperty('--tile-h', Math.round(h)+'px');
+  updateFade();
+}
+/* bottom fade hides once the roster is scrolled to the end */
+function updateFade(){const sc=$('#charsScroll'),f=$('.chars-fade');if(!sc||!f)return;f.classList.toggle('end',sc.scrollTop+sc.clientHeight>=sc.scrollHeight-6)}
+$('#charsScroll').addEventListener('scroll',updateFade,{passive:true});
+addEventListener('resize',()=>setTimeout(updateFade,250));
 
 /* designer */
 const OPTS={gender:['female','male'],age:['20s','30s','40s','50s'],style:['warm','executive','casual','playful'],accent:['neutral','us','uk','israeli','french'],clang:['hebrew','english','spanish','french'],tone:['soft','balanced','bold']};
@@ -219,8 +292,11 @@ $('#previewVoice').onclick=()=>{sfx.chime();toast(t('preview_voice')+' - '+custo
 $('#useCustom').onclick=()=>{
   const g=custom.g;const base=CHARS.find(c=>c.g===g&&c.real);
   const hue={warm:'sepia(.25) saturate(1.2)',executive:'contrast(1.1) saturate(.85)',casual:'none',playful:'saturate(1.4) hue-rotate(-10deg)'}[custom.style];
-  cur=Object.assign({},base,{id:'custom',name:g==='female'?'Custom':'Custom',age:custom.age,style:custom.style,accent:custom.accent,lang:custom.clang,tone:custom.tone,filter:hue,flip:false,real:true});
-  cur.name='Custom';sfx.chime();openDesigner(false);buildChars();setTimeout(()=>go('contact'),220)};
+  const sig=[g,custom.age,custom.style,custom.accent,custom.clang,custom.tone].join('|');
+  let c=CUSTOMS.find(x=>x.sig===sig);
+  if(!c){ const n=CUSTOMS.length+1; c=Object.assign({},base,{id:'custom_'+Date.now().toString(36),custom:true,n,sig,kind:'custom',name:'Custom',age:custom.age,style:custom.style,accent:custom.accent,lang:custom.clang,tone:custom.tone,filter:hue,flip:false,real:true,pos:'50% 12%',born:Date.now(),pop:5000});
+    CUSTOMS.push(c); lsSet('xcall_custom_chars',CUSTOMS); }
+  cur=c; bump(c,false); sfx.chime();openDesigner(false);buildChars();setTimeout(()=>go('contact'),220)};
 
 /* ================= contact ================= */
 const PLATFORMS=['phone','xchat','telegram','signal','any'];
@@ -233,9 +309,9 @@ function buildPlatforms(){
       inp.placeholder=(p==='phone'||p==='signal')?t('target_ph'):(p==='any'?t('target_ph'):'@handle');inp.inputMode=(p==='phone'||p==='signal')?'tel':'text';sfx.click()};seg.appendChild(b)});
 }
 function updateBadge(){
-  const av=$('#badgeAv'); av.style.backgroundImage=`url(${portrait(cur)})`; av.style.filter=cur.filter||'none';av.style.backgroundSize=cur.id==='custom'?'cover':(cur.size==='cover'?'cover':cur.size);av.style.backgroundPosition=cur.pos;
+  const av=$('#badgeAv'); av.style.backgroundImage=`url(${portrait(cur)})`; av.style.filter=cur.filter||'none';av.style.backgroundSize=cur.custom?'cover':(cur.size==='cover'?'cover':cur.size);av.style.backgroundPosition=cur.pos;
   av.style.transform=cur.flip?'scaleX(-1)':'none';
-  $('#badgeName').textContent=cur.name;$('#badgeMeta').textContent=descOf(cur)+' - '+t(cur.lang);
+  $('#badgeName').textContent=cur.custom?t('custom_short')+(cur.n>1?' '+cur.n:''):cur.name;$('#badgeMeta').textContent=descOf(cur)+' - '+t(cur.lang);
 }
 $('#badgeChange').onclick=()=>{sfx.click();back()};
 const PRESETS={pizza:['+1 555 010 0142','Order a large margherita pizza for delivery in 30 minutes'],hotel:['+1 555 010 0177','Ask for a double room for 2 nights and the final price'],support:['+1 555 010 0100','Ask support about my open ticket and the next step']};
@@ -271,7 +347,7 @@ function buildTray(){
   const rb=$('#reactBar'); if(!rb.children.length){REACTS.forEach(([k,c])=>{const b=document.createElement('button');b.className='orb '+c;b.innerHTML=ORB[k];b.setAttribute('aria-label',k);b.onclick=()=>fireReaction(k,c,b);rb.appendChild(b)})}
 }
 function updateLiveTexts(){
-  $('#liveName').textContent=cur.name;
+  $('#liveName').textContent=cur.custom?t('custom_short')+(cur.n>1?' '+cur.n:''):cur.name;
   const m=S.mode; $('#modeTag').textContent=t(m);
   $('#sceneBadge').textContent=t('s_'+scene);
   const tg=$('#target').value.trim(); $('#liveTo').textContent=tg||'-';
@@ -305,7 +381,7 @@ function script(){ const lines=['cap1','cap2','cap3']; scriptT.forEach(clearTime
   scriptT.push(setTimeout(()=>{if(callState==='live')script()},3*3600+600));
 }
 function stopCall(silent){ clearInterval(timerI); scriptT.forEach(clearTimeout); scriptT=[]; speaking=false; callState='idle'; cancelAnimationFrame(rafId); rafId=0; $('#burstLayer').innerHTML='' }
-$('#dialBtn').onclick=startCall;
+$('#dialBtn').onclick=()=>{bump(cur,true);startCall()};
 $('#ctrlTune').onclick=()=>{const tr=$('#tray');const on=!tr.classList.contains('show');tr.classList.toggle('show',on);$('#ctrlTune').setAttribute('aria-pressed',on);sfx.click()};
 $('#ctrlMic').onclick=()=>{const b=$('#ctrlMic');const p=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',p);sfx.click()};
 $('#ctrlChat').onclick=()=>{const o=!$('#chatPanel').classList.contains('open');$('#chatPanel').classList.toggle('open',o);$('#ctrlChat').setAttribute('aria-pressed',o);sfx.click();setTimeout(sizeAura,450)};
@@ -390,5 +466,5 @@ applyIcons();
 // re-run icons for dynamic nodes
 new MutationObserver(()=>applyIcons()).observe(document.body,{childList:true,subtree:true});
 // test hooks (for local previews)
-window.__xcall={go,startCall,fireReaction,S,get cur(){return cur},setCur:c=>{cur=CHARS.find(x=>x.id===c)||cur},openDesigner,setFraming:v=>{framing=v;stage.dataset.fr=v},setScene:v=>{scene=v;stage.dataset.scene=v;updateLiveTexts()},hist:()=>hist};
+window.__xcall={go,startCall,fireReaction,S,get cur(){return cur},setCur:c=>{cur=findChar(c)||cur},openDesigner,setFraming:v=>{framing=v;stage.dataset.fr=v},setScene:v=>{scene=v;stage.dataset.scene=v;updateLiveTexts()},hist:()=>hist};
 })();
