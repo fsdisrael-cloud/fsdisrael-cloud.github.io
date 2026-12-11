@@ -92,7 +92,8 @@
   let rafId = 0;
   let lastTs = 0;
   const vis = {
-    key: "", pf: "index", pluckStart: -1e9, shape: null, left: null, rY: null
+    key: "", pf: "index", pluckStart: -1e9, shape: null, left: null, rY: null,
+    hopT: 1, landKey: "", ax: null, ay: null
   };
   const mutes = { guitar: false, piano: false, vocals: false, drums: false };
   let taps = [];
@@ -354,18 +355,45 @@
     const prev = fretX(f - 1);
     return wire + Math.max(8, Math.min(16, (prev - wire) * 0.22));
   }
-  function placeSprite(g, href, x, y, w, h) {
-    let im = g.querySelector("image");
-    if (!im) {
+  function childByClass(g, name) {
+    for (const c of g.children) if (c.getAttribute("class") === name) return c;
+    return null;
+  }
+  function poseSprite(g, href, w, h, transform) {
+    let pose = childByClass(g, "pose");
+    if (!pose) {
+      const keep = [];
+      for (const c of g.children) keep.push(c);
       g.replaceChildren();
-      im = handSprite(href, x, y, w, h);
-      g.appendChild(im);
+      pose = svg("g", { class: "pose" });
+      pose.appendChild(handSprite(href, 0, 0, w, h));
+      g.appendChild(pose);
+      keep.forEach((n) => { if (n.getAttribute("class") !== "pose") g.appendChild(n); });
     }
-    im.setAttribute("x", n1(x));
-    im.setAttribute("y", n1(y));
+    const im = pose.querySelector("image");
     im.setAttribute("width", n1(w));
     im.setAttribute("height", n1(h));
-    return im;
+    pose.setAttribute("transform", transform);
+  }
+  function fingerMarks(g, className, points) {
+    let box = childByClass(g, className);
+    if (!box) {
+      box = svg("g", { class: className });
+      g.appendChild(box);
+    }
+    box.replaceChildren();
+    points.forEach((p) => {
+      const dot = svg("g", { transform: "translate(" + n1(p.x) + " " + n1(p.y) + ")", opacity: p.on ? "1" : "0.72" });
+      dot.appendChild(svg("circle", { r: p.on ? "13" : "10", fill: "#ff4d5c", filter: "url(#glow)" }));
+      dot.appendChild(svg("circle", { r: p.on ? "8" : "6.5", fill: "#ff2438" }));
+      const label = svg("text", {
+        x: "0", y: "4", "text-anchor": "middle", fill: "#fff",
+        "font-size": p.on ? "12" : "10", "font-weight": "800", "font-family": "Arial, sans-serif"
+      });
+      label.textContent = String(p.n);
+      dot.appendChild(label);
+      box.appendChild(dot);
+    });
   }
   function drawLeftHand(dt, shape) {
     const g = $("fret-hand");
@@ -376,44 +404,65 @@
     const stringY = GEO.strings[clamp(shape.string | 0, 0, 3)];
     const tx = fretSpot(fret) - tip[0] * scale;
     const ty = stringY - tip[1] * scale;
+    const land = fret + ":" + (shape.string | 0) + ":" + finger;
+    if (land !== vis.landKey) { vis.landKey = land; vis.hopT = 0; }
+    vis.hopT = Math.min(1, vis.hopT + Math.max(0.016, dt || 0.016) / 0.32);
+    const arc = Math.sin(vis.hopT * Math.PI);
+    const lift = arc * 36;
+    const rot = arc * -12;
     vis.fx = glide(vis.fx, tx, dt);
     vis.fy = glide(vis.fy, ty, dt);
-    placeSprite(g, FRET_IMG.src, vis.fx, vis.fy, FRET_IMG.w * scale, FRET_IMG.h * scale);
-    let glow = g.querySelector(".fg");
-    if (!glow) {
-      glow = stringGlow(0, 0);
-      glow.setAttribute("class", "fg");
-      g.appendChild(glow);
-    }
     const gx = vis.fx + tip[0] * scale;
-    const gy = vis.fy + tip[1] * scale;
-    glow.querySelectorAll("circle").forEach((c) => { c.setAttribute("cx", n1(gx)); c.setAttribute("cy", n1(gy)); });
-    glow.setAttribute("visibility", shape.press >= 0 ? "visible" : "hidden");
+    const gy = vis.fy + tip[1] * scale - lift;
+    poseSprite(g, FRET_IMG.src, FRET_IMG.w * scale, FRET_IMG.h * scale,
+      "translate(" + n1(gx) + " " + n1(gy) + ") rotate(" + n1(rot) + ") translate(" + n1(-tip[0] * scale) + " " + n1(-tip[1] * scale) + ")");
+    const marks = [];
+    for (let i = 0; i < 4; i++) {
+      const t = FRET_TIP[i];
+      const dx = (t[0] - tip[0]) * scale;
+      const dy = (t[1] - tip[1]) * scale;
+      const rad = rot * Math.PI / 180;
+      const cs = Math.cos(rad), sn = Math.sin(rad);
+      marks.push({ x: gx + dx * cs - dy * sn, y: gy + dx * sn + dy * cs, n: i + 1, on: shape.press >= 0 && i === finger });
+    }
+    fingerMarks(g, "fdots", marks);
   }
   function drawRightHand(dt, note, now) {
     const g = $("pluck-hand");
     const s = clamp(note.string | 0, 0, 3);
     const stringY = TOP_Y[s];
-    const age = (now - vis.pluckStart) / 240;
-    let env = 0;
+    const age = (now - vis.pluckStart) / 280;
+    const nextY = s < 3 ? TOP_Y[s + 1] : stringY + 26;
+    let wantY = stringY - 12;
     if (!note.rest && age >= 0 && age <= 1) {
-      env = age < 0.28 ? Math.sin((age / 0.28) * Math.PI / 2) : Math.cos(((age - 0.28) / 0.72) * Math.PI / 2);
+      if (age < 0.38) wantY = (stringY - 18) + 18 * Math.sin((age / 0.38) * Math.PI / 2);
+      else wantY = stringY + (nextY - stringY) * Math.sin(((age - 0.38) / 0.62) * Math.PI / 2);
     }
+    const art = (note.tech || note.art || "");
+    const slap = art === "slap";
+    const picked = art === "pick";
+    const fourth = s === 0;
     const scale = HAND_SCALE;
-    const tipX = vis.pf === "index" ? PLUCK_IMG.indexX : PLUCK_IMG.middleX;
-    const tx = 390 - tipX * scale;
-    const ty = stringY - 450 * scale + env * 14;
-    vis.rx = glide(vis.rx, tx, dt);
-    vis.ry = glide(vis.ry, ty, dt);
-    placeSprite(g, PLUCK_IMG.src, vis.rx, vis.ry, PLUCK_IMG.w * scale, PLUCK_IMG.h * scale);
-    let glow = g.querySelector(".pg");
+    const thumb = { x: 280, y: 344 };
+    const tipPx = vis.pf === "index" ? PLUCK_IMG.indexX : PLUCK_IMG.middleX;
+    const relX = tipPx - thumb.x, relY = PLUCK_IMG.tipY - thumb.y;
+    const anchor = (fourth || slap || picked) ? { x: 430, y: stringY - 20 } : { x: 548, y: 108 };
+    if (slap) wantY = stringY + (age >= 0 && age < 0.45 ? Math.sin(age / 0.45 * Math.PI) * 28 : -6);
+    vis.ax = glide(vis.ax, anchor.x, dt);
+    vis.ay = glide(vis.ay, anchor.y, dt);
+    const R = Math.hypot(relX, relY) * scale;
+    const dy = Math.max(-R + 0.8, Math.min(R - 0.8, wantY - vis.ay));
+    const dx = -Math.sqrt(Math.max(0, R * R - dy * dy));
+    const deg = (Math.atan2(dy, dx) - Math.atan2(relY, relX)) * 180 / Math.PI;
+    poseSprite(g, PLUCK_IMG.src, PLUCK_IMG.w * scale, PLUCK_IMG.h * scale,
+      "translate(" + n1(vis.ax) + " " + n1(vis.ay) + ") rotate(" + n1(deg) + ") translate(" + n1(-thumb.x * scale) + " " + n1(-thumb.y * scale) + ")");
+    let glow = childByClass(g, "pg");
     if (!glow) {
       glow = stringGlow(0, 0);
       glow.setAttribute("class", "pg");
       g.appendChild(glow);
     }
-    const gx = vis.rx + tipX * scale;
-    const gy = vis.ry + 450 * scale;
+    const gx = vis.ax + dx, gy = vis.ay + dy;
     glow.querySelectorAll("circle").forEach((c) => { c.setAttribute("cx", n1(gx)); c.setAttribute("cy", n1(gy)); });
     glow.setAttribute("visibility", note.rest ? "hidden" : "visible");
   }
