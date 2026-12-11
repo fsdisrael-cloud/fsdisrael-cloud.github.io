@@ -15,7 +15,7 @@
   <meta http-equiv="Expires" content="0">
   <script>
     (function(){
-      var cur = '3.8';
+      var cur = '3.9';
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
         .then(function(r){ return r.ok ? r.json() : null; })
         .then(function(d){
@@ -28,8 +28,8 @@
         }).catch(function(){});
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=3.8">
-<link rel="stylesheet" href="css/studio33.css?v=3.8">
+  <link rel="stylesheet" href="css/app.css?v=3.9">
+<link rel="stylesheet" href="css/studio33.css?v=3.9">
 <script>
 (function () {
   function fit() {
@@ -54,7 +54,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
     <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
     <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v3.8</div>
+    <div class="ver">v3.9</div>
   </section>
 
   <section id="view-players" class="view">
@@ -219,6 +219,8 @@
               <stop offset=".5" stop-color="#46301f"/>
               <stop offset="1" stop-color="#2f2017"/>
             </linearGradient>
+            <filter id="th39shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="5" dy="7" stdDeviation="5" flood-color="#000" flood-opacity=".55"/></filter>
+            <filter id="th39blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
             <marker id="ah" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
               <path d="M0 0 L8 4 L0 8 Z" fill="#fff"/>
             </marker>
@@ -268,16 +270,16 @@
     </form>
   </div>
 </main>
-<script src="js/glyphs33.js?v=3.8"></script>
-<script src="js/meta33.js?v=3.8"></script>
-<script src="js/score.js?v=3.8"></script>
-<script src="js/tech35.js?v=3.8"></script>
-<script src="js/strings37.js?v=3.8"></script>
-<script src="js/head38.js?v=3.8"></script>
-<script src="js/tattoo37.js?v=3.8"></script>
-<script src="js/stage33.js?v=3.8"></script>
-<script src="js/app.js?v=3.8"></script>
-<script src="js/settings33.js?v=3.8"></script>
-<script src="js/studio37.js?v=3.8"></script>
+<script src="js/glyphs33.js?v=3.9"></script>
+<script src="js/meta33.js?v=3.9"></script>
+<script src="js/score.js?v=3.9"></script>
+<script src="js/tech35.js?v=3.9"></script>
+<script src="js/strings37.js?v=3.9"></script>
+<script src="js/head38.js?v=3.9"></script>
+<script src="js/tattoo37.js?v=3.9"></script>
+<script src="js/stage33.js?v=3.9"></script>
+<script src="js/app.js?v=3.9"></script>
+<script src="js/settings33.js?v=3.9"></script>
+<script src="js/studio37.js?v=3.9"></script>
 </body>
 </html>
