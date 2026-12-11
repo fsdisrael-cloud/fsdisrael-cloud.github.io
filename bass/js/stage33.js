@@ -1,5 +1,7 @@
-/* X-BASS 3.4 stage: photoreal canvas rig with spring physics (60 fps rAF driven by app.js tick).
-   3.4: hands rest completely still on pauses/rests, organic under-damped springs, Male/Female hands, tattoos. */
+/* X-BASS 3.5 stage: photoreal canvas rig with spring physics (60 fps rAF driven by app.js tick).
+   3.4: hands rest completely still on pauses/rests, organic under-damped springs, Male/Female hands, tattoos.
+   3.5: auto-detected technique (XBassTech35): slap / pop (rubber-band pull + snap-back), slides, hammer/pull, vibrato,
+        strums; pluck-point string modes, I-M walking with rakes, floating thumb anchor, fret-hand anticipation. */
 (function () {
   "use strict";
   const M = window.XBassMeta33;
@@ -9,13 +11,13 @@
   const SC = M.sc;
   const gT = G.syT[1] - G.syT[0], gB = G.syB[1] - G.syB[0];
   const IMG = "img33/";
-  const V = "?v=3.4";
+  const V = "?v=3.5";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
   let bgTop = null, bgBot = null, tinted = {};
   const look = {
-    body: "", guard: "", neck: "", matchHead: false, nail: "#d0101c", gloss: true, skin: 1,
+    body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, skin: 1,
     numbers: true, glow: true, slap: false, autoSlap: true, rings: false, sex: "female", tats: false
   };
   const isMale = () => look.sex === "male";
@@ -110,6 +112,16 @@
         }
       }
     });
+    // theme colour: re-colour the dark navy studio backdrop (neutral black pickups / strings stay untouched)
+    const thC = hex(look.theme);
+    if (thC) {
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2], L = 0.3 * r + 0.59 * g + 0.11 * b;
+        if (L > 80 || b - r < 5 || Mk[i] + Mk[i + 1] + Mk[i + 2] > 60) continue;
+        const w = clamp((80 - L) / 30, 0, 1) * clamp((b - r - 4) / 6, 0, 1), k = clamp(L / 18, 0.3, 2.4) * 0.85;
+        for (let j = 0; j < 3; j++) d[i + j] = d[i + j] * (1 - w) + clamp(thC[j] * k, 0, 255) * w;
+      }
+    }
     P.x.putImageData(P.d, 0, 0);
     return P.c;
   }
@@ -122,10 +134,23 @@
     const sk0 = SKIN[clamp(look.skin | 0, 0, 4)];
     // male: slightly deeper, ruddier, less luminous skin
     const sk = male ? [sk0[0] * 0.97, sk0[1] * 0.9, sk0[2] * 0.86] : sk0;
+    // slap sprites: reddish skin creases pass the loose nail test, so only polish (strict red) plus a 2 px rim counts
+    const strictOnly = !!(M[name] && M[name].nails);
+    let core = null;
+    if (strictOnly) {
+      const Wd = P.c.width, Ht = P.c.height, m0 = new Uint8Array(Wd * Ht);
+      for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; if (d[i + 3] > 4 && r > 120 && g < 0.32 * r && b < 0.42 * r) m0[i >> 2] = 1; }
+      core = new Uint8Array(Wd * Ht);
+      for (let y = 2; y < Ht - 2; y++) for (let x = 2; x < Wd - 2; x++) {
+        if (!m0[y * Wd + x]) continue;
+        for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) core[(y + oy) * Wd + x + ox] = 1;
+      }
+    }
+    const nearNail = (i) => !core || core[i >> 2] === 1;
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 4) continue;
       const r = d[i], g = d[i + 1], b = d[i + 2];
-      const nail = r > 120 && g < 0.55 * r && b < 0.62 * r && r - g > 60;
+      const nail = r > 120 && g < 0.55 * r && b < 0.62 * r && r - g > 60 && nearNail(i);
       if (nail) {
         const L = (0.3 * r + 0.59 * g + 0.11 * b) / 70;
         let spec = Math.max(0, (g + b) / 2 - 70) * 1.6;
@@ -261,28 +286,53 @@
   }
   /* ---------------- strings ---------------- */
   const vib = { top: [[], [], [], []], bot: [[], [], [], []] };
-  function excite(string, fret, t) {
-    for (let s = 0; s < 4; s++) {
-      ["top", "bot"].forEach((p) => vib[p][s].forEach((e) => { if (!e.mute) e.mute = t; }));
+  const POP_P = 22;          // rubber-band pull of a popped string (stage px)
+  const pull = { s: -1, p: 0, x0: 0, fret: 0 };   // live pre-release pop pull
+  const flash = [];          // snap-back / slap impact flashes
+  // pluck-point modes: a string released from a triangle peaked at the pluck point u0
+  function modes(u0) {
+    const c = [];
+    let nrm = 0;
+    for (let k = 1; k <= 4; k++) { c.push(Math.sin(k * Math.PI * u0) / (k * k)); nrm += c[k - 1] * Math.sin(k * Math.PI * u0); }
+    return c.map((v) => v / (nrm || 1));
+  }
+  function excite(string, fret, t, kind, x0, keep) {
+    if (!keep) {
+      for (let s = 0; s < 4; s++) ["top", "bot"].forEach((p) => vib[p][s].forEach((e) => { if (!e.mute) e.mute = t; }));
     }
-    vib.top[string].push({ t0: t, fret: fret, a: 3.4 });
-    vib.bot[string].push({ t0: t, fret: fret, a: 2.4 });
+    const Lt = G.LT * Math.pow(2, -fret / 12);
+    const u0 = clamp(((x0 || 1060) - G.bridgeT) / Lt, 0.06, 0.94);
+    const slap = kind === "slap", pop = kind === "pop";
+    // pop releases from the pulled-out position (negative), slap drives the string down into the frets
+    const aT = pop ? -POP_P : slap ? 6.2 : 3.4;
+    vib.top[string].push({ t0: t, fret: fret, a: aT, kind: kind, x0: x0 || 1060, c: modes(u0), tau: pop || slap ? 0.6 : 0.9 });
+    vib.bot[string].push({ t0: t, fret: fret, a: pop ? 4.6 : slap ? 4 : 2.4, kind: kind, tau: pop || slap ? 0.6 : 0.9 });
     ["top", "bot"].forEach((p) => { if (vib[p][string].length > 3) vib[p][string].shift(); });
+    if (slap || pop) flash.push({ t0: t, s: string, x0: x0, kind: kind });
+    if (flash.length > 4) flash.shift();
   }
   function envAt(e, t) {
     const dt = t - e.t0;
     if (dt < 0) return 0;
-    let a = e.a * Math.exp(-dt / 0.9) * (1 - Math.exp(-dt / 0.012));
+    let a = e.a * Math.exp(-dt / (e.tau || 0.9));
+    if (!e.kind || e.kind === "finger") a *= 1 - Math.exp(-dt / 0.012);
     if (e.mute && t > e.mute) a *= Math.exp(-(t - e.mute) / 0.07);
     return a;
   }
   function stringPath(panel, i, t, y0, x0, x1, segs) {
     const list = vib[panel][i];
-    const pts = [];
-    let maxA = 0;
+    const pts = [], lift = [];
+    let maxA = 0, maxL = 0;
+    const pl = panel === "top" && pull.s === i && pull.p > 0.05 ? pull : null;
+    const plL = pl ? G.LT * Math.pow(2, -pl.fret / 12) : 1, plU = pl ? clamp((pl.x0 - G.bridgeT) / plL, 0.05, 0.95) : 0;
     for (let k = 0; k <= segs; k++) {
       const x = x0 + (x1 - x0) * k / segs;
-      let y = y0;
+      let y = y0, lf = 0;
+      if (pl) {
+        // rubber band: string hooked at x0 and pulled out, straight lines to bridge and fret
+        const u = (x - G.bridgeT) / plL;
+        if (u > 0 && u < 1) { const tri = u < plU ? u / plU : (1 - u) / (1 - plU); y -= pl.p * tri; lf = pl.p * tri; }
+      }
       for (let q = 0; q < list.length; q++) {
         const e = list[q];
         const A = envAt(e, t);
@@ -297,31 +347,58 @@
         }
         if (u <= 0 || u >= 1) continue;
         const dt = t - e.t0, w = 2 * Math.PI * 17;
-        const disp = A * (Math.sin(Math.PI * u) * Math.cos(w * dt) + 0.34 * Math.exp(-dt / 0.35) * Math.sin(2 * Math.PI * u) * Math.cos(2.03 * w * dt + 0.8) + 0.16 * Math.exp(-dt / 0.2) * Math.sin(3 * Math.PI * u) * Math.cos(3.1 * w * dt + 1.9));
+        let disp;
+        if (e.c) {
+          // modes excited from the exact pluck / slap / pop point
+          disp = 0;
+          for (let m = 0; m < 4; m++) disp += e.c[m] * Math.sin((m + 1) * Math.PI * u) * Math.cos((m + 1) * (1 + 0.01 * m) * w * dt) * Math.exp(-dt * m * 3);
+          disp *= A;
+          if (e.kind === "slap" || e.kind === "pop") {
+            // shockwave: two pulses racing away from the strike point
+            const S = (e.kind === "pop" ? 5 : 6.5) * Math.exp(-dt / 0.07) * (e.mute && t > e.mute ? Math.exp(-(t - e.mute) / 0.05) : 1);
+            const d1 = (x - e.x0 - 2300 * dt) / 26, d2 = (x - e.x0 + 2300 * dt) / 26;
+            disp += S * (Math.exp(-d1 * d1) + Math.exp(-d2 * d2)) * Math.sin(Math.PI * u);
+            if (e.kind === "pop" && dt < 0.05) lf += POP_P * (1 - dt / 0.05) * Math.max(0, disp / -POP_P);
+          }
+        } else {
+          disp = A * (Math.sin(Math.PI * u) * Math.cos(w * dt) + 0.34 * Math.exp(-dt / 0.35) * Math.sin(2 * Math.PI * u) * Math.cos(2.03 * w * dt + 0.8) + 0.16 * Math.exp(-dt / 0.2) * Math.sin(3 * Math.PI * u) * Math.cos(3.1 * w * dt + 1.9));
+        }
         y += disp;
-        maxA = Math.max(maxA, A * Math.sin(Math.PI * u));
+        maxA = Math.max(maxA, Math.abs(A) * Math.sin(Math.PI * u));
       }
-      pts.push(x, y);
+      if (panel === "bot" && bend.s === i && bend.a) {
+        // fretted vibrato / bend: string pushed sideways behind the fretting fingertip
+        const d = (x - bend.x) / 70;
+        if (x < bend.x + 6) y += bend.a * Math.exp(-d * d);
+      }
+      pts.push(x, y); lift.push(lf); maxL = Math.max(maxL, lf);
     }
-    return { pts: pts, maxA: maxA };
+    return { pts: pts, maxA: maxA, lift: lift, maxL: maxL };
   }
+  const bend = { s: -1, a: 0, x: 0 };
   function strokePts(pts) {
     ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
     for (let k = 2; k < pts.length; k += 2) ctx.lineTo(pts[k], pts[k + 1]);
     ctx.stroke();
   }
-  function drawStrings(t, active) {
+  function drawStrings(t, active, only) {
     for (let p = 0; p < 2; p++) {
       const panel = p ? "bot" : "top";
       for (let i = 0; i < 4; i++) {
+        if (only != null && (p || i !== only)) continue;
         const y0 = p ? BOT + G.syB[i] : G.syT[i];
         const x0 = p ? 0 : G.bridgeT, x1 = p ? G.nut + 2 : W;
-        const th = p ? G.thB[i] : G.thT[i];
-        const r = stringPath(panel, i, t, y0, x0, x1, p ? 60 : 40);
+        const th = (p ? G.thB[i] : G.thT[i]);
+        const r = stringPath(panel, i, t, y0, x0, x1, p ? 70 : 90);
         setStage();
         ctx.lineCap = "round";
         ctx.strokeStyle = "rgba(6,8,14,.42)"; ctx.lineWidth = th * 1.1;
-        ctx.save(); ctx.translate(p ? 1.5 : 2.5, p ? 3 : 5); strokePts(r.pts); ctx.restore();
+        if (r.maxL > 0.3) {
+          // lifted (popped) string: its shadow separates from it on the body
+          ctx.beginPath();
+          for (let k = 0; k < r.pts.length; k += 2) { const l = r.lift[k >> 1]; ctx[k ? "lineTo" : "moveTo"](r.pts[k] + 2.5 + 0.9 * l, r.pts[k + 1] + 5 + 2.2 * l); }
+          ctx.globalAlpha = 0.85; ctx.stroke(); ctx.globalAlpha = 1;
+        } else { ctx.save(); ctx.translate(p ? 1.5 : 2.5, p ? 3 : 5); strokePts(r.pts); ctx.restore(); }
         if (r.maxA > 0.25) {
           ctx.globalAlpha = Math.min(0.35, r.maxA * 0.09);
           ctx.strokeStyle = "#e9eef6"; ctx.lineWidth = th + r.maxA * 1.6;
@@ -331,10 +408,40 @@
         if (look.glow && r.maxA > 0.3) { ctx.shadowColor = "rgba(255,90,90,.9)"; ctx.shadowBlur = 10 * fit.s * Math.min(1, r.maxA / 2); }
         const gr = ctx.createLinearGradient(0, y0 - th, 0, y0 + th);
         gr.addColorStop(0, "#6e737c"); gr.addColorStop(0.35, "#f4f6fa"); gr.addColorStop(0.6, "#b9bfc9"); gr.addColorStop(1, "#4b5059");
-        ctx.strokeStyle = r.maxA > 0.3 && look.glow ? "#fff4f0" : gr; ctx.lineWidth = th;
+        ctx.strokeStyle = r.maxA > 0.3 && look.glow ? "#fff4f0" : r.maxL > 0.3 ? "#dfe4ec" : gr; ctx.lineWidth = th * (1 + 0.025 * r.maxL);
         strokePts(r.pts);
         ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
       }
+    }
+    if (only == null) drawFlashes(t);
+  }
+  function drawFlashes(t) {
+    setStage();
+    for (let k = 0; k < flash.length; k++) {
+      const f = flash[k], dt = t - f.t0;
+      if (dt < 0 || dt > 0.16) continue;
+      const a = 1 - dt / 0.16, y = G.syT[f.s];
+      ctx.globalCompositeOperation = "lighter";
+      if (f.kind === "pop") {
+        // snap-back: the string slams the fret wires under it - short bright clack along the fretboard
+        const g = ctx.createLinearGradient(1180, 0, 1600, 0);
+        g.addColorStop(0, "rgba(160,220,255,0)"); g.addColorStop(0.25, "rgba(190,235,255," + (0.55 * a).toFixed(3) + ")"); g.addColorStop(1, "rgba(160,220,255,0)");
+        ctx.strokeStyle = g; ctx.lineWidth = 5 * a + 1.5;
+        ctx.beginPath(); ctx.moveTo(1180, y); ctx.lineTo(1600, y); ctx.stroke();
+        Object.keys(G.wiresT).forEach((n) => {
+          const wx = G.wiresT[n]; if (wx > 1600 || wx < 1200) return;
+          const r = ctx.createRadialGradient(wx, y, 0, wx, y, 9 * a + 3);
+          r.addColorStop(0, "rgba(255,255,255," + (0.8 * a).toFixed(3) + ")"); r.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = r; ctx.beginPath(); ctx.arc(wx, y, 9 * a + 3, 0, 7); ctx.fill();
+        });
+      } else {
+        // slap: warm impact bloom where the thumb hits
+        const x = f.x0 || 1215, R0 = 16 + 40 * (1 - a);
+        const r = ctx.createRadialGradient(x, y, 0, x, y, R0);
+        r.addColorStop(0, "rgba(255,226,170," + (0.6 * a).toFixed(3) + ")"); r.addColorStop(1, "rgba(255,200,120,0)");
+        ctx.fillStyle = r; ctx.beginPath(); ctx.ellipse(x, y, R0 * 1.6, R0 * 0.6, 0, 0, 7); ctx.fill();
+      }
+      ctx.globalCompositeOperation = "source-over";
     }
   }
   /* ---------------- pluck rig ---------------- */
@@ -346,10 +453,13 @@
       const key = n.t.toFixed(3);
       if (pick.fin[key]) continue;
       if (n.t < pick.lastT - 0.5) { pick.fin = {}; pick.lastT = -1e9; }
-      if (n.t <= pick.lastT) { pick.fin[key] = "i"; continue; }
+      if (n.t <= pick.lastT) { pick.fin[key] = pick.lastF || "i"; continue; }
       const prev = pick.lastF || "m";
-      pick.fin[key] = prev === "i" ? "m" : "i";
-      pick.lastF = pick.fin[key]; pick.lastT = n.t;
+      const gap = n.t - pick.lastT;
+      // strum (<45 ms) and descending rakes (G->D->A->E) keep the same finger; otherwise I-M alternate
+      const rake = gap < 0.045 || (pick.lastS != null && n.string < pick.lastS && gap <= 0.4);
+      pick.fin[key] = rake ? prev : prev === "i" ? "m" : "i";
+      pick.lastF = pick.fin[key]; pick.lastT = n.t; pick.lastS = n.string;
     }
   }
   function fingerOf(n) { return pick.fin[n.t.toFixed(3)] || "i"; }
@@ -358,7 +468,7 @@
     const out = { i: null, m: null };
     if (still) {
       // bass is silent: both fingers float back to a relaxed neutral above the A string and hold
-      out.i = { y: G.syT[1] - 0.2 * gT, w: 9 }; out.m = { y: G.syT[1] - 0.05 * gT, w: 9 };
+      out.i = { y: G.syT[1] - 0.2 * gT, w: 9, fl: 0 }; out.m = { y: G.syT[1] - 0.05 * gT, w: 9, fl: 0 };
       return out;
     }
     ["i", "m"].forEach(function (f) {
@@ -370,15 +480,16 @@
       }
       const prep = (s) => G.syT[s] + 0.42 * gT;
       const rest = (s) => s > 0 ? G.syT[s - 1] + 0.05 * gT : G.syT[0] - 0.55 * gT;
-      let y, w = 24;
+      let y, w = 24, fl = 0;
       const dl = last ? t - last.t : 9;
       const dn = next ? next.t - t : 9;
-      if (dl < 0.075) { y = prep(last.string) + (rest(last.string) - prep(last.string)) * eOut(dl / 0.07); w = 95; }
+      // apoyando: hooked just behind the string, pull through with knuckle flexion, rest on the next string, rebound
+      if (dl < 0.075) { y = prep(last.string) + (rest(last.string) - prep(last.string)) * eOut(dl / 0.07); w = 95; fl = 1 - dl / 0.075; }
       else if (dn < 0.085) { const u = 1 - dn / 0.085; y = prep(next.string) + 0.32 * gT * Math.sin(Math.PI * Math.min(1, u * 0.9)); w = 40; }
       else if (dl < 0.15) { y = rest(last.string); w = 30; }
       else if (next && dn < 0.7) { y = prep(next.string); w = 16; }
       else { y = G.syT[1] + 0.15 * gT; w = 6; }
-      out[f] = { y: y, w: w };
+      out[f] = { y: y, w: w, fl: fl };
     });
     return out;
   }
@@ -389,14 +500,16 @@
     let tgtS = 0;
     for (let k = 0; k < notes.length; k++) { if (notes[k].t <= t + 0.12) tgtS = notes[k].string; else break; }
     if (still) tgtS = 0;   // neutral: thumb back on the pickup top edge
-    const thumbY = sp("thumbY").to(tgtS <= 1 ? G.pickTop : G.syT[0] - 3, still ? 8 : 13, dt, 0.86);
+    // floating thumb: pickup edge for E/A, rests on E for D, on A for G
+    const thumbY = sp("thumbY").to(tgtS <= 1 ? G.pickTop : G.syT[tgtS - 2] - 3, still ? 8 : 13, dt, 0.86);
     const thumbX = sp("thumbX").to(G.pickJ[0] - (tgtS <= 1 ? 0 : 4), still ? 8 : 13, dt, 0.86);
     // groove sway lives only while the bass is actually sounding; it fades to zero on rests/pauses
     const act = mot.actP;
     const sway = Math.sin(2 * Math.PI * t / (beat * 2)) * 1.4 * act;
     const rot = G.pluck.rot + sp("prot").to(0, 8, dt, 0.72) + Math.sin(2 * Math.PI * t / (beat * 4)) * 0.6 * act;
     const bob = sp("bob").to(0, 11, dt, 0.7);
-    const A = handA(s, rot, PK.thumb_pad[0], PK.thumb_pad[1], thumbX + sway * 0.4, thumbY + bob + sway * 0.3);
+    const sweep = sp("sweep").to(0, 14, dt, 0.75);   // diagonal brush on strums
+    const A = handA(s, rot, PK.thumb_pad[0], PK.thumb_pad[1], thumbX + sway * 0.4 + sweep, thumbY + bob + sway * 0.3 - 0.35 * sweep);
     const tg = pluckTargets(t, notes, still);
     const af = {};
     ["i", "m"].forEach(function (f) {
@@ -418,7 +531,9 @@
     order.forEach(function (f) {
       const K = PK[f].slice(0, 2), T = PK[f].slice(2, 4);
       const u = unit(K, T);
-      const Af = mul(A, fingerA(K, u, af[f], 0, wb));
+      const flex = f === "i" || f === "m" ? sp("fl" + f).to(tg[f].fl, 40, dt, 0.8) : 0;
+      const Af = mul(A, fingerA(K, u, af[f], -5 * flex, wb));
+      if (f === "i" || f === "m") pick["x" + f] = ap(Af, T)[0];
       drawLayer("p_" + f, Af, 1, { a: 0.45, dx: 6 + 6 * (1 - af[f]), dy: 9 + 8 * (1 - af[f]) });
       if (af[f] < 0.95 && (f === "i" || f === "m")) {
         // curled fingertip turns under: darken toward tip
@@ -435,32 +550,66 @@
     });
     return A;
   }
-  function kickPluck(string, idx) {
+  function kickPluck(string, idx, strum) {
     sp("bob").v += -70;
     sp("prot").v += (idx % 2 ? 1 : -1) * 14;
+    if (strum) sp("sweep").v += -260;
   }
   /* ---------------- slap rig ---------------- */
   const SLAP_K = 0.92;   // sprite frame px -> stage px
+  // pop pose + rubber-band pull, computed before the strings are drawn so string and finger move as one
+  const popPose = { y: 0, rot: 4, sc: 1 };
+  function popPrep(t, dt, notes) {
+    let last = null, next = null;
+    for (let k = 0; k < notes.length; k++) { if (notes[k].t <= t + 1e-4) last = notes[k]; else { next = notes[k]; break; } }
+    const kd = (n) => (n && n.tq ? n.tq.k : "finger");
+    const cur = next && next.t - t < 0.13 && kd(next) !== "finger" ? next : last;
+    const dl = last ? t - last.t : 9, dn = next ? next.t - t : 9;
+    const xNeck = 1215;
+    const popN = kd(next) === "pop" && dn < 0.24 ? next : kd(last) === "pop" && dl < 0.35 ? last : null;
+    const pS = popN ? popN.string : cur ? Math.max(2, cur.string) : 3;
+    const py = sp("popY").to(G.syT[pS], 26, dt, 0.85);
+    let y = py - 14, rot = 4, sc = 1;
+    pull.s = -1; pull.p = 0;
+    if (popN && popN === next) {
+      const hook = ss((0.24 - dn) / 0.08), pf = Math.pow(clamp((0.16 - dn) / 0.16, 0, 1), 1.4);
+      y = py - 14 * (1 - hook) + 4 * hook - POP_P * pf; rot = 4 + 7 * pf; sc = 1 + 0.035 * pf;
+      if (pf > 0) { pull.s = pS; pull.p = POP_P * pf; pull.x0 = xNeck - 20; pull.fret = popN.fret | 0; }
+    } else if (popN) {
+      const fly = eOut(dl / 0.05), back = ss((dl - 0.05) / 0.25);
+      const y1 = py + 4 - POP_P - 10 * fly;
+      y = y1 + (py - 14 - y1) * back; rot = 11 - 7 * back; sc = 1.035 - 0.035 * back;
+    }
+    popPose.y = y; popPose.rot = rot; popPose.sc = sc;
+  }
   function drawSlap(t, dt, notes, mix) {
     let last = null, next = null;
-    for (let k = 0; k < notes.length; k++) { if (notes[k].t <= t) last = notes[k]; else { next = notes[k]; break; } }
-    const cur = next && next.t - t < 0.1 ? next : last;
-    const pop = cur ? cur.string >= 2 : false;
-    const popMix = sp("popMix").to(pop ? 1 : 0, 14, dt);
-    const dl = last ? t - last.t : 9;
-    const strike = dl < 0.06 ? 1 - dl / 0.06 : 0;
-    const hit = sp("slapHit").to(strike, 40, dt);
-    const s = SLAP_K;
-    const xNeck = 1215;
-    // slap thumb strikes E/A string near the neck end
+    for (let k = 0; k < notes.length; k++) { if (notes[k].t <= t + 1e-4) last = notes[k]; else { next = notes[k]; break; } }
+    const kd = (n) => (n && n.tq ? n.tq.k : "finger");
+    const cur = next && kd(next) !== "finger" && next.t - t < (kd(next) === "pop" ? 0.24 : 0.13) ? next : last;
+    const isPop = kd(cur) === "pop" || (kd(cur) === "finger" && cur && cur.string >= 2);
+    const popMix = isPop ? 1 : 0;   // thumb <-> pop: hard cut on the fast rebound (a dissolve would double-expose the hand)
+    const dl = last ? t - last.t : 9, dn = next ? next.t - t : 9;
+    const s = SLAP_K, xNeck = 1215;
+    // --- thumb slap: wind-down from the forearm, knuckle strikes E/A over the neck end, crisp rebound
+    const slapN = kd(next) === "slap" && dn < 0.12 ? next : kd(last) === "slap" ? last : null;
+    let off = -18;
+    if (slapN === next) off = -18 * Math.pow(dn / 0.12, 2);
+    else if (slapN && dl < 0.4) off = -18 + 18 * Math.exp(-dl / 0.03) * Math.cos(dl * 45);
+    const strike = 1 + off / 18;
     const tn = M.slap_thumb.nails[0];
-    const sy = G.syT[cur ? Math.min(cur.string, 1) : 0];
-    const A1 = handA(s, -3 + 4 * hit, tn[0], tn[1], xNeck, sy - 10 + 12 * hit - 10 * (1 - hit));
-    const pn = M.slap_pop.nails.reduce((a, b) => (b[1] > a[1] ? b : a));
-    const py = G.syT[cur ? Math.max(2, cur.string) : 3];
-    const A2 = handA(s, 4 - 6 * hit, pn[0], pn[1], xNeck - 20, py + 4 - 16 * hit);
-    if (popMix < 0.98) drawLayer("slap_thumb", A1, mix * (1 - popMix), { a: 0.5, dx: 10, dy: 16 });
-    if (popMix > 0.02) drawLayer("slap_pop", A2, mix * popMix, { a: 0.5, dx: 10, dy: 16 });
+    const sS = slapN ? Math.min(slapN.string, 1) : cur ? Math.min(cur.string, 1) : 0;
+    const sy = sp("slapY").to(G.syT[sS], 26, dt, 0.85);
+    const A1 = handA(s, -5 + 8 * strike, tn[0], tn[1], xNeck, sy + off + 2);
+    const pp = popPose, y = pp.y, rot = pp.rot, sc = pp.sc, pn = M.slap_pop.nails.reduce((a, b) => (b[1] > a[1] ? b : a));
+    const A2 = handA(s * sc * 0.82, rot - 2, pn[0], pn[1], xNeck - 20, y);
+    if (popMix < 0.98) drawLayer("slap_thumb", A1, mix * (1 - popMix), { a: 0.5, dx: 10 + 6 * (1 - strike), dy: 16 + 8 * (1 - strike) });
+    if (popMix > 0.02) drawLayer("slap_pop", A2, mix * popMix, { a: 0.5, dx: 10 + 30 * (sc - 1) * 10, dy: 16 + 50 * (sc - 1) * 10 });
+    // hooked string passes over the fingertip while it is pulled
+    if (pull.p > 0.5 && mix > 0.5) {
+      ctx.save(); setStage(); ctx.beginPath(); ctx.rect(xNeck - 90, 0, 150, TH); ctx.clip();
+      drawStrings(t, null, pull.s); ctx.restore();
+    }
   }
   /* ---------------- fret rig ---------------- */
   const FK = M.fk;
@@ -471,11 +620,25 @@
     if (fr[2] === fr[3]) { const a = wireB(fr[3]), b = wireB(fr[3] - 1); x[2] = x[3] + 0.36 * (b - a); }
     return x;
   }
-  function drawFret(t, dt, shapeNow, shapeAhead, onsetT) {
+  function drawFret(t, dt, shapeNow, shapeAhead, onsetT, notes) {
     const s = G.fret.scale * (isMale() ? 1.05 : 1);
     const still = mot.stillF;
     const wb = isMale() ? 1.1 : 1;
-    const xs = fretPlan(shapeAhead);
+    let xs = fretPlan(shapeAhead);
+    // technique context for the fretting hand
+    let cur = null, nxt = null, mate = null;
+    for (let k = 0; k < (notes || []).length; k++) { if (notes[k].t <= t + 0.035) cur = notes[k]; else { nxt = notes[k]; break; } }
+    if (cur && cur.tq && cur.tq.strum) {
+      // the other half of a strum / double-stop (sounding within 45 ms)
+      for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n !== cur && n.string !== cur.string && Math.abs(n.t - cur.t) < 0.045) mate = n; }
+    }
+    const dn = nxt ? nxt.t - t : 9;
+    // slide: the pressing finger keeps the string down and glides into the next fret, arriving on the beat
+    const sliding = !still && cur && nxt && nxt.tq && nxt.tq.lg === "slide" && dn < 0.16 && cur.fret > 0 && shapeNow.press >= 0;
+    if (sliding) {
+      const g = ss((0.16 - dn) / 0.16), d = (pressX(nxt.fret) - pressX(cur.fret)) * g;
+      xs = fretPlan(shapeNow).map((x) => x + d);
+    }
     // neutral tips at hand origin
     const A0 = handA(s, G.fret.rot, 400, 500, 0, 0);
     let mx = 0;
@@ -484,7 +647,7 @@
     const press = still ? -1 : shapeNow.press;   // silence: every finger lifts off the strings
     const string = clamp(shapeNow.string | 0, 0, 3);
     const sy = G.syB[string] + BOT;
-    const hx = sp("fhx").to(mx, 9, dt, 0.82);
+    const hx = sp("fhx").to(mx, sliding ? 22 : 9, dt, sliding ? 0.95 : 0.82);
     const slideV = sp("fhx").v;
     // grip: tight when pressing low strings or stretching, loose on open strings
     const gripT = press >= 0 ? (string <= 1 ? 1 : 0.55) : 0.15;
@@ -494,10 +657,12 @@
     const wantY = (press >= 0 ? sy : BOT + (G.syB[1] + G.syB[2]) / 2) - meanTip + 10 - 4 * grip;
     // no idle bob: the hand only breathes with the groove while notes sound, and is dead still on rests
     const hy = sp("fhy").to(wantY, 8, dt, 0.84) + Math.sin(2 * Math.PI * t / ((mot.beat || 0.5) * 2)) * 0.7 * mot.actF;
-    const tilt = clamp(-slideV * 0.012, -4, 4) + sp("lean").to(press >= 0 ? (press - 1.5) * 1.2 : 0, 7, dt, 0.85);
+    // wrist angle follows the finger used and the string height (E..G)
+    const tilt = clamp(-slideV * 0.012, -4, 4) + sp("lean").to(press >= 0 ? (press - 1.5) * 1.2 + (string - 1.5) * 1.5 : 0, 7, dt, 0.85);
     const A = handA(s, G.fret.rot + tilt, 400, 500, hx, hy);
     // thumb behind neck: subtle peek only when the grip wraps high
-    const peekT = grip > 0.6 && string <= 1 ? 4 + 7 * (grip - 0.6) / 0.4 : 0;
+    const fr0 = (shapeNow.frets || [1])[0], span = (shapeNow.frets || [1, 1, 1, 1])[3] - fr0;
+    const peekT = grip > 0.6 && string <= 1 && fr0 <= 9 && span <= 3 ? 4 + 7 * (grip - 0.6) / 0.4 : 0;
     const peek = sp("peek").to(peekT, 9, dt);
     const boardTop = BOT + G.boardTopB;
     if (peek > 0.4) {
@@ -511,14 +676,29 @@
     // palm
     drawLayer("f_palm", A, 1, { a: 0.5, dx: 9, dy: 14 });
     const info = [];
+    // vibrato on sustained notes: micro finger roll + sideways string push, only while the note sounds
+    const vOn = !still && !mot.rest && cur && cur.tq && cur.tq.vib && press >= 0 ? ss((t - cur.t - 0.14) / 0.12) : 0;
+    const vib5 = vOn * Math.sin(2 * Math.PI * 5.2 * (t - (cur ? cur.t : 0)));
+    const ham = sp("hammer").to(0, 24, dt, 0.45), poff = sp("pulloff").to(0, 20, dt, 0.5);
+    // second finger for a double-stop: the shape finger sitting nearest the partner's fret (max 1 fret off)
+    let mateI = -1;
+    if (mate && press >= 0 && mate.fret > 0) {
+      const fr = shapeNow.frets || [];
+      let best = 2;
+      for (let i = 0; i < 4; i++) { const dd = Math.abs((fr[i] | 0) - mate.fret); if (i !== press && dd < best) { best = dd; mateI = i; } }
+    }
+    bend.s = -1; bend.a = 0;
     for (let f = 1; f <= 4; f++) {
       const i = f - 1;
-      const pressing = press === i;
+      const second = mateI === i && mateI !== press && !still;
+      const pressing = press === i || second;
+      const fsy = second ? BOT + G.syB[mate.string] : sy;
       // press fast and firm, release with a slower, softer ease (finger pads peel off the string)
       const lift = sp("lift" + f).to(pressing ? 0 : 1, pressing ? 30 : (still ? 11 : 16), dt, pressing ? 0.95 : 0.88);
-      const tx = sp("fx" + f).to(xs[i], 20 - 2 * i, dt, 0.82);
-      const hoverY = sy + (still ? 13 : 9);
-      const ty = sp("fy" + f).to(pressing ? sy : hoverY, 20 - 2 * i, dt, 0.86);
+      const tx = sp("fx" + f).to(second ? pressX(mate.fret) : xs[i], sliding && pressing ? 34 : 20 - 2 * i, dt, 0.82);
+      // idle neighbours curl with the active string: closer to the string next to the pressing finger
+      const hoverY = sy + (still ? 13 : press >= 0 ? 5 + 2.5 * Math.abs(i - press) : 9);
+      const ty = sp("fy" + f).to(pressing ? fsy : hoverY, 20 - 2 * i, dt, 0.86) + (pressing ? 1.6 * vib5 + 0.6 * ham : 0.5 * poff * (1 - 0.5 * i / 3));
       const K = FK[f].slice(0, 2), T = FK[f].slice(2, 4);
       const Ko = ap(A, K), To = ap(A, T);
       const tgt = [tx, ty + 6 * lift];
@@ -529,7 +709,8 @@
       a *= 1 - 0.03 * (1 - lift);
       const u = unit(K, T);
       const Af = mul(A, fingerA(K, u, a, rot, wb));
-      info.push({ f: f, A: Af, lift: lift, tip: ap(Af, T), pressing: pressing });
+      info.push({ f: f, A: Af, lift: lift, tip: ap(Af, T), pressing: pressing, sy: fsy, fret: second ? mate.fret : null });
+      if (press === i && vOn > 0) { bend.s = string; bend.a = 2.4 * vib5; bend.x = info[i].tip[0]; }
     }
     // inner palm depth between finger spaces when arching
     const arch = 1 - info.reduce((m, q) => Math.min(m, q.lift), 1);
@@ -546,18 +727,22 @@
     }
     // contact cues under fingers
     info.forEach(function (q) {
-      if (q.lift > 0.6 || still) return;
-      const fret = shapeNow.frets ? shapeNow.frets[q.f - 1] : 0;
-      const wx = wireB(fret);
-      const k = 1 - q.lift;
+      if (q.lift > 0.6 || still || Math.abs(q.tip[1] - q.sy) > 12) return;   // no cue unless the pad really reaches the string
+      const fret = q.fret != null ? q.fret : shapeNow.frets ? shapeNow.frets[q.f - 1] : 0;
+      // the string is held just behind the fret wire (the wire stays where it is while a slide glides)
+      const wx = sliding && q.pressing ? q.tip[0] - 0.3 * (wireB(fret - 1) - wireB(fret)) : wireB(fret);
+      const k = 1 - q.lift, y = q.sy + (q.pressing && bend.s >= 0 && q.f - 1 === press ? bend.a : 0);
       setStage();
+      // fingertip contact shadow + string pressed into the board (darker, kinked segment under the pad)
       ctx.globalAlpha = 0.5 * k;
       ctx.fillStyle = "#05070c";
-      ctx.beginPath(); ctx.ellipse(q.tip[0] + 1, sy + 3, 9, 4, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(q.tip[0] + 1, y + 3, 10, 4.2, 0, 0, 7); ctx.fill();
+      ctx.globalAlpha = 0.55 * k; ctx.strokeStyle = "#1a1e26"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(q.tip[0] + 14, y - 0.4); ctx.lineTo(q.tip[0], y + 1.1); ctx.lineTo(wx + 2, y + 0.4); ctx.stroke();
       ctx.globalAlpha = 0.85 * k;
       ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.moveTo(wx + 1, sy); ctx.lineTo(q.tip[0] - 6, sy + 0.8); ctx.stroke();
-      ctx.fillStyle = "#fff6e8"; ctx.beginPath(); ctx.arc(wx, sy, 2.4, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(wx + 1, y); ctx.lineTo(q.tip[0] - 6, y + 0.8); ctx.stroke();
+      ctx.fillStyle = "#fff6e8"; ctx.beginPath(); ctx.arc(wx, y, 2.4, 0, 7); ctx.fill();
       ctx.globalAlpha = 1;
     });
     // fingers back to front: pinky first
@@ -575,8 +760,14 @@
     }
     // finger badges
     if (look.numbers) {
-      info.forEach(function (q) {
-        const x = q.tip[0], y = q.tip[1] - 17;
+      // bunched fingertips (adjacent tight frets): nudge badges apart so numbers never overlap
+      const bx = info.map((q) => q.tip[0]), order = [0, 1, 2, 3].sort((a, b) => bx[a] - bx[b]);
+      for (let pass = 0; pass < 3; pass++) for (let k = 1; k < 4; k++) {
+        const a = order[k - 1], b = order[k], gap = bx[b] - bx[a];
+        if (gap < 23) { const m = (23 - gap) / 2; bx[a] -= m; bx[b] += m; }
+      }
+      info.forEach(function (q, qi) {
+        const x = bx[qi], y = q.tip[1] - 17 - (Math.abs(bx[qi] - q.tip[0]) > 2 ? 3 : 0);
         setStage();
         if (q.lift < 0.5 && !still) {
           const age = Math.max(0, t - onsetT);
@@ -624,7 +815,7 @@
     return e;
   }
   /* ---------------- frame ---------------- */
-  let lastKey = "", lastOnset = -1e9, noteCount = 0;
+  let lastKey = "", lastOnset = -1e9, noteCount = 0, lastT = -1e9;
   let lastHost = "";
   function frame(o) {
     if (!cv || !ctx) return;
@@ -634,6 +825,7 @@
     if (!ready) { setStage(); ctx.fillStyle = "#0b1020"; ctx.fillRect(0, 0, W, H); return; }
     const t = o.t, dt = clamp(o.dt || 0.016, 0.001, 0.05);
     const notes = (o.notes || []).filter((n) => n && !n.rest).slice().sort((a, b) => a.t - b.t);
+    if (window.XBassTech35) XBassTech35.classify(notes);
     assignFingers(notes);
     restState(o, t, notes);
     mot.actF = sp("actF").to(mot.stillF ? 0 : 1, 6, dt);
@@ -643,27 +835,41 @@
     if (o.playing === false) { for (let i = 0; i < 4; i++) { vib.top[i].length = 0; vib.bot[i].length = 0; } }
     else if (mot.rest && !mot.wasStill) { ["top", "bot"].forEach((p) => vib[p].forEach((l) => l.forEach((e) => { if (!e.mute) e.mute = t; }))); }
     mot.wasStill = mot.rest;
-    if (o.playing !== false && o.note && !o.note.rest && o.note.key !== lastKey) {
-      lastKey = o.note.key; lastOnset = t; noteCount++;
-      excite(o.note.string | 0, o.note.fret | 0, t);
-      kickPluck(o.note.string | 0, noteCount);
-    } else if (o.note && o.note.rest) lastKey = o.note.key;
+    // onsets: every note whose time was crossed since the last frame (strums excite each string they brush)
+    const tPrev = lastT; lastT = t;
+    if (o.playing !== false && t > tPrev && t - tPrev < 0.25) {
+      for (let k = 0; k < notes.length; k++) {
+        const n = notes[k];
+        if (n.t <= tPrev + 1e-4 || n.t > t + 1e-4) continue;
+        const q = n.tq || {}, kind = q.k || "finger";
+        lastOnset = t; noteCount++;
+        const x0 = kind === "slap" ? 1215 : kind === "pop" ? 1195 : (pick["x" + fingerOf(n)] || 1060);
+        excite(n.string | 0, n.fret | 0, n.t, kind, x0, q.strum && k > 0 && n.t - notes[k - 1].t < 0.045);
+        if (kind === "finger") kickPluck(n.string | 0, noteCount, q.strum);
+        if (q.lg === "hammer") sp("hammer").v += 260;
+        if (q.lg === "pull") sp("pulloff").v += 300;
+      }
+    }
+    if (o.note) lastKey = o.note.key;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#070a12"; ctx.fillRect(0, 0, cv.width, cv.height);
     setStage();
     ctx.drawImage(bgTop || imgs["stage_top.webp"], 0, 0, W, TH);
     ctx.fillStyle = "#05070d"; ctx.fillRect(0, TH, W, GAP);
     ctx.drawImage(bgBot || imgs["stage_bot.webp"], 0, BOT, W, BH);
+    popPrep(t, dt, notes);
     drawStrings(t, mot.rest ? null : o.note);
     // pluck hand (clip to top panel)
-    const slapOn = look.slap || (look.autoSlap && o.note && (o.note.tech === "T" || o.note.tech === "P"));
-    const mix = sp("slapMix").to(slapOn ? 1 : 0, 9, dt);
+    // slap posture holds through a slap/pop passage (auto-detected), fingerstyle elsewhere
+    let slapOn = look.slap;
+    if (!slapOn && look.autoSlap) for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n.tq && n.tq.k !== "finger" && n.t > t - 0.16 && n.t < t + 0.26) { slapOn = true; break; } }
+    const mix = sp("slapMix").to(slapOn ? 1 : 0, 30, dt);
     ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, 0, W, TH); ctx.clip();
     if (mix < 0.98) { ctx.globalAlpha = 1; drawPluckAlpha(t, dt, notes, o.beat || 0.5, 1 - mix); }
     if (mix > 0.02) drawSlap(t, dt, notes, mix);
     ctx.restore();
     ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH); ctx.clip();
-    drawFret(t, dt, o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, o.shapeAhead || o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, lastOnset);
+    drawFret(t, dt, o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, o.shapeAhead || o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, lastOnset, notes);
     ctx.restore();
     // panel vignette for studio depth
     setStage();

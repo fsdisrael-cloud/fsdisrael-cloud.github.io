@@ -94,7 +94,14 @@
 .s3-cols .s3-col input[type=color] { width: 100%; height: 18px; }
 .s3-cols .s3-col em { min-width: 0; font-size: 8px; }
 .s3-cols .s3-reset { display: none; }
-.s3-prev canvas { max-height: 30vh; object-fit: contain; }
+.s3-prev canvas { max-height: 21vh; object-fit: contain; }
+.s3-swrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 25px; border-bottom: 1px solid rgba(150,180,230,.08); }
+.s3-swrow b { font-size: 11px; font-weight: 700; white-space: nowrap; }
+.s3-sw2 { display: flex; align-items: center; gap: 6px; }
+.s3-sw2 button, .s3-cc { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), 0 1px 3px rgba(0,0,0,.5); position: relative; flex: none; }
+.s3-sw2 button.on, .s3-cc.on { box-shadow: 0 0 0 2px #2f8cff, inset 0 0 0 1px rgba(255,255,255,.5); }
+.s3-cc { background: conic-gradient(#ff3b3b, #ffd23b, #3bff6e, #3bd2ff, #6b3bff, #ff3bd2, #ff3b3b); overflow: hidden; }
+.s3-cc input { position: absolute; inset: -6px; width: 32px; height: 32px; opacity: 0; cursor: pointer; }
 /* both sync buttons share one width so the note playhead and lyric playhead sit on the same screen x */
 #view-play .sync-btn { width: 54px; min-width: 54px; padding: 0; }
 @media (max-height: 430px) {
