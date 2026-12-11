@@ -1,4 +1,4 @@
-/* X-BASS v3.4
+/* X-BASS v3.5
    Note source: default eighth-note groove at the BPM, locked to media currentTime.
    A real transcription plugs in as absolute media times:
      XBass.setTrack([{t: 0.0, string: 0, fret: 0}, {t: 0.5, string: 0, fret: 3}]);
@@ -13,12 +13,26 @@
   const KEY = "xbass.v1";
   const STR = ["E", "A", "D", "G"];
   const PITCH = [41.2034, 55, 73.4162, 97.9989];
+  // 3.5 built-in showcase groove (2 bars of eighths): fingerstyle walk + slide + vibrato + rest, then slap/pop + strum.
+  // h = held (no new onset), r = rest, tech = explicit tag, dbl = second string struck 30 ms later (strum)
   const GROOVE = [
-    { string: 0, fret: 0 },
-    { string: 0, fret: 0 },
-    { string: 0, fret: 3 },
-    { string: 1, fret: 0 }
+    { string: 0, fret: 3 }, { string: 1, fret: 2 }, { string: 1, fret: 5 }, { string: 1, fret: 10 },
+    { string: 2, fret: 9 }, { h: 1 }, { r: 1 }, { r: 1 },
+    { string: 0, fret: 3, tech: "slap" }, { string: 2, fret: 5 }, { string: 0, fret: 3, tech: "slap" }, { string: 0, fret: 5, tech: "slap" },
+    { string: 1, fret: 5 }, { string: 3, fret: 7 }, { string: 1, fret: 5, dbl: [2, 7] }, { r: 1 }
   ];
+  const GN = GROOVE.length;
+  function grooveOnset(k) { while (k > 0 && GROOVE[k % GN].h) k--; return k; }
+  function grooveNotes(k0, k1, e) {
+    const out = [];
+    for (let k = Math.max(0, k0); k <= k1; k++) {
+      const g = GROOVE[k % GN];
+      if (g.h || g.r) continue;
+      out.push({ t: +(k * e).toFixed(4), string: g.string, fret: g.fret, rest: false, tech: g.tech });
+      if (g.dbl) out.push({ t: +(k * e + 0.03).toFixed(4), string: g.dbl[0], fret: g.dbl[1], rest: false, tech: g.tech });
+    }
+    return out;
+  }
   const HITS = [
     ["hit-new", 470, 416, 410, 78, "new"],
     ["hit-saved", 470, 492, 410, 76, "saved"],
@@ -192,12 +206,7 @@
     }
     const eighth = 60 / state.bpm / 2;
     const idx = Math.floor(Math.max(0, time) / eighth);
-    for (let k = idx - 1; k <= idx + 6; k++) {
-      if (k < 0) continue;
-      const g = GROOVE[((k % 4) + 4) % 4];
-      out.push({ t: k * eighth, string: g.string, fret: g.fret, rest: false });
-    }
-    return out;
+    return grooveNotes(idx - 1, idx + 6, eighth);
   }
   function octavePartner(note, notes, time) {
     let best = null;
@@ -949,8 +958,9 @@
       return { string: clamp(n.string | 0, 0, 3), fret: clamp(n.fret | 0, 0, 24), key: "c" + ans };
     }
     const eighth = 60 / state.bpm / 2;
-    const idx = Math.floor(Math.max(0, time) / eighth + 1e-6);
-    const g = GROOVE[((idx % 4) + 4) % 4];
+    const idx = grooveOnset(Math.floor(Math.max(0, time) / eighth + 1e-6));
+    const g = GROOVE[idx % GN];
+    if (g.r) return { string: 0, fret: 0, key: "g" + idx, idx: idx, rest: true };
     return { string: g.string, fret: g.fret, key: "g" + idx, idx: idx };
   }
 
@@ -1205,7 +1215,8 @@
     setTrack: function (notes) {
       vis.shape = null; vis.left = null; vis.rh = null; vis.key = ""; vis.rY = null;
       if (!notes) { state.track = null; state.staffFrame = null; return; }
-      state.track = notes.map((n) => ({ t: +n.t || 0, string: n.string | 0, fret: n.fret | 0, rest: !!n.rest })).sort((a, b) => a.t - b.t);
+      // 3.5: keep technique hints (tech / accent / staccato / duration / chord size) for the stage's auto-detector
+      state.track = notes.map((n) => ({ t: +n.t || 0, string: n.string | 0, fret: n.fret | 0, rest: !!n.rest, tech: n.tech, accent: n.accent, stac: n.stac, d: n.d, poly: n.poly })).sort((a, b) => a.t - b.t);
       state.staffFrame = frameOf(state.track);
     },
     clearTrack: function () {
@@ -1346,7 +1357,8 @@
             if (low == null || midi < low) low = midi;
           });
           const mapped = low == null ? null : toBass(low);
-          if (mapped) local.push({ off: off, string: mapped.string, fret: mapped.fret });
+          const has = (re) => [beat].concat(ns).some((o) => o && Object.keys(o).some((k) => re.test(k) && o[k]));
+          if (mapped) local.push({ off: off, string: mapped.string, fret: mapped.fret, tech: has(/slap/i) ? "slap" : has(/pop/i) ? "pop" : has(/slide/i) ? "slide" : has(/hammer|pullOff|legato/i) ? "hammer" : has(/vibrato|bend/i) ? "vib" : undefined, accent: has(/accent/i), stac: has(/staccato|palmMute|dead/i), poly: ns.filter((n) => n && !n.rest && n.fret != null).length });
         }
         off += sec;
       });
@@ -1358,7 +1370,7 @@
           const b = mi + 1 < points.length && isFinite(+points[mi + 1]) ? +points[mi + 1] : a + Math.max(off, 0.2);
           tt = b > a ? a + frac * (b - a) : a;
         }
-        events.push({ t: Math.max(0, tt), string: ev.string || 0, fret: ev.fret || 0, rest: !!ev.rest });
+        events.push({ t: Math.max(0, tt), string: ev.string || 0, fret: ev.fret || 0, rest: !!ev.rest, tech: ev.tech, accent: ev.accent, stac: ev.stac, poly: ev.poly });
       });
       notation += off;
     });
@@ -1608,7 +1620,7 @@
   }
   function eighth() { return 60 / (state.bpm || 96) / 2; }
   function grooveFrame() {
-    if (!grooveFrame.frame) grooveFrame.frame = { lo: -4, hi: 10, shift: 7 };
+    if (!grooveFrame.frame) grooveFrame.frame = frameOf(grooveNotes(0, GN - 1, 0.25));
     return grooveFrame.frame;
   }
   function soundedNotes() {
@@ -1616,12 +1628,7 @@
     const time = noteScore();
     const e = eighth();
     const k0 = Math.floor(time / e) - 3;
-    const out = [];
-    for (let k = Math.max(0, k0); k <= k0 + 18; k++) {
-      const g = GROOVE[((k % 4) + 4) % 4];
-      out.push({ t: +(k * e).toFixed(4), string: g.string, fret: g.fret, rest: false });
-    }
-    return out;
+    return grooveNotes(k0, k0 + 18, e);
   }
   const DEMO_LYRIC = ["one", "and", "two", "and"];
   function lyricSource(score) {
