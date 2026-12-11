@@ -1,9 +1,9 @@
-/* X-BASS 3.3 Settings v2: player & hands, guitar design (live tint), app preferences. */
+/* X-BASS 3.4 Settings v3: single no-scroll page. Player & hands (Sex, Tattoos on top), guitar design (live tint), app preferences. */
 (function () {
   "use strict";
   const KEY = "xbass.prefs33";
   const DEF = {
-    body: "", guard: "", neck: "", matchHead: false, nail: "#d0101c", gloss: true, skin: 1, hand: "right",
+    sex: "female", tats: false, body: "", guard: "", neck: "", matchHead: false, nail: "#d0101c", gloss: true, skin: 1, hand: "right",
     rings: false, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
     mix: 1, overlay: true, latency: 0
@@ -23,7 +23,8 @@
   function apply() {
     if (window.XBassStage33) XBassStage33.setLook({
       body: P.body, guard: P.guard, neck: P.neck, matchHead: P.matchHead, nail: P.nail, gloss: P.gloss,
-      skin: P.skin, numbers: P.numbers, glow: P.glow, slap: P.slap, autoSlap: P.autoSlap, rings: P.rings
+      skin: P.skin, numbers: P.numbers, glow: P.glow, slap: P.slap, autoSlap: P.autoSlap, rings: P.rings,
+      sex: P.sex === "male" ? "male" : "female", tats: !!P.tats
     });
     const v = $("view-play");
     if (v) {
@@ -73,38 +74,38 @@
   function tog(name, val) { return '<button type="button" class="s3-tog' + (val ? " on" : "") + '" data-t="' + name + '" aria-pressed="' + (val ? "true" : "false") + '"><i></i></button>'; }
   function row(label, ctl, sub) { return '<div class="s3-row"><div><b>' + label + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>" + ctl + "</div>"; }
   function color(name, label, val, fallback) {
-    return '<label class="s3-col"><span>' + label + '</span><input type="color" data-c="' + name + '" value="' + (val || fallback) + '"><em>' + (val ? val.toUpperCase() : "Original") + "</em>" + '<button type="button" class="s3-reset" data-r="' + name + '">↺</button></label>';
+    return '<label class="s3-col">' + (label ? "<span>" + label + "</span>" : "") + '<input type="color" data-c="' + name + '" value="' + (val || fallback) + '"><em>' + (val ? val.toUpperCase() : "Original") + "</em>" + '<button type="button" class="s3-reset" data-r="' + name + '">↺</button></label>';
   }
+  function mini(label, name) { return '<div class="s3-mini"><b>' + label + "</b>" + tog(name, P[name]) + "</div>"; }
   function build() {
     const el = document.createElement("div");
     el.id = "set33"; el.className = "set33"; el.hidden = true;
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back" data-x="1" aria-label="Back">‹</button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 3.3 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 3.4 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
       '<section class="s3-card"><h3>Player &amp; Hands</h3>' +
+      row("Hands", seg("sex", [["female", "Female"], ["male", "Male"]], P.sex)) +
+      row("Tattoos", seg("tats", [[true, "On"], [false, "Off"]], P.tats)) +
       row("Skin tone", '<div class="s3-sw">' + SKINS.map((c, i) => '<button type="button" data-skin="' + i + '" style="background:' + c + '"' + (P.skin === i ? ' class="on"' : "") + "></button>").join("") + "</div>") +
-      row("Nail color", seg("gloss", [[true, "Gloss"], [false, "Matte"]], P.gloss)) +
-      '<div class="s3-row s3-wide">' + color("nail", "Nails", P.nail, "#d0101c") + "</div>" +
+      '<div class="s3-row s3-nail"><b>Nails</b>' + color("nail", "", P.nail, "#d0101c") + seg("gloss", [[true, "Gloss"], [false, "Matte"]], P.gloss) + "</div>" +
       row("Playing hand", seg("hand", [["right", "Right"], ["left", "Left"]], P.hand)) +
-      '<h4>Accessories</h4>' + row("Rings", tog("rings", P.rings), "Silver band, fretting ring finger") +
-      '<h4>Technique</h4>' + row("Auto slap / finger", tog("autoSlap", P.autoSlap), "Follows T / P notes") + row("Slap mode", tog("slap", P.slap), "Thumb slap on E/A, pop on D/G") +
+      row("Rings", tog("rings", P.rings)) +
+      row("Slap mode", tog("slap", P.slap)) + row("Auto slap", tog("autoSlap", P.autoSlap), "Follows T / P notes") +
       "</section>" +
       '<section class="s3-card s3-mid"><h3>Guitar Design</h3>' +
       '<div class="s3-prev"><canvas id="s3-prev" width="640" height="206"></canvas><span class="s3-live">● LIVE PREVIEW</span></div>' +
+      '<div class="s3-cols">' + color("body", "Body", P.body, "#f4a7bf") + color("guard", "Guard", P.guard, "#f2f0ec") + color("neck", "Neck", P.neck, "#949aa4") + "</div>" +
+      row("Matching headstock", tog("matchHead", P.matchHead)) +
       '<div class="s3-lbl">Guitar maker</div><div class="s3-makers">' + Object.keys(MAKERS).map((k) => '<button type="button" data-maker="' + k + '"' + (P.maker === k ? ' class="on"' : "") + "><b>" + MAKERS[k].name + "</b><small>" + MAKERS[k].sub + "</small></button>").join("") + "</div>" +
-      '<div class="s3-lbl">Pickup design</div><div class="s3-makers">' + [["pj", "P / J", "combo"], ["p", "Split-coil", "soon"], ["jj", "Single-coil J/J", "soon"], ["hb", "Humbucker", "soon"]].map((o) => '<button type="button" data-pickup="' + o[0] + '"' + (o[0] === "pj" ? ' class="on"' : " disabled") + "><b>" + o[1] + "</b><small>" + o[2] + "</small></button>").join("") + "</div>" +
-      '<div class="s3-cols">' + color("body", "Body primary", P.body, "#f4a7bf") + color("guard", "Pickguard", P.guard, "#f2f0ec") + color("neck", "Neck / fretboard", P.neck, "#949aa4") + "</div>" +
-      row("Matching headstock", tog("matchHead", P.matchHead), "On: headstock follows body colour") +
       "</section>" +
       '<section class="s3-card"><h3>App Preferences</h3>' +
       row("Notation", seg("notation", [["std", "Std"], ["tab", "Tab"], ["both", "Both"]], P.notation)) +
-      row("Lyrics lane", tog("lyrics", P.lyrics)) + row("Finger numbers", tog("numbers", P.numbers)) + row("Glow", tog("glow", P.glow)) +
-      '<h4>Playback</h4>' + row("Metronome", tog("metronome", P.metronome)) +
+      '<div class="s3-tri">' + mini("Lyrics", "lyrics") + mini("Fingers", "numbers") + mini("Glow", "glow") + "</div>" +
+      '<div class="s3-tri">' + mini("Metronome", "metronome") + mini("Video", "overlay") + "</div>" +
       row("Count-in", seg("countIn", [[0, "Off"], [1, "1 bar"], [2, "2 bars"]], P.countIn)) +
       row("Music volume", '<input type="range" min="0" max="1" step="0.05" data-n="mix" value="' + P.mix + '">') +
-      row("Video overlay", tog("overlay", P.overlay)) +
       row("Sync &amp; latency", '<div class="s3-step"><button type="button" data-lat="-10">−</button><span id="s3-lat">' + (P.latency > 0 ? "+" : "") + P.latency + ' ms</span><button type="button" data-lat="10">+</button></div>') +
       "</section></div>";
     document.getElementById("app").appendChild(el);
@@ -169,7 +170,7 @@
     const sheet = document.querySelector("#view-settings .sheet");
     if (sheet && !$("open-rig33")) {
       const b = document.createElement("button");
-      b.id = "open-rig33"; b.type = "button"; b.className = "play-go block"; b.textContent = "Player & rig (3.3)";
+      b.id = "open-rig33"; b.type = "button"; b.className = "play-go block"; b.textContent = "Player & rig (3.4)";
       b.addEventListener("click", open); sheet.appendChild(b);
     }
     setTimeout(apply, 0);
