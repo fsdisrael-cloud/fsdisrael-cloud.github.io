@@ -471,3 +471,6 @@ html.portrait #app {
   .bpm button, .round.jump { width: 30px; height: 30px; }
   .pill { height: 32px; padding: 0 10px; }
 }
+
+/* 4.3: lefty players see a mirrored (left-handed) headstock, like their real bass */
+#head-svg.lefty { transform: scaleX(-1); }

@@ -1171,7 +1171,9 @@
     const sc = 0.36, w = TH39.w * sc, h = TH39.h * sc, ox = -TH39.tip[0] * sc, oy = -TH39.tip[1] * sc;
     // 4.2: the photo is a right hand - mirrored about the pinch point it is the fretting LEFT hand of a right-handed
     // player (thumb on the far side of the key, index curled on the near side); lefty players get the photo's right hand
-    const flip = svg("g", { id: "hs-hand-flip", transform: P.hand === "left" ? "" : "scale(-1,1)" });
+    // 4.3: lefty mode mirrors the whole headstock drawing (#head-svg.lefty) like a real left-handed bass, so the same
+    // mirrored left-hand photo shows up as the lefty player's RIGHT hand on a mirrored head
+    const flip = svg("g", { id: "hs-hand-flip", transform: "scale(-1,1)" });
     flip.appendChild(svg("ellipse", { cx: 10, cy: -40, rx: 52, ry: 90, fill: "rgba(0,0,0,.34)", filter: "url(#th39blur)" }));
     const ie = svg("image", { x: ox, y: oy, width: w, height: h, preserveAspectRatio: "none", filter: "url(#th39shadow)" });
     ie.setAttribute("href", TH39.url);
@@ -1185,6 +1187,7 @@
      (green = tighten / pitch up, amber = loosen / pitch down) and the pinch hand rocking with each twist stroke, then
      re-gripping - the way a bassist actually turns a key. */
   const TW = { raf: 0, phi: 0, last: 0, peg: null };
+  window.XBassTW43 = TW;   // 4.3: read-only hook for the twist-direction checks
   function keyPathD(kind, w, h) {
     const P = (x, y) => (+x).toFixed(2) + "," + (-y).toFixed(2);   // outward = -y
     if (kind === "fly") return "M" + P(-3, -h * 0.55) + " C" + P(-w * 0.3, -h * 0.5) + " " + P(-w * 0.56, -h * 0.1) + " " + P(-w * 0.5, h * 0.24) +
@@ -1230,8 +1233,9 @@
     const g2 = svg("g", { id: "hs-live2", transform: g.getAttribute("transform") });
     g2.appendChild(svg("path", { id: "tw-front-sh", d: "", fill: "none", stroke: "rgba(0,0,0,.75)", "stroke-width": 6.4, "stroke-linecap": "round" }));
     g2.appendChild(svg("path", { id: "tw-front", d: "", fill: "none", stroke: "#39d353", "stroke-width": 3.4, "stroke-linecap": "round", "marker-end": "url(#ah42)", "stroke-dasharray": "10 5" }));
-    const lab = svg("g", { id: "tw-lab", transform: (p.side > 0 ? "scale(1,-1) translate(-74,-34)" : "translate(-74,-30)") });
-    lab.appendChild(svg("rect", { id: "tw-lab-bg", x: -50, y: -12, width: 100, height: 22, rx: 11, fill: "rgba(8,12,18,.9)", stroke: "#39d353", "stroke-width": 1.6 }));
+    const lefty = (window.XBassPrefs33 || {}).hand === "left";
+    const lab = svg("g", { id: "tw-lab", transform: (p.side > 0 ? "scale(1,-1) translate(-80,-36)" : "translate(-80,-32)") + (lefty ? " scale(-1,1)" : "") });
+    lab.appendChild(svg("rect", { id: "tw-lab-bg", x: -58, y: -12, width: 116, height: 22, rx: 11, fill: "rgba(8,12,18,.9)", stroke: "#39d353", "stroke-width": 1.6 }));
     const tx = svg("text", { id: "tw-lab-t", x: 0, y: 4, fill: "#fff", "font-size": 11.5, "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.6" });
     lab.appendChild(tx); g2.appendChild(lab);
     svgEl.insertBefore(g2, $("hs-arrow"));
@@ -1241,26 +1245,37 @@
     TW.raf = requestAnimationFrame(twistLoop);
     const dt = TW.last ? Math.min(0.05, (ts - TW.last) / 1000) : 0.016; TW.last = ts;
     const dir = tuneDir > 0 ? -1 : 1;                         // flat / unknown: tighten; sharp: loosen
+    TW.dir = dir;
     const cyc = (ts / 1000) % 1.25, stroke = cyc < 0.8;       // 0.8 s twist stroke, 0.45 s re-grip
     const sk = stroke ? Math.sin(Math.PI * cyc / 0.8) : 0;
     TW.phi += dir * (stroke ? 1.6 * sk * sk : 0) * dt * 2.2;
     const c = Math.cos(TW.phi), sn = Math.sin(TW.phi), sx = Math.max(0.1, Math.abs(c));
     const spin = $("tw-spin"); if (spin) spin.setAttribute("transform", "matrix(" + sx.toFixed(3) + "," + (0.07 * sn).toFixed(3) + ",0,1,0,0)");
-    const edge = $("tw-edge"); if (edge) edge.setAttribute("transform", "translate(" + (1.6 * Math.sign(sn || 1) / sx).toFixed(2) + ",0)");
+    // 4.3 physics fix: the rim (edge thickness) shows on the wing swinging TOWARD the viewer. phi > 0 turns the key so its
+    // near side runs left -> right (same as the ring's front arc) = counter-clockwise seen from the button end on a top-edge
+    // key; the group's scale(1,-1) mirror makes the same motion clockwise from the button end on a bottom-edge key.
+    const edge = $("tw-edge"); if (edge) edge.setAttribute("transform", "translate(" + (-1.6 * Math.sign(sn || 1) / sx).toFixed(2) + ",0)");
     const band = 0.46 + 0.32 * sn;                            // reflection slides across the wings as the key turns
     const st = $("kmet42"); if (st) { const s = st.querySelectorAll("stop"); s[1].setAttribute("offset", Math.max(0.05, band - 0.16).toFixed(2)); s[2].setAttribute("offset", band.toFixed(2)); s[3].setAttribute("offset", Math.min(0.95, band + 0.08).toFixed(2)); }
     const col = dir > 0 ? "#39d353" : "#ffb020";
-    const RX = 31, RY = 10, front = dir > 0 ? "M-" + RX + ",-1 A" + RX + " " + RY + " 0 0 0 " + (RX - 3) + ",3" : "M" + RX + ",-1 A" + RX + " " + RY + " 0 0 1 -" + (RX - 3) + ",3",
+    const RX = 38, RY = 12.5, front = dir > 0 ? "M-" + RX + ",-1 A" + RX + " " + RY + " 0 0 0 " + (RX - 3) + ",3" : "M" + RX + ",-1 A" + RX + " " + RY + " 0 0 1 -" + (RX - 3) + ",3",
       backD = dir > 0 ? "M" + RX + ",-1 A" + RX + " " + RY + " 0 0 0 -" + RX + ",-1" : "M-" + RX + ",-1 A" + RX + " " + RY + " 0 0 1 " + RX + ",-1";
     [["tw-front", front], ["tw-front-sh", front], ["tw-back", backD]].forEach((q) => { const e = $(q[0]); if (e) { if (q[0] !== "tw-front-sh") e.setAttribute("stroke", col); e.setAttribute("stroke-dashoffset", (-(ts / 1000) * 26 * dir).toFixed(1)); e.setAttribute("d", q[1]); } });
     const ah = $("ah42p"); if (ah) ah.setAttribute("fill", col);
     const lb = $("tw-lab-bg"); if (lb) lb.setAttribute("stroke", col);
-    const lt = $("tw-lab-t"); if (lt) lt.textContent = dir > 0 ? t("tuneUp") + " ↑" : t("tuneDown") + " ↓";
+    // 4.3 rotation glyph as seen from the key's button end: top-edge keys tighten counter-clockwise, bottom-edge keys
+    // clockwise (real 4-in-line / 2+2 / 3+1 worm gears, strings wound on the inside of the post); a lefty head mirrors both
+    const pg = TW.peg || {}, lfy = (window.XBassPrefs33 || {}).hand === "left";
+    const ccw = ((pg.side > 0) !== (dir > 0)) !== lfy;
+    TW.rot = ccw ? "ccw" : "cw";
+    const lt = $("tw-lab-t"); if (lt) lt.textContent = (dir > 0 ? t("tuneUp") + " ↑" : t("tuneDown") + " ↓") + (ccw ? "  ↺" : "  ↻");
     // the pinch hand rocks with the stroke and lifts a hair to re-grip
     const b = TH39.base; if (b) {
       const rr = dir * 9 * (stroke ? Math.sin(0.5 * Math.PI * Math.min(1, cyc / 0.8)) : 1 - (cyc - 0.8) / 0.45);
       const lift = stroke ? 0 : Math.sin(Math.PI * (cyc - 0.8) / 0.45) * 2.5;
-      $("hs-hand").setAttribute("transform", "translate(" + b.x + "," + (b.y - b.fl * lift) + ") rotate(" + (b.rot + rr) + ")");
+      // 4.3: the pinching fingertips also travel with the key's near side (left -> right while tightening)
+      const slide = dir * 3.2 * (stroke ? Math.sin(Math.PI * Math.min(1, cyc / 0.8) - Math.PI / 2) : 1 - 2 * (cyc - 0.8) / 0.45);
+      $("hs-hand").setAttribute("transform", "translate(" + (b.x + slide).toFixed(2) + "," + (b.y - b.fl * lift) + ") rotate(" + (b.rot + rr) + ")");
     }
   }
   function placeHand() {
@@ -1347,6 +1362,7 @@
   function tunerEnter() {
     tunerOn = true;
     buildHead();   // 3.8: rebuild every visit - maker, string count and headstock colour may have changed
+    const hsv = $("head-svg"); if (hsv) hsv.classList.toggle("lefty", (window.XBassPrefs33 || {}).hand === "left");
     paintCount();
     selectString(state.stringSel);
     needle = 0;
