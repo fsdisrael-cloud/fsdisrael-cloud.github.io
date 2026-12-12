@@ -1215,3 +1215,16 @@ body.in-game #stats.stats {
 body.in-game .top-row { gap: 8px !important; align-items: center; }
 body.in-game .top-row > * { position: relative !important; flex: 0 0 auto !important; transform: none !important; margin-left: 0 !important; margin-right: 0 !important; left: auto !important; right: auto !important; top: auto !important; }
 body.in-game .top-row #btn-autoland.autoland:not(.hidden) { position: relative !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin: 0 !important; }
+
+/* b65: tinted canopy glass in cockpit view - gold-tinted edges, soft sky reflections, slow glare drift (compositor-only) */
+#canopy-glass { position: fixed; inset: 0; pointer-events: none; z-index: 3; display: none; overflow: hidden;
+  background:
+    radial-gradient(130% 95% at 50% 115%, rgba(0,0,0,0) 52%, rgba(255,186,90,.09) 74%, rgba(36,26,8,.38) 100%),
+    linear-gradient(180deg, rgba(255,214,150,.08) 0%, rgba(0,0,0,0) 28%),
+    linear-gradient(0deg, rgba(120,190,255,.05) 0%, rgba(0,0,0,0) 22%); }
+#canopy-glass::after { content: ""; position: absolute; top: -20%; left: -60%; width: 220%; height: 140%;
+  background: linear-gradient(112deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.075) 34%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 60%, rgba(200,230,255,.05) 63%, rgba(255,255,255,0) 66%);
+  animation: canopyGlare 14s ease-in-out infinite alternate; will-change: transform; }
+@keyframes canopyGlare { from { transform: translate3d(-6%, 0, 0); } to { transform: translate3d(6%, 0, 0); } }
+body.cockpit.in-game #canopy-glass { display: block; }
+body.on-title #canopy-glass { display: none !important; }

@@ -1,17 +1,17 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=64";
-import { createHud } from "./hud.js?v=63";
-import { createControls } from "./controls.js?v=64";
-import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=64";
+import { createGame } from "./game.js?v=65";
+import { createHud } from "./hud.js?v=65";
+import { createControls } from "./controls.js?v=65";
+import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=65";
 import { createAudio, trackFor } from "./audio.js?v=58";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=48";
 import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
-import { setSurreal, tickStyle } from "./surreal.js?v=48";
+import { setSurreal, tickStyle } from "./surreal.js?v=65";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=64";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=65";
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 64;
+const BUILD = 65;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -514,7 +514,7 @@ function frame(now) {
   if (state !== "playing" && rainCv.style.opacity !== "0") rainCv.style.opacity = "0";
   { const hv = (state === "playing" || state === "paused" || state === "results") ? "" : "hidden"; if (hudCv.style.visibility !== hv) { hudCv.style.visibility = hv; if (hv) hud.clear?.(); } }   // no gameplay markers on the menu / loading screens
   if (state === "playing") {
-    game.update(dt);
+    try { game.update(dt); } catch (e) { if (!window.__updErr) { window.__updErr = 1; console.warn("b65 update guard", e); } }   // b65: a bad tick never skips the render
     game.render();
     if ((saveT += dt) > 4) { saveT = 0; writeSave(); }
     { const vb = $("btn-view"), vv = game.view(); if (vb.dataset.view !== vv) vb.dataset.view = vv; }
@@ -657,7 +657,8 @@ fetch("version.json?t=" + Date.now()).then(r => r.json()).then(j => { const e = 
   b.addEventListener("pointerdown", on); b.addEventListener("touchstart", on, { passive: false }); b.addEventListener("pointerdown", (e) => { try { b.setPointerCapture(e.pointerId); } catch { /* ignore */ } }); for (const ev of ["pointerup", "pointercancel", "touchend", "touchcancel"]) b.addEventListener(ev, off); } }
 
 // b34: WebGL context lost (iOS memory) -> clear message + one-tap reload instead of a black screen
-renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); const d = document.createElement("div"); d.style.cssText = "position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:#070c12;color:#ffd36a;font:800 20px system-ui;text-align:center"; d.textContent = "Graphics reset - tap to continue"; d.onclick = () => location.reload(); document.body.appendChild(d); });
+renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); const d = document.createElement("div"); d.style.cssText = "position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:#070c12;color:#ffd36a;font:800 20px system-ui;text-align:center"; d.textContent = "Graphics reset - tap to continue"; d.id = "gl-lost"; d.onclick = () => location.reload(); document.body.appendChild(d); });
+renderer.domElement.addEventListener("webglcontextrestored", () => { document.getElementById("gl-lost")?.remove(); });   // b65: resume drawing when iOS gives the context back
 // b35: title layout - caption + SCENE & JET live in a row directly above TAP TO FLY (flow layout, never overlaps)
 (function titleRow() {
   const lab = document.getElementById("scene-label"), rr = document.getElementById("btn-reroll"), tap = document.getElementById("tap-fly");
