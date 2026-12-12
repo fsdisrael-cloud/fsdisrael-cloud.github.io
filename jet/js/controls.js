@@ -3,7 +3,8 @@
 //  - Tilt: top of the phone toward the sky = nose up, toward the ground = nose down (fixed, no invert option).
 //    Neutral is calibrated to how the phone is held at the first tap, and again after a screen rotation.
 //    Works in portrait and landscape: gravity is rotated into the current screen frame.
-//  - Joystick (bottom right, joystick ALONE): drag the stick. No weapons on it. No barrel roll.
+//  - Joystick (bottom right, joystick ALONE): drag the stick. No weapons on it.
+//    b64: hold it fully left/right (or push past the rim) = continuous 360 barrel roll for as long as you hold. Desktop: Q/E roll too.
 //  - Weapons (bottom left, separate buttons): GUN (hold), MISSILE, BOMB. The gun also auto-fires on a target in the cone.
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
@@ -52,7 +53,7 @@ export function createControls() {
   const lk = { active: false, id: null, x: 0, y: 0 };
   let lookMode = "chase";
   let joyEl = null, gripEl = null, shadowEl = null;
-  let enabled = false;
+  let enabled = false, tiltOd = 0;
 
   function screenAngle() {
     if (typeof window.orientation === "number") return window.orientation; // iOS
@@ -93,7 +94,7 @@ export function createControls() {
     if (k === "b" || k === "g") bombEdge = true;
     if (k === "v" || k === "c") viewEdge = true;
     if (k === "shift") boostKey = true;
-    if (k === "x" || k === "e") flareEdge = true;
+    if (k === "x") flareEdge = true;   // b64: E is roll right now
     if (k === "z" || k === "control") brakeKey = true;
     if (k.startsWith("arrow")) e.preventDefault();
   });
@@ -173,12 +174,13 @@ export function createControls() {
         if (m > 1) { dx /= m; dy /= m; }
         const dist = Math.hypot(x - joy.sx, y - joy.sy), over = dist - C.stickRadiusPx * 1.6;
         if (over > 0) { const k = over / dist; joy.sx += (x - joy.sx) * k; joy.sy += (y - joy.sy) * k; }
+        { const rx = (x - joy.sx) / C.stickRadiusPx, ry = (y - joy.sy) / C.stickRadiusPx; joy.od = Math.abs(rx) > 1.22 && Math.abs(ry) < 0.75 * Math.abs(rx) ? Math.sign(rx) : 0; }   // b64: pushed past the rim sideways = roll now
         if (Math.abs(dx) > 0.72 && Math.abs(dy) < 0.45) joy.side = Math.sign(dx);
         joy.x = dx; joy.y = dy; joy.maxd = Math.max(joy.maxd || 0, m);
       },
       up(e, id, eventType) {
         if (!(joy.active && id === joy.id)) return;
-        joy.active = false; joy.id = null;
+        joy.active = false; joy.id = null; joy.od = 0;
         const now = e.timeStamp || performance.now();   // input time, not handler time: robust when a frame is slow
         if (eventType === "pointercancel" || eventType === "touchcancel") { clearTimeout(tapTO); tapN = 0; joy.x = joy.y = 0; return; }
         if (joy.maxd > 0.5) { clearTimeout(tapTO); tapN = 0; }
@@ -281,7 +283,7 @@ export function createControls() {
     // tilt: smoothing + dead zone, relative to the calibrated neutral
     const ks = 1 - Math.exp(-dt * C.tiltSmoothing);
     smPitch += (rawPitch - smPitch) * ks; smRoll += (rawRoll - smRoll) * ks;
-    let tp = 0, tr = 0;
+    let tp = 0, tr = 0; tiltOd = 0;
     if (gyroOn && gotGyroEvent && tiltPref) {
       let dp = smPitch - zeroPitch, dr = smRoll - zeroRoll;
       const dz = C.tiltDeadZoneDeg;
@@ -289,6 +291,7 @@ export function createControls() {
       dr = Math.abs(dr) < dz ? 0 : dr - Math.sign(dr) * dz;
       tp = -dp / C.tiltRangePitchDeg * (invertPitch ? -1 : 1);   // top of phone up (pitch angle falls) = nose up (flipped by INVERT)
       tr = dr / C.tiltRangeRollDeg;
+      tiltOd = Math.abs(tr) > 1.45 ? Math.sign(tr) : 0;   // b64: tilt well past full = roll
     }
     // joystick (spring back when released)
     if (!joy.active) { const k = Math.exp(-dt * C.stickReturn); joy.x *= k; joy.y *= k; }
@@ -320,6 +323,8 @@ export function createControls() {
     gunHeld: () => gunHeld,
     consumeRocket() { const v = rocketEdge || mslHeld; rocketEdge = false; return v; },
     consumeBomb() { const v = bombEdge || bombHeld; bombEdge = false; return v; },
+    /** b64: -1 / 0 / +1 continuous-roll request (Q/E, stick past its rim, tilt past full). */
+    rollKey() { if (!enabled) return 0; const k = (keys.has("e") ? 1 : 0) - (keys.has("q") ? 1 : 0); return k || (joy.active ? joy.od || 0 : 0) || tiltOd; },
     consumeLoop() { const n = rollEdge; rollEdge = 0; return n; },
     consumeFlare() { const v = flareEdge; flareEdge = false; return v; },
     brake: () => brakeHeld || brakeKey,

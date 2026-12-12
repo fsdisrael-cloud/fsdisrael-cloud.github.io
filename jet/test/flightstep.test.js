@@ -1,5 +1,5 @@
 import assert from "assert";
-import { stepBody, coastRates, noseOf, rightOf, headingOf, chaseSlot, frontalMissile, PITCH_RATE, ROLL_RATE } from "../js/flightstep.js";
+import { stepBody, coastRates, noseOf, rightOf, headingOf, chaseSlot, frontalMissile, rotate, PITCH_RATE, ROLL_RATE } from "../js/flightstep.js";
 
 function ident() { return [0, 0, 0, 1]; }
 function wrap(a) {
@@ -120,3 +120,25 @@ function rotateUp(q) {
 }
 
 console.log("flight step ok");
+
+
+// b64: continuous body roll passes 90, 180, 270 and 360 with no clamp or flip, both directions.
+for (const dir of [1, -1]) {
+  const q = ident();
+  const dt = 1 / 120, rate = 4.3 * dir;
+  let cum = 0, prevBank = 0;
+  const seen = { 90: false, 180: false, 270: false, 360: false };
+  for (let i = 0; i < 2400 && Math.abs(cum) < Math.PI * 2 + 0.05; i++) {
+    stepBody(q, dt, 0, rate);
+    const r = rightOf(q), u = rotate(q, 0, 1, 0);
+    const bank = Math.atan2(-r[1], u[1]);
+    cum += wrap(bank - prevBank); prevBank = bank;
+    for (const k of [90, 180, 270, 360]) if (Math.abs(cum) >= (k - 1) * Math.PI / 180) seen[k] = true;
+  }
+  for (const k of [90, 180, 270, 360]) assert.ok(seen[k], "roll " + dir + " passes " + k + " deg, cum=" + (cum * 57.3).toFixed(1));
+  assert.ok(Math.sign(cum) === Math.sign(rate), "roll direction stays consistent");
+  const n = noseOf(q);
+  assert.ok(n[2] < -0.999, "nose still forward after a full roll, got " + n[2]);
+}
+console.log("b64 360 roll test ok");
+

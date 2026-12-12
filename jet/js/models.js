@@ -46,6 +46,22 @@ export function initEnv(renderer) {
   return ENV;
 }
 function pbr(o, det) { const m = new THREE.MeshStandardMaterial({ envMapIntensity: 0.75, ...o }); if (ENV) m.envMap = ENV; if (det) patchDetail(m, det); return m; }
+// b64: hero-jet skin - clear-coated titanium (sharp glossy highlights over the brushed panel detail) + warm sun rim light that sweeps across the airframe as it rolls
+function heroSkin(o, det, rim = 0xffc27a, rimK = 0.55) {
+  const m = new THREE.MeshPhysicalMaterial({ envMapIntensity: 0.9, clearcoat: 0.75, clearcoatRoughness: 0.14, ...o });
+  if (ENV) m.envMap = ENV;
+  if (det) patchDetail(m, det);
+  const prev = m.onBeforeCompile, rc = new THREE.Color(rim);
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    sh.uniforms.uRim = { value: rc }; sh.uniforms.uRimK = { value: rimK };
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uRim; uniform float uRimK;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  { float fr = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); totalEmissiveRadiance += uRim * pow(fr, 3.2) * uRimK; }");
+  };
+  const pk = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => pk() + "hero-rim";
+  return m;
+}
 
 function withOutline(geo) {
   const g = geo.index ? geo.toNonIndexed() : geo;
@@ -198,7 +214,7 @@ function decalTex() {
   g.fillStyle = "rgba(235,235,240,0.95)"; g.beginPath(); g.moveTo(0, 86); g.lineTo(256, 58); g.lineTo(256, 78); g.lineTo(0, 106); g.fill();
   g.fillStyle = "rgba(200,40,40,0.95)"; g.beginPath(); g.moveTo(0, 106); g.lineTo(256, 78); g.lineTo(256, 92); g.lineTo(0, 120); g.fill();
   g.restore();
-  g.fillStyle = "rgba(30,34,40,0.92)"; g.font = "bold 72px Arial"; g.textAlign = "center"; g.fillText("JX", 128, 190); g.font = "bold 40px Arial"; g.fillText("01", 128, 236);
+  g.fillStyle = "rgba(30,34,40,0.92)"; g.textAlign = "center"; { g.save(); g.translate(128, 164); g.beginPath(); g.moveTo(-36, -40); g.lineTo(-14, -40); g.lineTo(36, 40); g.lineTo(14, 40); g.closePath(); g.fill(); g.beginPath(); g.moveTo(25, -40); g.lineTo(35, -40); g.lineTo(-25, 40); g.lineTo(-35, 40); g.closePath(); g.fill(); g.restore(); }   /* b64: X mark */ g.font = "bold 40px Arial"; g.fillText("01", 128, 236);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; _decal = t; return t;
 }
 let _round = null;
@@ -213,8 +229,11 @@ function buildJet(kind, vk = "", variant = null) {
   const pal = { ...PAL[kind], ...(variant || {}) }, g = jetGeometry(kind, vk, pal), lean = kind === "enemy";
   const root = new THREE.Group();
   const eK = kind === "ally" ? 0.82 : 0.78;
-  const body = pbr({ vertexColors: true, metalness: 0.76, roughness: 0.34, emissive: 0x10151c, emissiveIntensity: 0.5, envMapIntensity: eK }, { kind: "panel", s: 0.2, k: 0.5 });
-  const wingM = pbr({ color: pal.wing, metalness: 0.72, roughness: 0.36, emissive: 0x10151c, emissiveIntensity: 0.42, envMapIntensity: eK }, { kind: "panel", s: 0.26, k: 0.5 });
+  const hero = kind === "player";
+  const body = hero ? heroSkin({ vertexColors: true, metalness: 0.82, roughness: 0.3, emissive: 0x10151c, emissiveIntensity: 0.45, envMapIntensity: eK * 1.15 }, { kind: "panel", s: 0.3, k: 0.62 })
+    : pbr({ vertexColors: true, metalness: 0.76, roughness: 0.34, emissive: 0x10151c, emissiveIntensity: 0.5, envMapIntensity: eK }, { kind: "panel", s: 0.2, k: 0.5 });
+  const wingM = hero ? heroSkin({ color: pal.wing, metalness: 0.78, roughness: 0.32, emissive: 0x10151c, emissiveIntensity: 0.4, envMapIntensity: eK * 1.1 }, { kind: "panel", s: 0.36, k: 0.62 }, 0xffb36a, 0.45)
+    : pbr({ color: pal.wing, metalness: 0.72, roughness: 0.36, emissive: 0x10151c, emissiveIntensity: 0.42, envMapIntensity: eK }, { kind: "panel", s: 0.26, k: 0.5 });
   const darkM = pbr({ color: pal.dark, metalness: 0.7, roughness: 0.5 });
   const metalM = pbr({ color: 0x3b4047, metalness: 0.95, roughness: 0.36, flatShading: true, envMapIntensity: 1.1 });
   const glassM = pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
@@ -299,13 +318,16 @@ function buildJet(kind, vk = "", variant = null) {
   // afterburners
   const burners = [];
   const bc = pal.burn;
-  const flame = new THREE.Group(), core = new THREE.Group();
+  const flame = new THREE.Group(), core = new THREE.Group(), plasma = [];
   for (const s of [-1, 1]) {
-    const o = new THREE.Mesh(flameGeo, addMat(bc[0], 0.65)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(1.0, 1.0, 5);
-    const m = new THREE.Mesh(flameGeo, addMat(bc[1], 0.8)); m.position.copy(o.position); m.scale.set(0.75, 0.75, 3.4);
-    const c = new THREE.Mesh(flameGeo, addMat(bc[2], 0.95)); c.position.copy(o.position); c.scale.set(0.42, 0.42, 2.0);
-    for (const z of [0.2, 0.42, 0.64]) { const dmd = new THREE.Mesh(G.sphere, addMat(0xe8f6ff, 0.9)); dmd.scale.set(1.0 * (1 - z), 1.0 * (1 - z), 0.1); dmd.position.set(0, 0, z); c.add(dmd); }
-    flame.add(o, m); core.add(c); burners.push(o, m, c);
+    const o = new THREE.Mesh(flameGeo, addMat(bc[0], kind === "player" ? 0.42 : 0.65)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(1.0, 1.0, 5);
+    const m = new THREE.Mesh(flameGeo, addMat(bc[1], kind === "player" ? 0.52 : 0.8)); m.position.copy(o.position); m.scale.set(0.75, 0.75, 3.4);
+    const c = new THREE.Mesh(flameGeo, addMat(bc[2], kind === "player" ? 0.7 : 0.95)); c.position.copy(o.position); c.scale.set(0.42, 0.42, 2.0);
+    // b64: mach diamonds - 4 shock cells, blue-white, shrinking and fading down the plume
+    for (const [z, op] of (kind === "player" ? [[0.14, 0.42], [0.34, 0.34], [0.54, 0.26], [0.74, 0.16]] : [[0.14, 0.95], [0.34, 0.8], [0.54, 0.6], [0.74, 0.38]])) { const dmd = new THREE.Mesh(G.sphere, addMat(0xdff0ff, op)); dmd.scale.set(0.9 * (1 - z * 0.8), 0.9 * (1 - z * 0.8), 0.07); dmd.position.set(0, 0, z); c.add(dmd); }
+    // b64: outer orange-violet plasma sheath (faint, longer) for a layered plume
+    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x7a4cff : bc[0], 0.22)); v.position.copy(o.position); v.scale.set(1.25, 1.25, 6.2); plasma.push(v);
+    flame.add(v, o, m); core.add(c); burners.push(o, m, c);
   }
   root.add(flame, core);
   const glow = glowSprite(bc[0], 7, 0.9); glow.position.set(0, 0, 7.4); root.add(glow);
@@ -450,7 +472,8 @@ function buildJet(kind, vk = "", variant = null) {
       for (let i = 0; i < burners.length; i += 3) {
         burners[i].scale.set(1.0, 1.0, 5 * k); burners[i + 1].scale.set(0.75, 0.75, 3.4 * k); burners[i + 2].scale.set(0.42, 0.42, 2.0 * k);
       }
-      glow.scale.setScalar(3.4 + 1.8 * k); glow.material.opacity = 0.28 + 0.2 * Math.min(1.4, k);
+      for (const v of plasma) { v.scale.set(1.25 + 0.2 * boost, 1.25 + 0.2 * boost, 6.2 * k); v.material.opacity = 0.08 + 0.12 * boost; }
+      glow.scale.setScalar(2.6 + 1.3 * k); glow.material.opacity = 0.16 + 0.14 * Math.min(1.4, k);   // b64: less blown-out nozzle bloom, the plume layers read instead
       if (light) light.intensity = 0.8 + boost;
     },
     bodyMeshes: body0, setGear, gearK: () => gearK, gearLen: 2.15,
