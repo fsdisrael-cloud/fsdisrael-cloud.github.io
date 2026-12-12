@@ -3,8 +3,8 @@ import { createPost } from "./post.js?v=48";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=48";
 import { createSky } from "./sky.js?v=48";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=48";
-import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=48";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=64";
+import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=64";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=48";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=48";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=48";
@@ -64,7 +64,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const HEAT_UP = 4, HEAT_DOWN = 2.5, HEAT_RESUME = 0.3;
   let assist = true; try { assist = localStorage.getItem("jet-assist") !== "0"; } catch { /* ignore */ }
   let aP = 0, aR = 0, assistDanger = 0, chaseDirT = 10, turnTgt = null;
-  const MAX_BANK = 1.2; // rad: roll is limited (no barrel rolls)
+  const MAX_BANK = 1.2; // b64: legacy, unused. Roll is unlimited: full 360 barrel rolls, no clamp anywhere.
   let endless = false;
   const allies = [];
   let half = 10000, center = new THREE.Vector3();
@@ -290,7 +290,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const FLAME_RB = { life: 0.13, w0: 0.9, w1: 0.12, r: 1, g: 0.6, b: 0.2, a: 0.95, add: true, fade: 0.8 };
   const EMISS_RB = { life: 3.4, w0: 0.5, w1: 4.2, r: 0.78, g: 0.8, b: 0.84, a: 0.7, rise: 1.2, spread: 1.0, fade: 1.2 };
   const BOMB_RB = { life: 2.0, w0: 0.3, w1: 2.0, r: 0.85, g: 0.86, b: 0.88, a: 0.6, rise: 0.6, spread: 0.5, fade: 1.3 };
-  const TIP_RB = { life: 1.1, w0: 0.22, w1: 1.2, r: 0.88, g: 0.92, b: 0.98, a: 0.7, fade: 1.2 };
+  const TIP_RB = { life: 1.7, w0: 0.16, w1: 1.5, r: 0.92, g: 0.95, b: 1, a: 0.78, fade: 1.15 };   // b64: longer, crisper condensation trails
   let wtRb = [null, null], wtOn = false, dbgG = 0, dbgCam = null;
   function spawnDebris(p, n, speed, inherit) {
     let k = 0;
@@ -1170,6 +1170,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     return _trkSt;
   }
   let relT = 0, loopT = 0, holdT = 0, brkV = 0, smPR = 0, smRR = 0, smYawR = 0, stickIdle = 0;
+  // b64: continuous 360 roll. Hold the stick fully sideways (or push it past the rim, or Q/E) = the jet keeps rolling about its nose, no angle limit.
+  const ROLL_MAX = 4.3, ROLL_EDGE = 0.93, ROLL_HOLD = 0.34;
+  let rollRate = 0, edgeHold = 0, rollAcc = 0, wasRolling = false;
   // ---------- build 54: arcade flight. Heading rate comes from the stick, not from leftover bank.
   // Hands off = straight and wings-level. A released turn eases out. Upside-down always rolls upright.
   // A ground or sea target near the nose gets a gentle aim nudge. Evasion rolls are the flick maneuver.
@@ -1222,7 +1225,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     smPR = _coast.pitch;
     const stickMag = Math.hypot(st.pitch, st.roll);
     if (stickMag > 0.05) stickIdle = 0; else stickIdle += dt;
-    const yawIn = st.roll * (1 - 0.2 * brkV);
+    // b64: roll request (continuous barrel roll) - full stick held sideways, stick pushed past its rim, tilt past full, or Q/E
+    const rk = controls.rollKey ? controls.rollKey() : 0;
+    edgeHold = (Math.abs(st.roll) > ROLL_EDGE && Math.abs(st.pitch) < 0.7) ? edgeHold + dt : 0;
+    const rollWant = rk || (edgeHold > ROLL_HOLD ? Math.sign(st.roll) : 0);
+    if (rollWant) rollRate += (rollWant * ROLL_MAX - rollRate) * (1 - Math.exp(-dt * (Math.sign(rollRate) === rollWant ? 5.5 : 9)));
+    else rollRate *= Math.exp(-dt * 5.2);   // aerodynamic momentum: the roll carries on a little after release, then stops crisply
+    const rolling = Math.abs(rollRate) > 0.3;
+    if (rolling && !wasRolling) audio.whoosh?.();
+    wasRolling = rolling;
+    const yawIn = st.roll * (1 - 0.2 * brkV) * (rolling ? 0.3 : 1);
     const yawCmd = -yawIn * 1.9;
     const yk = 1 - Math.exp(-dt * (Math.abs(yawIn) > 0.75 ? 26 : 18));
     smYawR += (yawCmd - smYawR) * yk;
@@ -1248,9 +1260,19 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     q.set(_flightQ[0], _flightQ[1], _flightQ[2], _flightQ[3]);
     rotWorld(AY, smYawR * dt);
     syncAngles();
-    const wantBank = Math.abs(st.roll) > 0.04 ? THREE.MathUtils.clamp(st.roll, -1, 1) * 1.15 : (stickIdle > 2.2 ? 0 : player.bank);
-    const db = wrapPi(wantBank - player.bank);
-    rotBody(AZN, db * (1 - Math.exp(-dt * (Math.abs(st.roll) > 0.05 ? 9 : 0.4))));
+    if (rolling) {
+      // free body-axis roll: quaternion only, no Euler, no clamp -> passes 90/180/270/360 cleanly, no gimbal flip
+      rotBody(AZN, rollRate * dt);
+      rollAcc += rollRate * dt;
+      if (Math.abs(rollAcc) >= Math.PI * 2) { rollAcc -= Math.sign(rollAcc) * Math.PI * 2; stats.loops++; score += 10; events.toast?.("360\u00b0 roll! +10"); haptics.pulse?.(); }
+      stickIdle = Math.min(stickIdle, 0.4);
+    } else {
+      if (Math.abs(rollRate) < 0.05) rollAcc *= Math.exp(-dt * 2);
+      const inv = Math.abs(player.bank) > 1.6;   // left upside down after a roll: hands off rolls upright sooner
+      const wantBank = Math.abs(st.roll) > 0.04 && !(inv && edgeHold === 0 && Math.abs(st.roll) < 0.5) ? THREE.MathUtils.clamp(st.roll, -1, 1) * 1.15 : (stickIdle > (inv ? 0.9 : 2.2) ? 0 : player.bank);
+      const db = wrapPi(wantBank - player.bank);
+      rotBody(AZN, db * (1 - Math.exp(-dt * (Math.abs(st.roll) > 0.05 ? 9 : inv && stickIdle > 0.9 ? 2.6 : 0.4))));
+    }
     syncAngles();
   }
   const loopPull_ = false;
@@ -1262,6 +1284,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     else if (loopReq) startLoop(loopReq);
     syncAngles();
     let pull = st.pitch;
+    if (maneuver || landing || crashing) { rollRate = 0; edgeHold = 0; }
     if (maneuver) {
       runManeuver(dt);
       pull = maneuver && maneuver.kind === "loop" ? maneuver.dir : 0;
@@ -2716,7 +2739,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       // wingtip vapour: one continuous ribbon per wing tip, fades in with g-load / cloud
       {
         const u = plane && plane.userData, want = !!(u && !crashing && plane.visible && ((gload + dbgG > 0.45 && player.speed > 50) || inCloud > 0.1));
-        const kk = want ? Math.min(1, Math.max(inCloud * 3, (gload + dbgG - 0.4) * 2.2)) : 0;
+        const kk = Math.max(want ? Math.min(1, Math.max(inCloud * 3, (gload + dbgG - 0.4) * 2.2)) : 0, (u && !crashing && plane.visible) ? Math.min(1, Math.abs(rollRate) / ROLL_MAX * 1.3) : 0);
         const tips = u ? [u.navL, u.navR] : [];
         for (let ti = 0; ti < 2; ti++) {
           const n = tips[ti]; if (!n) continue;
@@ -3932,7 +3955,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     setView, view: () => viewMode,
     quit() { audio.seeker?.(false); audio.rwrLock?.(false); running = false; ended = true; controls.setEnabled(false); audio.stopEngine(); },
     level: () => L,
-    debug: () => ({ lowAlt, player, maneuver, crashing, heat, overheated, stats, timeLeft, camUp: camera.up.clone(), camPos: camera.position.clone(), groundBelow: player ? groundAt(player.pos.x, player.pos.z) : 0 }),
+    debug: () => ({ rollRate, rollAcc, lowAlt, player, maneuver, crashing, heat, overheated, stats, timeLeft, camUp: camera.up.clone(), camPos: camera.position.clone(), groundBelow: player ? groundAt(player.pos.x, player.pos.z) : 0 }),
     loop: (d) => startLoop(d),
     roll: (d) => startRoll(d),
     eject() { if (criticalUntil > elapsed) startEject(); },

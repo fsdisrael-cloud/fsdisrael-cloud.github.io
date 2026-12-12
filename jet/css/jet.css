@@ -1210,3 +1210,8 @@ body.in-game #stats.stats {
   30% { filter: brightness(2.8); box-shadow: 0 0 22px 8px rgba(255, 214, 90, .95); }
   100% { filter: none; box-shadow: none; }
 }
+
+/* b64: top HUD row - SCORE, AUTO LAND and FUEL sit side by side, never stacked on each other */
+body.in-game .top-row { gap: 8px !important; align-items: center; }
+body.in-game .top-row > * { position: relative !important; flex: 0 0 auto !important; transform: none !important; margin-left: 0 !important; margin-right: 0 !important; left: auto !important; right: auto !important; top: auto !important; }
+body.in-game .top-row #btn-autoland.autoland:not(.hidden) { position: relative !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin: 0 !important; }
