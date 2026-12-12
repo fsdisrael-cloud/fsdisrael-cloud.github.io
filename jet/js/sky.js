@@ -2,7 +2,7 @@
 import { FX } from "./tex.js?v=48";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=48";
-import { style, skyHueChunk } from "./surreal.js?v=48";
+import { style, skyHueChunk } from "./surreal.js?v=65";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -47,12 +47,15 @@ export function createSky(scene, renderer) {
     uniforms: {
       top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, bot: { value: new THREE.Color() },
       sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() },
-      stars: { value: 0 }, night: { value: 0 }, over: { value: 0 }, flash: { value: 0 }, uSur: style.uSur, uTime: style.uTime, uPsy: psy.uPsy, uPsyAmt: psy.uPsyAmt,
+      stars: { value: 0 }, night: { value: 0 }, over: { value: 0 }, flash: { value: 0 }, uCam: { value: new THREE.Vector3() }, uT: { value: 0 }, uSur: style.uSur, uTime: style.uTime, uPsy: psy.uPsy, uPsyAmt: psy.uPsyAmt,
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
     fragmentShader: `
       varying vec3 vDir;
-      uniform vec3 top, hor, bot, sunCol, sunDir; uniform float stars, night, over, flash, uSur, uTime, uPsy, uPsyAmt;
+      uniform vec3 top, hor, bot, sunCol, sunDir, uCam; uniform float stars, night, over, flash, uSur, uTime, uPsy, uPsyAmt, uT;
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float fbm2(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
       ${skyHueChunk()}
       float hash(vec3 p){ p = fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       void main(){
@@ -71,6 +74,38 @@ export function createSky(scene, renderer) {
           col += sunCol * sunSide * hz * 0.38 * (1.0 - over * 0.7);
           float g = 0.78; float mie = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * sdot, 1.5);
           col += sunCol * mie * 0.018 * (1.0 - over * 0.85) * (0.35 + 0.65 * smoothstep(-0.05, 0.4, h));
+          // b65: multi-band scattering - deep ozone blue at the zenith, warm golden low band on the sun side when the sun is low
+          vec3 sd = normalize(sunDir);
+          float lowSun = (1.0 - smoothstep(0.08, 0.55, sd.y)) * (1.0 - night);
+          col = mix(col, col * vec3(0.84, 0.95, 1.14), smoothstep(0.3, 1.0, hh) * (1.0 - night) * 0.8);
+          float az = max(dot(normalize(d.xz + 1e-4), normalize(sd.xz + 1e-4)), 0.0);
+          col += sunCol * vec3(1.0, 0.56, 0.26) * exp(-hh * 11.0) * pow(az, 2.2) * 0.32 * lowSun * (1.0 - over * 0.7);
+          col = mix(col, col * vec3(1.06, 0.9, 1.08), exp(-hh * 5.0) * (1.0 - az) * lowSun * 0.35);
+          // soft horizon haze line
+          col = mix(col, mix(hor, sunCol, 0.25 * az) * 1.06, exp(-abs(h) * 30.0) * 0.32 * (1.0 - night * 0.7));
+          // golden sun shafts radiating from the disc (slowly breathing)
+          vec3 t1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0001))); vec3 t2 = cross(sd, t1);
+          float ra = atan(dot(d, t2), dot(d, t1));
+          float rays = pow(0.5 + 0.5 * sin(ra * 19.0 + sin(ra * 5.0 + uT * 0.05) * 2.6), 3.0) * (0.6 + 0.4 * n2(vec2(ra * 6.0, uT * 0.1)));
+          col += sunCol * vec3(1.0, 0.82, 0.55) * rays * pow(sdot, 9.0) * 0.16 * (1.0 - over * 0.8) * (0.4 + lowSun);
+          // b65: two layered cloud decks drifting with parallax (high cirrus streaks + a lower altocumulus bank)
+          if (h > 0.0) {
+            vec2 pl = d.xz / (h + 0.06);
+            float fadeH = smoothstep(0.0, 0.16, h);
+            vec2 q1 = pl * vec2(0.5, 1.6) + uCam.xz * 0.000015 + vec2(uT * 0.004, uT * 0.0015);
+            float ci = smoothstep(0.52, 0.86, fbm2(q1 * 1.3 + fbm2(q1 * 0.7) * 0.8));
+            vec2 q2 = pl * 1.25 + uCam.xz * 0.00006 + vec2(uT * 0.009, -uT * 0.004);
+            float ac = smoothstep(0.55, 0.8, fbm2(q2 * 1.4 + 3.7));
+            float sl = pow(sdot, 4.0);
+            vec3 litC = mix(vec3(1.0), sunCol * 1.15, 0.35 + 0.5 * lowSun);
+            vec3 shC = mix(hor, top, 0.4) * (0.75 + 0.1 * lowSun);
+            vec3 cirC = mix(shC, litC, 0.65 + 0.35 * sl) + sunCol * sl * 0.45;
+            vec3 accC = mix(shC * 0.92, litC, 0.35 + 0.5 * fbm2(q2 * 3.1) + sl * 0.3) + sunCol * pow(sdot, 12.0) * 0.6;
+            if (night > 0.5) { cirC = vec3(0.07, 0.09, 0.12); accC = vec3(0.05, 0.065, 0.085); }
+            float k = (1.0 - over * 0.6) * fadeH;
+            col = mix(col, cirC, ci * 0.42 * k);
+            col = mix(col, accC, ac * 0.62 * k * (1.0 - smoothstep(0.35, 0.8, h)));
+          }
         }
         if (night > 0.5) {
           float hzBand = exp(-abs(h) * 22.0);
@@ -351,7 +386,7 @@ export function createSky(scene, renderer) {
   }
 
   function update(dt, camPos, camVel) {
-    sky.position.copy(camPos);
+    sky.position.copy(camPos); skyMat.uniforms.uCam.value.copy(camPos); skyMat.uniforms.uT.value += dt;
     const t = (performance.now() - t0) / 1000;
     psy.uPsy.value = t; FX.time.value = t;
     rainMat.uniforms.uTime.value = t; rainMat.uniforms.uCam.value.copy(camPos);

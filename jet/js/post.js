@@ -69,6 +69,11 @@ export function createPost(renderer, opts = {}) {
           fl += (smoothstep(rad, rad*0.2, d) * 0.12 + smoothstep(rad*1.2, rad, d) * smoothstep(rad*0.8, rad*1.15, d) * 0.1) * mix(vec3(1.0,0.75,0.5), vec3(0.5,0.75,1.0), float(i)/3.0); }
         fl += vec3(1.0,0.85,0.65) * exp(-abs(uv.y - sp.y) * 70.0) * exp(-abs(uv.x - sp.x) * 2.2) * 0.35;
         col += fl * vis;
+        // b65: volumetric sun shafts - radial march of the bloom buffer toward the sun (clouds and the jet occlude it)
+        { vec2 dl = (sp - uv) * (0.9 / 12.0); vec2 tc = uv; float dec = 1.0; vec3 gr = vec3(0.0);
+          for (int i = 0; i < 12; i++) { tc += dl; gr += texture2D(tB, tc).rgb * dec; dec *= 0.88; }
+          float rr = length((uv - sp) * vec2(uAsp, 1.0));
+          col += gr * 0.055 * uSun.z * vec3(1.0, 0.86, 0.62) * (1.0 - smoothstep(0.2, 1.1, rr)); }
       }
       col = mix(col, uWhiteCol * (0.85 + 0.15 * hash(floor(uv * 6.0) + floor(uTime * 3.0))), uWhite * 0.9);
       // grade: gentle filmic contrast, split toning (cool shadows, warm highlights), saturation

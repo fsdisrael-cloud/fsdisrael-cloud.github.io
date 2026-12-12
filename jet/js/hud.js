@@ -1,5 +1,7 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
+import { placeLabel } from "./labelplace.js?v=65";
+const placed = [], obs = []; let obsT = -1e9;
 import { LABEL } from "./missions.js?v=48";
 import { tr } from "./i18n.js?v=48";
 
@@ -65,6 +67,7 @@ export function createHud() {
     const P = s.player, cam = s.camera; if (!P || s.crashing) return;
     hmdK = Math.min(1, hmdK + 0.04);
     ctx.save(); ctx.globalAlpha = 0.5 + 0.5 * hmdK; ctx.lineCap = "round";
+    ctx.shadowColor = "rgba(120,255,190,0.75)"; ctx.shadowBlur = 5;   // b65: illuminated HMD glow
     const cx = W / 2, cy = H / 2, sc = Math.min(W, H) / 390;
     // world-fixed frame: heading vector (level), right vector
     _hd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
@@ -172,6 +175,8 @@ export function createHud() {
   document.getElementById("nv-btn")?.addEventListener("click", () => setNV(!nvOn));
 
   function draw(s, dt) {
+    placed.length = 0;   // b65: per-frame label layout (tags never stack)
+    { const now = performance.now(); if (now - obsT > 500) { obsT = now; obs.length = 0; for (const e of document.querySelectorAll("#hud-level, .top-row > *, #fuel-dial")) { const r = e.getBoundingClientRect(); if (r.width > 2 && r.height > 2 && e.offsetParent !== null) obs.push({ x: r.left, y: r.top, w: r.width, h: r.height }); } } for (const o of obs) placed.push(o); }   // DOM pills are obstacles too
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const eb = el("btn-eject"); if (eb) { eb.classList.toggle("hidden", !(s.critical > 0)); if (s.critical > 0) el("eject-count").textContent = Math.ceil(s.critical); }
@@ -330,8 +335,12 @@ export function createHud() {
 
   function label(x, y, text, color, size = 13) {
     ctx.font = `900 ${size}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`;
+    const w = ctx.measureText(text).width + 6, h = size + 4;
+    const p = placeLabel(placed, x, y - size * 0.8, w, h);   // b65: nudge away from tags already drawn this frame
+    const ny = p.y + size * 0.8;
+    if (Math.abs(ny - y) > 1) { ctx.save(); ctx.shadowBlur = 0; ctx.strokeStyle = color; ctx.globalAlpha = 0.45; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - size * 0.35); ctx.lineTo(p.x, ny - size * 0.35 + (ny < y ? size * 0.55 : -size * 0.9)); ctx.stroke(); ctx.restore(); }
     ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.9)";
-    ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
+    ctx.strokeText(text, p.x, ny); ctx.fillStyle = color; ctx.fillText(text, p.x, ny);
   }
   function edgeArrow(p, cam, color, warn = false, text = null, sc = 1) {
     // direction in camera space

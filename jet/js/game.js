@@ -1,15 +1,15 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
-import { createPost } from "./post.js?v=48";
+import { createPost } from "./post.js?v=65";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=48";
-import { createSky } from "./sky.js?v=48";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=64";
-import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=64";
+import { createSky } from "./sky.js?v=65";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=65";
+import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=65";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=48";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=48";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=48";
 import { setQuality, FX as FXQ } from "./tex.js?v=48";
-import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=48";
+import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=65";
 import { createGiftObject } from "./giftslook.js?v=56";
 import { giftPoints } from "./giftspawn.js?v=56";
 import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=62";
@@ -89,9 +89,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   // ---------- pools ----------
   const MAXB = 140;
   const tracerGeo = new THREE.CapsuleGeometry(0.35, 7, 2, 6).rotateX(Math.PI / 2);
-  const pTracers = new THREE.InstancedMesh(tracerGeo, new THREE.MeshBasicMaterial({ color: 0xfff06a }), MAXB);
-  const eTracers = new THREE.InstancedMesh(tracerGeo, new THREE.MeshBasicMaterial({ color: 0xff5040 }), MAXB);
-  const aTracers = new THREE.InstancedMesh(tracerGeo, new THREE.MeshBasicMaterial({ color: 0x6aff9a }), MAXB);
+  // b65: supersonic tracers - hot HDR core (feeds bloom) + a soft additive halo that shares the core's instance matrices
+  const trMat = (hex, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
+  const pTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xfff2a0, 3.2), MAXB);
+  const eTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xff5a40, 3.0), MAXB);
+  const aTracers = new THREE.InstancedMesh(tracerGeo, trMat(0x7affa8, 3.0), MAXB);
+  const haloGeo = new THREE.CapsuleGeometry(1.0, 10, 2, 6).rotateX(Math.PI / 2);
+  const trHalo = [[pTracers, 0xffb040], [eTracers, 0xff3020], [aTracers, 0x30ff80]].map(([core, hex]) => { const h = new THREE.InstancedMesh(haloGeo, new THREE.MeshBasicMaterial({ color: hex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.22, depthWrite: false }), MAXB); h.instanceMatrix = core.instanceMatrix; h.count = 0; h.frustumCulled = false; h.userData.core = core; scene.add(h); return h; });
   for (const m of [pTracers, eTracers, aTracers]) { m.count = 0; m.frustumCulled = false; scene.add(m); }
   const bullets = []; // {p, v, life, enemy}
 
@@ -209,7 +213,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const WS = { kind: "std", fx: 0xffffff };
   function applyWeaponStyle(planet) {
     WS.kind = planet?.weapon || "std"; WS.fx = planet?.fx || 0xffffff;
-    pTracers.material.color.setHex(WS.kind === "std" ? 0xfff06a : WS.fx);
+    pTracers.material.color.setHex(WS.kind === "std" ? 0xfff2a0 : WS.fx).multiplyScalar(3.2);
     for (const r of rockets) { r.model.visible = WS.kind === "std"; r.glow.visible = WS.kind !== "std"; r.glow.material.color.setHex(WS.fx); }
     for (const b of bombs) { b.model.visible = WS.kind === "std"; b.glow.visible = b.core.visible = WS.kind !== "std"; b.glow.material.color.setHex(WS.fx); b.core.material.color.setHex(0xffffff); }
     for (const e of explosions) { if (WS.kind === "std") { e.mat.color.setHex(0xffc040); e.mat.emissive.setHex(0xff7a20); } else { e.mat.color.setHex(WS.fx); e.mat.emissive.setHex(WS.fx); } }
@@ -286,7 +290,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
   }
   const hexRGB = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
-  const SMOKE_RB = { life: 2.8, w0: 0.35, w1: 3.0, r: 0.8, g: 0.81, b: 0.84, a: 0.75, rise: 0.9, spread: 0.7, fade: 1.3 };
+  const SMOKE_RB = { life: 3.4, w0: 0.45, w1: 3.8, r: 0.82, g: 0.83, b: 0.86, a: 0.82, rise: 1.0, spread: 0.85, fade: 1.3 };   // b65: thicker, longer volumetric smoke
   const FLAME_RB = { life: 0.13, w0: 0.9, w1: 0.12, r: 1, g: 0.6, b: 0.2, a: 0.95, add: true, fade: 0.8 };
   const EMISS_RB = { life: 3.4, w0: 0.5, w1: 4.2, r: 0.78, g: 0.8, b: 0.84, a: 0.7, rise: 1.2, spread: 1.0, fade: 1.2 };
   const BOMB_RB = { life: 2.0, w0: 0.3, w1: 2.0, r: 0.85, g: 0.86, b: 0.88, a: 0.6, rise: 0.6, spread: 0.5, fade: 1.3 };
@@ -336,6 +340,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       puff(tB.copy(p).add(tA.clone().multiplyScalar(0.25)), tA.multiplyScalar(0.55), size * 0.45, size * (1.0 + rng() * 0.8), std ? 3.4 + rng() * 3 : 1.6, std ? (rng() < 0.55 ? 0x26262a : rng() < 0.6 ? 0x4a4a50 : 0x7b6a58) : WS.fx, true);
     }
     if (big >= 1) spawnDebris(p, 8 + Math.round(big * 6), size * 3.6);
+    if (std) {   // b65: multi-stage - white-hot flash core, long glowing debris streaks, and a fire-lit rising plume
+      fx(p, null, size * 1.1, size * 1.6, 0.07, 0xffffff, 0, 0);
+      const nd = Math.round(8 + big * 6);
+      for (let i = 0; i < nd; i++) { tA.set(rng() - 0.5, rng() * 0.8 + 0.1, rng() - 0.5).normalize().multiplyScalar(size * (7 + rng() * 7)); fx(p, tA, Math.max(0.6, size * 0.09), 0.15, 0.9 + rng() * 0.8, rng() < 0.5 ? 0xffd080 : 0xff8030, GRAV * 0.8, 0.3); }
+      for (let i = 0; i < 3 + big * 2; i++) { tA.set((rng() - 0.5) * size * 0.6, size * (1.2 + rng()), (rng() - 0.5) * size * 0.6); puff(tB.copy(p).addScaledVector(tA, 0.2), tA.multiplyScalar(0.5), size * 0.4, size * (0.9 + rng() * 0.5), 1.4 + rng(), rng() < 0.5 ? 0xb0501c : 0x6a3818, true); }
+    }
     const d = camera.position.distanceTo(p);
     audio.explosion(big, d);
     boomLight.position.copy(p); boomLight.position.y += size * 0.5; boomLight.distance = size * 22; boomLight.intensity = Math.max(boomLight.intensity, size * size * (14 + big * 8));
@@ -1353,7 +1363,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     // flame + nav lights + vapour
     const u = plane.userData;
-    u.burn(0.3 + 0.85 * throttle + 0.15 * boost, boost);   // b26: flame length scales with throttle
+    { const ax = THREE.MathUtils.clamp((tA.set(0, 0, -1).applyQuaternion(camera.quaternion).dot(tB.set(0, 0, -1).applyQuaternion(plane.quaternion)) - 0.82) / 0.16, 0, 1); u.burn(0.3 + 0.85 * throttle + 0.15 * boost, boost, viewMode === "chase" ? ax : 0); }   // b65: axial dimming   // b26: flame length scales with throttle
     {   // b26 FUEL: burns faster with throttle + afterburner; empty = glide, never an instant loss
       fuelV = Math.max(0, fuelV - dt * (0.0015 + throttle * 0.0030 + boost * 0.0040) * (1 - 0.3 * ezv()));
       if (fuelV < 0.25 && fuelWarn < 1) { fuelWarn = 1; events.toast?.("LOW FUEL - AUTO LAND", "warn"); audio.warn?.(); }
@@ -3351,6 +3361,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     pTracers.count = Math.min(MAXB, pc); eTracers.count = Math.min(MAXB, ec); aTracers.count = Math.min(MAXB, ac);
     pTracers.instanceMatrix.needsUpdate = true; eTracers.instanceMatrix.needsUpdate = true; aTracers.instanceMatrix.needsUpdate = true;
+    for (const h of trHalo) h.count = h.userData.core.count;
 
     for (let i = 0; i < 4; i++) if (hpReload[i] > 0 && (hpReload[i] -= dt) <= 0) { const mm = plane?.userData.hardMissiles?.[i]; if (mm) mm.visible = false; }
     for (const r of rockets) {
@@ -3389,6 +3400,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         else { const c = hexRGB(WS.fx); r.rb = rbStart({ life: 0.7, w0: 0.7, w1: 0.2, r: c[0], g: c[1], b: c[2], a: 0.9, add: true, fade: 1 }); r.rf = null; }
       }
       rbEmit(r.rb, r.p); if (r.rf) rbEmit(r.rf, r.p);
+      if (WS.kind === "std") { const fk = 0.7 + Math.random() * 0.6; fx(r.p, null, 2.6 * fk, 1.2 * fk, 0.05, 0xffc070, 0, 0); fx(r.p, null, 1.1 * fk, 0.5, 0.04, 0xfff6e0, 0, 0); }   // b65: flickering motor glow
       if (WS.kind === "std") r.o.rotateZ(Math.sin(elapsed * 23 + r.p.x) * 0.25);
       if (false) {
         // (old particle trail, replaced by ribbons) own smoke trail per missile: hot motor flame + a thin white smoke line that thickens and drifts
@@ -3892,7 +3904,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function render() {
     outlineUniforms.uRes.value.set(innerWidth, innerHeight);
     if (!postTried) { postTried = true; try { post = /[?&]nopost/.test(location.search) ? null : createPost(renderer, { hi: FXQ.hi }); } catch (e) { post = null; } }
-    if (post) {
+    { const gl = renderer.getContext(); if (gl && gl.isContextLost && gl.isContextLost()) return; }   // b65: context-loss guard
+    try { if (post) {
       const p = { time: elapsed, sunDir: FXQ.sunDir.value, bloom: 0.32, vig: 0.5, thr: 1.0 };
       const sp = player ? player.speed : 150;
       p.blur = player ? THREE.MathUtils.clamp((sp - 150) / 110, 0, 1) * 0.55 + (controls.boost() ? 0.15 : 0) : 0;
@@ -3905,7 +3918,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       p.nv = !!window.__nv && viewMode === "cockpit" && !crashing;
       if (renderer.toneMapping === THREE.NoToneMapping) renderer.toneMapping = THREE.ACESFilmicToneMapping;
       post.render(scene, camera, p);
-    } else renderer.render(scene, camera);
+    } else renderer.render(scene, camera); } catch (e) { console.warn("b65 render fallback", e); post = null; try { renderer.setRenderTarget(null); renderer.render(scene, camera); } catch (e2) { /* next frame */ } }
     renderWeaponCam();
   }
 

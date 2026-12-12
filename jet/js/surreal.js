@@ -127,6 +127,7 @@ export function patchTerrain(mat) {
             diffuseColor.rgb = mix(shallowC, deepC, smoothstep(0.0, 0.85, depth));
             float foam = (1.0 - smoothstep(0.0, 0.12, depth)) * smoothstep(0.45, 0.75, w2.g * 0.6 + w3.r * 0.4 + 0.15 * sin(uT2 * 1.3 + vWP.x * 0.02));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.9, 0.92), foam * 0.7 * (1.0 - smoothstep(400.0, 3000.0, dd)));
+            sp += pow(max(dot(wn, H), 0.0), 7.0) * 0.07 * (1.0 - smoothstep(0.1, 0.5, normalize(uSunD).y));   // b65: wide golden sun path at low sun
             ubuGlint = uSunC * sp + vec3(0.0);
             #ifdef USE_FOG
               vec3 skyR = fogColor * 1.08;
