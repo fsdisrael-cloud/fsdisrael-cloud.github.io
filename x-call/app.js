@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 /* =====================================================================
-   X-CALL 0.4 - live AI talk with hyper-real characters + real call apps
+   X-CALL 0.5 - live AI talk with hyper-real characters + real call apps
    ===================================================================== */
 const T = {
 en:{talk_lang:"Talk language",sub_talk_lang:"What characters speak and hear - 70+ languages",search_lang:"Search 70+ languages",all_langs:"All languages",auto_lang:"Auto - detect by ear",talk_ai:"Talk with AI person",talk_ai_sub:"Live video · any language",live_on:"LIVE",detected:"Speaking",cc_on:"Captions on",cc_off:"Captions off",tap_interrupt:"tap to interrupt",no_match:"No match",tagline:"Real calls. Real presence.",chat:"Chat",voice:"Voice",video:"Video",real_calls:"Real calls",real_calls_sub:"Phone, FaceTime, WhatsApp, X Chat, Teams, Zoom, Meet",
@@ -14,7 +14,7 @@ en:{talk_lang:"Talk language",sub_talk_lang:"What characters speak and hear - 70
  f_face:"Close-up",f_shoulders:"Head & shoulders",f_medium:"Medium",
  bg_apartment:"Cozy room",bg_window:"Sunny window",bg_balcony:"Night balcony",bg_cafe:"Coffee shop",bg_studio:"Studio",bg_car:"Night drive",bg_upload:"Your photo",
  talk_ph:"Say something...",whisper_ph:"Whisper - only the AI sees this",whispered:"Whispered - steering the AI secretly",end:"End",transcript:"Transcript",chat_ph:"Type a message",
- listening:"Listening...",thinking:"Thinking...",speaking:"Speaking",tap_mic:"Tap the mic to talk",mic_na:"Mic not available here - type instead",mic_denied:"Mic blocked - allow it in Settings, or type",
+ listening:"Listening...",thinking:"Thinking...",speaking:"Speaking",tap_mic:"Tap the mic to talk",tap_talk:"Tap anywhere to turn the mic on",mic_retry:"Mic stopped - tap to resume",mic_muted:"Mic muted - tap to unmute",audio_muted:"No sound? Tap to unmute",ai_off:"AI is offline right now - add an API key in Settings",ai_busy:"Free AI is busy - retrying in {n}s",voice_eng:"Voice",sub_voice:"Auto = best natural voice. Cloud = neural-style online voice. On-device = iPhone voice",el_key:"ElevenLabs key (optional, most natural)",mic_na:"Mic not available here - type instead",mic_denied:"Mic blocked - allow it in Settings, or type",
  connecting:"Connecting...",ended:"Call ended",
  builder_title:"New Character",edit_char:"Edit Character",b_name:"Name",gender:"Gender",female:"Female",male:"Male",age:"Age",b_hair:"Hairstyle",b_clothes:"Clothes",b_acc:"Accessories",
  b_look:"Look / appearance",b_look_ph:"Freckles, tired eyes, small scar on the chin...",language:"Language",accent:"Accent",b_pitch:"Pitch",b_speed:"Speed",b_persona:"Personality",
@@ -37,7 +37,7 @@ he:{talk_lang:"שפת שיחה",sub_talk_lang:"השפה שהדמויות מדב�
  f_face:"תקריב",f_shoulders:"ראש וכתפיים",f_medium:"בינוני",
  bg_apartment:"חדר חמים",bg_window:"חלון שמשי",bg_balcony:"מרפסת לילה",bg_cafe:"בית קפה",bg_studio:"אולפן",bg_car:"נסיעת לילה",bg_upload:"תמונה שלך",
  talk_ph:"תגיד משהו...",whisper_ph:"לחישה - רק ה-AI רואה",whispered:"נלחש - מכוון את ה-AI בסוד",end:"סיום",transcript:"תמליל",chat_ph:"כתוב הודעה",
- listening:"מקשיב/ה...",thinking:"חושב/ת...",speaking:"מדבר/ת",tap_mic:"הקש על המיקרופון כדי לדבר",mic_na:"אין מיקרופון כאן - אפשר להקליד",mic_denied:"המיקרופון חסום - אשר בהגדרות או הקלד",
+ listening:"מקשיב/ה...",thinking:"חושב/ת...",speaking:"מדבר/ת",tap_mic:"הקש על המיקרופון כדי לדבר",tap_talk:"הקש בכל מקום כדי להפעיל מיקרופון",mic_retry:"המיקרופון נעצר - הקש להמשך",mic_muted:"המיקרופון מושתק - הקש לביטול",audio_muted:"אין קול? הקש להפעלה",ai_off:"ה-AI לא זמין כרגע - הוסף מפתח API בהגדרות",ai_busy:"ה-AI החינמי עמוס - מנסה שוב בעוד {n} שנ׳",voice_eng:"קול",sub_voice:"אוטומטי = הקול הטבעי ביותר. ענן = קול אונליין. במכשיר = קול האייפון",el_key:"מפתח ElevenLabs (אופציונלי, הכי טבעי)",mic_na:"אין מיקרופון כאן - אפשר להקליד",mic_denied:"המיקרופון חסום - אשר בהגדרות או הקלד",
  connecting:"מתחבר...",ended:"השיחה הסתיימה",
  builder_title:"דמות חדשה",edit_char:"עריכת דמות",b_name:"שם",gender:"מגדר",female:"נקבה",male:"זכר",age:"גיל",b_hair:"תסרוקת",b_clothes:"בגדים",b_acc:"אביזרים",
  b_look:"מראה",b_look_ph:"נמשים, עיניים עייפות, צלקת קטנה בסנטר...",language:"שפה",accent:"מבטא",b_pitch:"גובה קול",b_speed:"מהירות",b_persona:"אישיות",
@@ -143,13 +143,14 @@ const CHARS=[
 ].map(c=>Object.assign({lang:'auto',accent:'auto',hair:'',clothes:'',acc:[],look:''},c));
 
 
-const DEF={lang:'en',orient:'auto',aura:true,ambient:true,ui:true,mode:'video',brain:'auto',provider:'xai',apiKey:'',model:'',hands:true,caps:true,motion:'live',framing:'shoulders',talkLang:'auto'};
+const DEF={lang:'en',orient:'auto',aura:true,ambient:true,ui:true,mode:'video',brain:'auto',provider:'xai',apiKey:'',model:'',hands:true,voice:'auto',elKey:'',caps:true,motion:'live',framing:'shoulders',talkLang:'auto'};
 let S=Object.assign({},DEF);
 const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 Object.assign(S,lsGet('xcall_settings',{}));
 try{const l=localStorage.getItem('xcall_lang');if(l&&T[l])S.lang=l}catch(e){}
 const save=()=>{lsSet('xcall_settings',S);try{localStorage.setItem('xcall_lang',S.lang)}catch(e){}};
+if(S.v!==5){S.hands=true;S.v=5;if(!S.voice)S.voice='auto';save()}
 
 let CUSTOMS=lsGet('xcall_custom_chars2',[]); if(!Array.isArray(CUSTOMS))CUSTOMS=[];
 const allChars=()=>CHARS.concat(CUSTOMS);
@@ -726,25 +727,82 @@ function pickVoice(c){ if(!voices.length)loadVoices(); const l=charLang(c), loc=
   const best=Math.max(...pool.map(vScore)); pool=pool.filter(v=>vScore(v)>=best-.01);
   let h=0;for(const ch of String(c.id||c.name))h=(h*31+ch.charCodeAt(0))>>>0; return {v:pool[h%pool.length],mis,loc};
 }
-let speakingNow=false, speakTok=0, lastTTSLang='';
-function unlockSpeech(){ ctx(); try{ if(SS){SS.cancel();const u=new SpeechSynthesisUtterance(' ');u.volume=0;SS.speak(u)} }catch(e){} try{vidIdle.play().catch(()=>{});vidTalk.play().catch(()=>{})}catch(e){} }
+let speakingNow=false, speakTok=0, lastTTSLang='', ttsEngine='', LAT={ai:0,ttsStart:0,total:0,aiSrc:'',eng:''}, engDown={}, haltFn=null, lastRecStop=0, tUser=0, energyIv=null;
+const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const mkAud=()=>{const a=new Audio();a.preload='auto';a.setAttribute('playsinline','');a.playsInline=true;return a};
+const AUD=[mkAud(),mkAud()];
+function duck(on){ try{ if(master&&ac)master.gain.setTargetAtTime(on?.3:.9,ac.currentTime,.06) }catch(e){} }
+function haltVoice(){ speakTok++; const h=haltFn; haltFn=null; try{h&&h(false)}catch(e){} try{AUD.forEach(a=>{a.pause()})}catch(e){} try{SS&&(SS.speaking||SS.pending)&&SS.cancel()}catch(e){} clearInterval(energyIv); duck(false); }
+function unlockSpeech(){ ctx(); try{ AUD.forEach(a=>{ if(a.dataset.u)return; a.dataset.u='1'; a.src=SIL; const p=a.play(); p&&p.catch&&p.catch(()=>{}) }) }catch(e){}
+  try{ if(SS){ if(SS.paused)SS.resume(); if(!SS.speaking&&!speakingNow){const u=new SpeechSynthesisUtterance(' ');u.volume=0;SS.speak(u)} } }catch(e){} try{vidIdle.play().catch(()=>{});vidTalk.play().catch(()=>{})}catch(e){} }
+const HQ_NAMES=/\b(ava|zoe|nicky|evan|samantha|allison|susan|serena|daniel|oliver|moira|karen|tessa|carmit)\b/i;
+function bestLocal(c){ const {v}=pickVoice(c); if(!v)return null; const n=v.name||''; return (/premium|enhanced|siri|neural|natural/i.test(n))?v:null }
+function engineFor(c){ const m=S.voice||'auto';
+  if(m!=='device'){ if(S.elKey)return 'eleven'; if(S.brain==='key'&&S.apiKey)return S.provider==='openai'?'openai':'xai' }
+  if(m==='device')return 'device'; if(m==='cloud')return 'google'; return bestLocal(c)?'device':'google' }
+const GL={he:'iw',nb:'no',fil:'tl',zh:'zh-CN'};
+function splitText(text){ const out=[]; const sents=text.match(/[^.!?。！？]+[.!?。！？]*\s*/g)||[text]; let cur='';
+  const push=s=>{s=s.trim(); if(s)out.push(s)};
+  for(let s of sents){ while(s.length>170){ let i=s.lastIndexOf(',',170); if(i<40)i=s.lastIndexOf(' ',170); if(i<20)i=170; if(cur){push(cur);cur=''} push(s.slice(0,i+1)); s=s.slice(i+1) }
+    if((cur+s).length>170){push(cur);cur=s}else cur+=s }
+  push(cur); return out.length?out:[text]; }
+async function urlFor(kind,txt,c,lang){ const g=c.g||BASE_OF(c).g, male=g==='male';
+  if(kind==='google'){ const l=(lang||'en').split('-')[0].toLowerCase(); return 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&ttsspeed=1&tl='+encodeURIComponent(GL[l]||l)+'&q='+encodeURIComponent(txt) }
+  let r;
+  if(kind==='openai') r=await fetch('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.apiKey},body:JSON.stringify({model:'gpt-4o-mini-tts',voice:male?'onyx':'nova',input:txt,response_format:'mp3'})});
+  else if(kind==='xai') r=await fetch('https://api.x.ai/v1/tts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.apiKey},body:JSON.stringify({text:txt,voice_id:male?'rex':'eve',language:(lang||'en').split('-')[0]})});
+  else if(kind==='eleven') r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+(male?'pNInz6obpgDQGcFmaJgB':'21m00Tcm4TlvDq8ikWAM')+'?output_format=mp3_44100_64',{method:'POST',headers:{'Content-Type':'application/json','xi-api-key':S.elKey},body:JSON.stringify({text:txt,model_id:'eleven_multilingual_v2'})});
+  if(!r||!r.ok)throw new Error('tts '+(r&&r.status)); const b=await r.blob(); if(!b.size)throw new Error('empty'); return URL.createObjectURL(b); }
+function playUrl(a,url,txt,base,c,mark,t0){ return new Promise(res=>{ let done=false, started=false, st=null;
+  const fin=v=>{ if(done)return; done=true; clearTimeout(st); a.onended=a.onerror=a.onplaying=a.ontimeupdate=null; if(haltFn===fin)haltFn=null; res(v) };
+  haltFn=fin; st=setTimeout(()=>{ if(!started){ try{a.pause()}catch(e){} fin(false) } },7000);
+  const male=(c.g||BASE_OF(c).g)==='male'; const pr=Math.max(.75,Math.min(1.3,(c.rate||1)*(male?.92:1)));
+  if(a.getAttribute('src')!==url){ a.src=url } try{ a.defaultPlaybackRate=pr; a.playbackRate=pr; a.preservesPitch=!male; a.webkitPreservesPitch=!male }catch(e){}
+  a.volume=1; a.muted=false;
+  a.onplaying=()=>{ if(!started){started=true; if(!LAT.ttsStart||t0){LAT.ttsStart=Math.round(performance.now()-t0); if(tUser)LAT.total=Math.round(performance.now()-tUser)}} };
+  a.ontimeupdate=()=>{ if(a.duration>0){energy=1;mark(base+(a.currentTime/a.duration)*txt.length)} };
+  a.onended=()=>fin(true); a.onerror=()=>fin(false);
+  try{ const p=a.play(); if(p&&p.catch)p.catch(()=>fin(false)) }catch(e){ fin(false) } }) }
+async function cloudSpeak(kind,chunks,offs,k0,tok,c,lang,mark,t0){ let k=k0; const pre={};
+  const get=i=>pre[i]||(pre[i]=urlFor(kind,chunks[i],c,lang)); get(k);
+  while(k<chunks.length){ if(tok!==speakTok)return -2; let url; try{url=await get(k)}catch(e){return k} if(tok!==speakTok)return -2;
+    const a=AUD[k%2]; const nxt=k+1<chunks.length?get(k+1):null; if(nxt){nxt.then(u=>{ if(tok===speakTok){const b=AUD[(k+1)%2]; if(b.getAttribute('src')!==u){b.src=u;try{b.load()}catch(e){}}} }).catch(()=>{})}
+    const ok=await playUrl(a,url,chunks[k],offs[k],c,mark,t0); if(tok!==speakTok)return -2; if(!ok)return k; k++; }
+  return chunks.length }
+function deviceSpeak(chunks,offs,k0,tok,c,mark,done,fakeOnly){ const {v,mis,loc}=pickVoice(c); lastTTSLang=(v&&v.lang)||loc||'en-US'; ttsEngine='device'; LAT.eng='device';
+  const text=chunks.join(' ');
+  if(!SS||fakeOnly){ let i=0; const est=Math.max(1400,text.length*68/(c.rate||1)); const iv=setInterval(()=>{ if(tok!==speakTok){clearInterval(iv);return} energy=1; mark(i*6); i++; if(i*6>text.length){clearInterval(iv);done()} },Math.max(120,est/(text.length/6))); return; }
+  let k=k0, started=false;
+  const next=()=>{ if(tok!==speakTok)return; if(k>=chunks.length){done();return} const idx=k++; const ch=chunks[idx], base=offs[idx];
+    const u=new SpeechSynthesisUtterance(ch); if(v){u.voice=v;u.lang=v.lang}else u.lang=loc||'en-US'; u.rate=Math.max(.5,Math.min(1.4,(c.rate||1)*.96));
+    u.pitch=Math.max(.1,Math.min(2,(c.pitch||1)*(mis&&(c.g||BASE_OF(c).g)==='male'?.72:mis?1.25:1))); lastTTSLang=u.lang; u.volume=1;
+    u.onstart=()=>{started=true;if(!LAT.ttsStart){LAT.ttsStart=Math.round(performance.now()-tS);if(tUser)LAT.total=Math.round(performance.now()-tUser)}};
+    u.onboundary=e=>{energy=1;mark(base+(e.charIndex||0))}; let ended=false; const fin=()=>{if(ended)return;ended=true;clearTimeout(sf);next()};
+    u.onend=fin; u.onerror=fin; const sf=setTimeout(fin,ch.length*140/(c.rate||1)+4000);
+    if(idx===k0){ setTimeout(()=>{ if(tok===speakTok&&!started&&speakingNow){ audioPill(true) } },1500) }
+    try{ if(SS.paused)SS.resume(); SS.speak(u) }catch(e){fin()} };
+  const tS=performance.now(); try{ if(SS.speaking||SS.pending){SS.cancel(); setTimeout(next,220)} else next() }catch(e){ next() } }
+function audioPill(show){ tapPill(show,show?t('audio_muted'):'', 'audio') }
 function speak(text,c,onEnd){
-  const tok=++speakTok; stopListen(); const capB=$('#capBot');
+  const tok=++speakTok; const wasRec=!!rec||listening; stopListen(); const capB=$('#capBot'); const t0=performance.now(); LAT.ttsStart=0;
+  const chunks=splitText(text), offs=[]; { let o=0; chunks.forEach(ch=>{offs.push(o);o+=ch.length+1}) }
   const words=text.split(/\s+/); if(capB&&S.caps){capB.innerHTML='<div class="cap-in" dir="auto">'+words.map(w=>'<span>'+esc(w)+'</span> ').join('')+'</div>';capB.classList.add('show')}
   const mark=ci=>{if(!capB)return;let n=0,acc=0;for(;n<words.length;n++){acc+=words[n].length+1;if(acc>ci)break}const sp=$$('span',capB);sp.forEach((s,i)=>s.classList.toggle('on',i<=n));const cur=sp[Math.min(n,sp.length-1)],inr=$('.cap-in',capB);if(cur&&inr){const LH=parseFloat(getComputedStyle(inr).lineHeight)||20;const top=Math.max(0,Math.round(cur.offsetTop/LH)-1)*LH;if(Math.abs(inr.scrollTop-top)>2)inr.scrollTop=top;inr.classList.toggle('scrolled',inr.scrollTop>0)}};
-  const done=()=>{ if(tok!==speakTok)return; speakingNow=false; setState(''); setTimeout(()=>capB&&capB.classList.remove('show'),2200); onEnd&&onEnd(); };
-  speakingNow=true; setState('speaking'); const est=Math.max(1400,text.length*68/(c.rate||1));
-  const {v,mis,loc}=pickVoice(c);
-  lastTTSLang=(v&&v.lang)||loc||'en-US';
-  if(!SS){ let i=0; const iv=setInterval(()=>{ if(tok!==speakTok){clearInterval(iv);return} energy=1; mark(i*6); i++; if(i*6>text.length){clearInterval(iv);done()} },Math.max(120,est/(text.length/6))); return; }
-  try{ SS.cancel(); }catch(e){}
-  const chunks=text.match(/[^.!?。！？]+[.!?。！？]*\s*/g)||[text]; let off=0, k=0;
-  const next=()=>{ if(tok!==speakTok)return; if(k>=chunks.length){done();return} const ch=chunks[k++], base=off; off+=ch.length;
-    const u=new SpeechSynthesisUtterance(ch.trim()); if(v){u.voice=v;u.lang=v.lang}else u.lang=loc||'en-US'; u.rate=Math.max(.5,Math.min(1.6,(c.rate||1)*.98));
-    u.pitch=Math.max(.1,Math.min(2,(c.pitch||1)*(mis&&(c.g||BASE_OF(c).g)==='male'?.72:mis?1.25:1)));
-    lastTTSLang=u.lang; u.onboundary=e=>{energy=1;mark(base+(e.charIndex||0))}; let ended=false; const fin=()=>{if(ended)return;ended=true;clearTimeout(sf);next()};
-    u.onend=fin; u.onerror=fin; const sf=setTimeout(fin,ch.length*110/(c.rate||1)+2500); try{SS.speak(u)}catch(e){fin()} };
-  next();
+  const done=()=>{ if(tok!==speakTok)return; speakingNow=false; clearInterval(energyIv); duck(false); audioPill(false); setState(''); setTimeout(()=>capB&&capB.classList.remove('show'),2200); onEnd&&onEnd(); };
+  speakingNow=true; setState('speaking'); duck(true); const loc=locale(charLang(c),c.accent); lastTTSLang=loc;
+  clearInterval(energyIv); energyIv=setInterval(()=>{ if(speakingNow&&ttsEngine!=='device')energy=Math.max(energy,.55+Math.random()*.4) },110);
+  const eng=engineFor(c); ttsEngine=eng; LAT.eng=eng;
+  (async()=>{
+    const settle=wasRec?Math.max(0,320-(performance.now()-lastRecStop)):0; if(settle)await sleep(settle); if(tok!==speakTok)return;
+    let k=0; const list=eng==='device'?['device']:eng==='google'?['google','device']:[eng,'google','device'];
+    for(const e of list){ if(tok!==speakTok)return;
+      if(e==='device'){ deviceSpeak(chunks,offs,k,tok,c,mark,done,false); return }
+      if(engDown[e]&&Date.now()-engDown[e]<60000)continue;
+      ttsEngine=e; LAT.eng=e; const r=await cloudSpeak(e,chunks,offs,k,tok,c,loc,mark,t0);
+      if(r===-2)return; if(r>=chunks.length){done();return} k=r; engDown[e]=Date.now(); }
+    deviceSpeak(chunks,offs,k,tok,c,mark,done,false);
+  })();
 }
 let idleSince=performance.now();
 function setState(s){const el=$('#liveState'); if(!el)return; el.textContent=s?t(s):''; el.dataset.s=s; stage.dataset.state=s; if(!s)idleSince=performance.now();
@@ -753,33 +811,47 @@ function syncCC(){stage.classList.toggle('nocc',!S.caps);const b=$('#ccBtn');if(
 $('#langChip').onclick=e=>{e.stopPropagation();sfx.click();openLangPicker(S.talkLang||'auto',true,x=>{S.talkLang=x;spokenLang=null;save();buildSettings();updateLangChip(true);stopListen()})};
 $('#ccBtn').onclick=e=>{e.stopPropagation();S.caps=!S.caps;save();syncCC();sfx.click();toast(t(S.caps?'cc_on':'cc_off'),1200)};
 /* barge-in: tap the character (or mic) while it speaks to cut in and talk right away */
-function bargeIn(){ speakTok++; try{SS&&SS.cancel()}catch(e){} speakingNow=false; setState(''); const cb=$('#capBot'); cb&&cb.classList.remove('show'); sfx.click(); micWanted=true; recFails=0; listen(); }
+function bargeIn(){ haltVoice(); speakingNow=false; setState(''); const cb=$('#capBot'); cb&&cb.classList.remove('show'); sfx.click(); micWanted=true; recFails=0; scheduleListen(280); }
 stage.addEventListener('pointerdown',e=>{ if(callState!=='live'||!speakingNow)return; if(e.target.closest('.live-controls,.live-top,.chat-panel,.cc-btn,.status-pill,.name-tag,.captions'))return; bargeIn(); });
 
 /* ================= voice: speech in ================= */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
-let lastRecLang='', micPrimed=false;
-function primeMic(){ if(micPrimed||!SR)return; micPrimed=true; try{ const md=navigator.mediaDevices; if(md&&md.getUserMedia)md.getUserMedia({audio:true}).then(s=>{s.getTracks().forEach(t=>t.stop())}).catch(()=>{}) }catch(e){} }
-let rec=null, listening=false, micWanted=false, micLevel=0, finalTxt='', recFails=0;
+let lastRecLang='', warmed=false, SIL_MS=850;
+let rec=null, listening=false, micWanted=false, micLevel=0, finalTxt='', lastInt='', recFails=0, needTap=false, silT=null, listenT=null;
+function tapPill(show,msg,kind){ let p=$('#tapPill'); if(!p){ p=document.createElement('button'); p.id='tapPill'; p.type='button'; p.className='tap-pill'; stage.appendChild(p);
+    p.onclick=e=>{ e.stopPropagation(); unlockSpeech(); needTap=false; recFails=0; p.classList.remove('show'); micWanted=true; if(!speakingNow)listen() };
+    p.addEventListener('pointerdown',e=>e.stopPropagation()); }
+  if(show&&kind==='audio'&&needTap)return; p.dataset.k=kind||''; p.textContent=msg||''; p.classList.toggle('show',!!show); }
+function warmMic(){ if(warmed||!SR)return; warmed=true; try{ const r=new SR(); r.lang=locale(charLang(cur),cur.accent); r.onstart=()=>{try{r.abort()}catch(e){}}; r.onerror=()=>{}; r.onend=()=>{}; r.start() }catch(e){} }
+const primeMic=warmMic;
 function setMicUI(){const b=$('#ctrlMic');b.setAttribute('aria-pressed',listening||micWanted?'true':'false');b.classList.toggle('hot',listening)}
-function stopListen(){ if(rec){try{rec.onend=null;rec.abort()}catch(e){} rec=null} listening=false; if($('#capMe'))$('#capMe').classList.remove('show'); setMicUI(); }
+function stopListen(){ clearTimeout(silT); clearTimeout(listenT); if(rec){ try{rec.onend=null;rec.onresult=null;rec.onerror=null;rec.onstart=null;rec.abort()}catch(e){} rec=null; lastRecStop=performance.now() } listening=false; if($('#capMe'))$('#capMe').classList.remove('show'); setMicUI(); }
+function scheduleListen(ms){ clearTimeout(listenT); listenT=setTimeout(()=>{ if(callState==='live'&&micWanted&&!speakingNow&&!busy&&!listening&&!needTap)listen() },ms==null?400:ms) }
+function junk(s){ return s.replace(/[\s.,!?'"\-־]/g,'').length<2 }
+function commitSpeech(r){ if(rec!==r)return; const said=(finalTxt+' '+lastInt).trim(); if(junk(said))return; clearTimeout(silT);
+  try{r.onend=null;r.onresult=null;r.onerror=null;r.abort()}catch(e){} rec=null; lastRecStop=performance.now(); listening=false; setMicUI(); if(stage.dataset.state==='listening')setState(''); recFails=0; tUser=performance.now(); handleUser(said,true) }
+function startFailed(err){ rec=null; listening=false; setMicUI(); const n=err&&(err.error||err.name||''); if(/not-allowed|service-not-allowed|NotAllowed/i.test(n)){ needTap=true; tapPill(true,t('tap_talk'),'mic') } else { recFails++; if(recFails>=3)tapPill(true,t('mic_retry'),'mic'); scheduleListen(Math.min(3000,400*recFails)) } }
 function listen(){
-  if(callState!=='live'||speakingNow||busy)return;
-  if(!SR){ micWanted=false; setMicUI(); toast(t('mic_na'),2600); $('#talkInput').focus(); return }
-  stopListen(); finalTxt='';
-  try{ rec=new SR(); rec.lang=locale(charLang(cur),cur.accent); lastRecLang=rec.lang; rec.interimResults=true; rec.continuous=false; rec.maxAlternatives=1;
-    rec.onstart=()=>{listening=true;setMicUI();setState('listening')};
-    rec.onspeechstart=()=>{micLevel=1};
-    rec.onresult=e=>{let fin='',int='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else int+=r[0].transcript} if(fin)finalTxt+=fin; micLevel=1;
-      const m=$('#capMe'); if(m&&S.caps){const s=(finalTxt+' '+int).trim();m.textContent=s.length>64?'…'+s.slice(-64):s;m.classList.add('show')}};
-    rec.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed'){micWanted=false;toast(t('mic_denied'),2800)} else if(e.error!=='no-speech'&&e.error!=='aborted'){recFails++} };
-    rec.onend=()=>{ listening=false; rec=null; setMicUI(); if(stage.dataset.state==='listening')setState('');
-      const said=finalTxt.trim(); if(said){recFails=0;nodAt=(performance.now()-t0)/1000;handleUser(said,true);return}
-      if(micWanted&&callState==='live'&&!busy&&!speakingNow&&recFails<3)setTimeout(listen,350); else if(recFails>=3){micWanted=false;setMicUI();toast(t('mic_na'),2600)} };
-    rec.start();
-  }catch(e){ micWanted=false; setMicUI(); toast(t('mic_na'),2600) }
+  if(callState!=='live'||speakingNow||busy||listening)return;
+  if(!SR){ micWanted=false; setMicUI(); toast(t('mic_na'),2600); return }
+  stopListen(); finalTxt=''; lastInt='';
+  try{ const r=new SR(); rec=r; r.lang=locale(charLang(cur),cur.accent); lastRecLang=r.lang; r.interimResults=true; r.continuous=false; r.maxAlternatives=1;
+    r.onstart=()=>{ if(rec!==r)return; listening=true; setMicUI(); setState('listening'); if(!needTap)tapPill(false,'','mic') };
+    r.onspeechstart=()=>{micLevel=1};
+    r.onresult=e=>{ if(rec!==r)return; let fin='',int=''; for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=x[0].transcript;else int+=x[0].transcript}
+      if(fin)finalTxt+=(finalTxt?' ':'')+fin.trim(); lastInt=int; micLevel=1; recFails=0; needTap=false;
+      const s=(finalTxt+' '+int).trim(); const m=$('#capMe'); if(m&&S.caps){m.textContent=s.length>64?'…'+s.slice(-64):s;m.classList.add('show')}
+      clearTimeout(silT); if(!junk(s))silT=setTimeout(()=>commitSpeech(r),(fin&&!int)?220:SIL_MS) };
+    r.onerror=e=>{ if(rec!==r)return; const er=e.error; if(er==='not-allowed'||er==='service-not-allowed'){ r.onend=null; startFailed(e); } else if(er!=='no-speech'&&er!=='aborted'){ recFails++ } };
+    r.onend=()=>{ if(rec!==r)return; listening=false; rec=null; lastRecStop=performance.now(); clearTimeout(silT); setMicUI(); if(stage.dataset.state==='listening')setState('');
+      const said=(finalTxt+' '+lastInt).trim(); if(!junk(said)){ tUser=performance.now(); recFails=0; handleUser(said,true); return }
+      if($('#capMe'))$('#capMe').classList.remove('show');
+      if(recFails>=3)tapPill(true,t('mic_retry'),'mic'); if(micWanted&&callState==='live'&&!needTap)scheduleListen(recFails?Math.min(3000,400*recFails):350) };
+    r.start();
+  }catch(e){ startFailed(e) }
 }
-$('#ctrlMic').onclick=()=>{ unlockSpeech(); if(speakingNow){bargeIn();return} micWanted=!(listening||micWanted)||!listening; if(micWanted){recFails=0;listen()}else stopListen(); setMicUI(); sfx.click(); };
+$('#ctrlMic').onclick=()=>{ unlockSpeech(); needTap=false; tapPill(false,'','mic'); if(speakingNow){bargeIn();return} if(listening){micWanted=false;stopListen();toast(t('mic_muted'),1300)} else {micWanted=true;recFails=0;listen()} setMicUI(); sfx.click(); };
+stage.addEventListener('pointerdown',e=>{ if(callState!=='live'||speakingNow||busy||listening||!micWanted)return; if(!(needTap||recFails>=3))return; if(e.target.closest('.live-controls,.live-top,.chat-panel,.cc-btn,.status-pill,.name-tag,.captions'))return; unlockSpeech(); needTap=false; recFails=0; tapPill(false,'','mic'); listen() });
 
 /* ================= AI brain ================= */
 let HISTORY=[], WHISPERS=[], busy=false, USED=new Set();
@@ -789,29 +861,32 @@ function sysPrompt(c){ const b=BASE_OF(c); const g=c.g||b.g; const cl=charLang(c
   s+='Personality and speaking style: '+((c.persona||'').trim()||b.persona)+' ';
   if(c.custom){const look=[c.hair,c.clothes].concat(c.acc||[]).filter(Boolean).join(', ');if(look||c.look)s+='Your look: '+[look,c.look].filter(Boolean).join('. ')+'. '}
   s+='You are a synthetic AI character in the X-CALL app, on a live face-to-face video call with the user right now. If sincerely asked, say you are an AI persona. ';
-  s+='Talk like a real person on a call: 1 to 3 short spoken sentences, natural and casual, no lists, no emojis, no markdown, no stage directions, never use dashes as punctuation. React to exactly what the user just said, show your personality, sometimes ask one natural follow-up question but not every time. Never repeat the user\'s words back. Sound human: warm, relaxed pacing, an occasional natural filler like hmm, oh, honestly or well, small reactions and laughs in words, contractions, but never overdo it. '+(autoMode()?'Language: always reply in the exact language the user used in their last message (right now that is '+lang+'). If they switch language mid-talk, switch with them instantly and naturally, never comment on it.':'Reply only in '+lang+'.');
+  s+='Talk like a real person on a call: 1 or 2 crisp spoken sentences, under 30 words in total, natural and casual, no lists, no emojis, no markdown, no stage directions, never use dashes as punctuation. React to exactly what the user just said, show your personality, sometimes ask one natural follow-up question but not every time. Never repeat the user\'s words back. Sound human: warm, relaxed pacing, an occasional natural filler like hmm, oh, honestly or well, small reactions and laughs in words, contractions, but never overdo it. '+(autoMode()?'Language: always reply in the exact language the user used in their last message (right now that is '+lang+'). If they switch language mid-talk, switch with them instantly and naturally, never comment on it.':'Reply only in '+lang+'.');
   if(WHISPERS.length)s+=' Secret steering from the user, follow it and never mention it: '+WHISPERS.slice(-3).join(' | ');
   return s; }
 function clean(x,c){ if(!x)return ''; x=String(x).split('\n').filter(l=>!/pollinations|^-{2,}|sponsor|\bad\b.*🌸|🌸/i.test(l)).join(' ');
   x=x.replace(new RegExp('^\\s*'+nameOf(c).replace(/[.*+?^$()|[\]\\{}]/g,'')+'\\s*:\\s*','i'),'').replace(/[*_#\x60]/g,'').replace(/\s*[—–]\s*/g,', ').replace(/\s+/g,' ').trim().replace(/^"(.*)"$/,'$1');
   if(x.length>420){const m=x.slice(0,420).match(/^.*[.!?]/);x=m?m[0]:x.slice(0,420)} return x; }
 async function withTimeout(p,ms){let to;const r=await Promise.race([p,new Promise(res=>{to=setTimeout(()=>res(null),ms)})]);clearTimeout(to);return r}
-async function brainFree(c){ const msgs=[{role:'system',content:sysPrompt(c)}].concat(HISTORY.slice(-10).map(m=>({role:m.role==='user'?'user':'assistant',content:m.content})));
-  const body=JSON.stringify({messages:msgs,model:'openai',private:true,seed:Math.floor(Math.random()*1e6)});
-  const post=u=>withTimeout(fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body}).then(r=>r.ok?r.text():null).catch(()=>null),15000);
-  let r=await post('https://text.pollinations.ai/');
-  if(!r){const j=await post('https://text.pollinations.ai/openai');try{const o=JSON.parse(j);r=o.choices[0].message.content}catch(e){r=null}}
-  return r; }
+async function brainFree(c){ const msgs=[{role:'system',content:sysPrompt(c)}].concat(HISTORY.slice(-8).map(m=>({role:m.role==='user'?'user':'assistant',content:m.content})));
+  const body=JSON.stringify({messages:msgs,model:'openai',private:true,max_tokens:90,seed:Math.floor(Math.random()*1e6)});
+  const poll=async()=>{ try{ const r=await withTimeout(fetch('https://text.pollinations.ai/',{method:'POST',headers:{'Content-Type':'application/json'},body}),14000); if(!r)return {fail:1};
+      const tx=await r.text(); if(r.ok&&tx.trim()&&!/^\s*\{\s*"(status|error)/.test(tx))return {ok:tx}; const m=tx.match(/wait\s+(\d+)\s+seconds/i); return {wait:m?+m[1]:0,status:r.status} }catch(e){ return {fail:1} } };
+  const llm7=async()=>{ try{ const r=await withTimeout(fetch('https://api.llm7.io/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-oss:20b',messages:msgs,max_tokens:140,temperature:.9})}),12000); if(!r||!r.ok)return null; const j=await r.json(); return j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content||null }catch(e){return null} };
+  let a=await poll(); if(a.ok){LAT.aiSrc='pollinations';return a.ok}
+  const b=await llm7(); if(b){LAT.aiSrc='llm7';return b}
+  if(a.wait&&a.wait<=50){ toast(t('ai_busy').replace('{n}',a.wait+1),Math.min(5000,(a.wait+1)*1000)); await sleep((a.wait+1)*1000); if(callState!=='live')return null; a=await poll(); if(a.ok){LAT.aiSrc='pollinations (after wait)';return a.ok} }
+  return null; }
 async function brainKey(c){ const url=S.provider==='openai'?'https://api.openai.com/v1/chat/completions':'https://api.x.ai/v1/chat/completions';
   const model=S.model||(S.provider==='openai'?'gpt-4o-mini':'grok-3-mini');
-  const body={model,messages:[{role:'system',content:sysPrompt(c)}].concat(HISTORY.slice(-12)),max_tokens:180,temperature:.9};
+  const body={model,messages:[{role:'system',content:sysPrompt(c)}].concat(HISTORY.slice(-10)),max_tokens:90,temperature:.9};
   const r=await withTimeout(fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.apiKey},body:JSON.stringify(body)}).then(r=>r.ok?r.json():null).catch(()=>null),20000);
   return r&&r.choices&&r.choices[0]&&r.choices[0].message?r.choices[0].message.content:null; }
-async function think(c){ let out=null, src='local';
-  if(S.brain==='key'&&S.apiKey){out=clean(await brainKey(c),c);src='key'}
+async function think(c){ let out=null, src='none'; const t1=performance.now(); LAT.aiSrc='';
+  if(S.brain==='key'&&S.apiKey){out=clean(await brainKey(c),c);src='key';LAT.aiSrc=S.provider}
+  if(!out&&S.brain==='local'){out=localBrain(c);src='local';LAT.aiSrc='on-device'}
   if(!out&&S.brain!=='local'){out=clean(await brainFree(c),c);src='online'}
-  if(!out){out=localBrain(c);src='local'}
-  lastSrc=src; return out; }
+  LAT.ai=Math.round(performance.now()-t1); lastSrc=out?src:'offline'; return out||null; }
 let lastSrc='';
 
 /* on-device brain: intent + topic + personality aware, never a fixed script */
@@ -902,7 +977,7 @@ function sampleLine(c){const l=charLang(c);const k=slKey(l);if(k&&k!=='he')retur
 function addMsg(who,txt,cls){const m=document.createElement('div');m.className='msg '+who+(cls?' '+cls:'');m.textContent=txt;const l=$('#chatLog');l.appendChild(m);l.scrollTop=l.scrollHeight}
 async function handleUser(text,viaVoice){
   text=String(text||'').trim(); if(!text||callState!=='live')return;
-  if(speakingNow){speakTok++;try{SS&&SS.cancel()}catch(e){}speakingNow=false}
+  if(speakingNow){haltVoice();speakingNow=false}
   stopListen(); noteUserLang(text); addMsg('me',text); HISTORY.push({role:'user',content:text});
   const m=$('#capMe'); if(m&&S.caps){m.textContent=text.length>64?'…'+text.slice(-64):text;m.classList.add('show');setTimeout(()=>m.classList.remove('show'),2600)} nodAt=(performance.now()-t0)/1000;
   await respond();
@@ -910,8 +985,9 @@ async function handleUser(text,viaVoice){
 async function respond(){
   busy=true; setState('thinking'); const c=cur; const reply=await think(c); busy=false;
   if(callState!=='live'||c!==cur)return;
+  if(!reply){ setState(''); toast(t('ai_off'),4200); addMsg('bot',t('ai_off'),'sys'); if(micWanted)scheduleListen(900); return }
   HISTORY.push({role:'assistant',content:reply}); addMsg('bot',reply);
-  speak(reply,c,()=>{ if(callState==='live'&&S.hands&&micWanted)setTimeout(listen,160) });
+  speak(reply,c,()=>{ if(callState==='live'&&micWanted)scheduleListen(450) });
 }
 $('#talkBar').onsubmit=e=>{e.preventDefault();const i=$('#talkInput');const v=i.value.trim();if(!v)return;i.value='';unlockSpeech();
   if($('#whisperTg').getAttribute('aria-pressed')==='true'){WHISPERS.push(v);addMsg('me','🔒 '+v,'wh');const w=$('#whisperToast');w.textContent=t('whispered');w.classList.add('show');setTimeout(()=>w.classList.remove('show'),1900);sfx.pop();
@@ -934,14 +1010,14 @@ function openLive(auto){
   if(auto)startCall();
 }
 function startCall(){
-  if(callState==='live')return; bump(cur); unlockSpeech();
+  if(callState==='live')return; bump(cur); unlockSpeech(); warmMic(); needTap=false; tapPill(false,'','');
   stage.classList.remove('standby'); $('#tray').classList.remove('show'); callState='live'; secs=0; sfx.connect(); setState('');
   clearInterval(timerI); timerI=setInterval(()=>{secs++;$('#timer').textContent=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0')},1000);
   roomTone(true,bgKey); micWanted=S.hands; syncCC();
-  clearInterval(armI); armI=setInterval(()=>{ if(callState==='live'&&S.hands&&micWanted&&SR&&!listening&&!rec&&!speakingNow&&!busy&&recFails<3&&performance.now()-idleSince>1600)listen() },900);
-  setTimeout(()=>{ if(callState!=='live')return; const g=greetLine(cur); HISTORY.push({role:'assistant',content:g}); addMsg('bot',g); speak(g,cur,()=>{ if(callState==='live'&&micWanted)listen() }); },420);
+  clearInterval(armI); armI=setInterval(()=>{ if(callState==='live'&&S.hands&&micWanted&&SR&&!listening&&!rec&&!speakingNow&&!busy&&!needTap&&recFails<3&&performance.now()-idleSince>1800)listen() },900);
+  setTimeout(()=>{ if(callState!=='live')return; const g=greetLine(cur); HISTORY.push({role:'assistant',content:g}); addMsg('bot',g); speak(g,cur,()=>{ if(callState==='live'&&micWanted)scheduleListen(450) }); },420);
 }
-function endCall(silent){ if(callState==='idle')return; const was=callState==='live'; callState='idle'; clearInterval(timerI); clearInterval(armI); setState(''); speakTok++; try{SS&&SS.cancel()}catch(e){} speakingNow=false; stopListen(); micWanted=false; busy=false; roomTone(false);
+function endCall(silent){ if(callState==='idle')return; const was=callState==='live'; callState='idle'; clearInterval(timerI); clearInterval(armI); setState(''); haltVoice(); speakingNow=false; stopListen(); micWanted=false; needTap=false; tapPill(false,'',''); haltVoice(); busy=false; roomTone(false);
   try{vidIdle.pause();vidTalk.pause()}catch(e){} $('#burstLayer').innerHTML=''; if(was&&!silent){sfx.end();toast(t('ended')+' · '+$('#timer').textContent)} }
 $('#dialBtn').onclick=()=>{unlockSpeech();startCall()};
 $('#endBtn').onclick=()=>{ endCall(false); back(); };
@@ -961,7 +1037,7 @@ function fireReaction(k,c,srcBtn){
     el.animate([{transform:'translate3d(0,0,0) scale(.4)'},{transform:'translate3d('+dx+'px,'+(-rise)+'px,'+z+'px) scale('+(.85+z/700)+')'}],{duration:dur,delay:dl,easing:'cubic-bezier(.2,.7,.3,1)',fill:'both'});
     el.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.62},{opacity:0}],{duration:dur,delay:dl,fill:'both'}).onfinish=()=>el.remove(); }
   pulseAura(500);
-  if(callState==='live'&&!busy&&!speakingNow&&Math.random()<.7){const RL=REACT_LINES[charLang(cur)==='he'?'he':'en'][k];if(RL){const l=RL[Math.floor(Math.random()*RL.length)];HISTORY.push({role:'assistant',content:l});addMsg('bot',l);speak(l,cur,()=>{if(callState==='live'&&micWanted)listen()})}}
+  if(callState==='live'&&!busy&&!speakingNow&&Math.random()<.7){const RL=REACT_LINES[charLang(cur)==='he'?'he':'en'][k];if(RL){const l=RL[Math.floor(Math.random()*RL.length)];HISTORY.push({role:'assistant',content:l});addMsg('bot',l);speak(l,cur,()=>{if(callState==='live'&&micWanted)scheduleListen(450)})}}
 }
 
 /* ================= settings ================= */
@@ -981,6 +1057,8 @@ function buildSettings(){
     L.appendChild(r); $('#sKey').value=S.apiKey||''; $('#sModel').value=S.model||''; $('#sKey').onchange=e=>{S.apiKey=e.target.value.trim();save()}; $('#sModel').onchange=e=>{S.model=e.target.value.trim();save()}; }
   const tb=document.createElement('button');tb.className='row line glass';tb.innerHTML='<div style="text-align:start"><div class="ttl">'+esc(t('brain'))+' · '+esc(t('test_brain'))+'</div><div class="sub" id="brainRes"></div></div><span class="pill-btn primary sm">'+esc(t('test_brain'))+'</span>';
   tb.onclick=async()=>{const s=$('#brainRes');s.textContent='...';const keep=HISTORY;HISTORY=[{role:'user',content:'Say hi in five words.'}];const r=S.brain==='key'?clean(await brainKey(cur),cur):S.brain==='local'?localBrain(cur):clean(await brainFree(cur),cur);HISTORY=keep;s.textContent=r?(t('brain_ok')+': '+r):t('brain_fail')};L.appendChild(tb);
+  seg(t('voice_eng'),'voice',[['auto',t('auto')],['cloud','Cloud'],['device','iPhone']],true,t('sub_voice'));
+  {const r=document.createElement('div');r.className='row glass wide';r.innerHTML='<div class="ttl">'+esc(t('el_key'))+'</div><input class="txt" id="sEl" type="password" autocomplete="off" placeholder="xi-api-...">';L.appendChild(r);$('#sEl').value=S.elKey||'';$('#sEl').onchange=e=>{S.elKey=e.target.value.trim();save()}}
   tog(t('hands_free'),t('sub_hands'),'hands'); tog(t('captions'),t('sub_caps'),'caps',syncCC);
   tog(t('aura_fx'),t('sub_aura'),'aura'); tog(t('ambient'),t('sub_amb'),'ambient',()=>{if(callState==='live')roomTone(true,bgKey)}); tog(t('ui_sounds'),'','ui');
   seg(t('orientation'),'orient',[['auto',t('auto')],['portrait',t('portrait')],['landscape',t('landscape')]]);
@@ -995,5 +1073,5 @@ syncCC();
 applyLang(); setMode(S.mode); layout(); applyIcons();
 new MutationObserver(()=>applyIcons()).observe(document.body,{childList:true,subtree:true});
 requestAnimationFrame(frame);
-window.__xcall={go,openLive,startCall,endCall,handleUser,fireReaction,setBg,setMotion,setFraming,openBuilder,S,get cur(){return cur},setCur:id=>{cur=findChar(id)||cur},get history(){return HISTORY},get lastSrc(){return lastSrc},get speaking(){return speakingNow},get glOK(){return glOK},get ok2D(){return ok2D},get vstate(){return stage.dataset.state||''},get langCount(){return WL.length},get mediaMode(){return mediaMode},detectLang,get ttsLang(){return lastTTSLang},get recLang(){return lastRecLang},get spokenLang(){return spokenLang},get charLang(){return charLang(cur)},get vidT(){return vidIdle.currentTime},get callState(){return callState}};
+window.__xcall={go,openLive,startCall,endCall,handleUser,fireReaction,setBg,setMotion,setFraming,openBuilder,S,get cur(){return cur},setCur:id=>{cur=findChar(id)||cur},get history(){return HISTORY},get lastSrc(){return lastSrc},get lat(){return LAT},get engine(){return ttsEngine},get needTap(){return needTap},get listening(){return listening},get micWanted(){return micWanted},engineFor:()=>engineFor(cur),speak:(x)=>speak(x,cur,()=>{}),get speaking(){return speakingNow},get glOK(){return glOK},get ok2D(){return ok2D},get vstate(){return stage.dataset.state||''},get langCount(){return WL.length},get mediaMode(){return mediaMode},detectLang,get ttsLang(){return lastTTSLang},get recLang(){return lastRecLang},get spokenLang(){return spokenLang},get charLang(){return charLang(cur)},get vidT(){return vidIdle.currentTime},get callState(){return callState}};
 })();

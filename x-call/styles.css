@@ -668,3 +668,9 @@ html[dir=rtl] .ta-live{right:auto;left:2px}
 .land .lang-chip{top:calc(var(--sat) + 66px);inset-inline-end:calc(var(--pad) + var(--sar) + 62px)}
 .ta-faces img:nth-child(3){display:none}
 .ta-txt strong{font-size:17.5px}
+
+/* =================== X-CALL 0.5 =================== */
+.tap-pill{position:absolute;z-index:40;left:50%;bottom:calc(var(--sab,0px) + 168px);transform:translateX(-50%) translateY(8px);padding:11px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:linear-gradient(160deg,rgba(31,199,154,.95),rgba(10,79,94,.95));color:#fff;font:600 14px/1.2 inherit;letter-spacing:.01em;box-shadow:0 10px 26px -8px rgba(0,0,0,.8),0 0 22px rgba(59,230,180,.45);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap;max-width:92%}
+.tap-pill.show{opacity:1;pointer-events:auto;transform:translateX(-50%)}
+.land .tap-pill{bottom:calc(var(--sab,0px) + 96px)}
+.msg.sys{opacity:.7;font-style:italic}
