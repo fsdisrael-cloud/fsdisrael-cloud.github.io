@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="./assets/favicon.png">
 <link rel="manifest" href="./manifest.json">
 <script>
-  window.XCALL_BUILD='0.3';
+  window.XCALL_BUILD='0.4';
   (function(){
     var cur=window.XCALL_BUILD;
     try{
@@ -26,7 +26,7 @@
     }catch(e){}
   })();
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.3">
+<link rel="stylesheet" href="./styles.css?v=0.4">
 </head>
 <body>
 <div class="nebula" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
@@ -56,6 +56,11 @@
 
     <div class="home-bottom">
       <p class="tagline sheen" data-i18n="tagline">Real calls. Real presence.</p>
+      <button class="talk-ai" id="homeTalk" type="button">
+        <span class="ta-faces" aria-hidden="true"><img src="./assets/people/dalia/tile.jpg" alt=""><img src="./assets/people/orion/tile.jpg" alt=""><img src="./assets/people/nova/tile.jpg" alt=""><i class="ta-live"></i></span>
+        <span class="ta-txt"><strong data-i18n="talk_ai">Talk with AI person</strong><em data-i18n="talk_ai_sub">Live video · any language</em></span>
+        <span class="ta-go" data-icon="video"></span>
+      </button>
       <div class="mode-row" id="homeModes">
         <button class="mode-btn" data-mode="chat"><span class="disc"><span data-icon="chat"></span></span><span class="lbl sheen" data-i18n="chat">Chat</span></button>
         <button class="mode-btn" data-mode="voice"><span class="disc"><span data-icon="voice"></span></span><span class="lbl sheen" data-i18n="voice">Voice</span></button>
@@ -145,10 +150,11 @@
           <button class="glass-btn icon-only" data-goto="settings" aria-label="Settings"><span data-icon="gear"></span></button>
         </header>
 
-        <div class="status-pill glass" id="statusPill"><i class="rec"></i><span id="timer">00:00</span><span class="sep"></span><span id="modeTag" class="sheen">Video</span><span class="ai-tag" id="brainTag">AI</span></div>
+        <div class="status-pill glass" id="statusPill"><i class="rec"></i><span id="timer">00:00</span><span class="sep"></span><span id="modeTag" class="sheen">Video</span><span class="ai-tag" id="brainTag">AI</span><span class="live-ind" id="liveInd"><i></i>LIVE</span></div>
+        <button class="lang-chip glass" id="langChip" type="button" aria-label="Talk language"></button>
         <div class="ready-tag" id="readyTag"><i></i><span data-i18n="ready">Ready</span></div>
         <div class="name-tag" id="nameTag"><strong class="sheen" id="liveName">Nova</strong><span id="liveMeta">-</span><span class="state" id="liveState"></span></div>
-        <div class="captions" id="captions"><div class="vstate" id="vState"><i></i><span id="vStateT"></span><em id="vStateH"></em></div><div class="cap me" id="capMe"></div><div class="cap bot" id="capBot"></div></div>
+        <div class="captions" id="captions"><div class="vstate" id="vState"><i></i><span id="vStateT"></span><em id="vStateH"></em></div><div class="cap me" id="capMe" dir="auto"></div><div class="cap bot" id="capBot"></div></div>
         <button class="glass-btn cc-btn" id="ccBtn" type="button" aria-pressed="true" aria-label="Captions">CC</button>
 
         <div class="live-controls">
@@ -197,7 +203,7 @@
     <div class="scroll">
       <h1 class="page-title sheen" data-i18n="settings">Settings</h1>
       <div class="settings-list" id="settingsList"></div>
-      <p class="fine center">X-CALL 0.3</p>
+      <p class="fine center">X-CALL 0.4</p>
     </div>
   </section>
 </main>
@@ -264,6 +270,6 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="./app.js?v=0.3"></script>
+<script src="./app.js?v=0.4"></script>
 </body>
 </html>
