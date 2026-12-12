@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" /><script>/* b34: visible error reporter */window.addEventListener('error',function(e){try{var d=document.getElementById('jet-err')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'jet-err'}));d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#300;color:#fdd;font:12px monospace;padding:8px;border-radius:8px;white-space:pre-wrap';d.textContent='ERROR: '+(e.message||e)+' @ '+(e.filename||'').split('/').pop()+':'+(e.lineno||'')}catch(x){}});window.addEventListener('unhandledrejection',function(e){try{window.dispatchEvent(new ErrorEvent('error',{message:'promise: '+(e.reason&&e.reason.message||e.reason)}))}catch(x){}});</script>
-  <meta name="ubu-build" content="65" />
+  <meta name="ubu-build" content="66" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -18,7 +18,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="img/icon-180.png" />
   <link rel="preload" href="fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="css/jet.css?v=65" />
+  <link rel="stylesheet" href="css/jet.css?v=66" />
   <link rel="stylesheet" href="css/loading.css?v=55" />
   <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
 <script>window.__titleArt=0;</script>
@@ -30,7 +30,24 @@
 
   <canvas id="game-canvas"></canvas>
   <canvas id="nv-cv" aria-hidden="true"></canvas>
-  <div id="canopy-glass" aria-hidden="true"></div>
+  <div id="canopy-glass" aria-hidden="true"><svg class="cpit" viewBox="0 0 844 390" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="cpPostL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#05070a"/><stop offset=".55" stop-color="#1d232b"/><stop offset=".8" stop-color="#3a434f"/><stop offset=".9" stop-color="#8d98a6"/><stop offset="1" stop-color="#15191f"/></linearGradient>
+      <linearGradient id="cpPostR" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#05070a"/><stop offset=".55" stop-color="#1d232b"/><stop offset=".8" stop-color="#3a434f"/><stop offset=".9" stop-color="#8d98a6"/><stop offset="1" stop-color="#15191f"/></linearGradient>
+      <linearGradient id="cpShield" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a525c"/><stop offset=".05" stop-color="#1b1f25"/><stop offset=".5" stop-color="#0d1014"/><stop offset="1" stop-color="#050608"/></linearGradient>
+      <linearGradient id="cpGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8ffe8" stop-opacity=".07"/><stop offset=".45" stop-color="#9fe8d0" stop-opacity=".025"/><stop offset=".52" stop-color="#ffffff" stop-opacity=".07"/><stop offset=".58" stop-color="#9fe8d0" stop-opacity=".02"/><stop offset="1" stop-color="#60c0a0" stop-opacity=".05"/></linearGradient>
+    </defs>
+    <path class="cp-post" d="M150 390 C160 300 180 210 214 150 C236 108 268 52 300 -4 L326 -4 C292 54 262 110 240 152 C206 214 186 302 178 390 Z" fill="url(#cpPostL)"/>
+    <path class="cp-post" d="M694 390 C684 300 664 210 630 150 C608 108 576 52 544 -4 L518 -4 C552 54 582 110 604 152 C638 214 658 302 666 390 Z" fill="url(#cpPostR)"/>
+    <path d="M318 -4 C286 56 258 112 236 154" stroke="#c9d3de" stroke-opacity=".35" stroke-width="1.2" fill="none"/>
+    <path d="M526 -4 C558 56 586 112 608 154" stroke="#c9d3de" stroke-opacity=".35" stroke-width="1.2" fill="none"/>
+    <g class="cp-hud"><path d="M352 118 L492 118 L502 302 L342 302 Z" fill="url(#cpGlass)" stroke="#d8fff0" stroke-opacity=".16" stroke-width="1"/>
+      <rect x="348" y="111" width="148" height="7" rx="2" fill="#14181d" stroke="#5c6672" stroke-opacity=".6" stroke-width=".8"/>
+      <path d="M344 302 L338 352 M500 302 L506 352" stroke="#1a1f25" stroke-width="5" stroke-linecap="round"/><path d="M345 302 L339 352 M499 302 L505 352" stroke="#7d8896" stroke-opacity=".45" stroke-width="1"/></g>
+    <path d="M130 390 L130 366 C270 340 574 340 714 366 L714 390 Z" fill="url(#cpShield)"/>
+    <path d="M130 366 C270 340 574 340 714 366" stroke="#9aa5b2" stroke-opacity=".5" stroke-width="1.2" fill="none"/>
+    <path d="M300 352 C380 346 464 346 544 352" stroke="#000" stroke-opacity=".5" stroke-width="2" fill="none"/>
+  </svg></div>
   <canvas id="hud-canvas"></canvas>
 
   <!-- ===== Settings (top right): gear + Music / Effects toggles. Open on the opening screen, tap the gear to open in play ===== -->
@@ -214,6 +231,6 @@
     </div>
   </section>
   <div id="build-tag" class="build-tag"></div>
-  <script type="module" src="js/main.js?v=65"></script>
+  <script type="module" src="js/main.js?v=66"></script>
 </body>
 </html>

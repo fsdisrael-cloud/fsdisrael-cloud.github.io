@@ -2,8 +2,8 @@
 // Player + enemy jets: PBR-lit (metal, glossy canopy, environment reflections) with a thin illustrated outline.
 // Ground units: toon + outline. Illustrated look, readable colours.
 import * as THREE from "three";
-import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=48";
-import { patchDetail, missileTex } from "./tex.js?v=48";
+import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=66";
+import { patchDetail, missileTex } from "./tex.js?v=66";
 
 const PI = Math.PI;
 
@@ -11,9 +11,17 @@ const PI = Math.PI;
 const TSTYLE = { army: null, desert: { color: 0xe6cf9a }, arctic: { color: 0xdfe8f4 }, navy: { color: 0x9fb2c8 } };
 let targetStyle = "army";
 export function setTargetStyle(s) { targetStyle = TSTYLE[s] !== undefined ? s : "army"; }
+// b66: targets get real PBR armour - metallic, panel-lined, env reflections and crisp outline (was flat toon shading)
+const TGM = new Map();
+function tgtMat(st) {
+  const key = st ? st.color : -1; let m = TGM.get(key);
+  if (!m) { m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.42, envMapIntensity: 0.95, ...(st ? { color: st.color } : {}) }); patchDetail(m, { kind: "panel", s: 0.16, k: 0.85 }); TGM.set(key, m); }
+  if (ENV && m.envMap !== ENV) { m.envMap = ENV; m.needsUpdate = true; }
+  return m;
+}
 const tm = (geo, o = {}, ally = false) => {
   const st = ally ? null : TSTYLE[targetStyle];
-  return toonModel(geo, st ? { ...o, material: toonMaterial({ ...st, detail: { kind: "panel", s: 0.14, k: 0.8 } }) } : { detail: { kind: "panel", s: 0.14, k: 0.8 }, ...o });
+  return toonModel(geo, { ...o, material: o.material || tgtMat(st) });
 };
 
 // ---------- environment reflections (tiny gradient sky, prefiltered once) ----------
@@ -230,15 +238,15 @@ function buildJet(kind, vk = "", variant = null) {
   const root = new THREE.Group();
   const eK = kind === "ally" ? 0.82 : 0.78;
   const hero = kind === "player";
-  const body = hero ? heroSkin({ vertexColors: true, metalness: 0.82, roughness: 0.3, emissive: 0x10151c, emissiveIntensity: 0.45, envMapIntensity: eK * 1.15 }, { kind: "panel", s: 0.3, k: 0.62 })
+  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: 0.82, roughness: 0.3, emissive: 0x10151c, emissiveIntensity: 0.45, envMapIntensity: eK * 1.15 }, { kind: "panel", s: 0.3, k: 0.72 }, hero ? 0xffc27a : 0xc8d8ff, hero ? 0.55 : 0.3)
     : pbr({ vertexColors: true, metalness: 0.76, roughness: 0.34, emissive: 0x10151c, emissiveIntensity: 0.5, envMapIntensity: eK }, { kind: "panel", s: 0.2, k: 0.5 });
-  const wingM = hero ? heroSkin({ color: pal.wing, metalness: 0.78, roughness: 0.32, emissive: 0x10151c, emissiveIntensity: 0.4, envMapIntensity: eK * 1.1 }, { kind: "panel", s: 0.36, k: 0.62 }, 0xffb36a, 0.45)
+  const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: 0.78, roughness: 0.32, emissive: 0x10151c, emissiveIntensity: 0.4, envMapIntensity: eK * 1.1 }, { kind: "panel", s: 0.36, k: 0.72 }, 0xffb36a, 0.45)
     : pbr({ color: pal.wing, metalness: 0.72, roughness: 0.36, emissive: 0x10151c, emissiveIntensity: 0.42, envMapIntensity: eK }, { kind: "panel", s: 0.26, k: 0.5 });
   const darkM = pbr({ color: pal.dark, metalness: 0.7, roughness: 0.5 });
   const metalM = pbr({ color: 0x3b4047, metalness: 0.95, roughness: 0.36, flatShading: true, envMapIntensity: 1.1 });
-  const glassM = pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
+  const glassM = hero ? heroSkin({ color: pal.glass, metalness: 1, roughness: 0.04, envMapIntensity: 1.5, transparent: true, opacity: 0.96, clearcoat: 1, clearcoatRoughness: 0.03 }, null, 0xfff0d8, 0.7) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });   // b66: canopy reflection sheen
   const accentM = new THREE.MeshStandardMaterial({ color: pal.glow, emissive: pal.glow, emissiveIntensity: 0.3, metalness: 0.2, roughness: 0.5 });
-  const glowM = new THREE.MeshBasicMaterial({ color: pal.glow, toneMapped: false, fog: false });
+  const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(pal.glow).multiplyScalar(kind === "enemy" ? 0.5 : 1), toneMapped: false, fog: false });   // b66: enemy glow strips no longer bloom over the paint
   const add = (geo, mat, o = {}) => {
     const m = new THREE.Mesh(geo, mat);
     if (o.pos) m.position.set(...o.pos); if (o.rot) m.rotation.set(...o.rot); if (o.scale) m.scale.set(...o.scale);
@@ -320,20 +328,20 @@ function buildJet(kind, vk = "", variant = null) {
   const bc = pal.burn;
   const flame = new THREE.Group(), core = new THREE.Group(), plasma = [];
   for (const s of [-1, 1]) {
-    const o = new THREE.Mesh(flameGeo, addMat(bc[0], kind === "player" ? 0.42 : 0.65)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(1.0, 1.0, 5);
-    const m = new THREE.Mesh(flameGeo, addMat(bc[1], kind === "player" ? 0.52 : 0.8)); m.position.copy(o.position); m.scale.set(0.75, 0.75, 3.4);
-    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xa8d4ff : bc[2], kind === "player" ? 0.55 : 0.95)); c.position.copy(o.position); c.scale.set(0.34, 0.34, 2.4);   // b65: thinner, bluer, sharper inner core
+    const o = new THREE.Mesh(flameGeo, addMat(bc[0], kind === "player" ? 0.42 : 0.38)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(1.0, 1.0, 5);
+    const m = new THREE.Mesh(flameGeo, addMat(bc[1], kind === "player" ? 0.52 : 0.46)); m.position.copy(o.position); m.scale.set(0.75, 0.75, 3.4);
+    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xa8d4ff : bc[2], kind === "player" ? 0.55 : 0.6)); c.position.copy(o.position); c.scale.set(0.34, 0.34, 2.4);   // b65: thinner, bluer, sharper inner core
     // b64: mach diamonds - 4 shock cells, blue-white, shrinking and fading down the plume
-    for (const [z, op] of (kind === "player" ? [[0.12, 0.62], [0.3, 0.5], [0.48, 0.38], [0.66, 0.26], [0.84, 0.14]] : [[0.14, 0.95], [0.34, 0.8], [0.54, 0.6], [0.74, 0.38]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0xeaf6ff : 0xdff0ff, op)); dmd.scale.set(1.05 * (1 - z * 0.75), 1.05 * (1 - z * 0.75), 0.045); dmd.position.set(0, 0, z); c.add(dmd); }   // b65: 5 crisp blue-white mach diamonds
+    for (const [z, op] of (kind === "player" ? [[0.12, 0.62], [0.3, 0.5], [0.48, 0.38], [0.66, 0.26], [0.84, 0.14]] : [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0xeaf6ff : 0xdff0ff, op)); dmd.scale.set(1.05 * (1 - z * 0.75), 1.05 * (1 - z * 0.75), 0.045); dmd.position.set(0, 0, z); c.add(dmd); }   // b65: 5 crisp blue-white mach diamonds
     // b64: outer orange-violet plasma sheath (faint, longer) for a layered plume
-    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x7a4cff : bc[0], 0.22)); v.position.copy(o.position); v.scale.set(1.25, 1.25, 6.2); plasma.push(v);
+    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x7a4cff : bc[0], kind === "player" ? 0.22 : 0.1)); v.position.copy(o.position); v.scale.set(1.25, 1.25, 6.2); plasma.push(v);
     // b65: thin orange plasma rim just inside the violet sheath (violet-orange outer edge)
     const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff8a3a : bc[0], 0.12)); vr.position.copy(o.position); vr.scale.set(1.12, 1.12, 5.4); vr.userData.rim = 1; plasma.push(vr);
     if (kind === "player") { o.material.opacity = 0.3; m.material.opacity = 0.36; }   // b65: less overblown outer flame, the layers read
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
   root.add(flame, core);
-  const glow = glowSprite(bc[0], 7, 0.9); glow.position.set(0, 0, 7.4); root.add(glow);
+  const glow = kind === "player" ? glowSprite(bc[0], 7, 0.9) : glowSprite(bc[0], 4.2, 0.4);   // b66: calmer nozzle glow on AI jets, the airframe reads glow.position.set(0, 0, 7.4); root.add(glow);
   const navL = new THREE.Object3D(), navR = new THREE.Object3D();
   // b21: wingtip anchors = the real outer tip of the wing mesh (same offset/mirroring as the wing meshes), used by the vapour trails
   { const pa = g.wing.attributes.position; let mx = 0; for (let i = 0; i < pa.count; i++) mx = Math.max(mx, Math.abs(pa.getX(i)));
@@ -471,10 +479,10 @@ function buildJet(kind, vk = "", variant = null) {
   root.userData = {
     flame, core, navL, navR, canopy, pilot, cockpit, hands, radius: lean ? 7 : 6, eye: new THREE.Vector3(0, 1.0, -2.4),
     burn(fl, boost, ax = 0) {
-      const k = Math.min(fl * (1 + boost * 0.9), 1.7);   // b65: capped plume length - no laser beams
+      const k = Math.min(fl * (1 + boost * 0.9), 1.45);   // b66: tighter full-boost plume   // b65: capped plume length - no laser beams
       const dim = 1 - 0.55 * ax;   // b65: looking straight up the plume, stacked layers no longer add up to a white blob
       for (let i = 0; i < burners.length; i += 3) {
-        burners[i].scale.set(1.0, 1.0, 3.8 * k); burners[i + 1].scale.set(0.75, 0.75, 2.7 * k); burners[i + 2].scale.set(0.34, 0.34, 2.2 * k);   // b65: shorter, tighter plume
+        burners[i].scale.set(0.96, 0.96, 3.5 * k); burners[i + 1].scale.set(0.72, 0.72, 2.55 * k); burners[i + 2].scale.set(0.33, 0.33, 2.15 * k);   // b65: shorter, tighter plume
         for (const dm of burners[i + 2].children) { const mt = dm.material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * (1 - 0.65 * ax); }
         for (let j = 0; j < 3; j++) { const mt = burners[i + j].material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * (j === 2 ? 1 - 0.3 * ax : dim); }
       }
@@ -526,8 +534,8 @@ export function setCockpitMode(plane, on) {
 }
 export function createEnemyJet(vk = "red", variant = null) {
   const g = buildJet("enemy", vk, variant);
-  const beacon = new THREE.Mesh(G.sphereLo, new THREE.MeshBasicMaterial({ color: 0xff2020, fog: false }));
-  beacon.position.set(0, 3.4, 5.6); beacon.scale.setScalar(0.35);
+  const beacon = new THREE.Mesh(G.sphereLo, new THREE.MeshBasicMaterial({ color: 0xc81818, fog: false }));
+  beacon.position.set(0, 3.4, 5.6); beacon.scale.setScalar(0.26);
   g.add(beacon);
   g.userData.beacon = beacon;
   return g;
@@ -929,7 +937,7 @@ export function createHeli(ally = false) {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(8.6, 36).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x20262c, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, fog: true }));
   disc.position.y = 0.02; rotor.add(disc);
   // glow marks (enemy red / ally green)
-  const gl = glowSprite(glow, 16, ally ? 0.8 : 0.55); gl.position.set(0, 3.8, 0); root.add(gl);
+  const gl = glowSprite(glow, ally ? 16 : 10, ally ? 0.8 : 0.28);   // b66: softer enemy marker glow gl.position.set(0, 3.8, 0); root.add(gl);
   const beacon = new THREE.Mesh(G.sphereLo, new THREE.MeshBasicMaterial({ color: glow, fog: false })); beacon.position.set(0, 2.6, 0.2); beacon.scale.setScalar(0.3); root.add(beacon);
   root.scale.setScalar(1.7);
   root.userData = { rotor, tail, beacon, radius: 15, heli: true, disc };

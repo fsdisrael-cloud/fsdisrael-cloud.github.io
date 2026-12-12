@@ -72,6 +72,11 @@ export function panelTex() {
   g.fillStyle = "rgba(10,12,14,0.6)";
   for (const x of xs) for (let y = 6; y < S; y += 11) { g.beginPath(); g.arc(x + 6, y, 0.9, 0, 7); g.fill(); }
   for (const y of ys) for (let x = 6; x < S; x += 11) { g.beginPath(); g.arc(x, y + 6, 0.9, 0, 7); g.fill(); }
+  // b66: rivet head highlights (catch the sun) + fine streaked weathering between the seams
+  g.fillStyle = "rgba(255,255,255,0.32)";
+  for (const x of xs) for (let y = 6; y < S; y += 11) g.fillRect(x + 5.4, y - 0.8, 0.8, 0.6);
+  for (const y of ys) for (let x = 6; x < S; x += 11) g.fillRect(x - 0.6, y + 5.2, 0.8, 0.6);
+  for (let i = 0; i < 160; i++) { const x = r() * S, y = r() * S; g.fillStyle = "rgba(20,18,16," + (0.03 + r() * 0.06) + ")"; g.fillRect(x, y, 0.6 + r(), 6 + r() * 26); }
   // access hatches + scuffs
   g.strokeStyle = "rgba(10,12,14,0.6)"; g.lineWidth = 1.2;
   for (let i = 0; i < 5; i++) { const x = 8 + r() * 200, y = 8 + r() * 200; g.strokeRect(x, y, 16 + r() * 22, 10 + r() * 14); }

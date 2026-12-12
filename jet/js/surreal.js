@@ -2,8 +2,8 @@
 // Surreal = pastel hue-shifting palette, gently wavy/melting terrain, soft outlines,
 // floating dream shapes and a cheap CSS glow. All GPU-cheap: a few shader lines + 4 draw calls.
 import * as THREE from "three";
-import { noiseTex, FX, terrainPhotos, BUMP_GLSL } from "./tex.js?v=48";
-import { outlineUniforms, toonMaterial, PartBuilder, G, outlineMaterial } from "./toon.js?v=48";
+import { noiseTex, FX, terrainPhotos, BUMP_GLSL } from "./tex.js?v=66";
+import { outlineUniforms, toonMaterial, PartBuilder, G, outlineMaterial } from "./toon.js?v=66";
 
 const KEY = "jet-style";
 export const style = {
@@ -101,7 +101,20 @@ export function patchTerrain(mat) {
           diffuseColor.rgb = mix(base, vec3(lum) * vec3(1.0, 0.95, 0.88) * 0.95, rock * 0.35);
           float phd = wat ? 0.0 : mix(pg, pr, clamp(rock * 1.6, 0.0, 1.0));
           ubuH = phd;
-          diffuseColor.rgb *= 1.0 + (wat ? (n1.r - 0.5) * 0.08 : det * 0.40 * (1.0 + rock * 0.6) + phd * 0.72);
+          diffuseColor.rgb *= 1.0 + (wat ? (n1.r - 0.5) * 0.08 : det * 0.40 * (1.0 + rock * 0.6) + phd * 0.82);
+          if (!wat) {   // b66: sun-glancing specular on canyon rock and sand (micro-detail catches the light)
+            vec3 Vt = normalize(cameraPosition - vWP); vec3 Ht = normalize(normalize(uSunD) + Vt);
+            vec3 nt = normalize(normalize(vWN) + vec3(pr, 0.0, pg) * 0.9);
+            float spc = pow(max(dot(nt, Ht), 0.0), 26.0) * (0.05 + 0.16 * rock) * (1.0 - smoothstep(600.0, 5200.0, dd)) * clamp(0.6 + phd * 1.6, 0.0, 1.4);
+            ubuGlint += uSunC * spc;
+            // b66: canyon rock strata (layered bands that wobble with noise), wind ripples on flat sand, darker creases = real relief
+            float nearT = 1.0 - smoothstep(500.0, 3800.0, dd);
+            float strata = sin(vWP.y * 0.42 + n1.g * 7.0 + n2.r * 1.5) * 0.6 + sin(vWP.y * 1.9 + n2.b * 4.0) * 0.4;
+            float rip = sin(dot(vWP.xz, vec2(0.55, 0.83)) * 1.1 + n2.b * 6.0 + n1.r * 3.0);
+            diffuseColor.rgb *= 1.0 + rock * strata * 0.16 + (1.0 - rock) * rip * 0.05 * nearT;
+            diffuseColor.rgb *= 1.0 - 0.18 * smoothstep(0.35, 0.75, slope) * (0.5 + 0.5 * (n2.g - 0.5) * 2.0);
+            ubuH += (rock * strata * 0.35 + (1.0 - rock) * rip * 0.18) * nearT;
+          }
           if (wat) {
             vec2 q1 = vWP.xz * 0.011 + vec2(uT2 * 0.012, uT2 * 0.006);
             vec2 q2 = vWP.xz * 0.037 - vec2(uT2 * 0.02, -uT2 * 0.01);
@@ -118,7 +131,7 @@ export function patchTerrain(mat) {
             vec4 w3 = texture2D(uNoise, q3);
             wn = normalize(vec3(((w1.r - w1.g) * 0.22 + (w2.b - w2.a) * 0.16 + (w3.g - w3.r) * 0.2) * wFar, 1.0, ((w1.b - w1.a) * 0.22 + (w2.r - w2.g) * 0.16 + (w3.a - w3.b) * 0.2) * wFar));
             H = normalize(normalize(uSunD) + V);
-            sp = pow(max(dot(wn, H), 0.0), 220.0) * 3.0 * mix(0.35, 1.0, wFar) + pow(max(dot(wn, H), 0.0), 24.0) * 0.14;
+            sp = pow(max(dot(wn, H), 0.0), 220.0) * 3.6 * mix(0.35, 1.0, wFar) + pow(max(dot(wn, H), 0.0), 24.0) * 0.14;
             fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(wn, V), 0.0, 1.0), 5.0);
             float depth = lakeM > 0.5 ? 0.6 : clamp(-vWP.y / 35.0, 0.0, 1.0);
             float lumM = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));

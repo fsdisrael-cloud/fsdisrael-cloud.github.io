@@ -1,6 +1,6 @@
 // Ubu toon toolkit: soft cel shading + thick black screen-space outlines.
 import * as THREE from "three";
-import { patchDetail } from "./tex.js?v=48";
+import { patchDetail } from "./tex.js?v=66";
 
 let gradientMap = null;
 export function getGradientMap() {
