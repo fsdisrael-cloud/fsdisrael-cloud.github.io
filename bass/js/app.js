@@ -1140,7 +1140,7 @@
     const hand = $("hs-hand");
     if (!hand) return false;
     const P = window.XBassPrefs33 || {};
-    const key = JSON.stringify([P.skin, P.nail, P.nailFin, P.rings, P.bracelet, P.tats, P.tat, P.male]);
+    const key = handKey();
     if (!force && TH39.url && TH39.key === key && hand.firstChild) return true;
     if (!PINCH.img) { PINCH.img = new Image(); PINCH.img.onload = () => { PINCH.ok = true; if (buildTunerHand(true)) placeHand(); }; PINCH.img.src = PINCH.src; }
     if (!PINCH.ok) { hand.replaceChildren(); return false; }
@@ -1169,26 +1169,115 @@
     hand.replaceChildren();
     // real-size: the photo's key paddle is ~100 px wide, the painted key is 33 svg units -> ~0.36 svg units per px
     const sc = 0.36, w = TH39.w * sc, h = TH39.h * sc, ox = -TH39.tip[0] * sc, oy = -TH39.tip[1] * sc;
-    hand.appendChild(svg("ellipse", { cx: 10, cy: -40, rx: 52, ry: 90, fill: "rgba(0,0,0,.34)", filter: "url(#th39blur)" }));
+    // 4.2: the photo is a right hand - mirrored about the pinch point it is the fretting LEFT hand of a right-handed
+    // player (thumb on the far side of the key, index curled on the near side); lefty players get the photo's right hand
+    const flip = svg("g", { id: "hs-hand-flip", transform: P.hand === "left" ? "" : "scale(-1,1)" });
+    flip.appendChild(svg("ellipse", { cx: 10, cy: -40, rx: 52, ry: 90, fill: "rgba(0,0,0,.34)", filter: "url(#th39blur)" }));
     const ie = svg("image", { x: ox, y: oy, width: w, height: h, preserveAspectRatio: "none", filter: "url(#th39shadow)" });
     ie.setAttribute("href", TH39.url);
-    hand.appendChild(ie);
+    flip.appendChild(ie);
+    hand.appendChild(flip);
     return true;
+  }
+  function handKey() { const P = window.XBassPrefs33 || {}; return JSON.stringify([P.skin, P.nail, P.nailFin, P.rings, P.bracelet, P.tats, P.tat, P.male, P.sex, P.hand === "left"]); }
+  /* 4.2 live twist demo on the active key: a vector butterfly / cloverleaf drawn over the painted key that really turns
+     about its shaft (foreshortened, the reflection band sliding across), a 3D direction ring wrapped around the wings
+     (green = tighten / pitch up, amber = loosen / pitch down) and the pinch hand rocking with each twist stroke, then
+     re-gripping - the way a bassist actually turns a key. */
+  const TW = { raf: 0, phi: 0, last: 0, peg: null };
+  function keyPathD(kind, w, h) {
+    const P = (x, y) => (+x).toFixed(2) + "," + (-y).toFixed(2);   // outward = -y
+    if (kind === "fly") return "M" + P(-3, -h * 0.55) + " C" + P(-w * 0.3, -h * 0.5) + " " + P(-w * 0.56, -h * 0.1) + " " + P(-w * 0.5, h * 0.24) +
+      " C" + P(-w * 0.44, h * 0.52) + " " + P(-w * 0.14, h * 0.56) + " " + P(0, h * 0.44) + " C" + P(w * 0.14, h * 0.56) + " " + P(w * 0.44, h * 0.52) + " " + P(w * 0.5, h * 0.24) +
+      " C" + P(w * 0.56, -h * 0.1) + " " + P(w * 0.3, -h * 0.5) + " " + P(3, -h * 0.55) + " Z";
+    return "M" + P(-3.2, -h * 0.55) + " C" + P(-w * 0.18, -h * 0.62) + " " + P(-w * 0.52, -h * 0.66) + " " + P(-w * 0.5, -h * 0.18) +
+      " C" + P(-w * 0.62, -h * 0.02) + " " + P(-w * 0.62, h * 0.36) + " " + P(-w * 0.4, h * 0.46) + " C" + P(-w * 0.2, h * 0.58) + " " + P(-w * 0.06, h * 0.5) + " " + P(0, h * 0.4) +
+      " C" + P(w * 0.06, h * 0.5) + " " + P(w * 0.2, h * 0.58) + " " + P(w * 0.4, h * 0.46) + " C" + P(w * 0.62, h * 0.36) + " " + P(w * 0.62, -h * 0.02) + " " + P(w * 0.5, -h * 0.18) +
+      " C" + P(w * 0.52, -h * 0.66) + " " + P(w * 0.18, -h * 0.62) + " " + P(3.2, -h * 0.55) + " Z";
+  }
+  function buildLiveKey() {
+    ["hs-live", "hs-live2"].forEach((id) => { const o = $(id); if (o) o.remove(); });
+    const p = (state._pegs || [])[state.stringSel]; TW.peg = p || null;
+    if (!p) return;
+    const P = window.XBassPrefs33 || {}, m = P.maker || P.hs || "fender";
+    const kind = m === "ibanez" || m === "rick" ? "fly" : "clover", black = m === "ibanez";
+    const svgEl = $("head-svg"), defs = svgEl.querySelector("defs");
+    if (!$("kmet42")) {
+      const lg = svg("linearGradient", { id: "kmet42", x1: "0", y1: "0", x2: "1", y2: "0" });
+      [["0", "#59606a"], ["0.3", "#d9dee5"], ["0.46", "#ffffff"], ["0.54", "#aab1bb"], ["0.8", "#e8ecf1"], ["1", "#4a5058"]].forEach((q) => lg.appendChild(svg("stop", { id: "kms" + q[0].replace(".", ""), offset: q[0], "stop-color": q[1] })));
+      defs.appendChild(lg);
+      const mk = svg("marker", { id: "ah42", markerWidth: "13", markerHeight: "13", refX: "4", refY: "6.5", orient: "auto", markerUnits: "userSpaceOnUse" });
+      mk.appendChild(svg("path", { id: "ah42p", d: "M0 0 L12 6.5 L0 13 L3 6.5 Z", fill: "#39d353", stroke: "rgba(0,0,0,.7)", "stroke-width": 1 })); defs.appendChild(mk);
+    }
+    const stops = black ? ["#26292f", "#5a5f68", "#9aa0aa", "#3a3e45", "#6d727b", "#101215"] : ["#59606a", "#d9dee5", "#ffffff", "#aab1bb", "#e8ecf1", "#4a5058"];
+    $("kmet42").querySelectorAll("stop").forEach((st, i) => st.setAttribute("stop-color", stops[i]));
+    const g = svg("g", { id: "hs-live", transform: "translate(" + p.x.toFixed(1) + "," + p.y.toFixed(1) + ")" + (p.side > 0 ? " scale(1,-1)" : "") });
+    const w = 33, h = 29, cy = -1;
+    // hide the painted key under the live one (tuner backdrop is pure black)
+    g.appendChild(svg("ellipse", { cx: 0, cy: cy - 1, rx: 22, ry: 19, fill: "#000" }));
+    // back half of the direction ring (behind the key)
+    g.appendChild(svg("path", { id: "tw-back", d: "", fill: "none", stroke: "#39d353", "stroke-width": 2.4, opacity: 0.5, "stroke-dasharray": "5 4" }));
+    // the shaft collar the key turns on
+    g.appendChild(svg("rect", { x: -4.5, y: h * 0.48, width: 9, height: 7, rx: 2, fill: "url(#kmet42)" }));
+    const spin = svg("g", { id: "tw-spin" });
+    spin.appendChild(svg("ellipse", { cx: 3, cy: cy + 4, rx: w * 0.5, ry: h * 0.46, fill: "rgba(0,0,0,.45)", filter: "url(#th39blur)" }));
+    spin.appendChild(svg("path", { id: "tw-edge", d: keyPathD(kind, w, h), fill: black ? "#08090b" : "#4d535b", transform: "translate(1.6,0)" }));
+    spin.appendChild(svg("path", { id: "tw-face", d: keyPathD(kind, w, h), fill: "url(#kmet42)", stroke: "rgba(0,0,0,.6)", "stroke-width": 0.9 }));
+    spin.appendChild(svg("path", { d: keyPathD(kind, w - 5, h - 5), fill: "none", stroke: "rgba(255,255,255,.35)", "stroke-width": 1.4, transform: "translate(-0.6,-0.6)" }));
+    g.appendChild(spin);
+    svgEl.insertBefore(g, $("hs-hand"));
+    // front half of the ring + arrow head and the label ride IN FRONT of the pinching hand, so the direction always reads
+    const g2 = svg("g", { id: "hs-live2", transform: g.getAttribute("transform") });
+    g2.appendChild(svg("path", { id: "tw-front-sh", d: "", fill: "none", stroke: "rgba(0,0,0,.75)", "stroke-width": 6.4, "stroke-linecap": "round" }));
+    g2.appendChild(svg("path", { id: "tw-front", d: "", fill: "none", stroke: "#39d353", "stroke-width": 3.4, "stroke-linecap": "round", "marker-end": "url(#ah42)", "stroke-dasharray": "10 5" }));
+    const lab = svg("g", { id: "tw-lab", transform: (p.side > 0 ? "scale(1,-1) translate(-74,-34)" : "translate(-74,-30)") });
+    lab.appendChild(svg("rect", { id: "tw-lab-bg", x: -50, y: -12, width: 100, height: 22, rx: 11, fill: "rgba(8,12,18,.9)", stroke: "#39d353", "stroke-width": 1.6 }));
+    const tx = svg("text", { id: "tw-lab-t", x: 0, y: 4, fill: "#fff", "font-size": 11.5, "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.6" });
+    lab.appendChild(tx); g2.appendChild(lab);
+    svgEl.insertBefore(g2, $("hs-arrow"));
+  }
+  function twistLoop(ts) {
+    if (!tunerOn || !$("hs-live")) { TW.raf = 0; return; }
+    TW.raf = requestAnimationFrame(twistLoop);
+    const dt = TW.last ? Math.min(0.05, (ts - TW.last) / 1000) : 0.016; TW.last = ts;
+    const dir = tuneDir > 0 ? -1 : 1;                         // flat / unknown: tighten; sharp: loosen
+    const cyc = (ts / 1000) % 1.25, stroke = cyc < 0.8;       // 0.8 s twist stroke, 0.45 s re-grip
+    const sk = stroke ? Math.sin(Math.PI * cyc / 0.8) : 0;
+    TW.phi += dir * (stroke ? 1.6 * sk * sk : 0) * dt * 2.2;
+    const c = Math.cos(TW.phi), sn = Math.sin(TW.phi), sx = Math.max(0.1, Math.abs(c));
+    const spin = $("tw-spin"); if (spin) spin.setAttribute("transform", "matrix(" + sx.toFixed(3) + "," + (0.07 * sn).toFixed(3) + ",0,1,0,0)");
+    const edge = $("tw-edge"); if (edge) edge.setAttribute("transform", "translate(" + (1.6 * Math.sign(sn || 1) / sx).toFixed(2) + ",0)");
+    const band = 0.46 + 0.32 * sn;                            // reflection slides across the wings as the key turns
+    const st = $("kmet42"); if (st) { const s = st.querySelectorAll("stop"); s[1].setAttribute("offset", Math.max(0.05, band - 0.16).toFixed(2)); s[2].setAttribute("offset", band.toFixed(2)); s[3].setAttribute("offset", Math.min(0.95, band + 0.08).toFixed(2)); }
+    const col = dir > 0 ? "#39d353" : "#ffb020";
+    const RX = 31, RY = 10, front = dir > 0 ? "M-" + RX + ",-1 A" + RX + " " + RY + " 0 0 0 " + (RX - 3) + ",3" : "M" + RX + ",-1 A" + RX + " " + RY + " 0 0 1 -" + (RX - 3) + ",3",
+      backD = dir > 0 ? "M" + RX + ",-1 A" + RX + " " + RY + " 0 0 0 -" + RX + ",-1" : "M-" + RX + ",-1 A" + RX + " " + RY + " 0 0 1 " + RX + ",-1";
+    [["tw-front", front], ["tw-front-sh", front], ["tw-back", backD]].forEach((q) => { const e = $(q[0]); if (e) { if (q[0] !== "tw-front-sh") e.setAttribute("stroke", col); e.setAttribute("stroke-dashoffset", (-(ts / 1000) * 26 * dir).toFixed(1)); e.setAttribute("d", q[1]); } });
+    const ah = $("ah42p"); if (ah) ah.setAttribute("fill", col);
+    const lb = $("tw-lab-bg"); if (lb) lb.setAttribute("stroke", col);
+    const lt = $("tw-lab-t"); if (lt) lt.textContent = dir > 0 ? t("tuneUp") + " ↑" : t("tuneDown") + " ↓";
+    // the pinch hand rocks with the stroke and lifts a hair to re-grip
+    const b = TH39.base; if (b) {
+      const rr = dir * 9 * (stroke ? Math.sin(0.5 * Math.PI * Math.min(1, cyc / 0.8)) : 1 - (cyc - 0.8) / 0.45);
+      const lift = stroke ? 0 : Math.sin(Math.PI * (cyc - 0.8) / 0.45) * 2.5;
+      $("hs-hand").setAttribute("transform", "translate(" + b.x + "," + (b.y - b.fl * lift) + ") rotate(" + (b.rot + rr) + ")");
+    }
   }
   function placeHand() {
     const p = (state._pegs || [])[state.stringSel];
     if (!p) return;
     const fl = p.side > 0 ? -1 : 1;   // keys on the bottom edge of the headstock
-    if (!$("hs-hand").firstChild || TH39.key !== JSON.stringify([(window.XBassPrefs33 || {}).skin, (window.XBassPrefs33 || {}).nail, (window.XBassPrefs33 || {}).nailFin, (window.XBassPrefs33 || {}).rings, (window.XBassPrefs33 || {}).bracelet, (window.XBassPrefs33 || {}).tats, (window.XBassPrefs33 || {}).tat, (window.XBassPrefs33 || {}).male])) buildTunerHand(true);
+    if (!$("hs-hand").firstChild || TH39.key !== handKey()) buildTunerHand(true);
     // top keys: fingertips pinch the key from above, forearm leaning toward the headstock tip;
     // bottom keys: the hand comes in from the right, fingers pointing at the key (never over the string buttons)
-    const turn = tuneDir * -9;
-    const rot = fl > 0 ? -14 + turn : 78 + turn;
-    $("hs-hand").setAttribute("transform", "translate(" + (p.x + (fl > 0 ? 1 : 3)) + "," + (p.y + (fl > 0 ? 3 : 0)) + ") rotate(" + rot + ")");
+    const rot = fl > 0 ? -14 : 78;
+    TH39.base = { x: p.x + (fl > 0 ? 1 : 3), y: p.y + (fl > 0 ? 3 : 0), rot: rot, fl: fl };
+    $("hs-hand").setAttribute("transform", "translate(" + TH39.base.x + "," + TH39.base.y + ") rotate(" + rot + ")");
+    buildLiveKey();
+    if (!TW.raf && tunerOn) { TW.last = 0; TW.raf = requestAnimationFrame(twistLoop); }
     $("hs-hand").setAttribute("visibility", "visible");
     document.querySelectorAll("#hs-pegs g").forEach((g) => g.classList.toggle("hot", g.id === "peg" + state.stringSel));
-    const show = tuneDir !== 0;
-    $("hs-arrow").setAttribute("visibility", show ? "visible" : "hidden");
+    $("hs-arrow").setAttribute("visibility", "hidden");   // 4.2: replaced by the live twist ring on the key itself
     $("hs-arrow").setAttribute("transform", "translate(" + (p.x + 24) + "," + (fl > 0 ? p.y - 70 : p.y + 16) + ") scale(" + (tuneDir > 0 ? -1 : 1) + ",1)");
     const label = $("tune-dir");
     if (label) label.textContent = tuneDir > 0 ? t("tuneDown") : t("tuneUp");

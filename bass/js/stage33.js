@@ -32,7 +32,7 @@
   }
   let noteMap = new WeakMap();
   const IMG = "img33/";
-  const V = "?v=4.0";
+  const V = "?v=4.2";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
@@ -95,6 +95,7 @@
       jobs.push(loadImg(IMG + n + ".webp" + V).then((im) => { imgs[n] = im; }));
       jobs.push(loadImg(IMG + n + "_sh.webp" + V).then((im) => { imgs[n + "_sh"] = im; }));
     });
+    jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     Promise.all(jobs).then(() => { ready = true; retint(); });
   }
   function hex(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; }
@@ -540,7 +541,12 @@
     if (!cv) return;
     const host = cv.parentNode;
     dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(10, host.clientWidth), h = Math.max(10, host.clientHeight);
+    /* 4.2 fix (guitar gone after leaving the Tuner): iOS fires window / visualViewport resize while the Play view is
+       display:none (Tuner open) - the canvas was shrunk to 10x10 px and, since the host size key never changed, never
+       grew back. A hidden host is now ignored and re-measured on the next visible frame. */
+    if (host.clientWidth < 40 || host.clientHeight < 40) { lastHost = ""; return; }
+    lastHost = host.clientWidth + "x" + host.clientHeight;
+    const w = host.clientWidth, h = host.clientHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     cv.style.width = w + "px"; cv.style.height = h + "px";
     const s = Math.min(w / W, (h / H) * 1.2);
@@ -770,7 +776,7 @@
   /* 3.7 pluck model: every stroke is touch -> load -> pull-through -> recoil.
      The fingertip pad lands exactly on the active string (same stage Y), pre-loads it toward the thumb (the string
      visibly bends with the finger), releases through to rest on the next string (apoyando) and recoils to ready. */
-  const PL = { sweet: 965, touch: 0.085, load: 0.035, thru: 0.055, back: 0.17, pad: 3.5, loadPx: 3.2 };   // 3.9: pad lands ~60-85 ms before the onset
+  const PL = { sweet: 965, touch: 0.085, load: 0.035, thru: 0.055, back: 0.17, pad: 3.5, loadPx: 3.2, dwell: 0.05 };   // 4.2: rest-stroke dwell on the lower string   // 3.9: pad lands ~60-85 ms before the onset
   function evFor(f, t, notes) {
     let last = null, next = null;
     for (let k = 0; k < notes.length; k++) {
@@ -784,26 +790,30 @@
   const readyY = (s) => G.syT[s] + 0.36 * gT;               // poised just behind the string (G side)
   const restY = (s) => s > 0 ? G.syT[s - 1] + PL.pad + 1 : G.syT[0] - 0.42 * gT;
   function pluckPhase(f, t, notes, still) {
-    if (still) return { y: f === "i" ? G.syT[1 + OFF] + 0.22 * gT : G.syT[1 + OFF] + 0.4 * gT, fl: 0, load: 0, s: -1, cu: 0.1, h: 0.6 };
+    if (still) return { y: f === "i" ? G.syT[1 + OFF] + 0.22 * gT : G.syT[1 + OFF] + 0.4 * gT, fl: 0, load: 0, s: -1, cu: 0.1, h: 0.6, sq: 0 };
     const e = evFor(f, t, notes);
     if (e.next && e.dn < PL.touch && (!e.last || e.dl > PL.thru)) {
       const s = e.next.string | 0;
-      if (e.dn < PL.load) { const k = 1 - e.dn / PL.load; return { y: padY(s) - PL.loadPx * k, fl: 0.15 * k, load: PL.loadPx * k, s: s, cu: 0.3 + 0.4 * k, h: 0.04 }; }
+      if (e.dn < PL.load) { const k = 1 - e.dn / PL.load; return { y: padY(s) - PL.loadPx * k, fl: 0.15 * k, load: PL.loadPx * k, s: s, cu: 0.3 + 0.4 * k, h: 0.02 * (1 - k), sq: 0.25 + 0.75 * k }; }
       const u = ss(1 - (e.dn - PL.load) / (PL.touch - PL.load));
       const from = e.last && e.dl < PL.thru + PL.back ? restY(e.last.string | 0) : readyY(s);
-      return { y: from + (padY(s) - from) * u, fl: 0, load: 0, s: s, cu: 0.22 + 0.08 * u, h: 0.08 + 0.4 * (1 - u) };
+      return { y: from + (padY(s) - from) * u, fl: 0, load: 0, s: s, cu: 0.22 + 0.08 * u, h: 0.03 + 0.45 * (1 - u) * (1 - u), sq: 0.25 * ss((u - 0.8) / 0.2) };
     }
     if (e.last && e.dl < PL.thru) {
       const s = e.last.string | 0, k = eOut(e.dl / PL.thru);
-      return { y: padY(s) - PL.loadPx + (restY(s) - padY(s) + PL.loadPx) * k, fl: 1 - k * 0.6, load: 0, s: s, cu: 1, h: 0.05 + 0.25 * k };
+      return { y: padY(s) - PL.loadPx + (restY(s) - padY(s) + PL.loadPx) * k, fl: 1 - k * 0.6, load: 0, s: s, cu: 1, h: s > 0 ? 0.05 + 0.2 * Math.sin(Math.PI * k) : 0.05 + 0.25 * k, sq: s > 0 ? 0.7 * (1 - k) + 0.45 * k * k : 0.7 * (1 - k) };
     }
     if (e.last && e.dl < PL.thru + PL.back) {
-      const s = e.last.string | 0, k = ss((e.dl - PL.thru) / PL.back);
+      const s = e.last.string | 0;
+      // 4.2 rest stroke: the pad lands on the next lower string and rests there a beat before the reset
+      const dw = s > 0 ? PL.dwell : 0;
+      if (e.dl < PL.thru + dw) { const kd = (e.dl - PL.thru) / dw; return { y: restY(s) + 0.6 * Math.sin(Math.PI * kd), fl: 0.4, load: 0, s: s, cu: 0.7 - 0.25 * kd, h: 0.04 + 0.05 * kd, sq: 0.45 * (1 - kd) }; }
+      const k = ss((e.dl - PL.thru - dw) / (PL.back - dw));
       const tgt = e.next && e.dn < 0.9 ? readyY(e.next.string | 0) : readyY(s);
-      return { y: restY(s) + (tgt - restY(s)) * k, fl: 0.4 * (1 - k), load: 0, s: s, cu: -0.08, h: 0.35 + 0.2 * k };
+      return { y: restY(s) + (tgt - restY(s)) * k, fl: 0.4 * (1 - k), load: 0, s: s, cu: -0.08 + 0.2 * (1 - k), h: 0.09 + 0.46 * ss(k * 1.4), sq: 0 };
     }
     const s = e.next && e.dn < 0.9 ? e.next.string | 0 : e.last ? e.last.string | 0 : 1 + OFF;
-    return { y: readyY(s), fl: 0, load: 0, s: s, cu: 0.15, h: 0.55 };
+    return { y: readyY(s), fl: 0, load: 0, s: s, cu: 0.15, h: 0.55, sq: 0 };
   }
   function pluckTargets(t, notes, still) {
     return { i: pluckPhase("i", t, notes, still), m: pluckPhase("m", t, notes, still) };
@@ -829,8 +839,10 @@
     if (still) tgtS = OFF;
     // 3.9: thumb rests on the pickup edge while plucking B / E / A, floats anchored on the lowest string for D / G / C
     const low = tgtS <= OFF + 1;
-    const thumbY = sp("thumbY").to(low ? G.pickTop - (G.syT[0] < BASE.syT[0] ? BASE.syT[0] - G.syT[0] : 0) : G.syT[Math.max(0, Math.min(OFF, tgtS - 2))] - 4, still ? 8 : 12, dt, 0.9);
-    const thumbX = sp("thumbX").to(G.pickJ[0] - (low ? 0 : 4), still ? 8 : 12, dt, 0.9);
+    const thumbY = sp("thumbY").to(low ? G.pickTop - (G.syT[0] < BASE.syT[0] ? BASE.syT[0] - G.syT[0] : 0) : G.syT[Math.max(0, Math.min(OFF, tgtS - 2))] - 4, still ? 8 : 10, dt, 1);
+    // 4.2 thumb anchor glide: the thumb lifts a hair off its anchor while it slides between strings, then settles
+    const tGlide = still ? 0 : clamp(Math.abs(sp("thumbY").v) / 260, 0, 1);
+    const thumbX = sp("thumbX").to(G.pickJ[0] - (low ? 0 : 4), still ? 8 : 10, dt, 1) - 2.2 * tGlide;
     const act = mot.actP;
     const sway = Math.sin(2 * Math.PI * t / (beat * 2)) * 1.0 * act;
     const reachT = sp("ptilt").to(still ? 0 : (tgtS - (OFF + 1.5)) * 0.9, 6, dt, 0.9);   // 4.0: wrist tilts reaching for low B/E vs high G/C
@@ -885,6 +897,7 @@
       const Af = mul(A, fingerA(K, u, af[f], -4 * flex, wb));
       const c = f === "i" || f === "m" ? cu[f] : 0.12 + 0.1 * mot.actP;
       const ch = chainMats(K, T, c);
+      if (f === "i" || f === "m") { const sq = clamp(sp("sq" + f).to(tg[f].sq || 0, still ? 10 : 80, dt, 0.75), 0, 1.1); dbg["sq" + f] = +sq.toFixed(2); if (sq > 0.02) squashTip(ch, K, T, sq); }
       const tip = ap(Af, ap(ch[ch.length - 1].M, T));
       FI[f] = { K: K, T: T, Af: Af, c: c, ch: ch, tip: tip };
       if (f === "i" || f === "m") { pick["x" + f] = tip[0]; dbg["pk" + f] = tip.map((v) => +v.toFixed(1)); dbg["pt" + f] = +tg[f].y.toFixed(1); dbg["cu" + f] = +c.toFixed(2); }
@@ -892,7 +905,7 @@
     // 4.0 dynamic contact shadows: tight and dark as each pad meets its string, soft and wide as it lifts away
     ["i", "m"].forEach(function (f) { const h = clamp(sp("ph" + f).to(tg[f].h, still ? 8 : 34, dt, 0.9), 0, 1); dbg["h" + f] = +h.toFixed(2); contactShadow(FI[f].tip, h, 1); });
     ["r", "p"].forEach(function (f) { contactShadow(FI[f].tip, 0.75, 0.55); });
-    const tp = ap(A, PK.thumb_pad); contactShadow([tp[0] - 4, tp[1] + 2], 0.06, 0.85);
+    const tp = ap(A, PK.thumb_pad); contactShadow([tp[0] - 4, tp[1] + 2], 0.06 + 0.4 * tGlide, 0.85);
     drawLayer("p_palm", A, 1, shadow);
     order.forEach(function (f) {
       const q = FI[f];
@@ -920,6 +933,18 @@
      joint is rotated + foreshortened about its own boundary, so the distal segment visibly curls instead of the whole
      finger sliding like a rigid stick. Bands overlap a hair and are drawn base -> tip, so no seams. */
   const BND = [0.46, 0.55, 0.63, 0.7, 0.77, 0.84, 0.91];
+  /* 4.2 pad compression: the fleshy fingertip flattens against the string - the tip bands shorten along the finger and
+     spread across it about the very tip (sprite space), graded over the last two bands so there is no step. */
+  function squashTip(ch, K, T, k) {
+    const u = unit(K, T), d = [u[0], u[1]], n = [-u[1], u[0]];
+    const P = [K[0] + (T[0] - K[0]) * 0.985, K[1] + (T[1] - K[1]) * 0.985];
+    [[ch.length - 1, 1], [ch.length - 2, 0.5]].forEach(function (q) {
+      const a = 1 - 0.06 * k * q[1], b = 1 + 0.055 * k * q[1];
+      const S00 = a * d[0] * d[0] + b * n[0] * n[0], S01 = a * d[0] * d[1] + b * n[0] * n[1], S11 = a * d[1] * d[1] + b * n[1] * n[1];
+      const Sm = [S00, S01, S01, S11, P[0] - (S00 * P[0] + S01 * P[1]), P[1] - (S01 * P[0] + S11 * P[1])];
+      ch[q[0]] = { s: ch[q[0]].s, M: mul(ch[q[0]].M, Sm) };
+    });
+  }
   function reach(c) { return c >= 0 ? 1 - 0.085 * c : 1 - 0.03 * c; }
   function chainMats(K, T, c) {
     const u = unit(K, T), L = u[2], d = [u[0], u[1]];
@@ -1307,41 +1332,56 @@
     } catch (e) { cradleSkin = [205, 150, 125]; }
     return cradleSkin;
   }
+  /* 4.2 palm cradle: a pre-baked hyper-macro palm asset (img33/f_cradle.webp - knuckle pads, interdigital webs, palmar
+     digital + transverse creases, dermal ridges and pores, lit from the stage key) pressed up against the neck's lower
+     edge. Tinted per skin tone (palms run lighter on deep skin), warped so each knuckle pad sits exactly under its own
+     finger base, then the wood contact crease + ambient occlusion where flesh meets the neck. */
+  let cradleTint = null, crKey = "";
+  function cradleArt() {
+    const im = imgs.f_cradle; if (!im) return null;
+    const key = (look.skin | 0) + "|" + isMale(); if (cradleTint && crKey === key) return cradleTint;
+    try {
+      const P = pixels(im), d = P.d.data, si = clamp(look.skin | 0, 0, 4), sk0 = SKIN[si];
+      const pk = si >= 3 ? (si === 3 ? 0.3 : 0.42) : 0;          // palms keep less melanin than the back of the hand
+      const sk = (isMale() ? [sk0[0] * 0.97, sk0[1] * 0.9, sk0[2] * 0.86] : sk0).map((v) => v + (1 - v) * pk);
+      for (let i = 0; i < d.length; i += 4) { d[i] = clamp(d[i] * sk[0], 0, 255); d[i + 1] = clamp(d[i + 1] * sk[1], 0, 255); d[i + 2] = clamp(d[i + 2] * sk[2], 0, 255); }
+      P.x.putImageData(P.d, 0, 0); cradleTint = P.c; crKey = key;
+    } catch (e) { cradleTint = im; crKey = key; }
+    return cradleTint;
+  }
+  const CR_U = [0, 0.1, 0.33, 0.62, 0.9, 1];                    // pad columns baked into f_cradle (pinky -> index)
   function drawCradle(A, grip, still) {
     const edge = BOT + G.boardBotB;
-    const k4 = ap(A, FK[4].slice(0, 2)), k1 = ap(A, FK[1].slice(0, 2));
-    const x0 = k4[0] - 16, x1 = k1[0] + 22, ky = (k1[1] + k4[1]) / 2;
+    const kp = [4, 3, 2, 1].map((f) => ap(A, FK[f].slice(0, 2)));
+    const x0 = kp[0][0] - 16, x1 = kp[3][0] + 22, ky = (kp[0][1] + kp[3][1]) / 2;
     if (ky - edge < 6) return;
-    const sk = skinOf(), c = (f, a) => "rgba(" + sk.map((v) => Math.round(Math.min(255, v * f))).join(",") + "," + a + ")";
-    const up = 2.2 + 2.2 * grip;
-    setStage(); ctx.save();
-    // the palm mass rising from the knuckle line up to the neck edge (fingers are drawn over it)
-    ctx.beginPath();
-    ctx.moveTo(x0, ky + 6);
-    ctx.bezierCurveTo(x0 - 4, edge + 14, x0 + 6, edge - up * 0.4, x0 + 22, edge - up);
-    ctx.bezierCurveTo((x0 + x1) / 2 - 20, edge - up - 1.6, (x0 + x1) / 2 + 20, edge - up - 1.2, x1 - 14, edge - up * 0.8);
-    ctx.bezierCurveTo(x1 + 2, edge + 2, x1 + 6, ky - 6, x1, ky + 6);
-    ctx.closePath();
-    const g = ctx.createLinearGradient(0, edge - up, 0, ky + 6);
-    g.addColorStop(0, c(0.62, 0.96)); g.addColorStop(0.16, c(0.86, 0.98)); g.addColorStop(0.45, c(1.02, 0.95)); g.addColorStop(1, c(0.92, 0));
-    ctx.fillStyle = g; ctx.fill();
-    ctx.clip();
-    // pores on the palm flesh
-    ctx.globalAlpha = 0.07; ctx.fillStyle = "#3a1e14";
-    for (let i = 0; i < 70; i++) { const px = x0 + ((i * 97) % 100) / 100 * (x1 - x0), py = edge + ((i * 61) % 100) / 100 * (ky - edge); ctx.fillRect(px, py, 0.9, 0.9); }
-    // the neck's edge shadow lying across the top of the palm
-    ctx.globalAlpha = 1;
-    const sh = ctx.createLinearGradient(0, edge - up, 0, edge + 9);
-    sh.addColorStop(0, "rgba(12,6,6," + (0.55 + 0.15 * grip).toFixed(2) + ")"); sh.addColorStop(1, "rgba(12,6,6,0)");
-    ctx.fillStyle = sh; ctx.fillRect(x0 - 10, edge - up - 2, x1 - x0 + 20, 12);
-    ctx.restore();
-    // contact crease on the wood: a thin dark line + soft occlusion just above the edge where flesh meets the neck
-    const oc = ctx.createLinearGradient(0, edge - up - 6, 0, edge - up + 1);
-    oc.addColorStop(0, "rgba(0,0,0,0)"); oc.addColorStop(1, "rgba(0,0,0," + (still ? 0.28 : 0.4).toFixed(2) + ")");
-    ctx.fillStyle = oc; ctx.fillRect(x0 + 16, edge - up - 6, x1 - x0 - 30, 7);
-    ctx.strokeStyle = "rgba(255,226,206,.28)"; ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(x0 + 24, edge - up + 1.4); ctx.quadraticCurveTo((x0 + x1) / 2, edge - up - 0.2, x1 - 16, edge - up * 0.8 + 1.4); ctx.stroke();
-    dbg.cradle = [Math.round(x0), Math.round(x1), +(edge - up).toFixed(1)];
+    const art = cradleArt(); if (!art) return;
+    const up = 1.6 + 2.2 * grip;                                // the flesh pushes up against the wood with grip
+    const top = edge - up, wd = x1 - x0;
+    const hh = Math.max(BOT + BH + 4 - top, wd / 2.5);
+    const xs = [x0, kp[0][0], kp[1][0], kp[2][0], kp[3][0], x1];
+    for (let i = 1; i < 5; i++) xs[i] = clamp(xs[i], xs[i - 1] + 4, x1 - 4 * (5 - i));
+    const aw = art.width, ah = art.height;
+    setStage();
+    // soft contact shadow the palm throws on the dark backdrop / body under the neck
+    ctx.globalAlpha = baseA * 0.35; ctx.fillStyle = "#000";
+    ctx.beginPath(); ctx.ellipse((x0 + x1) / 2 + 6, top + hh * 0.55, wd * 0.56, hh * 0.6, 0, 0, 7); ctx.fill();
+    ctx.globalAlpha = baseA;
+    for (let i = 0; i < 5; i++) {
+      const sx = CR_U[i] * aw, sw = (CR_U[i + 1] - CR_U[i]) * aw, dx = xs[i], dw = xs[i + 1] - xs[i];
+      ctx.drawImage(art, sx, 0, sw, ah, dx - (i ? 0.4 : 0), top, dw + (i < 4 ? 0.8 : 0), hh);
+    }
+    // the neck's cast shadow lying across the top of the palm, tighter with grip
+    const sh = ctx.createLinearGradient(0, top, 0, top + 10);
+    sh.addColorStop(0, "rgba(14,6,6," + (0.5 + 0.15 * grip).toFixed(2) + ")"); sh.addColorStop(1, "rgba(14,6,6,0)");
+    ctx.fillStyle = sh; ctx.beginPath(); ctx.rect(x0 + 6, top, wd - 12, 10); ctx.fill();
+    // contact crease on the wood: soft occlusion just above the edge where flesh meets the neck + a warm skin rim
+    const oc = ctx.createLinearGradient(0, top - 6, 0, top + 1);
+    oc.addColorStop(0, "rgba(0,0,0,0)"); oc.addColorStop(1, "rgba(0,0,0," + (still ? 0.3 : 0.42).toFixed(2) + ")");
+    ctx.fillStyle = oc; ctx.fillRect(x0 + 10, top - 6, wd - 20, 7);
+    ctx.strokeStyle = "rgba(255,222,200,.22)"; ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.moveTo(x0 + 14, top + 1.3); ctx.lineTo(x1 - 14, top + 1.3); ctx.stroke();
+    dbg.cradle = [Math.round(x0), Math.round(x1), +top.toFixed(1)];
   }
   function drawFret(t, dt, shapeNow, shapeAhead, onsetT, notes) {
     const s = G.fret.scale * (isMale() ? 1.05 : 1);
@@ -1396,12 +1436,17 @@
     // thumb behind the neck: shows on E/A notes and mid-neck positions when the grip wraps; tucked on D/G and wide stretches
     const fr0 = (shapeNow.frets || [1])[0], span = (shapeNow.frets || [1, 1, 1, 1])[3] - fr0;
     const wrap = press >= 0 ? clamp((grip - 0.5) / 0.45, 0, 1) * (rs <= 0 ? 1 : rs === 1 ? 0.75 : 0.12) * (fr0 <= 12 ? 1 : 0.35) * (span <= 3 ? 1 : 0.5) : 0;
-    const peek = sp("peek").to(still ? 0 : wrap, 6, dt, 0.95);
+    const peek = sp("peek").to(still ? 0.18 : Math.max(wrap, press >= 0 ? 0.3 : 0.2), 6, dt, 0.95);
     const boardTop = BOT + G.boardTopB;
     // 3.9: notes held longer than 0.45 s get a subtle natural vibrato even when the chart has no vibrato mark
     const held = cur && cur.fret > 0 && (nxt ? nxt.t - cur.t : 9) > 0.45 && t - cur.t > 0.22;
     const vOn = !still && !mot.rest && cur && press >= 0 ? (cur.tq && cur.tq.vib ? ss((t - cur.t - 0.14) / 0.12) : held ? 0.45 * ss((t - cur.t - 0.22) / 0.16) : 0) : 0;
     const vib5 = vOn * Math.sin(2 * Math.PI * 5.2 * (t - (cur ? cur.t : 0)));
+    // 4.2 organic wrist-roll vibrato: the whole hand rocks about the wrist (the pressing pad stays pinned by the exact solve)
+    if (vOn > 0) { const wp = ap(A, [430, 820]), r = 1.5 * vib5 * Math.PI / 180, c = Math.cos(r), n = Math.sin(r); A = mul([c, n, -n, c, wp[0] - (c * wp[0] - n * wp[1]), wp[1] - (n * wp[0] + c * wp[1])], A); }
+    // 4.2 pad press-in: a short squeeze as each new note lands (darker contact, pad sinks a touch, blush)
+    const onK = !still && cur && press >= 0 && t >= cur.t ? Math.exp(-(t - cur.t) / 0.07) : 0;
+    dbg.onK = +onK.toFixed(2);
     const ham = sp("hammer").to(0, 24, dt, 0.45), poff = sp("pulloff").to(0, 20, dt, 0.5);
     let mateI = -1;
     if (mate && press >= 0 && mate.fret > 0) {
@@ -1414,7 +1459,7 @@
     const tg = [];
     // 4.0: the finger that plays next hovers low over its target ~120 ms early; open strings keep a relaxed hover
     const aheadS = clamp(shapeAhead.string | 0, 0, NS - 1);
-    const anticF = !still && shapeAhead !== shapeNow && shapeAhead.press >= 0 && nxt && dn < 0.14 && nxt.fret > 0 ? shapeAhead.press : -1;
+    const anticF = !still && shapeAhead !== shapeNow && shapeAhead.press >= 0 && nxt && dn < 0.18 && nxt.fret > 0 ? shapeAhead.press : -1;
     const openH = !still && press < 0;
     for (let f = 1; f <= 4; f++) {
       const i = f - 1;
@@ -1422,13 +1467,13 @@
       const pressing = press === i || second;
       const fsy = second ? BOT + G.syB[mate.string] : sy;
       const antic = anticF === i && !pressing;
-      const lift = Math.max(sp("lift" + f).to(pressing ? 0 : (!still && press === 3 && i === 2 && shapeNow.support) ? 0.15 : antic ? 0.3 : openH ? 0.78 : 1, pressing ? 30 : (still ? 11 : 16), dt, pressing ? 0.95 : 0.9), pressing ? 0 : 0.6 * shiftK);
+      const lift = Math.max(sp("lift" + f).to(pressing ? 0 : (!still && press === 3 && i === 2 && shapeNow.support) ? 0.15 : antic ? 0.2 + 0.25 * ss((dn - 0.06) / 0.12) : openH ? 0.78 : 1, pressing ? 30 : (still ? 11 : 16), dt, pressing ? 0.95 : 0.9), pressing ? 0 : 0.6 * shiftK);
       const tx = sp("fx" + f).to(second ? pressX(mate.fret) : xs[i], sliding && pressing ? 34 : 22 - 2 * i, dt, 0.9);
       // idle fingers hover in a relaxed curve just above the strings, the neighbours closest to the pressing finger lowest
       // Simandl: the ring finger braces the pinky on the same string, right behind it
       const brace = !still && press === 3 && i === 2 && shapeNow.support;
       const hoverY = brace ? sy + 1.5 : antic ? BOT + G.syB[aheadS] + 2.5 : sy + (still ? 12 : press >= 0 ? 4 + 2.2 * Math.abs(i - press) : 7);
-      const ty = sp("fy" + f).to(pressing ? fsy : hoverY, 22 - 2 * i, dt, 0.9) + (pressing ? 1.6 * vib5 + 0.6 * ham : 0.5 * poff * (1 - 0.5 * i / 3));
+      const ty = sp("fy" + f).to(pressing ? fsy : hoverY, 22 - 2 * i, dt, 0.9) + (pressing ? 1.6 * vib5 + 0.6 * ham + 0.7 * onK : 0.5 * poff * (1 - 0.5 * i / 3));
       tg.push({ f: f, pressing: pressing, second: second, lift: lift, x: tx, y: ty + 6 * lift, sy: fsy });
     }
     function solve(A) {
@@ -1455,19 +1500,6 @@
     if (peek > 0.03) { drawThumb(A, dt, s, peek, boardTop, grip, tilt); setStage(); } else dbg.thumb = null;
     drawLayer("f_palm", A, 1, { a: 0.5, dx: 9, dy: 14 });
     drawCradle(A, grip, still);
-    // inner palm depth between finger spaces when arching
-    const arch = 1 - info.reduce((m, q) => Math.min(m, q.lift), 1);
-    if (arch > 0.05 || grip > 0.3) {
-      setStage();
-      for (let f = 1; f < 4; f++) {
-        const a = ap(A, FK[f].slice(0, 2)), b = ap(A, FK[f + 1].slice(0, 2));
-        const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2 - 18;
-        const gr = ctx.createRadialGradient(cx, cy, 1, cx, cy, 22);
-        gr.addColorStop(0, "rgba(30,10,8," + (0.22 * arch + 0.1 * grip).toFixed(3) + ")");
-        gr.addColorStop(1, "rgba(30,10,8,0)");
-        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, 22, 0, 7); ctx.fill();
-      }
-    }
     // contact: pad shadow + ambient occlusion on the board, the string pressed down to the wood behind the fret wire
     info.forEach(function (q) {
       const k = clamp(1 - q.lift / 0.6, 0, 1);
@@ -1485,7 +1517,7 @@
       const y = q.sy + (q.pressing && bend.s >= 0 && q.f - 1 === press ? bend.a : 0);
       setStage();
       const ao = ctx.createRadialGradient(q.tip[0] + 1, y + 3, 1, q.tip[0] + 1, y + 3, 15);
-      ao.addColorStop(0, "rgba(3,5,10," + (0.55 * k).toFixed(3) + ")"); ao.addColorStop(1, "rgba(3,5,10,0)");
+      ao.addColorStop(0, "rgba(3,5,10," + (Math.min(0.8, 0.55 * k * (1 + (q.pressing ? 0.45 * onK : 0)))).toFixed(3) + ")"); ao.addColorStop(1, "rgba(3,5,10,0)");
       ctx.fillStyle = ao; ctx.beginPath(); ctx.ellipse(q.tip[0] + 1, y + 3, 15, 7, 0, 0, 7); ctx.fill();
       if (!q.pressing) return;
       // fret-wire occlusion: the fingertip's shadow falls across the wire it presses behind
@@ -1504,7 +1536,7 @@
     for (let k = 3; k >= 0; k--) {
       const q = info[k];
       const bendK = clamp(0.35 + 0.65 * (1 - q.lift) + (1 - q.a) * 1.5, 0, 1);
-      drawFingerShaded("f_" + q.f, q.A, bendK, q.pressing ? 1 - q.lift : 0, { a: 0.62 - 0.26 * q.lift, dx: 2 + 8 * q.lift, dy: 3 + 12 * q.lift });
+      drawFingerShaded("f_" + q.f, q.A, bendK, q.pressing ? Math.min(1.4, 1 - q.lift + 0.5 * onK) : 0, { a: 0.62 - 0.26 * q.lift, dx: 2 + 8 * q.lift, dy: 3 + 12 * q.lift });
       if (look.rings && (q.f === 3 || q.f === 1)) drawRing(q.A, FK[q.f].slice(0, 2), FK[q.f].slice(2, 4), q.f === 3 ? 0.2 : 0.24);
     }
     // forearm falls off into the studio shadow at the panel's lower edge (no hard sprite cut-off)
@@ -1575,7 +1607,7 @@
     if (!cv || !ctx) return;
     const host = cv.parentNode;
     const hk = host ? host.clientWidth + "x" + host.clientHeight : "";
-    if (hk !== lastHost) { lastHost = hk; resize(); }
+    if (hk !== lastHost || cv.width < 40) resize();
     if (!ready) { setStage(); ctx.fillStyle = "#0b1020"; ctx.fillRect(0, 0, W, H); return; }
     const t = o.t, dt = clamp(o.dt || 0.016, 0.001, 0.05);
     setStrings(window.XBassStrings37 ? XBassStrings37.n() : 4);
