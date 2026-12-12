@@ -1241,3 +1241,13 @@ body.in-game .weapons .wbtn .cnt { position: absolute; left: 50%; right: auto; t
 /* b66: cockpit frame - canopy bow posts, HUD combiner glass on its mount, matte glare shield (behind every HUD control) */
 #canopy-glass .cpit { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
 @media (orientation: portrait) { #canopy-glass .cp-post { display: none; } }
+
+/* b67: portrait HUD overlap fixes */
+@media (orientation: portrait) {
+  body.in-game .tgt { left: calc(var(--wb) * 1.75 + 10px) !important; bottom: calc(var(--safe-b) + 92px) !important; flex-direction: column !important; width: 38px !important; gap: 1px !important; }
+  body.in-game .tgt .tgt-b { width: 36px !important; height: 28px !important; }   /* b67b: TGT arrows right of the throttle bar, left of EJECT */
+  body.in-game .objectives, body.in-game #objectives { right: calc(env(safe-area-inset-right) + 92px) !important; }   /* MISSION pill clear of the top-right nuke/specials circles */
+  body.in-game #btn-view { width: auto !important; }   /* b67b: no empty 3rd slot - bar fits COCKPIT | CHASE only */
+  body.in-game #btn-view .vseg { flex: none !important; }
+  body.in-game #btn-view .vseg { padding: 0 5px !important; font-size: 9px !important; }
+}

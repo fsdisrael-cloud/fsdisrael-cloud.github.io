@@ -1071,6 +1071,11 @@
       shapeAhead = planShape(slideNote, noteT + 0.12);
       vis.shape = shape;
     }
+    // 4.5: a big position shift (3+ frets) is announced early so the fretting hand travels ahead of the beat instead of snapping
+    if (shapeAhead === shape && !pressNote.rest && noteAt(noteT + 0.12).key === pressNote.key) {
+      const far = noteAt(noteT + 0.24);
+      if (far.key !== pressNote.key && !far.rest && Math.abs((far.fret | 0) - (pressNote.fret | 0)) >= 3) { shapeAhead = planShape(far, noteT + 0.24); vis.shape = shape; }
+    }
     synthTick(noteT, !!(mediaPlaying || freeRun));
     if (window.XBassStage33 && !(mediaPlaying || freeRun) && prac.until > 0 && prac.t < prac.until + 1.2) { practiceFrame(dt); }
     else if (window.XBassStage33) {
@@ -1877,7 +1882,7 @@
     const cur = XBassScore.scoreTime(now, state.noteOffset);
     const near = state.noteSynced || state.songKey ? nearestOnset(ons, cur, 0.6) : null;
     const before = +state.noteOffset || 0;
-    state.noteOffset = near != null ? +(now - near).toFixed(3) : XBassScore.syncOffset(mediaTime(), XBassScore.firstSoundTime(state.track || []));
+    state.noteOffset = near != null ? +(now - near).toFixed(3) : XBassScore.syncOffset(now, XBassScore.firstSoundTime(state.track || []));
     const delta = state.noteOffset - before;
     if (near != null && state.words && state.words.length) state.lyricOffset = +((+state.lyricOffset || 0) + delta).toFixed(3);
     state.noteSynced = true;
@@ -1890,7 +1895,7 @@
     if (words.length) {
       const cur = XBassScore.scoreTime(now - latency(), state.lyricOffset);
       const near = state.lyricSynced || state.songKey ? nearestOnset(words.map((w) => w.t), cur, 0.8) : null;
-      state.lyricOffset = near != null ? +(now - latency() - near).toFixed(3) : XBassScore.syncOffset(now, words[0].t);
+      state.lyricOffset = near != null ? +(now - latency() - near).toFixed(3) : XBassScore.syncOffset(now - latency(), words[0].t);
       state.lyricAnchor = null;
     } else {
       state.lyricAnchor = now;

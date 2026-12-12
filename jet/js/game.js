@@ -1,15 +1,15 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
-import { createPost } from "./post.js?v=66";
+import { createPost } from "./post.js?v=67";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=48";
-import { createSky } from "./sky.js?v=66";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=66";
-import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=66";
-import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=66";
-import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=66";
+import { createSky } from "./sky.js?v=67";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=67";
+import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=67";
+import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=67";
+import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=67";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=48";
-import { setQuality, FX as FXQ } from "./tex.js?v=66";
-import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=66";
+import { setQuality, FX as FXQ } from "./tex.js?v=67";
+import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=67";
 import { createGiftObject } from "./giftslook.js?v=56";
 import { giftPoints } from "./giftspawn.js?v=56";
 import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=62";
@@ -91,11 +91,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const tracerGeo = new THREE.CapsuleGeometry(0.7, 14, 2, 6).rotateX(Math.PI / 2).translate(0, 0, -7.5);   // b66: longer core trailing behind the round = motion smear
   // b65: supersonic tracers - hot HDR core (feeds bloom) + a soft additive halo that shares the core's instance matrices
   const trMat = (hex, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
-  const pTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xffd88a, 4.6), MAXB);
+  const pTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xffd88a, 6.6), MAXB);
   const eTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xff5a40, 3.0), MAXB);
   const aTracers = new THREE.InstancedMesh(tracerGeo, trMat(0x7affa8, 3.0), MAXB);
   const haloGeo = new THREE.CapsuleGeometry(1.5, 13, 2, 6).rotateX(Math.PI / 2).translate(0, 0, -8);   // b66: amber smear halo
-  const trHalo = [[pTracers, 0xffa838, 0.36], [eTracers, 0xff3020, 0.22], [aTracers, 0x30ff80, 0.22]].map(([core, hex, op]) => { const h = new THREE.InstancedMesh(haloGeo, new THREE.MeshBasicMaterial({ color: hex, blending: THREE.AdditiveBlending, transparent: true, opacity: op, depthWrite: false }), MAXB); h.instanceMatrix = core.instanceMatrix; h.count = 0; h.frustumCulled = false; h.userData.core = core; scene.add(h); return h; });
+  const trHalo = [[pTracers, 0xffa838, 0.55], [eTracers, 0xff3020, 0.22], [aTracers, 0x30ff80, 0.22]].map(([core, hex, op]) => { const h = new THREE.InstancedMesh(haloGeo, new THREE.MeshBasicMaterial({ color: hex, blending: THREE.AdditiveBlending, transparent: true, opacity: op, depthWrite: false }), MAXB); h.instanceMatrix = core.instanceMatrix; h.count = 0; h.frustumCulled = false; h.userData.core = core; scene.add(h); return h; });
   for (const m of [pTracers, eTracers, aTracers]) { m.count = 0; m.frustumCulled = false; scene.add(m); }
   const bullets = []; // {p, v, life, enemy}
 
@@ -218,7 +218,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const WS = { kind: "std", fx: 0xffffff };
   function applyWeaponStyle(planet) {
     WS.kind = planet?.weapon || "std"; WS.fx = planet?.fx || 0xffffff;
-    pTracers.material.color.setHex(WS.kind === "std" ? 0xffd88a : WS.fx).multiplyScalar(4.6);
+    pTracers.material.color.setHex(WS.kind === "std" ? 0xffd88a : WS.fx).multiplyScalar(6.6);
     for (const r of rockets) { r.model.visible = WS.kind === "std"; r.glow.visible = WS.kind !== "std"; r.glow.material.color.setHex(WS.fx); }
     for (const b of bombs) { b.model.visible = WS.kind === "std"; b.glow.visible = b.core.visible = WS.kind !== "std"; b.glow.material.color.setHex(WS.fx); b.core.material.color.setHex(0xffffff); }
     for (const e of explosions) { if (WS.kind === "std") { e.mat.color.setHex(0xffc040); e.mat.emissive.setHex(0xff7a20); } else { e.mat.color.setHex(WS.fx); e.mat.emissive.setHex(WS.fx); } }
@@ -423,7 +423,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const sea = t.kind === "ship";
       const col = air ? 0xff2a22 : sea ? 0xc45bff : 0xff8a1e;
       t.glow.color.setHex(col);
-      const gm = air ? 1.35 : sea ? 1.15 : 1.05;
+      const gm = air ? 1.35 : sea ? 1.42 : 1.32;   // b67: slightly more glow on ground + sea targets; air stays metallic
       const base = night ? 0.55 : 0.1;
       t.glow.opacity = Math.min(1, (base + (night ? 0.45 : 0.62) * k) * gm);
       t.glow.userData.px.value = ((night ? 2.4 : 0.7) + (night ? 6.2 : 3.8) * k) * (air ? 1.2 : 1);
@@ -3915,7 +3915,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (!postTried) { postTried = true; try { post = /[?&]nopost/.test(location.search) ? null : createPost(renderer, { hi: FXQ.hi }); } catch (e) { post = null; } }
     { const gl = renderer.getContext(); if (gl && gl.isContextLost && gl.isContextLost()) return; }   // b65: context-loss guard
     try { if (post) {
-      const p = { time: elapsed, sunDir: FXQ.sunDir.value, bloom: 0.32, vig: 0.5, thr: 1.0 };
+      const p = { time: elapsed, sunDir: FXQ.sunDir.value, bloom: (L && L.run && L.run.season === "winter" ? 0.20 : 0.32), vig: 0.5, thr: 1.0 };   // b67b: less bloom glare on winter snow
       const sp = player ? player.speed : 150;
       p.blur = player ? THREE.MathUtils.clamp((sp - 150) / 110, 0, 1) * 0.55 + (controls.boost() ? 0.15 : 0) : 0;
       if (player && plane && viewMode === "chase" && !crashing) {

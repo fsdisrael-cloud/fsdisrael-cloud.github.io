@@ -2,8 +2,8 @@
 // Surreal = pastel hue-shifting palette, gently wavy/melting terrain, soft outlines,
 // floating dream shapes and a cheap CSS glow. All GPU-cheap: a few shader lines + 4 draw calls.
 import * as THREE from "three";
-import { noiseTex, FX, terrainPhotos, BUMP_GLSL } from "./tex.js?v=66";
-import { outlineUniforms, toonMaterial, PartBuilder, G, outlineMaterial } from "./toon.js?v=66";
+import { noiseTex, FX, terrainPhotos, BUMP_GLSL } from "./tex.js?v=67";
+import { outlineUniforms, toonMaterial, PartBuilder, G, outlineMaterial } from "./toon.js?v=67";
 
 const KEY = "jet-style";
 export const style = {
@@ -112,7 +112,7 @@ export function patchTerrain(mat) {
             float strata = sin(vWP.y * 0.42 + n1.g * 7.0 + n2.r * 1.5) * 0.6 + sin(vWP.y * 1.9 + n2.b * 4.0) * 0.4;
             float rip = sin(dot(vWP.xz, vec2(0.55, 0.83)) * 1.1 + n2.b * 6.0 + n1.r * 3.0);
             diffuseColor.rgb *= 1.0 + rock * strata * 0.16 + (1.0 - rock) * rip * 0.05 * nearT;
-            diffuseColor.rgb *= 1.0 - 0.18 * smoothstep(0.35, 0.75, slope) * (0.5 + 0.5 * (n2.g - 0.5) * 2.0);
+            diffuseColor.rgb *= 1.0 - 0.30 * smoothstep(0.30, 0.75, slope) * (0.5 + 0.5 * (n2.g - 0.5) * 2.0);
             ubuH += (rock * strata * 0.35 + (1.0 - rock) * rip * 0.18) * nearT;
           }
           if (wat) {

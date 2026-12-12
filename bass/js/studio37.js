@@ -29,7 +29,7 @@
       '<div class="ts-bg"></div><div class="ts-head">' +
       '<button type="button" class="ts-nav" data-tsnav="home" aria-label="Home">⌂</button>' +
       '<button type="button" class="ts-nav" data-tsnav="back" aria-label="Back">‹</button>' +
-      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.4 · INK YOUR PLAYING HANDS</small></div></div>' +
+      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.5 · INK YOUR PLAYING HANDS</small></div></div>' +
       '<button type="button" class="ts-nav ts-gear" data-tsnav="settings" aria-label="Settings">⚙</button>' +
       '<button type="button" class="ts-done" data-tsnav="done">Done</button></div>' +
       '<div class="ts-body"><div class="ts-table"><canvas id="ts-cv"></canvas><span class="ts-live">● LIVE · swipe a tattoo</span></div>' +
@@ -58,7 +58,7 @@
     window.addEventListener("resize", () => { if (!el.hidden) { dirty = true; draw(); } });
   }
   function icon(c, id) { const x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height); x.translate(22, 22); x.fillStyle = x.strokeStyle = "#e9eef7"; TT.mode = tat().ink === "color" ? "color" : "bw"; try { TT.motif(x, id, 19); } finally { TT.mode = "bw"; } x.setTransform(1, 0, 0, 1, 0, 0); }
-  function curStyle() { const t = tat(); return zone === "wrist" ? t.styleArm : t.style; }
+  function curStyle() { const t = tat(); return TT.sty(t, t.hand === "pluck" ? "pluck" : "fret", zone === "wrist"); }
   function styles() {
     const q = $("ts-q").value;
     let list = TT.match(q).filter((s) => s.art);
@@ -91,7 +91,10 @@
   }
   function setStyle(id, z) {
     const t = tat(); z = z || zone;
-    if (z === "wrist") t.styleArm = id; else t.style = id;
+    const k = z === "wrist" ? "styleArm" : "style";
+    // 4.5: Left / Right pick only that hand; Both sets the shared design and clears per-hand overrides
+    if (t.hand === "fret" || t.hand === "pluck") t[k + (t.hand === "fret" ? "L" : "R")] = id;
+    else { t[k] = id; delete t[k + "L"]; delete t[k + "R"]; }
     if (t.spots.indexOf(z) < 0) t.spots.push(z);
     S().tats = true;
   }
@@ -159,7 +162,7 @@
     nails: [[21, 140, 9, 12, 0.18], [87, 58, 10, 13, 0.05], [150, 26, 10, 13, 0], [218, 57, 10, 13, -0.05], [350, 255, 11, 13, -0.75]], ring: [94, 236, 27] };
   const SK43 = [[1.06, 1.04, 1.04], [1, 1, 1], [0.88, 0.8, 0.74], [0.7, 0.58, 0.5], [0.5, 0.39, 0.33]];
   function photo() {
-    if (!PH.img) { PH.img = new Image(); PH.img.onload = () => { PH.ok = true; dirty = true; draw(); }; PH.img.src = "img/studio_hand43.webp?v=4.4"; }
+    if (!PH.img) { PH.img = new Image(); PH.img.onload = () => { PH.ok = true; dirty = true; draw(); }; PH.img.src = "img/studio_hand43.webp?v=4.5"; }
     return PH.ok ? PH.img : null;
   }
   function settle43(c, T, colorInk) {
@@ -205,12 +208,14 @@
       const T = document.createElement("canvas"); T.width = W; T.height = H;
       const y = T.getContext("2d"), ink = "rgba(22,30,40,.9)", colorInk = t.ink === "color";
       y.fillStyle = y.strokeStyle = ink; TT.mode = colorInk ? "color" : "bw";
-      const style = t.desc ? TT.fromDesc(t.desc, t.style) : t.style, armStyle = t.styleArm || style;
+      const style = TT.sty(t, which, false), armStyle = TT.sty(t, which, true);
       const sp = t.spots || [];
       try {
         // sleeve first, then the back-of-hand piece overlapping it across the wrist so the two flow into one
         if (sp.indexOf("wrist") >= 0) { const q = mx(LM.sleeve); y.save(); y.translate(q[0], q[1]); TT.motif(y, armStyle, 150); y.restore(); }
         if (sp.indexOf("back") >= 0) { const q = mx(LM.back); y.save(); y.translate(q[0], q[1]); y.rotate(right ? 0.04 : -0.04); TT.motif(y, style, 126); y.restore(); }
+        // 4.5: vine + cuff bridge across the wrist so back-of-hand and forearm ink read as one continuous piece
+        if (sp.indexOf("back") >= 0 && sp.indexOf("wrist") >= 0 && TT.bridge) { const a = mx(LM.back), b = mx(LM.sleeve); y.save(); y.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 4); TT.bridge(y, 150, 52); y.restore(); }
         if (sp.indexOf("side") >= 0) {
           const q = mx(LM.side), txt = String(t.text || "").trim(); y.save(); y.translate(q[0], q[1]); y.rotate(right ? Math.PI / 2 : -Math.PI / 2);
           if (txt) TT.letters(y, txt, t.font, 22, 110, false); else TT.motif(y, style, 22); y.restore();
@@ -257,7 +262,7 @@
         const g = map(z[1]); zones.push({ x: g[0], y: g[1], r: z[2], zone: z[0], hand: q[0] });
         if (on && t.spots.indexOf(z[0]) >= 0 && zone === z[0]) {
           const ax = z[2] * 1.05;
-          arrows.push({ x: g[0] - ax, y: g[1], d: -1, zone: z[0] }, { x: g[0] + ax, y: g[1], d: 1, zone: z[0] });
+          arrows.push({ x: g[0] - ax, y: g[1], d: -1, zone: z[0], hand: q[0] }, { x: g[0] + ax, y: g[1], d: 1, zone: z[0], hand: q[0] });
           arrowAt(x, g[0] - ax, g[1], -1, 0.8); arrowAt(x, g[0] + ax, g[1], 1, 0.8);
         }
       });
@@ -273,27 +278,22 @@
         wrist: [[52, 530], [140, 518], [236, 530], [250, 620], [232, 760], [214, 900], [150, 930], [78, 900], [62, 740], [46, 620]],
         side: [[6, 330], [34, 318], [58, 360], [54, 470], [30, 520], [8, 470], [2, 390]]
       };
-      const active = (zone === "wrist") ? "wrist" : "back";
+      // 4.5 zone outlines: clean thin solid red lines; chosen zones brighten, the active Place zone is strongest
       x.save();
       x.translate(q[1], wy); x.rotate(q[2]); x.translate(-pv[0] * S2, -pv[1] * S2);
+      x.setLineDash([]); x.lineJoin = "round";
       SPOTS.forEach(function (s) {
         const pts = ZO[s[0]]; if (!pts) return;
-        const sel = (s[0] === "back" || s[0] === "wrist") ? (zone === s[0]) : (t.spots.indexOf(s[0]) >= 0 && active !== s[0] && false);
-        const chosen = (s[0] === "fingers" || s[0] === "side") ? false : zone === s[0];
-        const hi = chosen || ((s[0] === "fingers" || s[0] === "side") && false);
+        const inSp = on && t.spots.indexOf(s[0]) >= 0, act = inSp && zone === s[0];
         x.beginPath();
         pts.forEach(function (p0, i) {
           const px = (right ? LM.w - p0[0] : p0[0]) * S2, py = p0[1] * S2;
           if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
         });
         x.closePath();
-        x.setLineDash(hi ? [5, 3] : [4, 4]);
-        x.lineWidth = hi ? 2.2 : 1.3;
-        x.strokeStyle = hi ? "rgba(255, 236, 242, .96)" : "rgba(255,255,255,.42)";
-        if (hi) { x.shadowColor = "rgba(255, 90, 130, .85)"; x.shadowBlur = 8; }
-        else { x.shadowBlur = 0; }
-        x.stroke();
-        x.shadowBlur = 0;
+        x.lineWidth = act ? 1.6 : inSp ? 1.3 : 1;
+        x.strokeStyle = act ? "rgba(235, 45, 58, 1)" : inSp ? "rgba(235, 45, 58, .82)" : "rgba(235, 45, 58, .42)";
+        x.shadowBlur = 0; x.stroke();
       });
       x.restore();
       const fp = [0, 1, 2, 3].map((f) => map(fl(f))), th = map(LM.thumbL);
@@ -376,9 +376,16 @@
   function zoneAt(p) { let best = null, bd = 1e9; zones.forEach((z) => { const d = Math.hypot(z.x - p[0], z.y - p[1]); if (d < z.r * 1.15 && d < bd) { bd = d; best = z; } }); return best; }
   function onDown(e) { const p = pt(e); drag = { x: p[0], y: p[1], z: zoneAt(p) }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} }
   function onMove(e) { if (drag) drag.mx = pt(e)[0] - drag.x; }
-  function cycle(z, d) {
+  function cycle(z, d, which) {
     const t = tat(); zone = z;
-    setStyle(TT.cycle(z === "wrist" ? t.styleArm : t.style, d), z);
+    if (which === "fret" || which === "pluck") {
+      // 4.5: swiping directly on one hand cycles only that hand's design; the other hand keeps its own
+      const arm = z === "wrist", k = arm ? "styleArm" : "style", other = which === "fret" ? "pluck" : "fret";
+      if (!t[k + (other === "fret" ? "L" : "R")]) t[k + (other === "fret" ? "L" : "R")] = TT.sty(t, other, arm);
+      t[k + (which === "fret" ? "L" : "R")] = TT.cycle(TT.sty(t, which, arm), d);
+      if (t.spots.indexOf(z) < 0) t.spots.push(z);
+      t.hand = "both"; S().tats = true;
+    } else setStyle(TT.cycle(z === "wrist" ? t.styleArm : t.style, d), z);
     styles(); refresh(); commit(true);
   }
   function onUp(e) {
@@ -386,10 +393,10 @@
     const p = pt(e), dx = p[0] - drag.x, dy = p[1] - drag.y, d0 = drag; drag = null;
     if (Math.abs(dx) > 26 && Math.abs(dx) > Math.abs(dy) * 1.2) {
       const z = d0.z ? d0.z.zone : zone;
-      cycle(z, dx < 0 ? 1 : -1); return;
+      cycle(z, dx < 0 ? 1 : -1, d0.z ? d0.z.hand : null); return;
     }
     // tap: arrows first, then the tattoo zone itself (select it), then the small hotspots
-    for (const a of arrows) if (Math.hypot(a.x - p[0], a.y - p[1]) < 16) { cycle(a.zone, a.d); return; }
+    for (const a of arrows) if (Math.hypot(a.x - p[0], a.y - p[1]) < 16) { cycle(a.zone, a.d, a.hand); return; }
     let best = null, bd = 24;
     hot.forEach((h) => { const d = Math.hypot(h.x - p[0], h.y - p[1]); if (d < bd) { bd = d; best = h; } });
     const t = tat(), P = S();
