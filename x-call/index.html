@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>X-CALL</title>
-<meta name="description" content="X-CALL - real conversations with synthetic AI personas over chat, voice and video.">
+<meta name="description" content="X-CALL - live talks with hyper-real AI characters, plus one-tap real calls.">
 <meta name="theme-color" content="#04060f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,7 +13,20 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./assets/favicon.png">
 <link rel="manifest" href="./manifest.json">
-<link rel="stylesheet" href="./styles.css">
+<script>
+  window.XCALL_BUILD='0.2';
+  (function(){
+    var cur=window.XCALL_BUILD;
+    try{
+      fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){
+        if(d&&d.build&&d.build!==cur&&sessionStorage.getItem('xcall_reloaded')!==d.build){
+          sessionStorage.setItem('xcall_reloaded',d.build);var u=new URL(location.href);u.searchParams.set('v',d.build);location.replace(u.toString());
+        }
+      }).catch(function(){});
+    }catch(e){}
+  })();
+</script>
+<link rel="stylesheet" href="./styles.css?v=0.2">
 </head>
 <body>
 <div class="nebula" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
@@ -48,7 +61,7 @@
         <button class="mode-btn" data-mode="voice"><span class="disc"><span data-icon="voice"></span></span><span class="lbl sheen" data-i18n="voice">Voice</span></button>
         <button class="mode-btn" data-mode="video"><span class="disc"><span data-icon="video"></span></span><span class="lbl sheen" data-i18n="video">Video</span></button>
       </div>
-      <p class="hint" data-i18n="home_hint">Choose how to connect</p>
+      <button class="apps-cta glass" id="homeApps"><span class="apps-ico" data-icon="phone"></span><span class="apps-txt"><strong class="sheen" data-i18n="real_calls">Real calls</strong><em data-i18n="real_calls_sub">Phone, FaceTime, WhatsApp, X Chat, Teams, Zoom, Meet</em></span><span class="apps-chev" data-icon="chev"></span></button>
     </div>
   </section>
 
@@ -63,6 +76,10 @@
       <button class="glass-btn icon-only" data-goto="settings" aria-label="Settings"><span data-icon="gear"></span></button>
     </header>
     <div class="scroll" id="charsScroll">
+      <div class="tabs" id="charTabs">
+        <button class="on" data-tab="ai"><span data-icon="spark"></span><span data-i18n="tab_ai">AI Characters</span></button>
+        <button data-tab="contacts"><span data-icon="phone"></span><span data-i18n="tab_real">Real calls</span></button>
+      </div>
       <div class="chars-head">
         <h1 class="page-title sheen" data-i18n="choose_char">Choose Character</h1>
         <div class="sort-wrap">
@@ -72,35 +89,15 @@
           <div class="sort-menu" id="sortMenu" role="listbox"></div>
         </div>
       </div>
+      <p class="grid-hint" data-i18n="grid_hint">Tap a character to start a live talk</p>
       <div class="char-grid" id="charGrid"></div>
       <p class="fine" data-i18n="synthetic_note">All characters are synthetic AI personas. They always disclose they are AI.</p>
     </div>
     <div class="chars-fade" aria-hidden="true"></div>
-
-    <div class="sheet-backdrop" id="designerBackdrop"></div>
-    <div class="sheet glass" id="designer" role="dialog" aria-modal="true">
-      <div class="sheet-grab"></div>
-      <div class="sheet-head">
-        <h2 class="sheen" data-i18n="designer_title">Custom Character & Voice</h2>
-        <button class="glass-btn icon-only sm" id="designerClose" aria-label="Close"><span data-icon="close"></span></button>
-      </div>
-      <div class="sheet-body">
-        <div class="field"><label data-i18n="gender">Gender</label><div class="seg" data-group="gender"></div></div>
-        <div class="field"><label data-i18n="age">Age</label><div class="seg" data-group="age"></div></div>
-        <div class="field"><label data-i18n="style">Style</label><div class="seg wrap" data-group="style"></div></div>
-        <div class="field"><label data-i18n="accent">Accent</label><div class="seg wrap" data-group="accent"></div></div>
-        <div class="field"><label data-i18n="language">Language</label><div class="seg wrap" data-group="clang"></div></div>
-        <div class="field"><label data-i18n="tone">Tone</label><div class="seg" data-group="tone"></div></div>
-        <div class="sheet-actions">
-          <button class="pill-btn ghost" id="previewVoice"><span data-icon="wave"></span><span class="sheen" data-i18n="preview_voice">Preview Voice Aura</span></button>
-          <button class="pill-btn primary" id="useCustom"><span class="sheen" data-i18n="use_char">Use this character</span></button>
-        </div>
-      </div>
-    </div>
   </section>
 
-  <!-- ============ SCREEN 3: CONTACT / START ============ -->
-  <section class="screen" id="contact" data-screen="contact">
+  <!-- ============ SCREEN 3: REAL CALLS (contacts + app launchers) ============ -->
+  <section class="screen" id="contacts" data-screen="contacts">
     <header class="topbar inner">
       <div class="nav-left">
         <button class="glass-btn icon-only" data-home aria-label="Home"><span data-icon="home"></span></button>
@@ -109,58 +106,31 @@
       <div class="brand"><img src="./assets/favicon.png" alt=""><span class="sheen">X-CALL</span></div>
       <button class="glass-btn icon-only" data-goto="settings" aria-label="Settings"><span data-icon="gear"></span></button>
     </header>
-    <div class="scroll">
-      <h1 class="page-title sheen" data-i18n="contact_title">Who to call</h1>
-      <div class="contact-grid">
-        <div class="char-badge glass">
-          <div class="badge-av" id="badgeAv"></div>
-          <div class="badge-txt">
-            <strong class="sheen" id="badgeName">Nova</strong>
-            <span id="badgeMeta">Female - 30s - Warm</span>
-          </div>
-          <button class="glass-btn round sm" id="badgeChange"><span class="sheen" data-i18n="change">Change</span></button>
-        </div>
-
-        <div class="card glass">
-          <div class="field">
-            <label data-i18n="platform">Platform</label>
-            <div class="seg wrap" id="platforms"></div>
-          </div>
-          <div class="field">
-            <label for="target" data-i18n="target_label">Number, contact or handle</label>
-            <div class="input-wrap"><span data-icon="phone"></span><input id="target" type="text" inputmode="tel" autocomplete="off" data-i18n-ph="target_ph" placeholder="+1 555 010 0199"></div>
-            <div class="chips" id="presets">
-              <button class="chip" data-preset="pizza" data-i18n="pizza">Pizza</button>
-              <button class="chip" data-preset="hotel" data-i18n="hotel">Hotel</button>
-              <button class="chip" data-preset="support" data-i18n="support">Support</button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="topic" data-i18n="topic_label">Topic / call brief</label>
-            <textarea id="topic" rows="2" data-i18n-ph="topic_ph" placeholder="Book a table for two, Friday 20:00"></textarea>
-          </div>
-          <button class="consent-pill" id="consentPill" aria-pressed="true"><span data-icon="shield"></span><span class="ctxt"><span data-i18n="consent">Device phone permission</span><em id="consentState" data-i18n="granted">Granted</em></span><span class="knob"></span></button>
-        </div>
-
-        <div class="start-block">
-          <p class="start-label" data-i18n="start_as">Start session as</p>
-          <div class="mode-row" id="contactModes">
-            <button class="mode-btn" data-mode="chat"><span class="disc"><span data-icon="chat"></span></span><span class="lbl sheen" data-i18n="chat">Chat</span></button>
-            <button class="mode-btn" data-mode="voice"><span class="disc"><span data-icon="voice"></span></span><span class="lbl sheen" data-i18n="voice">Voice</span></button>
-            <button class="mode-btn" data-mode="video"><span class="disc"><span data-icon="video"></span></span><span class="lbl sheen" data-i18n="video">Video</span></button>
-          </div>
-        </div>
+    <div class="scroll" id="contactsScroll">
+      <div class="tabs" id="contactTabs">
+        <button data-tab="ai"><span data-icon="spark"></span><span data-i18n="tab_ai">AI Characters</span></button>
+        <button class="on" data-tab="contacts"><span data-icon="phone"></span><span data-i18n="tab_real">Real calls</span></button>
       </div>
+      <h1 class="page-title sheen" data-i18n="real_title">Real calls</h1>
+      <div class="quick glass">
+        <label for="quickNum" data-i18n="quick_label">Call any number</label>
+        <div class="input-wrap"><span data-icon="phone"></span><input id="quickNum" type="tel" inputmode="tel" autocomplete="tel" placeholder="+972 50 000 0000"></div>
+        <div class="launchers" id="quickLaunch"></div>
+      </div>
+      <div class="contacts-head"><h2 class="sheen" data-i18n="my_contacts">My contacts</h2><button class="pill-btn primary sm" id="addContact"><span data-icon="plus"></span><span data-i18n="add_contact">Add contact</span></button></div>
+      <div class="contact-list" id="contactList"></div>
+      <p class="fine" data-i18n="apps_note">Buttons open the real app on your iPhone. Calls are made by your phone, never faked.</p>
     </div>
   </section>
 
   <!-- ============ SCREEN 4: LIVE ============ -->
   <section class="screen" id="live" data-screen="live">
     <div class="live-layout" id="liveLayout">
-      <div class="stage" id="stage">
-        <div class="scene-bg" id="sceneBg"><i class="sc-a"></i><i class="sc-b"></i></div>
-        <div class="avatar-wrap" id="avatarWrap"><img class="avatar" id="avatarImg" alt="" src="./assets/avatar-female.jpg"></div>
-        <div class="scene-fx" id="sceneFx"></div>
+      <div class="stage standby" id="stage">
+        <div class="bg-layer" id="bgLayer"><img id="bgImg" alt=""><div class="bg-fx" id="bgFx"></div></div>
+        <img class="char-still" id="charStill" alt="">
+        <canvas id="charCanvas" class="char-canvas"></canvas>
+        <div class="voice-orb" id="voiceOrb"><img id="voiceAv" alt=""></div>
         <canvas id="aura" class="aura"></canvas>
         <div class="stage-shade"></div>
         <div class="stage-grain"></div>
@@ -175,30 +145,29 @@
           <button class="glass-btn icon-only" data-goto="settings" aria-label="Settings"><span data-icon="gear"></span></button>
         </header>
 
-        <div class="status-pill glass" id="statusPill"><i class="rec"></i><span id="timer">00:00</span><span class="sep"></span><span id="modeTag" class="sheen">Video</span><span class="ai-tag" data-i18n="ai_badge">AI persona</span></div>
-        <div class="name-tag"><strong class="sheen" id="liveName">Nova</strong><span id="liveTo">-</span></div>
+        <div class="status-pill glass" id="statusPill"><i class="rec"></i><span id="timer">00:00</span><span class="sep"></span><span id="modeTag" class="sheen">Video</span><span class="ai-tag" id="brainTag">AI</span></div>
         <div class="ready-tag" id="readyTag"><i></i><span data-i18n="ready">Ready</span></div>
-        <div class="scene-badge" id="sceneBadge"></div>
-        <div class="caption" id="caption"></div>
-
+        <div class="name-tag" id="nameTag"><strong class="sheen" id="liveName">Nova</strong><span id="liveMeta">-</span><span class="state" id="liveState"></span></div>
+        <div class="captions" id="captions"><div class="cap me" id="capMe"></div><div class="cap bot" id="capBot"></div></div>
 
         <div class="live-controls">
           <div class="tray glass" id="tray">
             <div class="tray-row"><span class="tray-lbl" data-i18n="framing">Framing</span><div class="seg pills" id="framingPills"></div></div>
-            <div class="tray-row"><span class="tray-lbl" data-i18n="scene">Scene</span><div class="seg pills" id="scenePills"></div></div>
+            <div class="tray-row"><span class="tray-lbl"><span data-i18n="background">Background</span></span><div class="bg-picker" id="bgPicker"></div></div>
+            <div class="tray-row inline"><span class="tray-lbl" data-i18n="motion">Motion</span><div class="seg pills" id="motionPills"></div></div>
           </div>
-          <button class="dial-btn" id="dialBtn"><span class="ring"></span><span data-icon="phone"></span><span class="sheen" data-i18n="dial">Start call</span></button>
-          <div class="react-bar glass" id="reactBar"></div>
-          <div class="whisper glass" id="whisperBar">
-            <span data-icon="lock"></span>
-            <input id="whisperInput" type="text" autocomplete="off" data-i18n-ph="whisper_ph" placeholder="Whisper to bot - only bot hears">
-            <button class="send" id="whisperSend" aria-label="Send"><span data-icon="send"></span></button>
-          </div>
+          <button class="dial-btn" id="dialBtn"><span class="ring"></span><span data-icon="wave"></span><span class="sheen" data-i18n="talk_now">Talk now</span></button>
+          <div class="react-bar glass hide" id="reactBar"></div>
+          <form class="talkbar glass" id="talkBar" autocomplete="off">
+            <button type="button" class="whisper-tg" id="whisperTg" aria-pressed="false" aria-label="Whisper"><span data-icon="lock"></span></button>
+            <input id="talkInput" type="text" enterkeyhint="send" data-i18n-ph="talk_ph" placeholder="Say something...">
+            <button class="send" id="talkSend" aria-label="Send"><span data-icon="send"></span></button>
+          </form>
           <div class="ctrl-row" id="ctrlRow">
-            <button class="ctrl glass-btn round" id="ctrlMic" aria-pressed="false"><span data-icon="mic"></span></button>
-            <button class="ctrl glass-btn round" id="ctrlChat" aria-pressed="false"><span data-icon="chat"></span></button>
-            <button class="ctrl glass-btn round" id="ctrlReact"><span data-icon="smile"></span></button>
-            <button class="ctrl glass-btn round" id="ctrlTune" aria-pressed="false"><span data-icon="sliders"></span></button>
+            <button class="ctrl mic-btn" id="ctrlMic" aria-pressed="false" aria-label="Microphone"><span class="lvl" id="micLvl"></span><span data-icon="mic"></span></button>
+            <button class="ctrl glass-btn round" id="ctrlChat" aria-pressed="false" aria-label="Chat"><span data-icon="chat"></span></button>
+            <button class="ctrl glass-btn round" id="ctrlReact" aria-pressed="false" aria-label="Reactions"><span data-icon="smile"></span></button>
+            <button class="ctrl glass-btn round" id="ctrlTune" aria-pressed="false" aria-label="Scene"><span data-icon="sliders"></span></button>
             <button class="end-btn" id="endBtn"><span data-icon="hangup"></span><span data-i18n="end">End</span></button>
           </div>
         </div>
@@ -206,23 +175,12 @@
       </div>
 
       <aside class="chat-panel glass" id="chatPanel">
-        <div class="chat-head"><strong class="sheen" data-i18n="chat">Chat</strong><button class="glass-btn icon-only sm" id="chatClose" aria-label="Close"><span data-icon="close"></span></button></div>
+        <div class="chat-head"><strong class="sheen" data-i18n="transcript">Transcript</strong><button class="glass-btn icon-only sm" id="chatClose" aria-label="Close"><span data-icon="close"></span></button></div>
         <div class="chat-log" id="chatLog"></div>
         <form class="chat-form" id="chatForm"><input id="chatInput" type="text" autocomplete="off" data-i18n-ph="chat_ph" placeholder="Type a message"><button class="send" aria-label="Send"><span data-icon="send"></span></button></form>
       </aside>
     </div>
-
-    <div class="modal-backdrop" id="reportModal">
-      <div class="modal glass">
-        <div class="modal-icon"><span data-icon="check"></span></div>
-        <h2 class="sheen" data-i18n="report_title">Call report</h2>
-        <ul class="report" id="reportList"></ul>
-        <div class="modal-actions">
-          <button class="pill-btn ghost" id="replayBtn"><span data-icon="play"></span><span class="sheen" data-i18n="replay">Replay summary</span></button>
-          <button class="pill-btn primary" id="doneBtn"><span class="sheen" data-i18n="done">Done</span></button>
-        </div>
-      </div>
-    </div>
+    <input type="file" id="bgUpload" accept="image/*" hidden>
   </section>
 
   <!-- ============ SETTINGS ============ -->
@@ -238,12 +196,66 @@
     <div class="scroll">
       <h1 class="page-title sheen" data-i18n="settings">Settings</h1>
       <div class="settings-list" id="settingsList"></div>
-      <p class="fine center">X-CALL - prototype preview</p>
+      <p class="fine center">X-CALL 0.2</p>
     </div>
   </section>
 </main>
 
+<!-- character builder -->
+<div class="sheet-backdrop" id="builderBackdrop"></div>
+<div class="sheet glass builder" id="builder" role="dialog" aria-modal="true">
+  <div class="sheet-grab"></div>
+  <div class="sheet-head">
+    <h2 class="sheen" id="builderTitle" data-i18n="builder_title">New Character</h2>
+    <button class="glass-btn icon-only sm" id="builderClose" aria-label="Close"><span data-icon="close"></span></button>
+  </div>
+  <div class="sheet-body" id="builderBody">
+    <div class="b-preview"><div class="b-photo" id="bPhoto"></div><div class="b-badges" id="bBadges"></div></div>
+    <div class="field"><label for="bName" data-i18n="b_name">Name</label><input class="txt" id="bName" type="text" maxlength="18" placeholder="Maya"></div>
+    <div class="field"><label data-i18n="gender">Gender</label><div class="seg" data-b="g"></div></div>
+    <div class="field"><label data-i18n="age">Age</label><div class="seg" data-b="age"></div></div>
+    <div class="field"><label data-i18n="b_hair">Hairstyle</label><div class="seg wrap" data-b="hair"></div></div>
+    <div class="field"><label data-i18n="b_clothes">Clothes</label><div class="seg wrap" data-b="clothes"></div></div>
+    <div class="field"><label data-i18n="b_acc">Accessories</label><div class="seg wrap multi" data-b="acc"></div></div>
+    <div class="field"><label for="bLook" data-i18n="b_look">Look / appearance</label><textarea class="txt" id="bLook" rows="2" data-i18n-ph="b_look_ph" placeholder="Freckles, tired eyes, small scar on the chin..."></textarea></div>
+    <div class="field"><label data-i18n="background">Background</label><div class="seg wrap" data-b="bg"></div></div>
+    <div class="field"><label data-i18n="language">Language</label><div class="seg wrap" data-b="lang"></div></div>
+    <div class="field"><label data-i18n="accent">Accent</label><div class="seg wrap" data-b="accent"></div></div>
+    <div class="field sliders">
+      <label><span data-i18n="b_pitch">Pitch</span> <em id="bPitchV">1.00</em><input type="range" id="bPitch" min="0.6" max="1.5" step="0.05" value="1"></label>
+      <label><span data-i18n="b_speed">Speed</span> <em id="bRateV">1.00</em><input type="range" id="bRate" min="0.7" max="1.4" step="0.05" value="1"></label>
+    </div>
+    <div class="field"><label for="bPersona" data-i18n="b_persona">Personality</label><textarea class="txt" id="bPersona" rows="3" data-i18n-ph="b_persona_ph" placeholder="Sarcastic but kind tattoo artist, loves bass guitar, talks fast, teases me a little."></textarea></div>
+    <div class="sheet-actions">
+      <button class="pill-btn ghost" id="bTest"><span data-icon="wave"></span><span class="sheen" data-i18n="test_voice">Test voice</span></button>
+      <button class="pill-btn primary" id="bSave"><span class="sheen" data-i18n="b_save">Save &amp; talk</span></button>
+    </div>
+    <button class="del-btn" id="bDelete" data-i18n="b_delete">Delete character</button>
+  </div>
+</div>
+
+<!-- contact editor -->
+<div class="sheet-backdrop" id="contactBackdrop"></div>
+<div class="sheet glass" id="contactSheet" role="dialog" aria-modal="true">
+  <div class="sheet-grab"></div>
+  <div class="sheet-head"><h2 class="sheen" data-i18n="contact_edit">Contact</h2><button class="glass-btn icon-only sm" id="contactClose" aria-label="Close"><span data-icon="close"></span></button></div>
+  <div class="sheet-body">
+    <div class="field"><label for="cName" data-i18n="b_name">Name</label><input class="txt" id="cName" type="text" autocomplete="name"></div>
+    <div class="field"><label for="cPhone" data-i18n="c_phone">Phone (FaceTime too)</label><input class="txt" id="cPhone" type="tel" inputmode="tel" placeholder="+972 50 000 0000"></div>
+    <div class="field"><label for="cWa">WhatsApp</label><input class="txt" id="cWa" type="tel" inputmode="tel" data-i18n-ph="c_wa_ph" placeholder="Same as phone if empty"></div>
+    <div class="field"><label for="cX" data-i18n="c_x">X handle</label><input class="txt" id="cX" type="text" autocapitalize="off" placeholder="@handle"></div>
+    <div class="field"><label for="cEmail" data-i18n="c_email">Email / Apple ID (FaceTime, Meet, Teams)</label><input class="txt" id="cEmail" type="email" autocapitalize="off" placeholder="name@example.com"></div>
+    <div class="field"><label for="cTg">Telegram</label><input class="txt" id="cTg" type="text" autocapitalize="off" placeholder="username"></div>
+    <div class="field"><label for="cZoom" data-i18n="c_zoom">Zoom meeting ID or link</label><input class="txt" id="cZoom" type="text" autocapitalize="off" placeholder="123 456 7890"></div>
+    <div class="field"><label for="cSkype" data-i18n="c_skype">Skype / Teams ID</label><input class="txt" id="cSkype" type="text" autocapitalize="off" placeholder="live:username"></div>
+    <div class="sheet-actions">
+      <button class="pill-btn ghost" id="cDelete"><span class="sheen" data-i18n="delete">Delete</span></button>
+      <button class="pill-btn primary" id="cSave"><span class="sheen" data-i18n="save">Save</span></button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
-<script src="./app.js"></script>
+<script src="./app.js?v=0.2"></script>
 </body>
 </html>
