@@ -1,10 +1,10 @@
 (() => {
 'use strict';
 /* =====================================================================
-   X-CALL 0.2 - live AI talk with hyper-real characters + real call apps
+   X-CALL 0.3 - live AI talk with hyper-real characters + real call apps
    ===================================================================== */
 const T = {
-en:{tagline:"Real calls. Real presence.",chat:"Chat",voice:"Voice",video:"Video",real_calls:"Real calls",real_calls_sub:"Phone, FaceTime, WhatsApp, X Chat, Teams, Zoom, Meet",
+en:{talk_lang:"Talk language",sub_talk_lang:"What characters speak and hear - 70+ languages",search_lang:"Search 70+ languages",all_langs:"All languages",auto_lang:"Auto (app language)",cc_on:"Captions on",cc_off:"Captions off",tap_interrupt:"tap to interrupt",no_match:"No match",tagline:"Real calls. Real presence.",chat:"Chat",voice:"Voice",video:"Video",real_calls:"Real calls",real_calls_sub:"Phone, FaceTime, WhatsApp, X Chat, Teams, Zoom, Meet",
  tab_ai:"AI Characters",tab_real:"Real calls",choose_char:"Choose Character",grid_hint:"Tap a character to start a live talk",new_char:"New Character",
  sort_used:"Most used",sort_recent:"Recent",sort_popular:"Popular",sort_newest:"Newest",photoreal:"Real",robot:"Robot",alien:"Alien",animal:"Animal",custom_short:"Custom",
  synthetic_note:"All characters are synthetic AI personas. They always disclose they are AI.",live_talk:"Live talk",stage_btn:"Stage",
@@ -27,7 +27,7 @@ en:{tagline:"Real calls. Real presence.",chat:"Chat",voice:"Voice",video:"Video"
  aura_fx:"Live Voice Aura",sub_aura:"Soft reactive glow around the voice",ambient:"Room tone",sub_amb:"Subtle real room ambience in calls",ui_sounds:"UI sounds",orientation:"Orientation",auto:"Auto",portrait:"Portrait",landscape:"Landscape",
  test_brain:"Test",brain_ok:"AI brain works",brain_fail:"Could not reach it - using on-device brain",
  l_phone:"Call",l_ft:"FaceTime",l_fta:"FaceTime Audio",l_wa:"WhatsApp",l_x:"X Chat",l_teams:"Teams",l_zoom:"Zoom",l_meet:"Meet",l_tg:"Telegram",l_sms:"Message"},
-he:{tagline:"שיחות אמיתיות. נוכחות אמיתית.",chat:"צ׳ט",voice:"קול",video:"וידאו",real_calls:"שיחות אמיתיות",real_calls_sub:"טלפון, FaceTime, וואטסאפ, X Chat, Teams, זום, Meet",
+he:{talk_lang:"שפת שיחה",sub_talk_lang:"השפה שהדמויות מדברות ושומעות - 70+ שפות",search_lang:"חיפוש בין 70+ שפות",all_langs:"כל השפות",auto_lang:"אוטומטי (שפת האפליקציה)",cc_on:"כתוביות פועלות",cc_off:"כתוביות כבויות",tap_interrupt:"הקש כדי לקטוע",no_match:"אין תוצאות",tagline:"שיחות אמיתיות. נוכחות אמיתית.",chat:"צ׳ט",voice:"קול",video:"וידאו",real_calls:"שיחות אמיתיות",real_calls_sub:"טלפון, FaceTime, וואטסאפ, X Chat, Teams, זום, Meet",
  tab_ai:"דמויות AI",tab_real:"שיחות אמיתיות",choose_char:"בחר דמות",grid_hint:"הקש על דמות כדי להתחיל שיחה חיה",new_char:"דמות חדשה",
  sort_used:"הכי בשימוש",sort_recent:"אחרונים",sort_popular:"פופולרי",sort_newest:"חדשים",photoreal:"אמיתי",robot:"רובוט",alien:"חייזר",animal:"חיה",custom_short:"מותאם",
  synthetic_note:"כל הדמויות הן פרסונות AI סינתטיות. הן תמיד מגלות שהן AI.",live_talk:"שיחה חיה",stage_btn:"במה",
@@ -124,6 +124,8 @@ const CHARS=[
   job:'illustrator and late-night gamer',persona:'Cheeky, playful and fast. Teases a little, uses casual slang, gets excited about arcade games, caricatures, anime and weird internet stuff.'},
  {id:'atlas',name:'Atlas',g:'male',age:'50s',kind:'human',bg:'balcony',pitch:.82,rate:.93,use:27,pop:8200,ago:.6,born:4,
   job:'retired airline captain turned mentor',persona:'Calm, measured and wise. Speaks slowly, tells short stories from flying around the world, gives grounded advice without lecturing.'},
+ {id:'dalia',name:'Dalia',g:'female',age:'50s',kind:'human',bg:'cafe',pitch:.97,rate:.96,use:12,pop:7900,ago:.3,born:15,
+  job:'family doctor and weekend potter',persona:'Grounded, warm and frank with a dry motherly sense of humor. Listens closely, gives honest practical advice about health, family and everyday life, loves her garden, her pottery wheel and old Israeli songs.'},
  {id:'aria',name:'Aria',g:'female',age:'30s',kind:'human',bg:'cafe',pitch:1.0,rate:.98,use:19,pop:6900,ago:2.0,born:6,
   job:'music producer and bass player',persona:'Relaxed, encouraging and funny. Explains music simply without theory jargon, loves groove, bass lines and beat-style music, hypes people up.'},
  {id:'kai',name:'Kai',g:'male',age:'20s',kind:'human',bg:'car',pitch:1.0,rate:1.05,use:14,pop:7700,ago:.9,born:8,
@@ -141,7 +143,7 @@ const CHARS=[
 ].map(c=>Object.assign({lang:'auto',accent:'auto',hair:'',clothes:'',acc:[],look:''},c));
 
 
-const DEF={lang:'en',orient:'auto',aura:true,ambient:true,ui:true,mode:'video',brain:'auto',provider:'xai',apiKey:'',model:'',hands:true,caps:true,motion:'live',framing:'shoulders'};
+const DEF={lang:'en',orient:'auto',aura:true,ambient:true,ui:true,mode:'video',brain:'auto',provider:'xai',apiKey:'',model:'',hands:true,caps:true,motion:'live',framing:'shoulders',talkLang:'auto'};
 let S=Object.assign({},DEF);
 const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -311,19 +313,33 @@ const OPTS={g:['female','male'],age:['20s','30s','40s','50s','60s'],
  hair:['messy waves','short fade','curly bob','long straight','buzzcut','ponytail','silver streaks','loose bun'],
  clothes:['leather jacket','oversized hoodie','crisp blazer','vintage tee','turtleneck','linen shirt','summer dress','flannel shirt'],
  acc:['glasses','sunglasses','hoop earrings','stud earrings','beanie','chain necklace','headphones','nose ring'],
- bg:BGS, lang:['en','he','es','fr','ru','ja','ar','de','it','pt'], accent:['auto','us','uk','au','ie','in']};
+ bg:BGS, accent:['auto','us','uk','au','ie','in']};
 const OPT_HE={'messy waves':'גלים פרועים','short fade':'פייד קצר','curly bob':'בוב מתולתל','long straight':'ארוך חלק','buzzcut':'קצוץ','ponytail':'קוקו','silver streaks':'פסים כסופים','loose bun':'קוקו מפוזר',
  'leather jacket':'מעיל עור','oversized hoodie':'קפוצ׳ון רחב','crisp blazer':'בלייזר מחויט','vintage tee':'טי וינטג׳','turtleneck':'גולף','linen shirt':'חולצת פשתן','summer dress':'שמלת קיץ','flannel shirt':'חולצת פלנל',
  'glasses':'משקפיים','sunglasses':'משקפי שמש','hoop earrings':'עגילי חישוק','stud earrings':'עגילים צמודים','beanie':'כובע גרב','chain necklace':'שרשרת','headphones':'אוזניות','nose ring':'עגיל באף'};
 const OPTL=v=>S.lang==='he'&&OPT_HE[v]?OPT_HE[v]:v.replace(/^./,m=>m.toUpperCase());
-const LANG_NAMES={en:'English',he:'עברית',es:'Español',fr:'Français',ru:'Русский',ja:'日本語',ar:'العربية',de:'Deutsch',it:'Italiano',pt:'Português'};
+const WL=[['en','English','English','en-US'],['he','Hebrew','עברית','he-IL'],['ar','Arabic','العربية','ar-SA'],['es','Spanish','Español','es-ES'],['esmx','Spanish (Mexico)','Español (México)','es-MX'],
+ ['fr','French','Français','fr-FR'],['frca','French (Canada)','Français (Canada)','fr-CA'],['de','German','Deutsch','de-DE'],['it','Italian','Italiano','it-IT'],['pt','Portuguese (Brazil)','Português (Brasil)','pt-BR'],['ptpt','Portuguese (Portugal)','Português (Portugal)','pt-PT'],
+ ['ru','Russian','Русский','ru-RU'],['uk','Ukrainian','Українська','uk-UA'],['ja','Japanese','日本語','ja-JP'],['ko','Korean','한국어','ko-KR'],['zh','Mandarin Chinese','中文 (普通话)','zh-CN'],['zhtw','Chinese (Taiwan)','中文 (台灣)','zh-TW'],['yue','Cantonese','粵語','zh-HK'],
+ ['hi','Hindi','हिन्दी','hi-IN'],['tr','Turkish','Türkçe','tr-TR'],['el','Greek','Ελληνικά','el-GR'],['pl','Polish','Polski','pl-PL'],['nl','Dutch','Nederlands','nl-NL'],['sv','Swedish','Svenska','sv-SE'],['nb','Norwegian','Norsk','nb-NO'],
+ ['da','Danish','Dansk','da-DK'],['fi','Finnish','Suomi','fi-FI'],['cs','Czech','Čeština','cs-CZ'],['sk','Slovak','Slovenčina','sk-SK'],['ro','Romanian','Română','ro-RO'],['hu','Hungarian','Magyar','hu-HU'],['bg','Bulgarian','Български','bg-BG'],
+ ['hr','Croatian','Hrvatski','hr-HR'],['sr','Serbian','Српски','sr-RS'],['sl','Slovenian','Slovenščina','sl-SI'],['bs','Bosnian','Bosanski','bs-BA'],['mk','Macedonian','Македонски','mk-MK'],['sq','Albanian','Shqip','sq-AL'],
+ ['lt','Lithuanian','Lietuvių','lt-LT'],['lv','Latvian','Latviešu','lv-LV'],['et','Estonian','Eesti','et-EE'],['th','Thai','ไทย','th-TH'],['vi','Vietnamese','Tiếng Việt','vi-VN'],['id','Indonesian','Bahasa Indonesia','id-ID'],
+ ['ms','Malay','Bahasa Melayu','ms-MY'],['fil','Filipino','Filipino','fil-PH'],['fa','Persian','فارسی','fa-IR'],['ur','Urdu','اردو','ur-PK'],['bn','Bengali','বাংলা','bn-IN'],['ta','Tamil','தமிழ்','ta-IN'],['te','Telugu','తెలుగు','te-IN'],
+ ['mr','Marathi','मराठी','mr-IN'],['gu','Gujarati','ગુજરાતી','gu-IN'],['kn','Kannada','ಕನ್ನಡ','kn-IN'],['ml','Malayalam','മലയാളം','ml-IN'],['pa','Punjabi','ਪੰਜਾਬੀ','pa-IN'],['ne','Nepali','नेपाली','ne-NP'],['si','Sinhala','සිංහල','si-LK'],
+ ['sw','Swahili','Kiswahili','sw-KE'],['am','Amharic','አማርኛ','am-ET'],['zu','Zulu','isiZulu','zu-ZA'],['af','Afrikaans','Afrikaans','af-ZA'],['yo','Yoruba','Yorùbá','yo-NG'],['so','Somali','Soomaali','so-SO'],
+ ['ca','Catalan','Català','ca-ES'],['eu','Basque','Euskara','eu-ES'],['gl','Galician','Galego','gl-ES'],['is','Icelandic','Íslenska','is-IS'],['ga','Irish','Gaeilge','ga-IE'],['cy','Welsh','Cymraeg','cy-GB'],
+ ['ka','Georgian','ქართული','ka-GE'],['hy','Armenian','Հայերեն','hy-AM'],['az','Azerbaijani','Azərbaycan','az-AZ'],['kk','Kazakh','Қазақ','kk-KZ'],['uz','Uzbek','Oʻzbek','uz-UZ'],['mn','Mongolian','Монгол','mn-MN'],
+ ['km','Khmer','ខ្មែរ','km-KH'],['lo','Lao','ລາວ','lo-LA'],['my','Burmese','မြန်မာ','my-MM']];
+const WLM={};WL.forEach(r=>WLM[r[0]]={en:r[1],nat:r[2],bcp:r[3]});
+const LANG_NAMES={};WL.forEach(r=>LANG_NAMES[r[0]]=r[2]);
 const langName=l=>LANG_NAMES[l]||l;
 const ACC_L={auto:'Auto',us:'US',uk:'UK',au:'Australian',ie:'Irish',in:'Indian'};
-function charLang(c){const l=c.lang&&c.lang!=='auto'?c.lang:S.lang;return l}
+function charLang(c){if(c.lang&&c.lang!=='auto'&&WLM[c.lang])return c.lang;const d=S.talkLang;return d&&d!=='auto'&&WLM[d]?d:S.lang}
 function presetFor(d){
   const g=d.g,a=parseInt(d.age)||30;
   if(g==='male'){return a<30?'kai':a<50?'orion':a<60?'atlas':'sol'}
-  if(a<30)return 'luna'; if(a>=40)return 'mira';
+  if(a<30)return 'luna'; if(a>=40)return 'dalia';
   if(/curly bob|ponytail/.test(d.hair))return 'aria'; if(/bun|straight|silver/.test(d.hair))return 'mira'; return 'nova';
 }
 let B=null, editing=null;
@@ -340,9 +356,28 @@ function openBuilder(c){
       const on=k==='acc'?(B.acc||[]).includes(v):B[k]===v; b.classList.toggle('on',on);
       b.onclick=()=>{ if(k==='acc'){const s=new Set(B.acc||[]);s.has(v)?s.delete(v):s.add(v);B.acc=[...s];b.classList.toggle('on',s.has(v))}else{B[k]=v;$$('button',seg).forEach(x=>x.classList.toggle('on',x===b))} sfx.click(); builderPreview(); };
       seg.appendChild(b)})});
-  builderPreview();
+  syncBLang(); builderPreview();
   $('#builder').classList.add('open');$('#builderBackdrop').classList.add('open'); $('#builderBody').scrollTop=0;
 }
+function syncBLang(){const m=WLM[B.lang]||WLM.en;$('#bLangLbl').textContent=m.nat+(m.nat!==m.en?' · '+m.en:'');$('#bLangCode').textContent=m.bcp;$('#bAccField').style.display=B.lang==='en'?'':'none'}
+$('#bLangBtn').onclick=()=>{sfx.click();openLangPicker(B.lang,false,v=>{B.lang=v;syncBLang();builderPreview()})};
+/* All-languages picker (searchable) */
+let LP_CB=null,LP_CUR='',LP_AUTO=false;
+function openLangPicker(curv,allowAuto,cb){LP_CB=cb;LP_CUR=curv;LP_AUTO=allowAuto;$('#langSearch').value='';renderLangList('');
+  $('#langSheet').classList.add('open');$('#langBackdrop').classList.add('open');
+  setTimeout(()=>{const on=$('#langList .lp-item.on');if(on)on.scrollIntoView({block:'center'})},80)}
+function closeLangPicker(){$('#langSheet').classList.remove('open');$('#langBackdrop').classList.remove('open');try{$('#langSearch').blur()}catch(e){}}
+function renderLangList(q){q=(q||'').trim().toLowerCase();const L=$('#langList');L.innerHTML='';
+  let rows=WL.slice(); if(LP_AUTO)rows=[['auto',t('auto_lang'),'','']].concat(rows);
+  const hit=rows.filter(r=>!q||(r[1]+' '+r[2]+' '+r[3]+' '+r[0]).toLowerCase().includes(q));
+  hit.forEach(r=>{const b=document.createElement('button');b.type='button';b.className='lp-item'+(r[0]===LP_CUR?' on':'');b.dataset.lang=r[0];
+    b.innerHTML=r[0]==='auto'?'<span class="lp-n">'+esc(r[1])+'</span>':'<span class="lp-n" dir="auto">'+esc(r[2])+'</span><span class="lp-e">'+esc(r[1])+'</span><code>'+r[3]+'</code>';
+    b.insertAdjacentHTML('beforeend','<i class="lp-ck"></i>');
+    b.onclick=()=>{sfx.click();closeLangPicker();LP_CB&&LP_CB(r[0])};L.appendChild(b)});
+  if(!hit.length)L.innerHTML='<div class="lp-none">'+esc(t('no_match'))+'</div>';
+  $('#langCount').textContent=WL.length;}
+$('#langSearch').oninput=e=>renderLangList(e.target.value);
+$('#langClose').onclick=()=>{sfx.click();closeLangPicker()}; $('#langBackdrop').onclick=closeLangPicker;
 function closeBuilder(){$('#builder').classList.remove('open');$('#builderBackdrop').classList.remove('open')}
 function syncSliders(){$('#bPitchV').textContent=(+$('#bPitch').value).toFixed(2);$('#bRateV').textContent=(+$('#bRate').value).toFixed(2)}
 $('#bPitch').oninput=()=>{B.pitch=+$('#bPitch').value;syncSliders()}; $('#bRate').oninput=()=>{B.rate=+$('#bRate').value;syncSliders()};
@@ -445,7 +480,7 @@ const LIGHT={
  car:{tint:[.86,.82,.92],expo:.7,lc:[1,.62,.3],lp:[1.2,.4],la:0,fx:'street'},
  upload:{tint:[1,1,1],expo:.95,lc:[1,1,1],lp:[1,.4],la:0,fx:null}};
 const VS='attribute vec2 p;varying vec2 v;uniform vec4 uR;void main(){v=p;vec2 q=uR.xy+p*uR.zw;gl_Position=vec4(q.x*2.-1.,1.-q.y*2.,0.,1.);}';
-const FS='precision mediump float;varying vec2 v;uniform sampler2D t0,t1,tB;uniform float uMix,uStk,uTime,uLeaf,uLA,uExpo,uWrap;uniform vec3 uTint,uLC;uniform vec2 uLP;uniform vec4 uR;'+
+const FS='precision mediump float;varying vec2 v;uniform sampler2D t0,t1,tB;uniform float uMix,uStk,uTime,uLeaf,uLA,uExpo,uWrap;uniform vec3 uTint,uLC;uniform vec2 uLP;uniform highp vec4 uR;'+
  'vec4 sm(sampler2D t,vec2 uv){if(uStk>.5){vec3 c=texture2D(t,vec2(uv.x,uv.y*.5)).rgb;float a=texture2D(t,vec2(uv.x,.5+uv.y*.5)).r;return vec4(c,a);}return texture2D(t,uv);}'+
  'void main(){vec4 s=mix(sm(t0,v),sm(t1,v),uMix);float a=smoothstep(.07,.93,s.a);'+
  'float e=1.-smoothstep(.45,.98,s.a);vec3 c=s.rgb*mix(.7,1.,smoothstep(.1,.8,s.a));'+
@@ -515,7 +550,7 @@ function loadCharMedia(){
   const c=cur; mediaMode='still';
   stillEl.src=cutImg(c); stillEl.classList.add('show');
   $('#voiceAv').src=tileImg(c);
-  stillImg=new Image(); stillImg.onload=()=>{ if(gl){upload(texStill,stillImg,0)} if(mediaMode==='still')stillEl.classList.toggle('show',!glOK) }; stillImg.src=cutImg(c);
+  stillImg=new Image(); stillImg.onload=()=>{ if(gl){upload(texStill,stillImg,0)} if(mediaMode==='still')stillEl.classList.toggle('show',!glOK&&!ok2D) }; stillImg.src=cutImg(c);
   vidIdle.removeAttribute('src');vidTalk.removeAttribute('src');
   if(isHuman(c)){ vidIdle.src=vidSrc(c,'idle'); vidTalk.src=vidSrc(c,'talk'); vidIdle.load(); vidTalk.load();
     const pl=()=>{vidIdle.play().catch(()=>{});vidTalk.play().catch(()=>{})}; pl();
@@ -529,7 +564,7 @@ function updateLiveTexts(){
   $('#brainTag').textContent=S.brain==='local'?'AI · on-device':'AI';
 }
 /* micro-motion + render loop */
-let rafId=0, mixV=0, energy=0, boost=0, t0=performance.now(), last=t0, frozenT=0, sweep=-1, nextSweep=2, attentive=0;
+let nodAt=-9, fTick=0, rafId=0, mixV=0, energy=0, boost=0, t0=performance.now(), last=t0, frozenT=0, sweep=-1, nextSweep=2, attentive=0;
 function frame(now){
   rafId=requestAnimationFrame(frame); if(active!=='live')return;
   const dt=Math.min(.05,(now-last)/1000); last=now; const tt=(now-t0)/1000; const live=S.motion!=='static';
@@ -554,6 +589,8 @@ function frame(now){
   let [x,y,w,h]=rect;
   /* stills: procedural breathing + sway; videos already carry real micro-motion */
   if(mediaMode!=='video'){ const br=1+Math.sin(tt*1.15)*.006+energy*.006; const sw=Math.sin(tt*.5)*w*.004; x+=sw-(w*br-w)/2; y+=-(h*br-h)*.75+Math.sin(tt*1.15)*1.2; w*=br; h*=br; }
+  if(mediaMode==='video'&&live){ const br=1+Math.sin(tt*1.05)*.0028; x-=(w*br-w)/2; y-=(h*br-h)*.6; w*=br; h*=br; }
+  { const ne=Math.max(0,1-(tt-nodAt)/1.15); if(ne>0&&ne<1)y+=Math.sin((1-ne)*Math.PI*2)*ne*h*.0065; }
   const lean=1+attentive*.012; x-=(w*lean-w)/2; y-=(h*lean-h)*.35; w*=lean; h*=lean;
   x+=dx; y+=dy;
   stillEl.style.cssText='left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px';
@@ -569,10 +606,36 @@ function frame(now){
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     stillEl.classList.toggle('show',false);
   }
+  else if(ok2D){ draw2D(x,y,w,h,L,la,lp); stillEl.classList.toggle('show',false); }
   if(live)frozenT=tt;
+  if((++fTick%12)===0){ placeCaps(); if(callState!=='idle'&&mediaMode==='video'){ if(vidIdle.paused)vidIdle.play().catch(()=>{}); if(vidTalk.paused)vidTalk.play().catch(()=>{}) } }
   drawAura(tt,x,y,w,h);
   const vo=$('#voiceOrb'); if(S.mode==='voice')vo.style.setProperty('--e',energy.toFixed(3));
 }
+/* Canvas 2D fallback (no WebGL): live alpha-matted video, so characters never freeze on a still */
+let ok2D=false, c2d=null, x2d=null, fcI=null, fcT=null, mkC=null, mkX=null; const lastVT=new Map();
+const FORCE2D=/[?&]nogl=1/.test(location.search);
+function init2D(){ try{ c2d=document.createElement('canvas'); c2d.className='char-canvas c2d'; cv.after(c2d); x2d=c2d.getContext('2d'); if(!x2d)return false;
+  const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}; fcI=mk(480,640); fcT=mk(480,640); mkC=mk(180,240); mkX=mkC.getContext('2d',{willReadFrequently:true}); cv.style.display='none'; return true }catch(e){return false} }
+function comp2D(v,fc){ const vw=v.videoWidth, vh=v.videoHeight/2; if(!vw||!vh)return false; if(lastVT.get(fc)===v.currentTime)return true; lastVT.set(fc,v.currentTime);
+  const fx=fc.getContext('2d'); fx.globalCompositeOperation='copy'; fx.drawImage(v,0,0,vw,vh,0,0,fc.width,fc.height);
+  mkX.globalCompositeOperation='copy'; mkX.drawImage(v,0,vh,vw,vh,0,0,mkC.width,mkC.height);
+  const id=mkX.getImageData(0,0,mkC.width,mkC.height), d=id.data; for(let i=0;i<d.length;i+=4){ const a=(d[i]-18)*1.18; d[i+3]=a<0?0:a>255?255:a; } mkX.putImageData(id,0,0);
+  fx.globalCompositeOperation='destination-in'; fx.drawImage(mkC,0,0,fc.width,fc.height); fx.globalCompositeOperation='source-over'; return true }
+function draw2D(x,y,w,h,L,la,lp){ if(c2d.width!==cv.width||c2d.height!==cv.height){c2d.width=cv.width;c2d.height=cv.height}
+  const X=x2d; X.setTransform(DPR,0,0,DPR,0,0); X.clearRect(0,0,W,H); X.globalAlpha=1; X.globalCompositeOperation='source-over';
+  const vr=mediaMode==='video'&&vidIdle.readyState>=2;
+  if(vr){ if(comp2D(vidIdle,fcI))X.drawImage(fcI,x,y,w,h); if(mixV>.02&&vidTalk.readyState>=2&&comp2D(vidTalk,fcT)){X.globalAlpha=Math.min(1,mixV);X.drawImage(fcT,x,y,w,h);X.globalAlpha=1} }
+  else if(stillImg&&stillImg.naturalWidth){ X.drawImage(stillImg,x,y,w,h) } else return;
+  X.globalCompositeOperation='source-atop';
+  const tn=L.tint.map((v,i)=>Math.round(Math.max(0,Math.min(255,255*(v*.6+bgAvg[i]*.4)*.82)))); X.fillStyle='rgba('+tn.join(',')+',.10)'; X.fillRect(0,0,W,H);
+  if(la>0){ const g=X.createRadialGradient(lp[0]*W,lp[1]*H,0,lp[0]*W,lp[1]*H,Math.max(W,H)*1.1); const lc=L.lc.map(v=>Math.round(255*v)).join(','); g.addColorStop(0,'rgba('+lc+','+(la*.9).toFixed(3)+')'); g.addColorStop(1,'rgba('+lc+',0)'); X.fillStyle=g; X.fillRect(0,0,W,H) }
+  X.globalCompositeOperation='source-over'; }
+/* captions + voice state float right above the input bar (or the reactions bar), never over the face or the name tag */
+function placeCaps(){ const cp=$('#captions'), tb=$('#talkBar'); if(!cp||!tb)return; const tr=tb.getBoundingClientRect(), sr=stage.getBoundingClientRect(); if(!tr.width||!sr.width)return;
+  let top=tr.top; const rb=$('#reactBar'); if(rb&&!rb.classList.contains('hide')){const r2=rb.getBoundingClientRect(); if(r2.height&&r2.top<top)top=r2.top}
+  cp.style.left=(tr.left-sr.left)+'px'; cp.style.right='auto'; cp.style.width=tr.width+'px'; cp.style.bottom=(sr.bottom-top+10)+'px'; }
+window.addEventListener('resize',()=>setTimeout(placeCaps,60));
 /* Live Voice Aura: soft glow + waveform that breathes with the voice (never covers the face) */
 const auraCv=$('#aura'), g2=auraCv.getContext('2d');
 function drawAura(tt,x,y,w,h){ g2.setTransform(DPR,0,0,DPR,0,0); g2.clearRect(0,0,W,H); if(!S.aura)return;
@@ -588,38 +651,49 @@ function pulseAura(ms){boost=ms}
 /* ================= voice: speech out ================= */
 const SS=window.speechSynthesis||null; let voices=[];
 const loadVoices=()=>{try{voices=SS?SS.getVoices():[]}catch(e){voices=[]}}; if(SS){loadVoices();try{SS.onvoiceschanged=loadVoices}catch(e){}}
-const LOC={en:{auto:'en-US',us:'en-US',uk:'en-GB',au:'en-AU',ie:'en-IE',in:'en-IN'},he:'he-IL',es:'es-ES',fr:'fr-FR',ru:'ru-RU',ja:'ja-JP',ar:'ar-SA',de:'de-DE',it:'it-IT',pt:'pt-BR'};
+const LOC=Object.fromEntries(WL.map(r=>[r[0],r[3]])); LOC.en={auto:'en-US',us:'en-US',uk:'en-GB',au:'en-AU',ie:'en-IE',in:'en-IN'};
 const locale=(l,acc)=>l==='en'?LOC.en[acc||'auto']||'en-US':(LOC[l]||'en-US');
-const MALE=/daniel|alex|fred|aaron|arthur|gordon|rishi|oliver|thomas|jorge|diego|juan|yuri|otoya|reed|eddy|rocko|ralph|albert|bruce|junior|david|mark|james|george|luca|maged|xander|martin|tom|carlos|guy|ryan|eric|andrew|brian|christopher/i;
-const FEMALE=/samantha|karen|moira|tessa|victoria|allison|ava|susan|zoe|kate|serena|fiona|veena|nicky|carmit|monica|paulina|amelie|audrey|marie|milena|kyoko|alice|anna|joana|luciana|helena|sara|ellen|flo|shelley|sandy|kathy|catherine|martha|laila|mei|zira|hazel|lekha|jenny|aria|emma|michelle|sonia|libby/i;
-function pickVoice(c){ if(!voices.length)loadVoices(); const l=charLang(c), loc=locale(l,c.accent), lp=loc.slice(0,2).toLowerCase();
-  let list=voices.filter(v=>(v.lang||'').replace('_','-').toLowerCase().startsWith(lp)); if(!list.length)return {v:null,mis:false};
+const MALE=/nicolas|jacques|thomas|majed|tarik|hamed|ondrej|lee|aleksandr|milan|neel|rishi|tom|daniel|alex|fred|aaron|arthur|gordon|rishi|oliver|thomas|jorge|diego|juan|yuri|otoya|reed|eddy|rocko|ralph|albert|bruce|junior|david|mark|james|george|luca|maged|xander|martin|tom|carlos|guy|ryan|eric|andrew|brian|christopher/i;
+const FEMALE=/lana|yelda|ioana|mariska|lesya|sinji|tingting|meijia|yuna|kanya|linh|damayanti|amira|nora|klara|alva|satu|zosia|melina|ewa|soumya|amelie|yuna|tünde|tunde_f|samantha|karen|moira|tessa|victoria|allison|ava|susan|zoe|kate|serena|fiona|veena|nicky|carmit|monica|paulina|amelie|audrey|marie|milena|kyoko|alice|anna|joana|luciana|helena|sara|ellen|flo|shelley|sandy|kathy|catherine|martha|laila|mei|zira|hazel|lekha|jenny|aria|emma|michelle|sonia|libby/i;
+const NOVELTY=/bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical/i;
+const ELOQ=/^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|fred|junior|ralph|kathy)\b/i;
+const LALIAS={nb:['nb','no'],fil:['fil','tl'],he:['he','iw'],id:['id','in']};
+const vScore=v=>{const n=v.name||'';return (/premium/i.test(n)?5:0)+(/enhanced/i.test(n)?4:0)+(/neural|natural|siri/i.test(n)?3:0)+(v.localService?.5:0)-(ELOQ.test(n)?3:0)-(/compact/i.test(n)?1:0)};
+function pickVoice(c){ if(!voices.length)loadVoices(); const l=charLang(c), loc=locale(l,c.accent), lp=loc.split('-')[0].toLowerCase(), al=LALIAS[lp]||[lp];
+  let list=voices.filter(v=>!NOVELTY.test(v.name||'')&&al.includes((v.lang||'').replace('_','-').toLowerCase().split('-')[0])); if(!list.length)return {v:null,mis:false,loc};
   const exact=list.filter(v=>v.lang.replace('_','-').toLowerCase()===loc.toLowerCase()); if(exact.length)list=exact;
   const g=c.g||BASE_OF(c).g; const want=g==='male'?MALE:g==='female'?FEMALE:null;
   let pool=want?list.filter(v=>want.test(v.name)):list; const mis=!!want&&!pool.length; if(!pool.length)pool=list;
-  const q=pool.filter(v=>/premium|enhanced|neural|natural/i.test(v.name)); if(q.length)pool=q;
-  let h=0;for(const ch of String(c.id||c.name))h=(h*31+ch.charCodeAt(0))>>>0; return {v:pool[h%pool.length],mis};
+  const best=Math.max(...pool.map(vScore)); pool=pool.filter(v=>vScore(v)>=best-.01);
+  let h=0;for(const ch of String(c.id||c.name))h=(h*31+ch.charCodeAt(0))>>>0; return {v:pool[h%pool.length],mis,loc};
 }
 let speakingNow=false, speakTok=0;
 function unlockSpeech(){ ctx(); try{ if(SS){SS.cancel();const u=new SpeechSynthesisUtterance(' ');u.volume=0;SS.speak(u)} }catch(e){} try{vidIdle.play().catch(()=>{});vidTalk.play().catch(()=>{})}catch(e){} }
 function speak(text,c,onEnd){
   const tok=++speakTok; stopListen(); const capB=$('#capBot');
-  const words=text.split(/\s+/); if(capB&&S.caps){capB.innerHTML=words.map(w=>'<span>'+esc(w)+'</span> ').join('');capB.classList.add('show')}
-  const mark=ci=>{if(!capB)return;let n=0,acc=0;for(;n<words.length;n++){acc+=words[n].length+1;if(acc>ci)break}$$('span',capB).forEach((s,i)=>s.classList.toggle('on',i<=n))};
+  const words=text.split(/\s+/); if(capB&&S.caps){capB.innerHTML='<div class="cap-in">'+words.map(w=>'<span>'+esc(w)+'</span> ').join('')+'</div>';capB.classList.add('show')}
+  const mark=ci=>{if(!capB)return;let n=0,acc=0;for(;n<words.length;n++){acc+=words[n].length+1;if(acc>ci)break}const sp=$$('span',capB);sp.forEach((s,i)=>s.classList.toggle('on',i<=n));const cur=sp[Math.min(n,sp.length-1)],inr=$('.cap-in',capB);if(cur&&inr){const LH=parseFloat(getComputedStyle(inr).lineHeight)||20;const top=Math.max(0,Math.round(cur.offsetTop/LH)-1)*LH;if(Math.abs(inr.scrollTop-top)>2)inr.scrollTop=top;inr.classList.toggle('scrolled',inr.scrollTop>0)}};
   const done=()=>{ if(tok!==speakTok)return; speakingNow=false; setState(''); setTimeout(()=>capB&&capB.classList.remove('show'),2200); onEnd&&onEnd(); };
   speakingNow=true; setState('speaking'); const est=Math.max(1400,text.length*68/(c.rate||1));
-  const {v,mis}=pickVoice(c);
-  if(!SS||!v){ let i=0; const iv=setInterval(()=>{ if(tok!==speakTok){clearInterval(iv);return} energy=1; mark(i*6); i++; if(i*6>text.length){clearInterval(iv);done()} },Math.max(120,est/(text.length/6))); return; }
+  const {v,mis,loc}=pickVoice(c);
+  if(!SS){ let i=0; const iv=setInterval(()=>{ if(tok!==speakTok){clearInterval(iv);return} energy=1; mark(i*6); i++; if(i*6>text.length){clearInterval(iv);done()} },Math.max(120,est/(text.length/6))); return; }
   try{ SS.cancel(); }catch(e){}
   const chunks=text.match(/[^.!?。！？]+[.!?。！？]*\s*/g)||[text]; let off=0, k=0;
   const next=()=>{ if(tok!==speakTok)return; if(k>=chunks.length){done();return} const ch=chunks[k++], base=off; off+=ch.length;
-    const u=new SpeechSynthesisUtterance(ch.trim()); u.voice=v; u.lang=v.lang; u.rate=Math.max(.5,Math.min(1.6,(c.rate||1)*.98));
+    const u=new SpeechSynthesisUtterance(ch.trim()); if(v){u.voice=v;u.lang=v.lang}else u.lang=loc||'en-US'; u.rate=Math.max(.5,Math.min(1.6,(c.rate||1)*.98));
     u.pitch=Math.max(.1,Math.min(2,(c.pitch||1)*(mis&&(c.g||BASE_OF(c).g)==='male'?.72:mis?1.25:1)));
     u.onboundary=e=>{energy=1;mark(base+(e.charIndex||0))}; let ended=false; const fin=()=>{if(ended)return;ended=true;clearTimeout(sf);next()};
     u.onend=fin; u.onerror=fin; const sf=setTimeout(fin,ch.length*110/(c.rate||1)+2500); try{SS.speak(u)}catch(e){fin()} };
   next();
 }
-function setState(s){const el=$('#liveState'); if(!el)return; el.textContent=s?t(s):''; el.dataset.s=s; stage.dataset.state=s;}
+let idleSince=performance.now();
+function setState(s){const el=$('#liveState'); if(!el)return; el.textContent=s?t(s):''; el.dataset.s=s; stage.dataset.state=s; if(!s)idleSince=performance.now();
+  const vs=$('#vState'); if(vs){vs.dataset.s=s||'';vs.classList.toggle('show',!!s&&callState==='live');$('#vStateT').textContent=s?t(s):'';$('#vStateH').textContent=s==='speaking'?t('tap_interrupt'):''}}
+function syncCC(){stage.classList.toggle('nocc',!S.caps);const b=$('#ccBtn');if(b)b.setAttribute('aria-pressed',S.caps?'true':'false')}
+$('#ccBtn').onclick=e=>{e.stopPropagation();S.caps=!S.caps;save();syncCC();sfx.click();toast(t(S.caps?'cc_on':'cc_off'),1200)};
+/* barge-in: tap the character (or mic) while it speaks to cut in and talk right away */
+function bargeIn(){ speakTok++; try{SS&&SS.cancel()}catch(e){} speakingNow=false; setState(''); const cb=$('#capBot'); cb&&cb.classList.remove('show'); sfx.click(); micWanted=true; recFails=0; listen(); }
+stage.addEventListener('pointerdown',e=>{ if(callState!=='live'||!speakingNow)return; if(e.target.closest('.live-controls,.live-top,.chat-panel,.cc-btn,.status-pill,.name-tag,.captions'))return; bargeIn(); });
 
 /* ================= voice: speech in ================= */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
@@ -634,7 +708,7 @@ function listen(){
     rec.onstart=()=>{listening=true;setMicUI();setState('listening')};
     rec.onspeechstart=()=>{micLevel=1};
     rec.onresult=e=>{let fin='',int='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else int+=r[0].transcript} if(fin)finalTxt+=fin; micLevel=1;
-      const m=$('#capMe'); if(m&&S.caps){m.textContent=(finalTxt+' '+int).trim();m.classList.add('show')}};
+      const m=$('#capMe'); if(m&&S.caps){const s=(finalTxt+' '+int).trim();m.textContent=s.length>64?'…'+s.slice(-64):s;m.classList.add('show')}};
     rec.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed'){micWanted=false;toast(t('mic_denied'),2800)} else if(e.error!=='no-speech'&&e.error!=='aborted'){recFails++} };
     rec.onend=()=>{ listening=false; rec=null; setMicUI(); if(stage.dataset.state==='listening')setState('');
       const said=finalTxt.trim(); if(said){recFails=0;handleUser(said,true);return}
@@ -642,7 +716,7 @@ function listen(){
     rec.start();
   }catch(e){ micWanted=false; setMicUI(); toast(t('mic_na'),2600) }
 }
-$('#ctrlMic').onclick=()=>{ unlockSpeech(); if(speakingNow){speakTok++;try{SS&&SS.cancel()}catch(e){}speakingNow=false;setState('')} micWanted=!(listening||micWanted)||!listening; if(micWanted){recFails=0;listen()}else stopListen(); setMicUI(); sfx.click(); };
+$('#ctrlMic').onclick=()=>{ unlockSpeech(); if(speakingNow){bargeIn();return} micWanted=!(listening||micWanted)||!listening; if(micWanted){recFails=0;listen()}else stopListen(); setMicUI(); sfx.click(); };
 
 /* ================= AI brain ================= */
 let HISTORY=[], WHISPERS=[], busy=false, USED=new Set();
@@ -659,10 +733,12 @@ function clean(x,c){ if(!x)return ''; x=String(x).split('\n').filter(l=>!/pollin
   x=x.replace(new RegExp('^\\s*'+nameOf(c).replace(/[.*+?^$()|[\]\\{}]/g,'')+'\\s*:\\s*','i'),'').replace(/[*_#\x60]/g,'').replace(/\s*[—–]\s*/g,', ').replace(/\s+/g,' ').trim().replace(/^"(.*)"$/,'$1');
   if(x.length>420){const m=x.slice(0,420).match(/^.*[.!?]/);x=m?m[0]:x.slice(0,420)} return x; }
 async function withTimeout(p,ms){let to;const r=await Promise.race([p,new Promise(res=>{to=setTimeout(()=>res(null),ms)})]);clearTimeout(to);return r}
-async function brainFree(c){ const turns=HISTORY.slice(-10).map(m=>(m.role==='user'?'User':nameOf(c))+': '+m.content); let pr=turns.join('\n')+'\n'+nameOf(c)+':';
-  while(pr.length>2400&&turns.length>2){turns.shift();pr=turns.join('\n')+'\n'+nameOf(c)+':'}
-  const u='https://text.pollinations.ai/'+encodeURIComponent(pr)+'?model=openai&private=true&seed='+Math.floor(Math.random()*1e6)+'&system='+encodeURIComponent(sysPrompt(c));
-  const r=await withTimeout(fetch(u).then(r=>r.ok?r.text():null).catch(()=>null),15000); return r; }
+async function brainFree(c){ const msgs=[{role:'system',content:sysPrompt(c)}].concat(HISTORY.slice(-10).map(m=>({role:m.role==='user'?'user':'assistant',content:m.content})));
+  const body=JSON.stringify({messages:msgs,model:'openai',private:true,seed:Math.floor(Math.random()*1e6)});
+  const post=u=>withTimeout(fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body}).then(r=>r.ok?r.text():null).catch(()=>null),15000);
+  let r=await post('https://text.pollinations.ai/');
+  if(!r){const j=await post('https://text.pollinations.ai/openai');try{const o=JSON.parse(j);r=o.choices[0].message.content}catch(e){r=null}}
+  return r; }
 async function brainKey(c){ const url=S.provider==='openai'?'https://api.openai.com/v1/chat/completions':'https://api.x.ai/v1/chat/completions';
   const model=S.model||(S.provider==='openai'?'gpt-4o-mini':'grok-3-mini');
   const body={model,messages:[{role:'system',content:sysPrompt(c)}].concat(HISTORY.slice(-12)),max_tokens:180,temperature:.9};
@@ -746,11 +822,18 @@ function localBrain(c){
   if(WHISPERS.length&&/short|קצר/i.test(WHISPERS[WHISPERS.length-1]))out=out.split(/(?<=[.!?])\s/)[0];
   return out;
 }
-function greetLine(c){ const he=charLang(c)==='he', n=nameOf(c);
+const SL={he:'היי, אני {n}.',es:'Hola, soy {n}.',fr:'Salut, je suis {n}.',de:'Hallo, ich bin {n}.',it:'Ciao, sono {n}.',pt:'Olá, eu sou {n}.',ru:'Привет, я {n}.',uk:'Привіт, я {n}.',ja:'こんにちは、{n}です。',ko:'안녕하세요, 저는 {n}예요.',zh:'你好，我是{n}。',yue:'你好，我係{n}。',
+ hi:'नमस्ते, मैं {n} हूँ।',tr:'Merhaba, ben {n}.',el:'Γεια σου, είμαι ο/η {n}.',pl:'Cześć, jestem {n}.',nl:'Hoi, ik ben {n}.',sv:'Hej, jag heter {n}.',nb:'Hei, jeg heter {n}.',da:'Hej, jeg hedder {n}.',fi:'Hei, olen {n}.',cs:'Ahoj, jsem {n}.',sk:'Ahoj, som {n}.',
+ ro:'Salut, sunt {n}.',hu:'Szia, {n} vagyok.',bg:'Здравей, аз съм {n}.',hr:'Bok, ja sam {n}.',th:'สวัสดี ฉันชื่อ{n}',vi:'Xin chào, tôi là {n}.',id:'Halo, aku {n}.',ms:'Hai, saya {n}.',fil:'Kumusta, ako si {n}.',fa:'سلام، من {n} هستم.',ur:'سلام، میں {n} ہوں۔',
+ bn:'নমস্কার, আমি {n}।',sw:'Habari, mimi ni {n}.',ar:'مرحبا، أنا {n}.',ca:'Hola, sóc {n}.'};
+const HW={he:'מה שלומך?',es:'¿Qué tal estás?',fr:'Comment ça va?',de:'Wie geht es dir?',it:'Come stai?',pt:'Tudo bem?',ru:'Как дела?',uk:'Як справи?',ja:'元気ですか？',ko:'잘 지냈어요?',zh:'你最近怎么样？',yue:'你好嗎？',hi:'आप कैसे हैं?',tr:'Nasılsın?',el:'Τι κάνεις;',pl:'Jak się masz?',nl:'Hoe gaat het?',
+ sv:'Hur mår du?',nb:'Hvordan går det?',da:'Hvordan går det?',fi:'Mitä kuuluu?',cs:'Jak se máš?',sk:'Ako sa máš?',ro:'Ce mai faci?',hu:'Hogy vagy?',bg:'Как си?',hr:'Kako si?',th:'สบายดีไหม',vi:'Bạn khỏe không?',id:'Apa kabar?',ms:'Apa khabar?',fil:'Kumusta ka?',fa:'حالت چطوره؟',ur:'آپ کیسے ہیں؟',bn:'কেমন আছেন?',sw:'Habari yako?',ar:'كيف حالك؟',ca:'Com estàs?'};
+const slKey=l=>SL[l]?l:(l.length===4&&SL[l.slice(0,2)]?l.slice(0,2):null);
+function greetLine(c){ const L=charLang(c), he=L==='he', n=nameOf(c); const k=slKey(L); if(!he&&L!=='en'&&k)return SL[k].replace('{n}',n)+' '+(HW[k]||'');
   const en=['Hey! It is '+n+'. Good timing, I was just thinking about you. What is up?','Hi, '+n+' here. I can see you. How is your night going?','Hey you! '+n+' on the line. What do you want to talk about?'];
   const hb=['היי! זה '+n+'. טוב שהתקשרת. מה קורה?','היי, '+n+' כאן. אני רואה אותך. איך עובר הערב?'];
   return pick(he?hb:en); }
-function sampleLine(c){const l=charLang(c);return ({he:'היי, אני '+c.name+'. ככה אני נשמע.',es:'Hola, soy '+c.name+'. Así sueno.',fr:'Salut, je suis '+c.name+'. Voilà ma voix.',ru:'Привет, я '+c.name+'.',ja:'こんにちは、'+c.name+'です。',de:'Hallo, ich bin '+c.name+'.',it:'Ciao, sono '+c.name+'.',pt:'Olá, eu sou '+c.name+'.',ar:'مرحبا، أنا '+c.name})[l]||'Hey, I am '+c.name+'. This is how I sound.'}
+function sampleLine(c){const l=charLang(c);const k=slKey(l);if(k&&k!=='he')return SL[k].replace('{n}',c.name);return ({he:'היי, אני '+c.name+'. ככה אני נשמע.',es:'Hola, soy '+c.name+'. Así sueno.',fr:'Salut, je suis '+c.name+'. Voilà ma voix.',ru:'Привет, я '+c.name+'.',ja:'こんにちは、'+c.name+'です。',de:'Hallo, ich bin '+c.name+'.',it:'Ciao, sono '+c.name+'.',pt:'Olá, eu sou '+c.name+'.',ar:'مرحبا، أنا '+c.name})[l]||'Hey, I am '+c.name+'. This is how I sound.'}
 
 /* ================= conversation ================= */
 function addMsg(who,txt,cls){const m=document.createElement('div');m.className='msg '+who+(cls?' '+cls:'');m.textContent=txt;const l=$('#chatLog');l.appendChild(m);l.scrollTop=l.scrollHeight}
@@ -758,14 +841,14 @@ async function handleUser(text,viaVoice){
   text=String(text||'').trim(); if(!text||callState!=='live')return;
   if(speakingNow){speakTok++;try{SS&&SS.cancel()}catch(e){}speakingNow=false}
   stopListen(); addMsg('me',text); HISTORY.push({role:'user',content:text});
-  const m=$('#capMe'); if(m&&S.caps){m.textContent=text;m.classList.add('show');setTimeout(()=>m.classList.remove('show'),2600)}
+  const m=$('#capMe'); if(m&&S.caps){m.textContent=text.length>64?'…'+text.slice(-64):text;m.classList.add('show');setTimeout(()=>m.classList.remove('show'),2600)} nodAt=(performance.now()-t0)/1000;
   await respond();
 }
 async function respond(){
   busy=true; setState('thinking'); const c=cur; const reply=await think(c); busy=false;
   if(callState!=='live'||c!==cur)return;
   HISTORY.push({role:'assistant',content:reply}); addMsg('bot',reply);
-  speak(reply,c,()=>{ if(callState==='live'&&S.hands&&micWanted)setTimeout(listen,250) });
+  speak(reply,c,()=>{ if(callState==='live'&&S.hands&&micWanted)setTimeout(listen,160) });
 }
 $('#talkBar').onsubmit=e=>{e.preventDefault();const i=$('#talkInput');const v=i.value.trim();if(!v)return;i.value='';unlockSpeech();
   if($('#whisperTg').getAttribute('aria-pressed')==='true'){WHISPERS.push(v);addMsg('me','🔒 '+v,'wh');const w=$('#whisperToast');w.textContent=t('whispered');w.classList.add('show');setTimeout(()=>w.classList.remove('show'),1900);sfx.pop();
@@ -775,9 +858,9 @@ $('#whisperTg').onclick=()=>{const b=$('#whisperTg');const on=b.getAttribute('ar
 $('#chatForm').onsubmit=e=>{e.preventDefault();const i=$('#chatInput');const v=i.value.trim();if(!v)return;i.value='';sfx.pop();handleUser(v,false)};
 
 /* ================= call lifecycle ================= */
-let timerI=null, secs=0;
+let timerI=null, secs=0, armI=null;
 function openLive(auto){
-  HISTORY=[];WHISPERS=[];USED=new Set(); $('#chatLog').innerHTML=''; $('#timer').textContent='00:00';
+  HISTORY=[];WHISPERS=[];USED=new Set(); $('#chatLog').innerHTML=''; $('#timer').textContent='00:00'; ['capMe','capBot'].forEach(i=>$('#'+i).classList.remove('show'));
   const k=bgKey&&(BGS.includes(bgKey)||bgKey==='upload')?bgKey:(cur.bg||BASE_OF(cur).bg||'apartment');
   stage.classList.add('standby'); stage.classList.toggle('voice',S.mode==='voice'); callState='standby'; setState('');
   $('#chatPanel').classList.toggle('open',S.mode==='chat'); $('#ctrlChat').setAttribute('aria-pressed',S.mode==='chat');
@@ -790,10 +873,11 @@ function startCall(){
   if(callState==='live')return; bump(cur); unlockSpeech();
   stage.classList.remove('standby'); $('#tray').classList.remove('show'); callState='live'; secs=0; sfx.connect(); setState('connecting');
   clearInterval(timerI); timerI=setInterval(()=>{secs++;$('#timer').textContent=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0')},1000);
-  roomTone(true,bgKey); micWanted=S.hands;
+  roomTone(true,bgKey); micWanted=S.hands; syncCC();
+  clearInterval(armI); armI=setInterval(()=>{ if(callState==='live'&&S.hands&&micWanted&&SR&&!listening&&!rec&&!speakingNow&&!busy&&recFails<3&&performance.now()-idleSince>1600)listen() },900);
   setTimeout(()=>{ if(callState!=='live')return; const g=greetLine(cur); HISTORY.push({role:'assistant',content:g}); addMsg('bot',g); speak(g,cur,()=>{ if(callState==='live'&&micWanted)listen() }); },700);
 }
-function endCall(silent){ if(callState==='idle')return; const was=callState==='live'; callState='idle'; clearInterval(timerI); speakTok++; try{SS&&SS.cancel()}catch(e){} speakingNow=false; stopListen(); micWanted=false; busy=false; roomTone(false);
+function endCall(silent){ if(callState==='idle')return; const was=callState==='live'; callState='idle'; clearInterval(timerI); clearInterval(armI); setState(''); speakTok++; try{SS&&SS.cancel()}catch(e){} speakingNow=false; stopListen(); micWanted=false; busy=false; roomTone(false);
   try{vidIdle.pause();vidTalk.pause()}catch(e){} $('#burstLayer').innerHTML=''; if(was&&!silent){sfx.end();toast(t('ended')+' · '+$('#timer').textContent)} }
 $('#dialBtn').onclick=()=>{unlockSpeech();startCall()};
 $('#endBtn').onclick=()=>{ endCall(false); back(); };
@@ -824,13 +908,16 @@ function buildSettings(){
   const tog=(title,sub,key,cb)=>{const r=document.createElement('button');r.className='row line glass';r.innerHTML='<div style="text-align:start"><div class="ttl">'+esc(title)+'</div><div class="sub">'+esc(sub)+'</div></div><span class="toggle'+(S[key]?' on':'')+'"></span>';
     r.onclick=()=>{S[key]=!S[key];save();$('.toggle',r).classList.toggle('on',S[key]);sfx.click();cb&&cb()};L.appendChild(r)};
   seg(t('lang_set'),'lang',[['en','English'],['he','עברית'],['es','Español'],['fr','Français']],true);
+  {const v=S.talkLang||'auto';const r=document.createElement('button');r.className='row line glass';r.id='sTalkLang';
+   r.innerHTML='<div style="text-align:start"><div class="ttl">'+esc(t('talk_lang'))+'</div><div class="sub">'+esc(t('sub_talk_lang'))+'</div></div><span class="lp-cur">'+esc(v==='auto'?t('auto'):(WLM[v]?WLM[v].nat:v))+'<b>▾</b></span>';
+   r.onclick=()=>{sfx.click();openLangPicker(v,true,x=>{S.talkLang=x;save();buildSettings()})};L.appendChild(r)}
   seg(t('brain'),'brain',[['auto',t('brain_auto')],['local',t('brain_local')],['key',t('brain_key')]],true,t('sub_brain_'+S.brain));
   if(S.brain==='key'){ seg(t('provider'),'provider',[['xai','xAI Grok'],['openai','OpenAI']],true);
     const r=document.createElement('div');r.className='row glass wide';r.innerHTML='<div class="ttl">'+esc(t('api_key'))+'</div><input class="txt" id="sKey" type="password" autocomplete="off" placeholder="sk-... / xai-..."><div class="ttl" style="margin-top:8px">'+esc(t('model'))+'</div><input class="txt" id="sModel" type="text" autocapitalize="off" placeholder="'+(S.provider==='openai'?'gpt-4o-mini':'grok-3-mini')+'">';
     L.appendChild(r); $('#sKey').value=S.apiKey||''; $('#sModel').value=S.model||''; $('#sKey').onchange=e=>{S.apiKey=e.target.value.trim();save()}; $('#sModel').onchange=e=>{S.model=e.target.value.trim();save()}; }
   const tb=document.createElement('button');tb.className='row line glass';tb.innerHTML='<div style="text-align:start"><div class="ttl">'+esc(t('brain'))+' · '+esc(t('test_brain'))+'</div><div class="sub" id="brainRes"></div></div><span class="pill-btn primary sm">'+esc(t('test_brain'))+'</span>';
   tb.onclick=async()=>{const s=$('#brainRes');s.textContent='...';const keep=HISTORY;HISTORY=[{role:'user',content:'Say hi in five words.'}];const r=S.brain==='key'?clean(await brainKey(cur),cur):S.brain==='local'?localBrain(cur):clean(await brainFree(cur),cur);HISTORY=keep;s.textContent=r?(t('brain_ok')+': '+r):t('brain_fail')};L.appendChild(tb);
-  tog(t('hands_free'),t('sub_hands'),'hands'); tog(t('captions'),t('sub_caps'),'caps');
+  tog(t('hands_free'),t('sub_hands'),'hands'); tog(t('captions'),t('sub_caps'),'caps',syncCC);
   tog(t('aura_fx'),t('sub_aura'),'aura'); tog(t('ambient'),t('sub_amb'),'ambient',()=>{if(callState==='live')roomTone(true,bgKey)}); tog(t('ui_sounds'),'','ui');
   seg(t('orientation'),'orient',[['auto',t('auto')],['portrait',t('portrait')],['landscape',t('landscape')]]);
 }
@@ -838,9 +925,11 @@ function buildSettings(){
 /* ================= init ================= */
 applyIcons();
 ['gesturestart','dblclick'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
-glOK=initGL(); stage.classList.toggle('nogl',!glOK);
+glOK=FORCE2D?false:initGL(); if(!glOK)ok2D=init2D(); stage.classList.toggle('nogl',!glOK&&!ok2D);
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();glOK=false;if(!ok2D)ok2D=init2D()});
+syncCC();
 applyLang(); setMode(S.mode); layout(); applyIcons();
 new MutationObserver(()=>applyIcons()).observe(document.body,{childList:true,subtree:true});
 requestAnimationFrame(frame);
-window.__xcall={go,openLive,startCall,endCall,handleUser,fireReaction,setBg,setMotion,setFraming,openBuilder,S,get cur(){return cur},setCur:id=>{cur=findChar(id)||cur},get history(){return HISTORY},get lastSrc(){return lastSrc},get speaking(){return speakingNow},get glOK(){return glOK},get mediaMode(){return mediaMode}};
+window.__xcall={go,openLive,startCall,endCall,handleUser,fireReaction,setBg,setMotion,setFraming,openBuilder,S,get cur(){return cur},setCur:id=>{cur=findChar(id)||cur},get history(){return HISTORY},get lastSrc(){return lastSrc},get speaking(){return speakingNow},get glOK(){return glOK},get ok2D(){return ok2D},get vstate(){return stage.dataset.state||''},get langCount(){return WL.length},get mediaMode(){return mediaMode}};
 })();
