@@ -73,7 +73,7 @@ export function createPost(renderer, opts = {}) {
         { vec2 dl = (sp - uv) * (0.9 / 12.0); vec2 tc = uv; float dec = 1.0; vec3 gr = vec3(0.0);
           for (int i = 0; i < 12; i++) { tc += dl; gr += texture2D(tB, tc).rgb * dec; dec *= 0.88; }
           float rr = length((uv - sp) * vec2(uAsp, 1.0));
-          col += gr * 0.055 * uSun.z * vec3(1.0, 0.86, 0.62) * (1.0 - smoothstep(0.2, 1.1, rr)); }
+          col += gr * 0.072 * uSun.z * vec3(1.0, 0.86, 0.62) * (1.0 - smoothstep(0.2, 1.1, rr)); }
       }
       col = mix(col, uWhiteCol * (0.85 + 0.15 * hash(floor(uv * 6.0) + floor(uTime * 3.0))), uWhite * 0.9);
       // grade: gentle filmic contrast, split toning (cool shadows, warm highlights), saturation

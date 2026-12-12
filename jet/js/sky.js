@@ -1,8 +1,8 @@
 // Time of day + weather: sky dome, sun/moon, stars, lights, fog, toon clouds, rain/snow, lightning.
-import { FX } from "./tex.js?v=48";
+import { FX } from "./tex.js?v=66";
 import * as THREE from "three";
-import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=48";
-import { style, skyHueChunk } from "./surreal.js?v=65";
+import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=66";
+import { style, skyHueChunk } from "./surreal.js?v=66";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -87,7 +87,7 @@ export function createSky(scene, renderer) {
           vec3 t1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0001))); vec3 t2 = cross(sd, t1);
           float ra = atan(dot(d, t2), dot(d, t1));
           float rays = pow(0.5 + 0.5 * sin(ra * 19.0 + sin(ra * 5.0 + uT * 0.05) * 2.6), 3.0) * (0.6 + 0.4 * n2(vec2(ra * 6.0, uT * 0.1)));
-          col += sunCol * vec3(1.0, 0.82, 0.55) * rays * pow(sdot, 9.0) * 0.16 * (1.0 - over * 0.8) * (0.4 + lowSun);
+          col += sunCol * vec3(1.0, 0.82, 0.55) * rays * pow(sdot, 9.0) * 0.22 * (1.0 - over * 0.8) * (0.4 + lowSun);
           // b65: two layered cloud decks drifting with parallax (high cirrus streaks + a lower altocumulus bank)
           if (h > 0.0) {
             vec2 pl = d.xz / (h + 0.06);
@@ -103,8 +103,13 @@ export function createSky(scene, renderer) {
             vec3 accC = mix(shC * 0.92, litC, 0.35 + 0.5 * fbm2(q2 * 3.1) + sl * 0.3) + sunCol * pow(sdot, 12.0) * 0.6;
             if (night > 0.5) { cirC = vec3(0.07, 0.09, 0.12); accC = vec3(0.05, 0.065, 0.085); }
             float k = (1.0 - over * 0.6) * fadeH;
-            col = mix(col, cirC, ci * 0.42 * k);
-            col = mix(col, accC, ac * 0.62 * k * (1.0 - smoothstep(0.35, 0.8, h)));
+            // b66: volumetric shading - sample the bank a step toward the sun: thick parts darken underneath, edges facing the sun get a silver-gold lining
+            float acS = smoothstep(0.55, 0.8, fbm2(q2 * 1.4 + 3.7 + normalize(sd.xz + 1e-4) * 0.09));
+            float thick = smoothstep(0.0, 0.5, acS - ac * 0.4);
+            accC *= 1.0 - 0.32 * thick * (1.0 - night);
+            accC += sunCol * vec3(1.0, 0.82, 0.55) * clamp(ac - acS, 0.0, 1.0) * (0.9 + 1.2 * lowSun) * (1.0 - night);
+            col = mix(col, cirC, ci * 0.52 * k);
+            col = mix(col, accC, ac * 0.74 * k * (1.0 - smoothstep(0.35, 0.8, h)));
           }
         }
         if (night > 0.5) {

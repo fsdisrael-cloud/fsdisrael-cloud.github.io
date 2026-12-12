@@ -1,6 +1,6 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
-import { placeLabel } from "./labelplace.js?v=65";
+import { placeLabel } from "./labelplace.js?v=66";
 const placed = [], obs = []; let obsT = -1e9;
 import { LABEL } from "./missions.js?v=48";
 import { tr } from "./i18n.js?v=48";
@@ -131,19 +131,24 @@ export function createHud() {
     if (bs.on) { hline(bs.x - 5 * sc, bs.y, bs.x + 5 * sc, bs.y, HG, 1.4); hline(bs.x, bs.y - 5 * sc, bs.x, bs.y + 5 * sc, HG, 1.4); }
     // live target boxes: enemies in brackets with range, locked target in amber with designator diamond + closure
     let nb = 0;
+    // b66: the yellow lock box (drawn in the target layer) - no HMD range text may sit inside or touch it
+    let LB = null; { const lt = s.lockTime > 0 ? (s.lockCand || s.lockTarget) : null; if (lt && lt.alive) { const q = project(lt.pos, cam); if (q.on) LB = { x: q.x, y: q.y, R: 72 - Math.min(1, s.lockTime) * 54 + 10 }; } }
+    const inLB = (x, y) => LB && Math.abs(x - LB.x) < LB.R + 22 * sc && y > LB.y - LB.R - 6 && y < LB.y + LB.R + 30 * sc;
     for (const t of s.targets) {
       if (!t.alive || t.kind === "ally") continue;
       const d = t.pos.distanceTo(P.pos); if (d > 6000) continue;
       const pr = project(t.pos, cam); if (!pr.on) continue;
       const lk = t === s.lockTarget, r = Math.max(9, Math.min(34, 2600 / (d + 60))) * sc;
       if (!lk && ++nb > 8) continue;
+      const yb = ((t === s.lockCand || t === s.lockTarget) && s.lockTime > 0) ? 72 - Math.min(1, s.lockTime) * 54 : 0;   // b66: yellow lock box half-size (texts stay outside it)
+      const below = Math.max(pr.y + r, pr.y + yb + 4);
       hbracket(pr.x, pr.y, r, lk ? HA : HG, lk ? 2.2 : 1.5);
       if (lk) {
         const cl = s.lockTime > 0 ? Math.round(P.speed * 3.6) : 0;
         hline(pr.x, pr.y - r - 6 * sc, pr.x + 6 * sc, pr.y - r, HA, 1.6); hline(pr.x, pr.y - r - 6 * sc, pr.x - 6 * sc, pr.y - r, HA, 1.6);
-        htext((d / 1000).toFixed(1) + " KM", pr.x, pr.y + r + 10 * sc, HA, 11 * sc);
-        htext("TD", pr.x, pr.y - r - 14 * sc, HA, 10 * sc);
-      } else if (d < 3000) htext((d / 1000).toFixed(1), pr.x, pr.y + r + 8 * sc, HG, 9 * sc);
+        if (!LB && !s.lockTarget) htext((d / 1000).toFixed(1) + " KM", pr.x, below + 12 * sc, HA, 11 * sc);   // b66: the lock label below the box already shows range
+        if (!LB && yb < r + 20 * sc) htext("TD", pr.x, pr.y - r - 14 * sc, HA, 10 * sc);
+      } else if (d < 3000 && !inLB(pr.x, below + 10 * sc)) htext((d / 1000).toFixed(1), pr.x, below + 10 * sc, HG, 9 * sc);
     }
     // status block (bottom): weapons, fuel, G, mode - amber when there is something to warn about
     const fuelK = Math.max(0, Math.min(1, s.fuel ?? 1)), lowF = fuelK < 0.2;
@@ -217,7 +222,7 @@ export function createHud() {
           const R = Math.max(16, Math.min(46, 2600 / Math.max(d, 1) * (t.radius / 8) + 10)), pu = 1 + 0.06 * Math.sin(s.elapsed * 8);
           const lc = air ? "#ff3b3b" : t.kind === "ship" ? "#bd6aff" : "#ff9c35";   // b30: lock = red air / purple sea / orange ground
           if (air) diamond(pr.x, pr.y, R * pu * 1.15, lc); else brackets(pr.x, pr.y, R * pu * 1.15, lc, 1.1);
-          label(pr.x, pr.y + R * pu + 15, `${air ? "AIR" : t.kind === "ship" ? "SEA" : "GND"} ${d < 1000 ? Math.round(d) + "m" : (d / 1000).toFixed(1) + "km"}`, "rgba(255,225,200,0.9)", 11);
+          label(pr.x, Math.max(pr.y + R * pu + 15, pr.y + (s.lockTime > 0 ? 72 - Math.min(1, s.lockTime) * 54 : 0) + 14), `${air ? "AIR" : t.kind === "ship" ? "SEA" : "GND"} ${d < 1000 ? Math.round(d) + "m" : (d / 1000).toFixed(1) + "km"}`, "rgba(255,225,200,0.9)", 11);
         } else {
           // tiny subtle tick above the model (never covers it): chevron for air, dot for ground
           const ty = pr.y - Math.max(12, Math.min(30, 1800 / Math.max(d, 1) * (t.radius / 8) + 8));

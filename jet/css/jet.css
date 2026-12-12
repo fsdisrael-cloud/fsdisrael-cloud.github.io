@@ -1223,8 +1223,21 @@ body.in-game .top-row #btn-autoland.autoland:not(.hidden) { position: relative !
     linear-gradient(180deg, rgba(255,214,150,.08) 0%, rgba(0,0,0,0) 28%),
     linear-gradient(0deg, rgba(120,190,255,.05) 0%, rgba(0,0,0,0) 22%); }
 #canopy-glass::after { content: ""; position: absolute; top: -20%; left: -60%; width: 220%; height: 140%;
-  background: linear-gradient(112deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.075) 34%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 60%, rgba(200,230,255,.05) 63%, rgba(255,255,255,0) 66%);
+  background: linear-gradient(112deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.11) 34%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 60%, rgba(200,230,255,.05) 63%, rgba(255,255,255,0) 66%);
   animation: canopyGlare 14s ease-in-out infinite alternate; will-change: transform; }
 @keyframes canopyGlare { from { transform: translate3d(-6%, 0, 0); } to { transform: translate3d(6%, 0, 0); } }
 body.cockpit.in-game #canopy-glass { display: block; }
 body.on-title #canopy-glass { display: none !important; }
+
+/* b66: weapon buttons - icon on top, ammo count in its own pill below it, never touching. Label text lives in aria-label in play. */
+body.in-game .weapons .wbtn { display: block; }
+body.in-game .weapons .wbtn em { display: none; }
+body.in-game .weapons .wbtn svg { position: absolute; left: 50%; top: 11%; width: 40%; height: 40%; margin: 0; transform: translateX(-50%); }
+body.in-game .weapons .wbtn .cnt { position: absolute; left: 50%; right: auto; top: auto; bottom: 7px; transform: translateX(-50%); min-width: 0; padding: 1px 4px 2px; border-radius: 4px; background: rgba(4,6,10,.72); border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); font: 700 9.5px/1 "Fredoka", system-ui, sans-serif; letter-spacing: .02em; text-shadow: none; white-space: nowrap; }
+/* b66: brighter, layered canopy reflection sheen in the cockpit */
+#canopy-glass::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(60% 40% at 22% 8%, rgba(255,236,200,.10), rgba(255,236,200,0) 70%), linear-gradient(168deg, rgba(255,255,255,0) 40%, rgba(190,220,255,.05) 46%, rgba(255,255,255,0) 52%); }
+
+/* b66: cockpit frame - canopy bow posts, HUD combiner glass on its mount, matte glare shield (behind every HUD control) */
+#canopy-glass .cpit { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+@media (orientation: portrait) { #canopy-glass .cp-post { display: none; } }
