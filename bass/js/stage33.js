@@ -32,7 +32,7 @@
   }
   let noteMap = new WeakMap();
   const IMG = "img33/";
-  const V = "?v=4.3";
+  const V = "?v=4.4";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;

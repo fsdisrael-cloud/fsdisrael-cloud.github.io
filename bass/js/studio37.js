@@ -29,7 +29,7 @@
       '<div class="ts-bg"></div><div class="ts-head">' +
       '<button type="button" class="ts-nav" data-tsnav="home" aria-label="Home">⌂</button>' +
       '<button type="button" class="ts-nav" data-tsnav="back" aria-label="Back">‹</button>' +
-      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.3 · INK YOUR PLAYING HANDS</small></div></div>' +
+      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.4 · INK YOUR PLAYING HANDS</small></div></div>' +
       '<button type="button" class="ts-nav ts-gear" data-tsnav="settings" aria-label="Settings">⚙</button>' +
       '<button type="button" class="ts-done" data-tsnav="done">Done</button></div>' +
       '<div class="ts-body"><div class="ts-table"><canvas id="ts-cv"></canvas><span class="ts-live">● LIVE · swipe a tattoo</span></div>' +
@@ -159,7 +159,7 @@
     nails: [[21, 140, 9, 12, 0.18], [87, 58, 10, 13, 0.05], [150, 26, 10, 13, 0], [218, 57, 10, 13, -0.05], [350, 255, 11, 13, -0.75]], ring: [94, 236, 27] };
   const SK43 = [[1.06, 1.04, 1.04], [1, 1, 1], [0.88, 0.8, 0.74], [0.7, 0.58, 0.5], [0.5, 0.39, 0.33]];
   function photo() {
-    if (!PH.img) { PH.img = new Image(); PH.img.onload = () => { PH.ok = true; dirty = true; draw(); }; PH.img.src = "img/studio_hand43.webp?v=4.3"; }
+    if (!PH.img) { PH.img = new Image(); PH.img.onload = () => { PH.ok = true; dirty = true; draw(); }; PH.img.src = "img/studio_hand43.webp?v=4.4"; }
     return PH.ok ? PH.img : null;
   }
   function settle43(c, T, colorInk) {
@@ -265,15 +265,37 @@
       const spots = { back: LM.back, fingers: fl(2), wrist: LM.sleeve, side: LM.side };
       SPOTS.forEach(function (s) {
         const g = map(spots[s[0]]); hot.push({ x: g[0], y: g[1], spot: s[0], hand: q[0] });
-        const sel = on && t.spots.indexOf(s[0]) >= 0;
-        if (sel && (s[0] === "back" || s[0] === "wrist")) return;
-        if (g[1] > 4 && g[1] < L.h - 4) {
-          x.save(); x.globalAlpha = sel ? 0.9 : 0.55;
-          x.strokeStyle = sel ? "#ff4d6a" : "rgba(255,255,255,.85)"; x.lineWidth = 1.6; x.setLineDash(sel ? [] : [3, 3]);
-          x.beginPath(); x.arc(g[0], g[1], 9, 0, 7); x.stroke();
-          x.fillStyle = sel ? "#ff4d6a" : "rgba(255,255,255,.9)"; x.beginPath(); x.arc(g[0], g[1], 2.6, 0, 7); x.fill(); x.restore();
-        }
       });
+      // 4.4 zone outlines: dashed shapes that follow each selectable tattoo area
+      const ZO = {
+        fingers: [[8, 150], [18, 78], [62, 28], [92, 8], [128, 2], [168, 18], [214, 36], [246, 78], [250, 150], [236, 250], [214, 292], [150, 286], [70, 300], [28, 250]],
+        back: [[36, 292], [120, 286], [214, 292], [268, 318], [286, 392], [262, 478], [196, 512], [110, 512], [48, 470], [28, 390]],
+        wrist: [[52, 530], [140, 518], [236, 530], [250, 620], [232, 760], [214, 900], [150, 930], [78, 900], [62, 740], [46, 620]],
+        side: [[6, 330], [34, 318], [58, 360], [54, 470], [30, 520], [8, 470], [2, 390]]
+      };
+      const active = (zone === "wrist") ? "wrist" : "back";
+      x.save();
+      x.translate(q[1], wy); x.rotate(q[2]); x.translate(-pv[0] * S2, -pv[1] * S2);
+      SPOTS.forEach(function (s) {
+        const pts = ZO[s[0]]; if (!pts) return;
+        const sel = (s[0] === "back" || s[0] === "wrist") ? (zone === s[0]) : (t.spots.indexOf(s[0]) >= 0 && active !== s[0] && false);
+        const chosen = (s[0] === "fingers" || s[0] === "side") ? false : zone === s[0];
+        const hi = chosen || ((s[0] === "fingers" || s[0] === "side") && false);
+        x.beginPath();
+        pts.forEach(function (p0, i) {
+          const px = (right ? LM.w - p0[0] : p0[0]) * S2, py = p0[1] * S2;
+          if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+        });
+        x.closePath();
+        x.setLineDash(hi ? [5, 3] : [4, 4]);
+        x.lineWidth = hi ? 2.2 : 1.3;
+        x.strokeStyle = hi ? "rgba(255, 236, 242, .96)" : "rgba(255,255,255,.42)";
+        if (hi) { x.shadowColor = "rgba(255, 90, 130, .85)"; x.shadowBlur = 8; }
+        else { x.shadowBlur = 0; }
+        x.stroke();
+        x.shadowBlur = 0;
+      });
+      x.restore();
       const fp = [0, 1, 2, 3].map((f) => map(fl(f))), th = map(LM.thumbL);
       const order = right ? [th].concat(fp.slice().reverse()) : fp.concat([th]);
       order.forEach((g, i) => fingPts[(right ? 5 : 0) + i] = g);
