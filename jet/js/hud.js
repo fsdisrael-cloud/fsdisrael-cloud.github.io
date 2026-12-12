@@ -1,6 +1,6 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
-import { placeLabel } from "./labelplace.js?v=66";
+import { placeLabel } from "./labelplace.js?v=67";
 const placed = [], obs = []; let obsT = -1e9;
 import { LABEL } from "./missions.js?v=48";
 import { tr } from "./i18n.js?v=48";

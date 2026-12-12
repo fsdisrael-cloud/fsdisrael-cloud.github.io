@@ -2,8 +2,8 @@
 // Player + enemy jets: PBR-lit (metal, glossy canopy, environment reflections) with a thin illustrated outline.
 // Ground units: toon + outline. Illustrated look, readable colours.
 import * as THREE from "three";
-import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=66";
-import { patchDetail, missileTex } from "./tex.js?v=66";
+import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=67";
+import { patchDetail, missileTex } from "./tex.js?v=67";
 
 const PI = Math.PI;
 
@@ -308,10 +308,10 @@ function buildJet(kind, vk = "", variant = null) {
   add(new THREE.CylinderGeometry(0.08, 0.2, 2.8, 8).rotateX(PI / 2), metalM, { pos: [0, 0.1, 6.0] });
   add(G.box, darkM, { pos: [-0.95, 0.22, -1.9], scale: [0.14, 0.12, 0.4] });
   add(new THREE.CylinderGeometry(0.018, 0.03, 1.0, 6).rotateX(PI / 2), metalM, { pos: [0, 0, -9.0] });
-  for (const z of [0.9, 3.2]) add(G.box, darkM, { pos: [0, 0.62, z], scale: [0.05, 0.28, 0.5], rot: [0.2, 0, 0] });
+  for (const z of [3.2]) add(G.box, darkM, { pos: [0, 0.62, z], scale: [0.05, 0.28, 0.5], rot: [0.2, 0, 0] });   // b67: removed dark blade antenna at z 0.9 right behind the canopy (read as a black rectangle on the dorsal spine)
   for (const s of [-1, 1]) add(G.box, darkM, { pos: [s * 0.52, -0.55, 0.9], scale: [0.04, 0.03, 2.8] });
-  add(G.box, wingM, { pos: [0, 0.62, 1.6], scale: [1.1, 0.14, 2.0] });
-  { brake = new THREE.Group(); brake.position.set(0, 0.7, 2.7); root.add(brake); const bp = new THREE.Mesh(G.box, ctlM); bp.scale.set(0.95, 0.07, 1.5); bp.position.z = 0.75; brake.add(bp); }
+  if (kind !== "player") add(G.box, wingM, { pos: [0, 0.62, 1.6], scale: [1.1, 0.14, 2.0] });   // b67: removed grey rectangular dorsal spine plate right behind the player canopy
+  { brake = new THREE.Group(); brake.position.set(0, 0.7, 2.7); root.add(brake); const bp = new THREE.Mesh(G.box, ctlM); bp.scale.set(0.95, 0.07, 1.5); bp.position.z = 0.75; brake.add(bp); brake.userData.bp = bp; if (kind === "player") bp.visible = false; }   // b67: closed dorsal airbrake plate hidden on the player jet (read as a grey rectangle behind the canopy)
   // canopy: tinted glass bubble, frame, seat + pilot
   const canopy = new THREE.Group(); root.add(canopy);
   const cg = add(g.canopy, glassM, { pos: [0, 0.22, 0], parent: canopy });
@@ -497,7 +497,7 @@ function buildJet(kind, vk = "", variant = null) {
       for (const [o, sd] of flps) L(o, "x", -sd * c.roll * 1.05 + c.flap * 1.0);
       for (const [o, sd] of ails) L(o, "x", -sd * c.roll * 1.65 + c.flap * 0.32 - (pal.tailless ? c.pitch * 1.15 : 0));
       for (const o of ruds) L(o, "y", -c.yaw * 1.2 + c.roll * 0.55);
-      if (brake) L(brake, "x", -c.brake * 1.25);
+      if (brake) { L(brake, "x", -c.brake * 1.25); if (brake.userData.bp && kind === "player") brake.userData.bp.visible = (c.brake || 0) > 0.05 || Math.abs(brake.rotation.x) > 0.06; }   // b67: show only while deployed
       for (const o of petalsL) o.scale.setScalar(1 + c.burn * 0.16);
     },
   };

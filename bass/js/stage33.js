@@ -32,7 +32,7 @@
   }
   let noteMap = new WeakMap();
   const IMG = "img33/";
-  const V = "?v=4.4";
+  const V = "?v=4.5";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
@@ -54,6 +54,8 @@
       this.v += a * h;
       this.x += this.v * h;
     }
+    /* 4.5 rest settle: a spring that has effectively arrived stops dead (no residual idle micro-drift on rests) */
+    if (Math.abs(target - this.x) < 0.06 && Math.abs(this.v) < 0.8) { this.x = target; this.v = 0; }
     return this.x;
   };
   const S = {};
@@ -440,8 +442,8 @@
     TT.mode = colorInk ? "color" : "bw";
     const ink = "rgba(22,30,40,.9)";   // 4.1 aged blue-black: healed ink drifts cool and soft
     x.strokeStyle = ink; x.fillStyle = ink;
-    const style = tat.desc ? TT.fromDesc(tat.desc, tat.style) : tat.style;
-    const armStyle = tat.styleArm || style;
+    const style = TT.sty ? TT.sty(tat, handK, false) : (tat.desc ? TT.fromDesc(tat.desc, tat.style) : tat.style);
+    const armStyle = TT.sty ? TT.sty(tat, handK, true) : (tat.styleArm || style);
     const fing = TT.fingers ? TT.fingers(tat) : [];
     const text = String(tat.text || "").trim();
     let drew = false;
@@ -453,20 +455,27 @@
     }
     if (isPalm) {
       const pk = name === "p_palm";
+      let backC = null, wristC = null;
       if (spots.indexOf("back") >= 0) {
         let c;
         if (pk) { const kxm = (PK.i[0] + PK.m[0] + PK.r[0]) / 3, kym = (PK.i[1] + PK.m[1] + PK.r[1]) / 3; c = L(kxm + 2, kym - 150); }
         else { const kxm = (FK[1][0] + FK[2][0] + FK[3][0]) / 3, kym = (FK[1][1] + FK[2][1] + FK[3][1]) / 3; c = L(kxm + 4, kym + 150); }
         x.save(); x.translate(c[0], c[1]); x.rotate(pk ? Math.PI - 0.12 : 0.1);
         TT.motif(x, style, 150 * sc);   // 4.3: bolder back-of-hand piece
-        x.restore(); drew = true;
+        x.restore(); drew = true; backC = c;
       }
       const sp2 = TSPOT[name];
       if (spots.indexOf("wrist") >= 0 && !studioInk) {
         const w = sp2.wrist, c = L(w[0], w[1] + (pk ? -40 : 40));
         x.save(); x.translate(c[0], c[1]); if (pk) x.rotate(Math.PI);
         TT.motif(x, armStyle, 150 * sc);   // 4.3: sleeve piece fills the forearm
-        x.restore(); drew = true;
+        x.restore(); drew = true; wristC = c;
+      }
+      // 4.5: continuous ink across the wrist - a vine + cuff bridge joins the back-of-hand piece to the sleeve
+      if (backC && wristC && TT.bridge) {
+        const dx = wristC[0] - backC[0], dy = wristC[1] - backC[1], dist = Math.hypot(dx, dy);
+        x.save(); x.translate((backC[0] + wristC[0]) / 2, (backC[1] + wristC[1]) / 2); x.rotate(Math.atan2(-dx, dy));
+        TT.bridge(x, dist / 2 + 60 * sc, 62 * sc); x.restore();
       }
       if (spots.indexOf("side") >= 0) {
         const w = sp2.side, c = L(w[0], w[1]);
@@ -1147,7 +1156,7 @@
         const tx = T2.getContext("2d"); tx.fillStyle = tx.strokeStyle = "rgba(22,30,40,.9)";
         tx.translate(cx, y0 * 0.72); tx.rotate(Math.PI);
         TT.mode = tat.ink === "color" ? "color" : "bw";
-        try { TT.motif(tx, tat.styleArm || tat.style, Math.min(hw * 0.86, y0 * 0.25)); } finally { TT.mode = "bw"; }
+        try { TT.motif(tx, TT.sty ? TT.sty(tat, which, true) : (tat.styleArm || tat.style), Math.min(hw * 0.86, y0 * 0.25)); } finally { TT.mode = "bw"; }
         tx.setTransform(1, 0, 0, 1, 0, 0);
         settleInk(c, T2, k * 2, tat.ink === "color");
       }
@@ -1460,7 +1469,9 @@
     const dn = nxt ? nxt.t - t : 9;
     // 3.9 anticipatory shift: the hand starts gliding toward the next position ~110 ms early and arrives just before the note
     if (!still && shapeAhead !== shapeNow && shapeNow.frets && shapeAhead.frets) {
-      glideK = ss((0.11 - dn) / 0.085);
+      // 4.5: the longer the position shift, the earlier the hand starts travelling (a 1-fret step keeps ~110 ms, a 9-fret jump ~210 ms)
+      const dF = Math.abs(((shapeAhead.frets || [1])[0] | 0) - ((shapeNow.frets || [1])[0] | 0)), Wg = 0.11 + 0.011 * Math.min(dF, 9);
+      glideK = ss((Wg - dn) / (Wg * 0.77));
       const a = fretPlan(shapeNow, shapeNow.press), b = xs;
       xs = a.map((v, i) => v + (b[i] - v) * glideK);
     }

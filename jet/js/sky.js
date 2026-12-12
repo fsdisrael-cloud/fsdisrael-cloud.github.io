@@ -1,8 +1,8 @@
 // Time of day + weather: sky dome, sun/moon, stars, lights, fog, toon clouds, rain/snow, lightning.
-import { FX } from "./tex.js?v=66";
+import { FX } from "./tex.js?v=67";
 import * as THREE from "three";
-import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=66";
-import { style, skyHueChunk } from "./surreal.js?v=66";
+import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=67";
+import { style, skyHueChunk } from "./surreal.js?v=67";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -372,6 +372,7 @@ export function createSky(scene, renderer) {
     renderer.setClearColor(fogCol);
     const tint = new THREE.Color(style.surreal ? (time === "night" ? 0xb0a0e0 : 0xffffff) : T.tint);
     if (weather === "snow") tint.lerp(new THREE.Color(0xeef4ff), 0.25);
+    if (se && se.snowOk) tint.multiplyScalar(1.0);   // b67b: winter tint itself is now [0.78, 0.83, 0.90]   // b67: less glowy snow, keep terrain contrast readable
     if (over > 0.4) tint.multiplyScalar(1 - over * 0.15);
     if (pl) tint.multiply(new THREE.Color(pl.tint[0], pl.tint[1], pl.tint[2]));
     else if (se && se.tint) tint.multiply(new THREE.Color(se.tint[0], se.tint[1], se.tint[2]));

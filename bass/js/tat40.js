@@ -78,6 +78,36 @@
   };
   TT.ready = (id) => !!(img[id] && img[id].complete && img[id].naturalWidth);
   TT.LIB = ids;
+  /* 4.5 per-hand styles: swiping one hand stores styleL/styleR (left = fret) / styleArmL/styleArmR without touching the other hand */
+  TT.sty = function (t, which, arm) {
+    const k = arm ? "styleArm" : "style", o = t[k + (which === "fret" ? "L" : "R")];
+    if (o) return o;
+    const back = t.desc ? TT.fromDesc(t.desc, t.style) : t.style;
+    return arm ? (t.styleArm || back) : back;
+  };
+  /* 4.5 wrist bridge: flowing vine + cuff bands that run from the back-of-hand piece across the wrist into the forearm
+     sleeve, tapering out at both ends so the ink reads as one continuous piece. Local +y runs along the arm. */
+  TT.bridge = function (x, hl, hw) {
+    x.save(); x.lineCap = "round"; x.lineJoin = "round";
+    const N = 28, fade = (u) => Math.min(1, Math.min(u, 1 - u) * 5);
+    [-1, 1].forEach((sd) => {
+      for (let i = 0; i < N; i++) {
+        const u0 = i / N, u1 = (i + 1) / N, f = (a) => [sd * Math.sin(a * Math.PI * 3) * hw * 0.42, -hl + a * 2 * hl];
+        const p0 = f(u0), p1 = f(u1);
+        x.globalAlpha = 0.25 + 0.7 * fade((u0 + u1) / 2); x.lineWidth = Math.max(1.2, hw * 0.075) * (0.6 + 0.6 * fade(u0));
+        x.beginPath(); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); x.stroke();
+      }
+    });
+    x.globalAlpha = 0.9;
+    for (let k = -2; k <= 2; k++) {
+      const y = k * hl * 0.17, w = hw * (1 - Math.abs(k) * 0.14);
+      x.lineWidth = Math.max(1.2, hw * (k === 0 ? 0.085 : 0.05));
+      x.beginPath(); x.moveTo(-w, y - hw * 0.06); x.quadraticCurveTo(0, y + hw * 0.2, w, y - hw * 0.06); x.stroke();
+    }
+    for (let k = -5; k <= 5; k++) { x.beginPath(); x.arc(k * hw * 0.17, hl * 0.0 + hw * 0.27 + Math.abs(k) * 0.0, Math.max(1, hw * 0.035), 0, 7); x.fill(); }
+    for (let k = -4; k <= 4; k++) { x.save(); x.translate(k * hw * 0.2, -hw * 0.3); x.rotate(Math.PI / 4); x.fillRect(-hw * 0.04, -hw * 0.04, hw * 0.08, hw * 0.08); x.restore(); }
+    x.restore();
+  };
   TT.cycle = function (id, d) { let i = ids.indexOf(id); if (i < 0) i = 0; return ids[(i + d + ids.length) % ids.length]; };
   // 10 finger letters in studio order: left pinky, ring, middle, index, thumb | right thumb, index, middle, ring, pinky
   TT.fingers = function (t) {

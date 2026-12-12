@@ -39,7 +39,7 @@ export const SEASONS = {
   spring: { tint: [0.92, 1.18, 0.88], snowOk: false },
   summer: { tint: [1.08, 1.08, 1.0], snowOk: false },
   autumn: { tint: [1.28, 0.96, 0.68], snowOk: false },
-  winter: { tint: [1.5, 1.6, 1.78], snowOk: true },
+  winter: { tint: [0.78, 0.83, 0.90], snowOk: true },   // b67b: cool off-white alpine snow, no blinding white
 };
 
 // Planets. Colours replace the sky / fog / terrain tint; `weapon` picks the weapon style.
