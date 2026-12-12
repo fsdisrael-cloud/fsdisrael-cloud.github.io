@@ -274,6 +274,9 @@
     x.save(); x.translate(G.nut - X0, CY);
     x.save(); x.beginPath(); x.rect(-4, -CY, w, botH); x.clip();
     const ys = G.syB.map((v) => v - CY), gauge = G.thB.slice();
+    // 4.2: the Rickenbacker crest (300 px) ran past the 281 px left of the frame - compacted along the head so the tip,
+    // posts and keys sit cleanly inside the playing screen (strings still meet the nut exactly)
+    if (m === "rick") x.scale((1600 - G.nut - 30) / 300, 1);
     paintHead(x, { model: m, n: n, color: hc, ys: ys, gauge: gauge });
     x.restore(); x.restore();
     cache.bot = { c: c, x0: X0, w: w }; cache.botKey = key;

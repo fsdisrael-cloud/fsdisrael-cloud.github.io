@@ -29,7 +29,7 @@
       '<div class="ts-bg"></div><div class="ts-head">' +
       '<button type="button" class="ts-nav" data-tsnav="home" aria-label="Home">⌂</button>' +
       '<button type="button" class="ts-nav" data-tsnav="back" aria-label="Back">‹</button>' +
-      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.1 · INK YOUR PLAYING HANDS</small></div></div>' +
+      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.2 · INK YOUR PLAYING HANDS</small></div></div>' +
       '<button type="button" class="ts-nav ts-gear" data-tsnav="settings" aria-label="Settings">⚙</button>' +
       '<button type="button" class="ts-done" data-tsnav="done">Done</button></div>' +
       '<div class="ts-body"><div class="ts-table"><canvas id="ts-cv"></canvas><span class="ts-live">● LIVE · swipe a tattoo</span></div>' +
@@ -158,7 +158,7 @@
     const S2 = Math.min(L.h * 0.56 / 700, L.w * 0.32 / 470);
     const t = tat(), P = S(); hot = []; zones = []; arrows = []; fingPts = [];
     const focus = document.activeElement === $("ts-text");
-    [["fret", L.w * 0.5, Math.PI - 0.06], ["pluck", L.w * 0.785, Math.PI + 0.06]].forEach(function (q) {
+    [["fret", L.w * 0.56, Math.PI - 0.05], ["pluck", L.w * 0.845, Math.PI + 0.05]].forEach(function (q) {
       const im = art[q[0]]; if (!im) return;
       const W = bw * S2, H = bh * S2, rot = q[2];
       const cx = q[1], cy = L.h * 0.035 + (box[3] - (box[1] + bh / 2)) * S2;

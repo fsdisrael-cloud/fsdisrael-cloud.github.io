@@ -148,7 +148,7 @@
 /* 3.7 Tattoo Studio (full-screen, single page, no scroll) */
 .studio37 { position: absolute; inset: 0; z-index: 60; overflow: hidden; color: #eef2f8; font-family: -apple-system, "SF Pro Text", "Segoe UI", sans-serif; display: flex; flex-direction: column; background: #121418; }
 .studio37[hidden] { display: none; }
-.ts-bg { position: absolute; inset: 0; background: url(../img/tattoo_table41.webp?v=4.1) -8vw 50% / cover no-repeat #2b2c2f; }
+.ts-bg { position: absolute; inset: 0; background: url(../img/tattoo_table41.webp?v=4.1) -15vw 50% / cover no-repeat #2b2c2f; }
 .ts-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,0) 55%, rgba(6,8,12,.35) 100%), radial-gradient(120% 90% at 40% 55%, rgba(0,0,0,0) 60%, rgba(0,0,0,.35)); }
 .ts-head { position: relative; z-index: 2; flex: none; height: 46px; display: flex; align-items: center; gap: 8px; padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
   background: linear-gradient(180deg, rgba(14,17,26,.92), rgba(14,17,26,.72)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 1px 0 rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.35); }
@@ -210,3 +210,4 @@
 .ts-clr { flex: none; width: 24px; height: 24px; border-radius: 12px; border: 0; background: rgba(0,0,0,.45); color: #c9d3e4; font-size: 11px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
 .ts-styles button canvas { width: 26px; height: 26px; }
 
+#view-tuner .tuner-bar { position: relative; z-index: 5; background: transparent; }   /* 4.2: the pinch hand forearm passes behind the bar - never over the string-count buttons */
