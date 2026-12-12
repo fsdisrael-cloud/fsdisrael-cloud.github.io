@@ -38,6 +38,8 @@
     g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, "#dfe3ea"); g.addColorStop(0.75, "#8b929c"); g.addColorStop(1, "#3c4148");
     x.fillStyle = "rgba(0,0,0,.6)"; x.beginPath(); x.arc(px + 0.5, py + 0.8, r + 1, 0, 7); x.fill();
     x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+    // 4.3 lathe micro-grain: concentric machining rings on the pole face
+    x.lineWidth = 0.35; for (let k = 0.3; k < 0.95; k += 0.16) { x.strokeStyle = "rgba(0,0,0," + (0.1 + k * 0.12).toFixed(2) + ")"; x.beginPath(); x.arc(px, py, r * k, 0, 7); x.stroke(); }
     x.fillStyle = "rgba(255,255,255,.85)"; x.beginPath(); x.ellipse(px - r * 0.35, py - r * 0.4, r * 0.32, r * 0.18, -0.5, 0, 7); x.fill();
   }
   /* guard: soft drop shadow, tinted face (pearl shimmer on light colours), 3-ply bevelled edge, screws */

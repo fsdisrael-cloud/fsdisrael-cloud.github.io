@@ -32,7 +32,7 @@
   }
   let noteMap = new WeakMap();
   const IMG = "img33/";
-  const V = "?v=4.2";
+  const V = "?v=4.3";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
@@ -458,14 +458,14 @@
         if (pk) { const kxm = (PK.i[0] + PK.m[0] + PK.r[0]) / 3, kym = (PK.i[1] + PK.m[1] + PK.r[1]) / 3; c = L(kxm + 2, kym - 150); }
         else { const kxm = (FK[1][0] + FK[2][0] + FK[3][0]) / 3, kym = (FK[1][1] + FK[2][1] + FK[3][1]) / 3; c = L(kxm + 4, kym + 150); }
         x.save(); x.translate(c[0], c[1]); x.rotate(pk ? Math.PI - 0.12 : 0.1);
-        TT.motif(x, style, 118 * sc);
+        TT.motif(x, style, 150 * sc);   // 4.3: bolder back-of-hand piece
         x.restore(); drew = true;
       }
       const sp2 = TSPOT[name];
       if (spots.indexOf("wrist") >= 0 && !studioInk) {
         const w = sp2.wrist, c = L(w[0], w[1] + (pk ? -40 : 40));
         x.save(); x.translate(c[0], c[1]); if (pk) x.rotate(Math.PI);
-        TT.motif(x, armStyle, 96 * sc);
+        TT.motif(x, armStyle, 150 * sc);   // 4.3: sleeve piece fills the forearm
         x.restore(); drew = true;
       }
       if (spots.indexOf("side") >= 0) {
@@ -677,6 +677,66 @@
     for (let k = 2; k < pts.length; k += 2) ctx.lineTo(pts[k], pts[k + 1]);
     ctx.stroke();
   }
+  /* 4.3 macro hardware: wound-nickel helix on every string (fine diagonal wraps that shimmer as the string rings),
+     open rosewood/maple pores along the fretboard and a soft clear-coat sheen sweeping the body. All cached patterns -
+     a handful of extra strokes per frame, so iPhone Safari stays at 60 fps. */
+  let windPat = null, windCan = null;
+  function windings(pts, th, i, t, amp) {
+    if (th < 1.6 || !pts || pts.length < 4) return;
+    if (!windPat) {
+      windCan = document.createElement("canvas"); windCan.width = 12; windCan.height = 12;
+      const w = windCan.getContext("2d");
+      for (let k = -12; k < 24; k += 3) {
+        w.strokeStyle = "rgba(10,12,18,.55)"; w.lineWidth = 1.1; w.beginPath(); w.moveTo(k, 12); w.lineTo(k + 6, 0); w.stroke();
+        w.strokeStyle = "rgba(255,255,255,.55)"; w.lineWidth = 0.6; w.beginPath(); w.moveTo(k + 1.1, 12); w.lineTo(k + 7.1, 0); w.stroke();
+      }
+      windPat = ctx.createPattern(windCan, "repeat");
+    }
+    const sc = Math.max(0.35, Math.min(1, th / 5));
+    const off = amp > 0.25 ? (t * 46 * (1 + i * 0.13)) % 12 : 0;   // ringing: the helix highlights crawl (wound-string shimmer)
+    try { windPat.setTransform(new DOMMatrix([sc, 0, 0, sc, off, 0])); } catch (e) {}
+    ctx.save(); ctx.globalAlpha = amp > 0.3 ? 0.42 : 0.6; ctx.strokeStyle = windPat; ctx.lineWidth = th * 0.92; ctx.lineCap = "butt";
+    strokePts(pts);
+    // crisp specular line riding the crown of the windings
+    ctx.globalAlpha = 0.5; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = Math.max(0.5, th * 0.16);
+    ctx.translate(0, -th * 0.22); strokePts(pts);
+    ctx.restore();
+  }
+  let poreC = null, poreKey = "";
+  function boardPores() {
+    if (G.boardTopB == null || G.boardBotB == null || !G.nut) return;
+    // the board runs from just past the last fret wire to the nut (the body / guard lies left of it)
+    let xs = 0; for (let n = 22; n >= 12; n--) { const v = wireB(n); if (isFinite(v) && v > 0) { xs = Math.max(0, v - 4); break; } }
+    const y0 = BOT + G.boardTopB, h = G.boardBotB - G.boardTopB, w = G.nut - xs;
+    const key = [Math.round(w), Math.round(h)].join("|");
+    if (!poreC || poreKey !== key) {
+      poreC = document.createElement("canvas"); poreC.width = Math.ceil(w); poreC.height = Math.ceil(h);
+      const x = poreC.getContext("2d"); let sd = 7;
+      const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+      // long flowing grain lines
+      for (let k = 0; k < 42; k++) {
+        const yy = rnd() * h, a = 0.05 + rnd() * 0.07;
+        x.strokeStyle = "rgba(20,8,2," + a.toFixed(3) + ")"; x.lineWidth = 0.6 + rnd() * 1.2; x.beginPath();
+        for (let xx = 0; xx <= w; xx += 24) x[xx ? "lineTo" : "moveTo"](xx, yy + Math.sin(xx / (90 + k * 7) + k) * 2.4);
+        x.stroke();
+      }
+      // open pores: short dark slits with a lit lower lip (depth)
+      for (let k = 0; k < Math.round(w * h / 60); k++) {
+        const px = rnd() * w, py = rnd() * h, L = 2 + rnd() * 7;
+        x.fillStyle = "rgba(12,4,0," + (0.18 + rnd() * 0.3).toFixed(3) + ")"; x.fillRect(px, py, L, 0.9);
+        x.fillStyle = "rgba(255,235,210," + (0.05 + rnd() * 0.08).toFixed(3) + ")"; x.fillRect(px, py + 0.9, L, 0.5);
+      }
+      poreKey = key;
+    }
+    ctx.save(); ctx.globalAlpha = 0.75; ctx.drawImage(poreC, xs, y0, w, h); ctx.restore();
+  }
+  function bodyGloss(t) {
+    const cx = W * (0.38 + 0.05 * Math.sin(t * 0.25));
+    const g = ctx.createLinearGradient(cx - 260, 0, cx + 260, TH);
+    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.44, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,.075)");
+    g.addColorStop(0.53, "rgba(255,255,255,.14)"); g.addColorStop(0.58, "rgba(255,255,255,.05)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = g; ctx.fillRect(0, 0, W, TH); ctx.restore();
+  }
   function drawStrings(t, active, only) {
     for (let p = 0; p < 2; p++) {
       const panel = p ? "bot" : "top";
@@ -721,6 +781,7 @@
         ctx.strokeStyle = r.maxA > 0.3 && look.glow ? "#fff4f0" : r.maxL > 0.3 ? "#dfe4ec" : gr; ctx.lineWidth = th * (1 + 0.025 * r.maxL);
         strokePts(r.pts);
         ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
+        windings(r.pts, th, i, t, r.maxA);
       }
     }
     if (only == null) drawFlashes(t);
@@ -1349,7 +1410,7 @@
     } catch (e) { cradleTint = im; crKey = key; }
     return cradleTint;
   }
-  const CR_U = [0, 0.1, 0.33, 0.62, 0.9, 1];                    // pad columns baked into f_cradle (pinky -> index)
+  const CR_U = [0, 0.13, 0.4, 0.66, 0.89, 1];                   // 4.3: pad columns of the AI macro palm photo (pinky -> index)
   function drawCradle(A, grip, still) {
     const edge = BOT + G.boardBotB;
     const kp = [4, 3, 2, 1].map((f) => ap(A, FK[f].slice(0, 2)));
@@ -1657,6 +1718,7 @@
     const botImg = pick40 && bgBotB ? bgBotB : (bgBot || imgs["stage_bot.webp"]);
     ctx.drawImage(botImg, 0, BOT, W, BH);
     if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
+    boardPores(); bodyGloss(t);
     // 3.8: per-model headstock + tuning keys and the 4/5/6-saddle bridge, aligned to the live strings
     if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
     popPrep(t, dt, notes);

@@ -29,7 +29,7 @@
       '<div class="ts-bg"></div><div class="ts-head">' +
       '<button type="button" class="ts-nav" data-tsnav="home" aria-label="Home">⌂</button>' +
       '<button type="button" class="ts-nav" data-tsnav="back" aria-label="Back">‹</button>' +
-      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.2 · INK YOUR PLAYING HANDS</small></div></div>' +
+      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.3 · INK YOUR PLAYING HANDS</small></div></div>' +
       '<button type="button" class="ts-nav ts-gear" data-tsnav="settings" aria-label="Settings">⚙</button>' +
       '<button type="button" class="ts-done" data-tsnav="done">Done</button></div>' +
       '<div class="ts-body"><div class="ts-table"><canvas id="ts-cv"></canvas><span class="ts-live">● LIVE · swipe a tattoo</span></div>' +
@@ -147,12 +147,151 @@
     x.strokeStyle = "rgba(255,255,255,.92)"; x.lineWidth = 2.2; x.lineCap = "round"; x.lineJoin = "round";
     x.beginPath(); x.moveTo(-3 * dir, -5); x.lineTo(3 * dir, 0); x.lineTo(-3 * dir, 5); x.stroke(); x.restore();
   }
+
+  /* 4.3 photoreal studio hands: one AI-generated macro photo of a relaxed left hand lying flat palm-down (natural knuckles,
+     tapered fingers, wide solid dorsum, real wrist -> forearm), mirrored for the right hand. Tinted per skin tone, nail
+     polish painted on the real nails, ink settled INTO the skin. The forearms enter from the bottom corners with the
+     elbows wide apart and angle inward (~12 deg) so both hands rest naturally toward the centre of the table. */
+  const PH = { img: null, ok: false, cache: {} };
+  // landmarks in the cut photo (374 x 1097): tips / knuckles pinky -> index, thumb, dorsum, wrist, side
+  const LM = { w: 374, h: 1097, tips: [[21, 130], [87, 48], [150, 15], [218, 48]], knu: [[46, 298], [96, 273], [155, 273], [215, 286]],
+    thumbTip: [352, 248], thumbL: [315, 317], back: [152, 392], wrist: [148, 536], sleeve: [146, 650], side: [36, 400],
+    nails: [[21, 140, 9, 12, 0.18], [87, 58, 10, 13, 0.05], [150, 26, 10, 13, 0], [218, 57, 10, 13, -0.05], [350, 255, 11, 13, -0.75]], ring: [94, 236, 27] };
+  const SK43 = [[1.06, 1.04, 1.04], [1, 1, 1], [0.88, 0.8, 0.74], [0.7, 0.58, 0.5], [0.5, 0.39, 0.33]];
+  function photo() {
+    if (!PH.img) { PH.img = new Image(); PH.img.onload = () => { PH.ok = true; dirty = true; draw(); }; PH.img.src = "img/studio_hand43.webp?v=4.3"; }
+    return PH.ok ? PH.img : null;
+  }
+  function settle43(c, T, colorInk) {
+    const x = T.getContext("2d");
+    x.globalCompositeOperation = "destination-in"; x.drawImage(c, 0, 0); x.globalCompositeOperation = "source-over";
+    const h = c.getContext("2d");
+    h.save(); h.globalCompositeOperation = "multiply";
+    h.globalAlpha = 0.34; h.filter = "blur(3px) saturate(" + (colorInk ? 0.7 : 0.4) + ")"; h.drawImage(T, 0, 0);
+    h.globalAlpha = colorInk ? 0.9 : 0.8; h.filter = "blur(0.7px) saturate(" + (colorInk ? 1.05 : 0.5) + ") contrast(0.94)"; h.drawImage(T, 0, 0);
+    h.filter = "none"; h.globalCompositeOperation = "soft-light"; h.globalAlpha = 0.22; h.drawImage(T, 0, 0);
+    h.restore();
+  }
+  function handCanvas(which, P, t) {
+    const im = photo(); if (!im) return null;
+    const right = which === "pluck";
+    const on = P.tats && (t.hand === "both" || t.hand === which);
+    const key = JSON.stringify([which, P.skin, P.sex, P.nail, P.finish, P.rings, on ? t : 0]);
+    if (PH.cache[which] && PH.cache[which].key === key) return PH.cache[which].c;
+    const W = LM.w, H = LM.h, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d");
+    if (right) { x.translate(W, 0); x.scale(-1, 1); }
+    x.drawImage(im, 0, 0, W, H); x.setTransform(1, 0, 0, 1, 0, 0);
+    const mx = (p) => [right ? W - p[0] : p[0], p[1]];
+    const male = P.sex === "male", s0 = SK43[Math.max(0, Math.min(4, P.skin == null ? 1 : P.skin | 0))];
+    const sk = male ? [s0[0] * 0.97, s0[1] * 0.9, s0[2] * 0.86] : s0;
+    try {
+      if (sk[0] !== 1 || sk[1] !== 1 || sk[2] !== 1) {
+        const D = x.getImageData(0, 0, W, H), d = D.data;
+        for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * sk[0]); d[i + 1] = Math.min(255, d[i + 1] * sk[1]); d[i + 2] = Math.min(255, d[i + 2] * sk[2]); }
+        x.putImageData(D, 0, 0);
+      }
+    } catch (e) {}
+    const pol = !male && /^#[0-9a-f]{6}$/i.test(P.nail || "") ? P.nail : null;
+    if (pol) LM.nails.forEach((n) => {
+      const q = mx(n), ang = right ? -n[4] : n[4];
+      x.save(); x.globalCompositeOperation = "source-atop"; x.translate(q[0], q[1]); x.rotate(ang);
+      x.beginPath(); x.ellipse(0, 0, n[2], n[3], 0, 0, 7); x.clip();
+      x.globalAlpha = 0.93; x.fillStyle = pol; x.fillRect(-20, -20, 40, 40);
+      const g = x.createLinearGradient(-n[2], 0, n[2], 0); g.addColorStop(0, "rgba(0,0,0,.35)"); g.addColorStop(0.38, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,.5)"); g.addColorStop(0.62, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,.4)");
+      x.globalAlpha = P.finish === "matte" ? 0.35 : 1; x.fillStyle = g; x.fillRect(-20, -20, 40, 40); x.restore();
+    });
+    if (on) {
+      const T = document.createElement("canvas"); T.width = W; T.height = H;
+      const y = T.getContext("2d"), ink = "rgba(22,30,40,.9)", colorInk = t.ink === "color";
+      y.fillStyle = y.strokeStyle = ink; TT.mode = colorInk ? "color" : "bw";
+      const style = t.desc ? TT.fromDesc(t.desc, t.style) : t.style, armStyle = t.styleArm || style;
+      const sp = t.spots || [];
+      try {
+        // sleeve first, then the back-of-hand piece overlapping it across the wrist so the two flow into one
+        if (sp.indexOf("wrist") >= 0) { const q = mx(LM.sleeve); y.save(); y.translate(q[0], q[1]); TT.motif(y, armStyle, 150); y.restore(); }
+        if (sp.indexOf("back") >= 0) { const q = mx(LM.back); y.save(); y.translate(q[0], q[1]); y.rotate(right ? 0.04 : -0.04); TT.motif(y, style, 126); y.restore(); }
+        if (sp.indexOf("side") >= 0) {
+          const q = mx(LM.side), txt = String(t.text || "").trim(); y.save(); y.translate(q[0], q[1]); y.rotate(right ? Math.PI / 2 : -Math.PI / 2);
+          if (txt) TT.letters(y, txt, t.font, 22, 110, false); else TT.motif(y, style, 22); y.restore();
+        }
+        if (sp.indexOf("fingers") >= 0) {
+          const fing = TT.fingers ? TT.fingers(t) : [];
+          const letter = (ch, p, ang, size) => { if (!ch) return; y.save(); y.translate(p[0], p[1]); y.rotate(ang + Math.PI / 2 + Math.PI); y.fillStyle = ink; TT.letters(y, ch, t.font, size, size * 1.08, false); y.restore(); };
+          for (let f = 0; f < 4; f++) {
+            const K = mx(LM.knu[f]), Tp = mx(LM.tips[f]), ang = Math.atan2(Tp[1] - K[1], Tp[0] - K[0]);
+            const p = [K[0] + (Tp[0] - K[0]) * 0.36, K[1] + (Tp[1] - K[1]) * 0.36];
+            letter(fing[right ? 9 - f : f], p, ang, 40);
+          }
+          const tp = mx(LM.thumbL), tt = mx(LM.thumbTip);
+          letter(fing[right ? 5 : 4], tp, Math.atan2(tt[1] - tp[1], tt[0] - tp[0]), 36);
+        }
+      } finally { TT.mode = "bw"; }
+      settle43(c, T, colorInk);
+    }
+    if (P.rings) {
+      const q = mx(LM.ring), r = LM.ring[2];
+      x.save(); x.globalCompositeOperation = "source-atop";
+      const g = x.createLinearGradient(q[0] - r, 0, q[0] + r, 0); g.addColorStop(0, "#6b4a12"); g.addColorStop(0.3, "#f6d27a"); g.addColorStop(0.5, "#fff2c4"); g.addColorStop(0.75, "#c79a3a"); g.addColorStop(1, "#5a3c0c");
+      x.fillStyle = g; x.fillRect(q[0] - r, q[1] - 5, 2 * r, 10); x.restore();
+    }
+    PH.cache[which] = { key: key, c: c };
+    return c;
+  }
+  function drawPhoto(L, x, t, P, focus) {
+    if (!photo()) return false;
+    const S2 = L.h * 0.47 / (LM.wrist[1] - LM.tips[2][1]);       // fingertip -> wrist = 47% of the table height (real size)
+    const gap = 610 * S2, wy = L.h * 0.2 + (LM.wrist[1] - LM.tips[2][1]) * S2;
+    const lx = Math.min(L.w - gap - 150 * S2, Math.max(L.w * 0.56 - gap * 0.5, 0.3 * L.w + 70 * S2)), ANG = 0.21;   // ~12 deg inward, elbows wide apart
+    [["fret", lx, ANG], ["pluck", lx + gap, -ANG]].forEach(function (q) {
+      const c = handCanvas(q[0], P, t); if (!c) return;
+      const right = q[0] === "pluck", pv = right ? [LM.w - LM.wrist[0], LM.wrist[1]] : LM.wrist;
+      const map = (p0) => { const p = [right ? LM.w - p0[0] : p0[0], p0[1]]; const lx2 = (p[0] - pv[0]) * S2, ly2 = (p[1] - pv[1]) * S2; return [q[1] + Math.cos(q[2]) * lx2 - Math.sin(q[2]) * ly2, wy + Math.sin(q[2]) * lx2 + Math.cos(q[2]) * ly2]; };
+      x.save(); x.translate(q[1], wy); x.rotate(q[2]); x.translate(-pv[0] * S2, -pv[1] * S2);
+      x.save(); x.filter = "blur(" + Math.max(4, 22 * S2).toFixed(1) + "px)"; x.globalAlpha = 0.5; x.drawImage(shadowOf(q[0] + "43", c), 8, 14, LM.w * S2, LM.h * S2); x.restore();
+      x.save(); x.filter = "blur(2px)"; x.globalAlpha = 0.45; x.drawImage(shadowOf(q[0] + "43", c), 1.5, 3, LM.w * S2, LM.h * S2); x.restore();
+      x.drawImage(c, 0, 0, LM.w * S2, LM.h * S2);
+      x.restore();
+      const on = P.tats && (t.hand === "both" || t.hand === q[0]);
+      [["back", LM.back, 120 * S2], ["wrist", LM.sleeve, 120 * S2]].forEach((z) => {
+        const g = map(z[1]); zones.push({ x: g[0], y: g[1], r: z[2], zone: z[0], hand: q[0] });
+        if (on && t.spots.indexOf(z[0]) >= 0 && zone === z[0]) {
+          const ax = z[2] * 1.05;
+          arrows.push({ x: g[0] - ax, y: g[1], d: -1, zone: z[0] }, { x: g[0] + ax, y: g[1], d: 1, zone: z[0] });
+          arrowAt(x, g[0] - ax, g[1], -1, 0.8); arrowAt(x, g[0] + ax, g[1], 1, 0.8);
+        }
+      });
+      const fl = (f) => [LM.knu[f][0] + (LM.tips[f][0] - LM.knu[f][0]) * 0.36, LM.knu[f][1] + (LM.tips[f][1] - LM.knu[f][1]) * 0.36];
+      const spots = { back: LM.back, fingers: fl(2), wrist: LM.sleeve, side: LM.side };
+      SPOTS.forEach(function (s) {
+        const g = map(spots[s[0]]); hot.push({ x: g[0], y: g[1], spot: s[0], hand: q[0] });
+        const sel = on && t.spots.indexOf(s[0]) >= 0;
+        if (sel && (s[0] === "back" || s[0] === "wrist")) return;
+        if (g[1] > 4 && g[1] < L.h - 4) {
+          x.save(); x.globalAlpha = sel ? 0.9 : 0.55;
+          x.strokeStyle = sel ? "#ff4d6a" : "rgba(255,255,255,.85)"; x.lineWidth = 1.6; x.setLineDash(sel ? [] : [3, 3]);
+          x.beginPath(); x.arc(g[0], g[1], 9, 0, 7); x.stroke();
+          x.fillStyle = sel ? "#ff4d6a" : "rgba(255,255,255,.9)"; x.beginPath(); x.arc(g[0], g[1], 2.6, 0, 7); x.fill(); x.restore();
+        }
+      });
+      const fp = [0, 1, 2, 3].map((f) => map(fl(f))), th = map(LM.thumbL);
+      const order = right ? [th].concat(fp.slice().reverse()) : fp.concat([th]);
+      order.forEach((g, i) => fingPts[(right ? 5 : 0) + i] = g);
+    });
+    if (focus && fingPts[Math.min(cur, 9)]) {
+      const g = fingPts[Math.min(cur, 9)];
+      x.save(); x.strokeStyle = "#4fb4ff"; x.lineWidth = 2; x.shadowColor = "rgba(79,180,255,.9)"; x.shadowBlur = 8;
+      x.beginPath(); x.arc(g[0], g[1], 12, 0, 7); x.stroke(); x.restore();
+    }
+    return true;
+  }
   function draw() {
     if (!el || el.hidden || !window.XBassStage33 || !XBassStage33.handArt) return;
     if (!XBassStage33.ready()) { setTimeout(draw, 200); return; }
-    if (dirty) { art.pluck = XBassStage33.handArt("pluck", 0.5); art.fret = XBassStage33.handArt("fret", 0.5); dirty = false; }
+    if (dirty && !PH.ok) { art.pluck = XBassStage33.handArt("pluck", 0.5); art.fret = XBassStage33.handArt("fret", 0.5); dirty = false; }
     const L = layout(), x = cv.getContext("2d");
     x.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); x.clearRect(0, 0, L.w, L.h);
+    { const t0 = tat(), P0 = S(); hot = []; zones = []; arrows = []; fingPts = []; if (drawPhoto(L, x, t0, P0, document.activeElement === $("ts-text"))) return; }
     const sp = XBassStage33.artSpots(), box = sp.box, bw = box[2] - box[0], bh = box[3] - box[1];
     // scale: fingertips just under the top edge, wrist low on the table, forearm running off the near edge
     const S2 = Math.min(L.h * 0.56 / 700, L.w * 0.32 / 470);

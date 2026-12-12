@@ -298,6 +298,8 @@
     x.fillStyle = g; x.fill(plate);
     // brushed finish
     x.save(); x.clip(plate); x.globalAlpha = 0.06; x.fillStyle = noisePat(x); x.fillRect(L, top, R - L, TH);
+    // 4.3 brushed micro-grain: hundreds of hairline scratches along the plate (cached, free at runtime)
+    for (let k = 0, sd = 11; k < 260; k++) { sd = (sd * 16807) % 2147483647; const yy = top + (sd / 2147483647) * (TH - top); sd = (sd * 16807) % 2147483647; const xx = L + (sd / 2147483647) * (R - L); x.globalAlpha = 0.05 + (k % 5) * 0.025; x.strokeStyle = k % 2 ? "#ffffff" : "#000000"; x.lineWidth = 0.4; x.beginPath(); x.moveTo(xx - 30, yy); x.lineTo(xx + 30, yy); x.stroke(); }
     x.globalAlpha = 1; x.lineWidth = 2.4; x.strokeStyle = "rgba(255,255,255,.45)"; x.translate(-1, -1); x.stroke(plate); x.restore();
     x.lineWidth = 1; x.strokeStyle = "rgba(0,0,0,.6)"; x.stroke(plate);
     // rear lip (string-through holes) and mounting screws
@@ -325,6 +327,11 @@
       g.addColorStop(0, C[2]); g.addColorStop(0.2, C[0]); g.addColorStop(0.45, C[1]); g.addColorStop(0.75, C[2]); g.addColorStop(1, C[3]);
       x.fillStyle = g; x.beginPath(); x.roundRect ? x.roundRect(sx0, sy0, sx1 - sx0, sw, 3) : x.rect(sx0, sy0, sx1 - sx0, sw); x.fill();
       x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = 0.8; x.stroke();
+      // 4.3 cast saddle micro-grain: fine sand-cast stipple + a crisp machined edge highlight
+      x.save(); x.beginPath(); x.rect(sx0, sy0, sx1 - sx0, sw); x.clip();
+      for (let k = 0, sd = 31 + i; k < 140; k++) { sd = (sd * 16807) % 2147483647; const px = sx0 + (sd / 2147483647) * (sx1 - sx0); sd = (sd * 16807) % 2147483647; const py = sy0 + (sd / 2147483647) * sw; x.fillStyle = k % 3 ? "rgba(0,0,0,.18)" : "rgba(255,255,255,.35)"; x.fillRect(px, py, 0.7, 0.7); }
+      x.strokeStyle = "rgba(255,255,255,.55)"; x.lineWidth = 0.6; x.beginPath(); x.moveTo(sx0 + 2, sy0 + 1); x.lineTo(sx1 - 2, sy0 + 1); x.stroke();
+      x.restore();
       x.save(); x.beginPath(); x.rect(sx0 + 4, sy0, 40, sw); x.clip(); x.strokeStyle = "rgba(0,0,0,.22)"; x.lineWidth = 0.8;
       for (let k = sx0 + 5; k < sx0 + 44; k += 2.2) { x.beginPath(); x.moveTo(k, sy0); x.lineTo(k, sy0 + sw); x.stroke(); }
       x.restore();
