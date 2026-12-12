@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="./assets/favicon.png">
 <link rel="manifest" href="./manifest.json">
 <script>
-  window.XCALL_BUILD='0.2';
+  window.XCALL_BUILD='0.3';
   (function(){
     var cur=window.XCALL_BUILD;
     try{
@@ -26,7 +26,7 @@
     }catch(e){}
   })();
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.2">
+<link rel="stylesheet" href="./styles.css?v=0.3">
 </head>
 <body>
 <div class="nebula" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
@@ -148,7 +148,8 @@
         <div class="status-pill glass" id="statusPill"><i class="rec"></i><span id="timer">00:00</span><span class="sep"></span><span id="modeTag" class="sheen">Video</span><span class="ai-tag" id="brainTag">AI</span></div>
         <div class="ready-tag" id="readyTag"><i></i><span data-i18n="ready">Ready</span></div>
         <div class="name-tag" id="nameTag"><strong class="sheen" id="liveName">Nova</strong><span id="liveMeta">-</span><span class="state" id="liveState"></span></div>
-        <div class="captions" id="captions"><div class="cap me" id="capMe"></div><div class="cap bot" id="capBot"></div></div>
+        <div class="captions" id="captions"><div class="vstate" id="vState"><i></i><span id="vStateT"></span><em id="vStateH"></em></div><div class="cap me" id="capMe"></div><div class="cap bot" id="capBot"></div></div>
+        <button class="glass-btn cc-btn" id="ccBtn" type="button" aria-pressed="true" aria-label="Captions">CC</button>
 
         <div class="live-controls">
           <div class="tray glass" id="tray">
@@ -196,7 +197,7 @@
     <div class="scroll">
       <h1 class="page-title sheen" data-i18n="settings">Settings</h1>
       <div class="settings-list" id="settingsList"></div>
-      <p class="fine center">X-CALL 0.2</p>
+      <p class="fine center">X-CALL 0.3</p>
     </div>
   </section>
 </main>
@@ -219,8 +220,8 @@
     <div class="field"><label data-i18n="b_acc">Accessories</label><div class="seg wrap multi" data-b="acc"></div></div>
     <div class="field"><label for="bLook" data-i18n="b_look">Look / appearance</label><textarea class="txt" id="bLook" rows="2" data-i18n-ph="b_look_ph" placeholder="Freckles, tired eyes, small scar on the chin..."></textarea></div>
     <div class="field"><label data-i18n="background">Background</label><div class="seg wrap" data-b="bg"></div></div>
-    <div class="field"><label data-i18n="language">Language</label><div class="seg wrap" data-b="lang"></div></div>
-    <div class="field"><label data-i18n="accent">Accent</label><div class="seg wrap" data-b="accent"></div></div>
+    <div class="field"><label data-i18n="language">Language</label><button type="button" class="lang-pick glass" id="bLangBtn"><svg viewBox="0 0 24 24" class="lp-globe"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg><span class="lp-lbl" id="bLangLbl" dir="auto">English</span><code id="bLangCode">en-US</code><b class="lp-chev">▾</b></button></div>
+    <div class="field" id="bAccField"><label data-i18n="accent">Accent</label><div class="seg wrap" data-b="accent"></div></div>
     <div class="field sliders">
       <label><span data-i18n="b_pitch">Pitch</span> <em id="bPitchV">1.00</em><input type="range" id="bPitch" min="0.6" max="1.5" step="0.05" value="1"></label>
       <label><span data-i18n="b_speed">Speed</span> <em id="bRateV">1.00</em><input type="range" id="bRate" min="0.7" max="1.4" step="0.05" value="1"></label>
@@ -235,6 +236,13 @@
 </div>
 
 <!-- contact editor -->
+<div class="sheet-backdrop lang-bd" id="langBackdrop"></div>
+<div class="sheet glass lang-sheet" id="langSheet" role="dialog" aria-modal="true">
+  <div class="sheet-grab"></div>
+  <div class="sheet-head"><h2 class="sheen"><span data-i18n="all_langs">All languages</span> <em class="lp-count" id="langCount"></em></h2><button class="glass-btn icon-only sm" id="langClose" aria-label="Close"><span data-icon="close"></span></button></div>
+  <label class="lp-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="langSearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" data-i18n-ph="search_lang" placeholder="Search languages"></label>
+  <div class="sheet-body lp-list" id="langList"></div>
+</div>
 <div class="sheet-backdrop" id="contactBackdrop"></div>
 <div class="sheet glass" id="contactSheet" role="dialog" aria-modal="true">
   <div class="sheet-grab"></div>
@@ -256,6 +264,6 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="./app.js?v=0.2"></script>
+<script src="./app.js?v=0.3"></script>
 </body>
 </html>
