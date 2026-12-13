@@ -898,8 +898,75 @@
     return { i: pluckPhase("i", t, notes, still), m: pluckPhase("m", t, notes, still) };
   }
   // called before the strings are drawn: the loading finger bends its string toward the thumb
+  /* 4.8 pick mode: alternate down / up strokes - each note's stroke crosses its string exactly at the onset */
+  let pickOn48 = false;
+  const pdir = { m: {}, lastT: -1e9, last: -1 };
+  function assignPickDirs(notes) {
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i], key = n.t.toFixed(3);
+      if (pdir.m[key] != null) continue;
+      if (n.t < pdir.lastT - 0.5) { pdir.m = {}; pdir.lastT = -1e9; }
+      let d;
+      if (Math.abs(n.t - pdir.lastT) < 0.03) d = pdir.last;            // chord: one stroke
+      else if (n.t - pdir.lastT > 0.75) d = 1;                          // a new phrase starts on a down stroke
+      else d = -pdir.last;
+      pdir.m[key] = d; pdir.last = d; pdir.lastT = n.t;
+    }
+  }
+  function pickStroke(t, notes, still) {
+    const rest = G.syT[clamp(1 + OFF, 0, NS - 1)] - 16;
+    if (still || !notes.length) return rest;
+    assignPickDirs(notes);
+    let last = null, next = null;
+    for (let k = 0; k < notes.length; k++) { if (notes[k].t <= t) last = notes[k]; else { next = notes[k]; break; } }
+    const AMP = 10, Wd = 0.05, yS = (n) => G.syT[clamp(n.string | 0, 0, NS - 1)], dOf = (n) => pdir.m[n.t.toFixed(3)] || 1;
+    if (last && t - last.t < Wd) return yS(last) + dOf(last) * AMP * (2 * ss(0.5 + (t - last.t) / (2 * Wd)) - 1);
+    if (next && next.t - t < Wd) return yS(next) + dOf(next) * AMP * (2 * ss(0.5 - (next.t - t) / (2 * Wd)) - 1);
+    const from = last ? yS(last) + dOf(last) * AMP : null, to = next && next.t - t < 1.2 ? yS(next) - dOf(next) * AMP : null;
+    if (from != null && to != null) { const span = next.t - last.t - 2 * Wd; return from + (to - from) * (span > 0 ? ss((t - last.t - Wd) / span) : 1); }
+    return from != null ? from : to != null ? to : rest;
+  }
+  // a real 1 mm tortoiseshell bass plectrum (teardrop, ~3 cm), rounded bevelled point, gloss + edge wear
+  let plecTex = null;
+  function plecPattern() {
+    if (plecTex) return plecTex;
+    const c = document.createElement("canvas"); c.width = c.height = 96; const x = c.getContext("2d"); let sd = 11;
+    const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    x.fillStyle = "#5a2a0c"; x.fillRect(0, 0, 96, 96);
+    for (let k = 0; k < 70; k++) {
+      const px = rnd() * 96, py = rnd() * 96, r = 3 + rnd() * 14, dark = rnd() < 0.55;
+      const g = x.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, dark ? "rgba(22,8,2,.75)" : "rgba(214,130,48,.6)"); g.addColorStop(1, dark ? "rgba(22,8,2,0)" : "rgba(214,130,48,0)");
+      x.fillStyle = g; x.beginPath(); x.ellipse(px, py, r * 1.6, r * 0.7, rnd() * 3, 0, 7); x.fill();
+    }
+    plecTex = c; return c;
+  }
+  function plecPath(L) {
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-0.2 * L, -0.12 * L, -0.5 * L, -0.5 * L, -0.48 * L, -0.78 * L);
+    ctx.bezierCurveTo(-0.44 * L, -1.06 * L, 0.44 * L, -1.06 * L, 0.48 * L, -0.78 * L);
+    ctx.bezierCurveTo(0.5 * L, -0.5 * L, 0.2 * L, -0.12 * L, 0, 0); ctx.closePath();
+  }
+  function drawPlectrum(tip, ang, L, a) {
+    setStage(); ctx.save(); ctx.globalAlpha = baseA * a;
+    // soft cast shadow on the body below
+    ctx.save(); ctx.translate(tip[0] + 6, tip[1] + 9); ctx.rotate(ang); plecPath(L); ctx.fillStyle = "rgba(4,6,10,.32)"; ctx.fill(); ctx.restore();
+    ctx.translate(tip[0], tip[1]); ctx.rotate(ang); plecPath(L);
+    ctx.save(); ctx.clip();
+    const pat = ctx.createPattern(plecPattern(), "repeat"); ctx.fillStyle = pat; ctx.fillRect(-L, -1.2 * L, 2 * L, 1.3 * L);
+    const gl = ctx.createLinearGradient(-0.5 * L, -L, 0.4 * L, -0.1 * L);
+    gl.addColorStop(0, "rgba(255,240,220,.28)"); gl.addColorStop(0.35, "rgba(255,240,220,.04)"); gl.addColorStop(0.55, "rgba(255,255,255,.16)"); gl.addColorStop(0.62, "rgba(255,255,255,0)"); gl.addColorStop(1, "rgba(0,0,0,.25)");
+    ctx.fillStyle = gl; ctx.fillRect(-L, -1.2 * L, 2 * L, 1.3 * L);
+    const tipG = ctx.createRadialGradient(0, -0.04 * L, 0, 0, -0.04 * L, 0.22 * L);
+    tipG.addColorStop(0, "rgba(255,214,160,.35)"); tipG.addColorStop(1, "rgba(255,214,160,0)");
+    ctx.fillStyle = tipG; ctx.fillRect(-0.3 * L, -0.3 * L, 0.6 * L, 0.32 * L);
+    ctx.restore();
+    ctx.lineWidth = 1.1; ctx.strokeStyle = "rgba(20,8,2,.85)"; ctx.stroke();
+    ctx.lineWidth = 0.6; ctx.strokeStyle = "rgba(255,220,180,.35)"; ctx.beginPath(); ctx.moveTo(-0.15 * L, -0.12 * L); ctx.bezierCurveTo(-0.38 * L, -0.4 * L, -0.46 * L, -0.6 * L, -0.45 * L, -0.78 * L); ctx.stroke();
+    ctx.restore();
+  }
   function pluckPull(t, notes) {
-    if (pull.s >= 0 || mot.stillP) return;
+    if (pull.s >= 0 || mot.stillP || pickOn48) return;
     ["i", "m"].forEach(function (f) {
       const q = pluckPhase(f, t, notes, false);
       if (q.load > 0.05 && q.s >= 0) {
@@ -970,6 +1037,26 @@
     if (Math.abs(err[work]) > 0.2) { A[5] += err[work]; err = solveAf(A); }
     af.r = sp("ar").to(0.96 + 0.3 * (af.m - 1), 7, dt, 0.8);
     af.p = sp("ap").to(0.965 + 0.22 * (af.m - 1), 5, dt, 0.8);
+    // 4.8 Pick mode: the hand closes into a pick grip (thumb pad pins the plectrum against the curled index side, the other
+    // fingers fold loosely) and the whole hand carries the pick through alternate down / up strokes over the played string
+    const pkM = clamp(sp("pickMix").to(pickOn48 ? 1 : 0, 8, dt, 1), 0, 1);
+    dbg.pickMix = +pkM.toFixed(3);
+    let plec = null;
+    if (pkM > 0.004) {
+      const L = 64, ang = 0.3, dir = [Math.sin(ang), -Math.cos(ang)];
+      const py = pickStroke(t, notes, still);
+      const tipT = [(fpj ? PL.sweet : PL.sweetHeel) + 30, py];
+      const grip = [tipT[0] + dir[0] * L * 0.52, tipT[1] + dir[1] * L * 0.52];
+      const tpNow = ap(A, PK.thumb_pad);
+      A[4] += (grip[0] - tpNow[0]) * pkM; A[5] += (grip[1] - tpNow[1]) * pkM;
+      const cl = (f, v) => { af[f] = af[f] + (v - af[f]) * pkM; };
+      cl("i", 0.46); cl("m", 0.42); cl("r", 0.42); cl("p", 0.46);
+      cu.i = cu.i + (1.12 - cu.i) * pkM; cu.m = cu.m + (1.05 - cu.m) * pkM;
+      const tp = ap(A, PK.thumb_pad), tip = [tp[0] - dir[0] * L * 0.52, tp[1] - dir[1] * L * 0.52];
+      plec = { tip: tip, ang: ang, L: L, a: ss(pkM * 1.4), tp: tp };
+      pick.xi = pick.xm = tip[0];
+      dbg.pickTip = tip.map((v) => +v.toFixed(1));
+    }
     const wb = isMale() ? 1.1 : 1;
     const order = ["r", "p", "m", "i"];
     const shadow = { a: 0.5, dx: 10, dy: 16 };
@@ -979,7 +1066,7 @@
       const u = unit(K, T);
       const flex = f === "i" || f === "m" ? sp("fl" + f).to(tg[f].fl, 60, dt, 0.9) : 0;
       const Af = mul(A, fingerA(K, u, af[f], -4 * flex, wb));
-      const c = f === "i" || f === "m" ? cu[f] : 0.12 + 0.1 * mot.actP;
+      const c = f === "i" || f === "m" ? cu[f] : 0.12 + 0.1 * mot.actP + 0.85 * pkM;
       const ch = chainMats(K, T, c);
       if (f === "i" || f === "m") { const sq = clamp(sp("sq" + f).to(tg[f].sq || 0, still ? 10 : 80, dt, 0.75), 0, 1.1); dbg["sq" + f] = +sq.toFixed(2); if (sq > 0.02) squashTip(ch, K, T, sq); }
       const tip = ap(Af, ap(ch[ch.length - 1].M, T));
@@ -1006,6 +1093,15 @@
         ctx.globalCompositeOperation = "source-over";
       }
     });
+    if (plec) {
+      drawPlectrum(plec.tip, plec.ang, plec.L, plec.a);
+      // the thumb pad lies over the plectrum (redraw just the thumb tip region of the palm on top, soft edge)
+      ctx.save(); setStage(); ctx.beginPath(); ctx.ellipse(plec.tp[0] + 4, plec.tp[1] - 6, 30, 26, 0.3, 0, 7); ctx.clip();
+      ctx.globalAlpha = plec.a; drawLayer("p_palm", A, plec.a); ctx.restore(); ctx.globalAlpha = 1;
+      const g = ctx.createRadialGradient(plec.tp[0], plec.tp[1] + 10, 2, plec.tp[0], plec.tp[1] + 10, 22);
+      setStage(); g.addColorStop(0, "rgba(30,10,6," + (0.22 * plec.a).toFixed(3) + ")"); g.addColorStop(1, "rgba(30,10,6,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(plec.tp[0], plec.tp[1] + 10, 22, 0, 7); ctx.fill();
+    }
     // the string passes over the loading fingertip: redraw it on top for a few px around the contact
     if (pull.s >= 0 && pull.p > 0.3 && pull.p <= PL.loadPx + 0.01) {
       ctx.save(); setStage(); ctx.beginPath(); ctx.rect(pull.x0 - 9, 0, 18, TH); ctx.clip();
@@ -1462,7 +1558,7 @@
     const art = cradleArt(); if (!art) return;
     const up = 1.6 + 2.2 * grip;                                // the flesh pushes up against the wood with grip
     const top = edge - up, wd = x1 - x0;
-    const hh = Math.max(BOT + BH + 4 - top, wd / 2.5);
+    const hh = Math.max(BOT + BH + 74 - top, wd / 2.5);   // 4.8: runs past the panel edge so the zoomed view never shows its end
     const xs = [x0, kp[0][0], kp[1][0], kp[2][0], kp[3][0], x1];
     for (let i = 1; i < 5; i++) xs[i] = clamp(xs[i], xs[i - 1] + 4, x1 - 4 * (5 - i));
     const aw = art.width, ah = art.height;
@@ -1471,10 +1567,15 @@
     ctx.globalAlpha = baseA * 0.35; ctx.fillStyle = "#000";
     ctx.beginPath(); ctx.ellipse((x0 + x1) / 2 + 6, top + hh * 0.55, wd * 0.56, hh * 0.6, 0, 0, 7); ctx.fill();
     ctx.globalAlpha = baseA;
+    // 4.8: the palm pad is a rounded fleshy mound (no boxy sides): clip with wide rounded top corners
+    ctx.save(); { const r = Math.min(wd * 0.3, 40), yb = top + hh + 2; ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x0, top + r); ctx.quadraticCurveTo(x0, top, x0 + r, top); ctx.lineTo(x1 - r, top); ctx.quadraticCurveTo(x1, top, x1, top + r); ctx.lineTo(x1, yb); ctx.closePath(); ctx.clip(); }
     for (let i = 0; i < 5; i++) {
       const sx = CR_U[i] * aw, sw = (CR_U[i + 1] - CR_U[i]) * aw, dx = xs[i], dw = xs[i + 1] - xs[i];
       ctx.drawImage(art, sx, 0, sw, ah, dx - (i ? 0.4 : 0), top, dw + (i < 4 ? 0.8 : 0), hh);
     }
+    // side shading so the mound turns away from the light instead of ending in a cut
+    { const sg = ctx.createLinearGradient(x0, 0, x1, 0); sg.addColorStop(0, "rgba(20,8,6,.55)"); sg.addColorStop(0.16, "rgba(20,8,6,0)"); sg.addColorStop(0.84, "rgba(20,8,6,0)"); sg.addColorStop(1, "rgba(20,8,6,.55)"); ctx.fillStyle = sg; ctx.fillRect(x0, top, wd, hh); }
+    ctx.restore();
     // the neck's cast shadow lying across the top of the palm, tighter with grip
     const sh = ctx.createLinearGradient(0, top, 0, top + 9);
     sh.addColorStop(0, "rgba(14,6,6," + (0.3 + 0.1 * grip).toFixed(2) + ")"); sh.addColorStop(1, "rgba(14,6,6,0)");
@@ -1488,7 +1589,44 @@
     ctx.beginPath(); ctx.moveTo(x0 + 14, top + 1.3); ctx.lineTo(x1 - 14, top + 1.3); ctx.stroke();
     dbg.cradle = [Math.round(x0), Math.round(x1), +top.toFixed(1)];
   }
-  let zoomHX = 0;
+  let zoomHX = 0, zoomSY = 0;
+  /* 4.8 one-piece fretting hand: between every two neighbouring finger roots the back-of-hand skin continues up as an
+     interdigital web (sampled from the player's own tinted hand), so the fingers grow out of one continuous hand instead of
+     reading as separate strips. A soft valley shadow sits in each web and a faint highlight on each knuckle crown. */
+  let webSkin = null, webKey = "";
+  function fingerSkin() {
+    const im = tinted.f_2 || imgs.f_2; if (!im) return skinOf();
+    const key = (look.skin | 0) + "|" + isMale() + "|" + im.width; if (webSkin && webKey === key) return webSkin;
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 8; const y = c.getContext("2d");
+      y.drawImage(im, im.width * 0.4, im.height * 0.62, im.width * 0.2, im.height * 0.14, 0, 0, 8, 8);
+      const d = y.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+      webSkin = n ? [r / n, g / n, b / n] : skinOf(); webKey = key;
+    } catch (e) { webSkin = skinOf(); }
+    return webSkin;
+  }
+  function drawWebs(info) {
+    const sk = fingerSkin(), rgb = (k, a) => "rgba(" + sk.map((v) => Math.round(clamp(v * k, 0, 255))).join(",") + "," + a.toFixed(3) + ")";
+    const L = (P, Q, u) => [P[0] + (Q[0] - P[0]) * u, P[1] + (Q[1] - P[1]) * u];
+    const pts = info.map((q) => { const K = ap(q.A, FK[q.f].slice(0, 2)), T = ap(q.A, FK[q.f].slice(2, 4)); return { K: K, T: T }; });
+    setStage();
+    for (let k = 0; k < 3; k++) {
+      const a = pts[k], b = pts[k + 1];
+      const ua = k === 2 ? 0.2 : 0.17, ub = k === 2 ? 0.26 : 0.19;
+      const Pa = L(a.K, a.T, ua), Pb = L(b.K, b.T, ub), Ka = L(a.K, a.T, -0.12), Kb = L(b.K, b.T, -0.12);
+      const mK = [(Ka[0] + Kb[0]) / 2, (Ka[1] + Kb[1]) / 2], mP = [(Pa[0] + Pb[0]) / 2, (Pa[1] + Pb[1]) / 2];
+      const Wv = L(mP, mK, 0.45);
+      // skin, opaque at the knuckle line, thinning out toward the web's free edge (no flat block)
+      const g = ctx.createLinearGradient(mK[0], mK[1], Wv[0], Wv[1]);
+      g.addColorStop(0, rgb(0.97, 1)); g.addColorStop(0.7, rgb(0.92, 0.96)); g.addColorStop(1, rgb(0.8, 0.0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(Ka[0], Ka[1]); ctx.lineTo(Pa[0], Pa[1]); ctx.quadraticCurveTo(Wv[0], Wv[1], Pb[0], Pb[1]); ctx.lineTo(Kb[0], Kb[1]); ctx.closePath(); ctx.fill();
+      const vg = ctx.createRadialGradient(Wv[0], Wv[1], 0.5, Wv[0], Wv[1], 9);
+      vg.addColorStop(0, "rgba(70,26,16,.26)"); vg.addColorStop(1, "rgba(70,26,16,0)");
+      ctx.fillStyle = vg; ctx.beginPath(); ctx.arc(Wv[0], Wv[1], 9, 0, 7); ctx.fill();
+    }
+  }
   function drawFret(t, dt, shapeNow, shapeAhead, onsetT, notes) {
     const s = G.fret.scale * (isMale() ? 1.05 : 1);
     const still = mot.stillF;
@@ -1516,7 +1654,7 @@
       const g = ss((0.16 - dn) / 0.16), d = (pressX(nxt.fret) - pressX(cur.fret)) * g;
       xs = fretPlan(shapeNow, shapeNow.press).map((x) => x + d);
     }
-    zoomHX = (xs[0] + xs[3]) / 2;
+    zoomHX = (xs[0] + xs[3]) / 2; zoomSY = G.syB[clamp(shapeNow.string | 0, 0, NS - 1)];
     const BASE = G.fret.rot + 14;                         // 3.6: forearm from lower-left - fingers lean toward the headstock
     const A0 = handA(s, BASE, 400, 500, 0, 0);
     for (let f = 1; f <= 4; f++) F_NEU[f] = ap(A0, FK[f].slice(2, 4));
@@ -1641,6 +1779,7 @@
       ctx.fillStyle = "#fff6e8"; ctx.beginPath(); ctx.arc(wx, y, 2.2, 0, 7); ctx.fill();
       ctx.globalAlpha = 1;
     });
+    drawWebs(info);
     // fingers back to front: pinky first; arched joints shaded on pressing and hovering fingers
     for (let k = 3; k >= 0; k--) {
       const q = info[k];
@@ -1650,9 +1789,17 @@
     }
     // forearm falls off into the studio shadow at the panel's lower edge (no hard sprite cut-off)
     setStage();
-    const fo = ctx.createLinearGradient(0, BOT + BH - 46, 0, BOT + BH);
-    fo.addColorStop(0, "rgba(4,6,12,0)"); fo.addColorStop(0.55, "rgba(4,6,12,.42)"); fo.addColorStop(1, "rgba(4,6,12,.86)");
-    ctx.fillStyle = fo; ctx.fillRect(0, BOT + BH - 46, W, 46);
+    info.forEach(function (q) {
+      const K = ap(q.A, FK[q.f].slice(0, 2)), T = ap(q.A, FK[q.f].slice(2, 4)), u = unit(K, T);
+      const c = [K[0] + u[0] * u[2] * 0.03, K[1] + u[1] * u[2] * 0.03];
+      const kg = ctx.createRadialGradient(c[0], c[1], 0.5, c[0], c[1], 12);
+      kg.addColorStop(0, "rgba(255,236,222,.13)"); kg.addColorStop(1, "rgba(255,236,222,0)");
+      ctx.fillStyle = kg; ctx.beginPath(); ctx.arc(c[0], c[1], 12, 0, 7); ctx.fill();
+    });
+    // 4.8: the fall-off starts lower and softer so the knuckles + back of the hand read as one piece with the fingers
+    const fo = ctx.createLinearGradient(0, BOT + BH - 18, 0, BOT + BH + 40);
+    fo.addColorStop(0, "rgba(4,6,12,0)"); fo.addColorStop(0.35, "rgba(4,6,12,.28)"); fo.addColorStop(1, "rgba(4,6,12,.9)");
+    ctx.fillStyle = fo; ctx.fillRect(0, BOT + BH - 18, W, 58);
     // finger badges
     if (look.numbers) {
       // bunched fingertips (adjacent tight frets): nudge badges apart so numbers never overlap
@@ -1730,6 +1877,7 @@
       o = Object.assign({}, o, { shape: ms(o.shape), shapeAhead: ms(o.shapeAhead), note: o.note && !o.note.rest ? Object.assign({}, o.note, { string: (o.note.string | 0) + OFF }) : o.note });
     }
     if (window.XBassTech35) XBassTech35.classify(notes);
+    pickOn48 = !!o.pick;
     assignFingers(notes);
     restState(o, t, notes);
     mot.actF = sp("actF").to(mot.stillF ? 0 : 1, 6, dt);
@@ -1774,10 +1922,10 @@
     drawStrings(t, mot.rest ? null : o.note);
     // pluck hand (clip to top panel)
     // slap posture holds through a slap/pop passage (auto-detected), fingerstyle elsewhere
-    let slapOn = look.slap;
+    let slapOn = look.slap && !pickOn48;
     // 4.6: the posture holds through the whole slap/pop passage (no flicker between notes) and the switch itself is a
     // quick ~70 ms dissolve, so the two hand poses are never seen double-exposed for long
-    if (!slapOn && look.autoSlap) for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n.tq && n.tq.k !== "finger" && n.t > t - 0.9 && n.t < t + 0.3) { slapOn = true; break; } }
+    if (!slapOn && look.autoSlap && !pickOn48) for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n.tq && n.tq.k !== "finger" && n.t > t - 0.9 && n.t < t + 0.3) { slapOn = true; break; } }
     const mix = sp("slapMix").to(slapOn ? 1 : 0, 70, dt);
     dbg.slapMix = +mix.toFixed(3);
     ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, 0, W, TH); ctx.clip();
@@ -1790,21 +1938,23 @@
     dbg.zoom = +zk.toFixed(3);
     if (zk > 0.004) {
       const f0 = fit, zf = 1 + 0.6 * ss(zk);
-      const cy0 = BOT + BH / 2, hy = BOT + ((G.boardTopB || 30) + (G.boardBotB || 110)) / 2 + 6;
+      // 4.8: frame the played string AND the knuckles (the view may run ~30 px past the panel's lower edge into the dark)
+      const cy0 = BOT + BH / 2, hy = BOT + clamp((zoomSY + 182) / 2, 0, BH);
       const hxS = sp("zoomX").to(zoomHX || W / 2, 8, dt, 1);
       const halfW = W / (2 * zf), halfH = BH / (2 * zf);
-      const fx = clamp(W / 2 + (hxS - W / 2) * ss(zk), halfW, W - halfW), fy = clamp(cy0 + (hy - cy0) * ss(zk), BOT + halfH, BOT + BH - halfH);
+      const hyS = sp("zoomY").to(hy, 6, dt, 1);
+      const fx = clamp(W / 2 + (hxS - W / 2) * ss(zk), halfW, W - halfW), fy = clamp(cy0 + (hyS - cy0) * ss(zk), BOT + halfH - 6, BOT + BH - halfH + 12);
       const sc = f0.s * zf, scrX = f0.ox + (W / 2) * f0.s, scrY = f0.oy + cy0 * f0.s;
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(f0.ox, f0.oy + BOT * f0.s, W * f0.s, BH * f0.s); ctx.clip();
       fit = { s: sc, ox: scrX - fx * sc, oy: scrY - fy * sc }; dbg.zhx = Math.round(hxS); dbg.zfx = Math.round(fx);
       try {
-        setStage(); ctx.fillStyle = "#05070d"; ctx.fillRect(0, BOT, W, BH);
+        setStage(); ctx.fillStyle = "#05070d"; ctx.fillRect(0, BOT, W, BH + 80);
         ctx.drawImage(botImg, 0, BOT, W, BH);
         if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
         boardPores();
         if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
         drawStrings(t, mot.rest ? null : o.note, -1);
-        setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH); ctx.clip();
+        setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH + 80); ctx.clip();
         drawFret(t, dt, shapeF, aheadF, lastOnset, notes);
       } finally { fit = f0; ctx.restore(); }
       // thin gold frame = zoom is on
