@@ -794,6 +794,8 @@
       if (!state.source || state.source.type !== "yt" || state.source.id !== id) return;
       if (ytPlayer && ytPlayer.loadVideoById) {
         ytPlayer.loadVideoById({ videoId: id });
+        vsyncApplied = "";
+        mountFirstBtn();
         applySpeed();
         if (pendingPlay) { ytPlayer.playVideo(); pendingPlay = false; }
         maybeLyrics();
@@ -806,12 +808,15 @@
         playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 0, fs: 0, origin: location.origin },
         events: {
           onReady: function () {
+            mountFirstBtn();
+            applyVideoSync(false);
             applySpeed();
             if (pendingPlay) { ytPlayer.playVideo(); pendingPlay = false; }
             maybeLyrics();
           },
           onStateChange: function (e) {
             const PS = YT.PlayerState;
+            if (e.data === PS.PLAYING) { mountFirstBtn(); applyVideoSync(false); }
             setPlayingFlag(e.data === PS.PLAYING);
             maybeLyrics();
             if (e.data === PS.ENDED && state.loop && ytPlayer) {
@@ -876,6 +881,86 @@
     mountFile(file);
   }
 
+  /* 4.6 pre-roll ad gate: while YouTube plays an ad (other video id, or an ad-length clip while the chart is longer),
+     the chart, hands and lyrics hold at 0:00 and a small AD pill shows; it vanishes the instant the song starts. */
+  let adOn = false;
+  let vsyncApplied = "";
+  function adCheck() {
+    let ad = false;
+    try {
+      const want = state.source && state.source.id;
+      const vd = ytPlayer.getVideoData ? ytPlayer.getVideoData() : null;
+      const got = vd && vd.video_id;
+      if (got && want && got !== want) ad = true;
+      const dur = ytPlayer.getDuration ? ytPlayer.getDuration() || 0 : 0;
+      const ons = soundedNotes();
+      const lastT = ons.length ? ons[ons.length - 1].t : 0;
+      if (!ad && dur > 3 && dur <= 65 && lastT > dur + 8) ad = true;
+    } catch (e) {}
+    if (ad !== adOn) { adOn = ad; paintAd(); if (!ad) applyVideoSync(true); }
+    return ad;
+  }
+  function paintAd() {
+    let el = $("ad-pill46");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "ad-pill46";
+      el.className = "ad-pill46";
+      el.textContent = "AD \u00b7 waiting for song\u2026";
+      const slot = $("media-slot");
+      (slot || document.body).appendChild(el);
+    }
+    el.classList.toggle("on", adOn);
+  }
+  function vsyncMap() {
+    try { return JSON.parse(localStorage.getItem("xbass.vsync") || "{}") || {}; } catch (e) { return {}; }
+  }
+  function saveVideoSync() {
+    const id = state.source && state.source.type === "yt" && state.source.id;
+    if (!id) return;
+    const m = vsyncMap();
+    m[id] = { n: +state.noteOffset || 0, l: +state.lyricOffset || 0 };
+    try { localStorage.setItem("xbass.vsync", JSON.stringify(m)); } catch (e) {}
+  }
+  function applyVideoSync(force) {
+    const id = state.source && state.source.type === "yt" && state.source.id;
+    if (!id || (!force && vsyncApplied === id)) return;
+    const v = vsyncMap()[id];
+    vsyncApplied = id;
+    if (!v) return;
+    state.noteOffset = +v.n || 0;
+    state.lyricOffset = +v.l || 0;
+    state.noteSynced = true;
+    state.lyricSynced = true;
+    state.lyricAnchor = null;
+    paintSyncButtons();
+  }
+  /* 4.6 one-tap lock: tap on the first bass note; notes snap to this instant, lyrics move by the same delta,
+     and the offset is stored for this YouTube video so every future play applies it at once. */
+  function syncFirst() {
+    const now = mediaTime() - latency();
+    const before = +state.noteOffset || 0;
+    state.noteOffset = +(now - firstNoteTime()).toFixed(3);
+    const delta = state.noteOffset - before;
+    if (state.words && state.words.length) state.lyricOffset = +((+state.lyricOffset || 0) + delta).toFixed(3);
+    else { state.lyricAnchor = now; state.lyricOffset = now; }
+    state.noteSynced = true;
+    state.lyricSynced = true;
+    saveSongSync();
+    flashSync($("btn-first46"));
+  }
+  function mountFirstBtn() {
+    const slot = $("media-slot");
+    if (!slot || $("btn-first46")) return;
+    const b = document.createElement("button");
+    b.id = "btn-first46";
+    b.type = "button";
+    b.className = "first46";
+    b.textContent = "1ST NOTE";
+    b.setAttribute("aria-label", "Sync first note");
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); syncFirst(); });
+    slot.appendChild(b);
+  }
   function mediaTime() {
     if (clockOverride != null && isFinite(clockOverride)) return clockOverride;
     if (!state.source) return freeTime;
@@ -884,6 +969,7 @@
       if (state.source && state.source.type === "yt" && ytPlayer && ytPlayer.getCurrentTime) {
         const n = ytPlayer.getCurrentTime();
         if (typeof n === "number") real = n;
+        if (adCheck()) return 0;
       } else if (mediaEl) real = mediaEl.currentTime || 0;
     } catch (e) {}
     if (seekHold) {
@@ -1761,6 +1847,7 @@
       else if (tl.indexOf("official") >= 0) sc += 50;
       if (art && al.indexOf(art) >= 0) sc += 25;
       if (al.indexOf("topic") >= 0) sc += 30;
+      if (/music video|official video|\blive\b|lyric video|visuali[sz]er|remix|cover|karaoke|reaction|teaser|trailer/.test(tl) && tl.indexOf("official audio") < 0) sc -= 45;   // 4.6: avoid cinematic intros
       if (sc > bestSc) { bestSc = sc; best = info; }
     });
     return best && bestSc >= 70 ? best.id : null;
@@ -1848,10 +1935,11 @@
   }
   function saveSongSync() {
     const key = state.songKey;
-    if (!key) return;
+    if (!key) { saveVideoSync(); return; }
     const m = syncMap();
     m[key] = XBassScore.packSync(state);
     try { localStorage.setItem("xbass.sync", JSON.stringify(m)); } catch (e) {}
+    saveVideoSync();
   }
   function paintSyncButtons() {
     const notesBtn = $("btn-sync-notes");
@@ -2259,12 +2347,21 @@
         if (d < bestD) { bestD = d; best = item; }
       });
       if (!best || token !== loadLyrics.token) return;
-      if (bestD > 6) { state.words = []; if (lyric) lyric.dataset.win = ""; return; }   // 3.6: wrong edit = no lyrics, never drifting ones
+      const introGap = duration - (+best.duration || 0);   // 4.6: video longer than the studio cut = intro before the music
+      const introOk = introGap > 3 && introGap <= 12;
+      if (bestD > 6 && !introOk) { state.words = []; if (lyric) lyric.dataset.win = ""; return; }   // 3.6: wrong edit = no lyrics, never drifting ones
       state.words = parseLrc(best.syncedLyrics);
       if (state.lyricAnchor != null && state.words.length) {
         state.lyricOffset = XBassScore.syncOffset(state.lyricAnchor, state.words[0].t);
         state.lyricAnchor = null;
         saveSongSync();
+      }
+      /* 4.6 auto intro offset: no saved offset for this video yet -> shift lyrics and notes by the duration gap */
+      let saved = false;
+      try { saved = !!(state.source && vsyncMap()[state.source.id]); } catch (e) {}
+      if (introOk && !saved && !state.lyricSynced && !state.noteSynced && state.words.length) {
+        state.lyricOffset = +introGap.toFixed(3);
+        state.noteOffset = +introGap.toFixed(3);
       }
       if (lyric) lyric.dataset.win = "";
     } catch (e) {}
