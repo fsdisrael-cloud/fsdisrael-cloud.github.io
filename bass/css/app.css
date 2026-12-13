@@ -193,12 +193,12 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
 }
 .staff-svg { display: block; width: 100%; height: 100%; }
 .loop-span {
-  position: absolute; left: 0; top: 13px; height: 2px; width: 0;
+  position: absolute; left: 0; top: 19px; height: 2px; width: 0;
   background: #148a32; pointer-events: none; z-index: 3;
 }
 .loop-span.locked { background: #e1061c; }
 .loop-mark {
-  position: absolute; left: 0; top: 0; z-index: 4;
+  position: absolute; left: 0; top: 6px; z-index: 4;
   width: 40px; height: 34px; margin: 0; padding: 0; border: 0;
   background: transparent; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
 }
@@ -489,11 +489,12 @@ html.portrait .pill { height: 32px; padding: 0 10px; }
 .first46.did{background:linear-gradient(180deg,#3ad07a,#1a8a4a);border-color:#7ff0ad}
 .media-slot iframe, .media-slot video { border-radius: inherit; }
 
-/* 4.7 yellow focus range (zoom / slow-mo learning window): triangles on the bottom edge of the chart, START / FINISH buttons */
-.focus-span{position:absolute;left:0;bottom:12px;height:2px;width:0;background:#f5c400;pointer-events:none;z-index:3}
+/* 4.8 yellow focus range shares the top edge with the green loop triangles: yellow line 7 px, green line 19 px (Galoo: "put them together with the green ones, their line slightly elevated") */
+.focus-span{position:absolute;left:0;top:7px;height:2px;width:0;background:#f5c400;pointer-events:none;z-index:3}
 .focus-span.unset{opacity:.35!important;background:repeating-linear-gradient(90deg,#f5c400 0 6px,transparent 6px 10px)}
-.focus-mark{position:absolute;left:0;bottom:0;z-index:5;width:40px;height:34px;margin:0;padding:0;border:0;background:transparent;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.focus-mark::before{content:"";position:absolute;left:12px;bottom:1px;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:12px solid #f5c400;filter:drop-shadow(0 -1px 0 rgba(0,0,0,.5))}
+.focus-mark{position:absolute;left:0;top:0;z-index:5;width:40px;height:14px;margin:0;padding:0;border:0;background:transparent;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.focus-mark::after{content:"";position:absolute;left:4px;right:4px;top:-10px;height:12px}
+.focus-mark::before{content:"";position:absolute;left:13px;top:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:8px solid #f5c400;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
 .focus-mark.unset::before{opacity:.45}
 .sync-btn.focus-btn{background:linear-gradient(180deg,#ffd84a,#e0a800);color:#1a1300;min-width:50px;padding:0 5px;font-size:10px;letter-spacing:.03em;touch-action:manipulation}
 .sync-btn.focus-btn.did{background:#fff3a0}
@@ -501,3 +502,4 @@ html.portrait .pill { height: 32px; padding: 0 10px; }
 .round.tog47{color:#fff;font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .round.tog47 svg{width:58%;height:58%}
 .round.tog47.on{background:linear-gradient(180deg,#ffd84a,#e0a800);color:#1a1300;box-shadow:0 0 0 2px #fff3a0,0 0 14px rgba(255,210,60,.55)}
+.round.tog47.pick48 svg{width:62%;height:62%}

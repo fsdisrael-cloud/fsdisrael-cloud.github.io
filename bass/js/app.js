@@ -1135,7 +1135,7 @@
     const shape = pracShape(cur), shapeAhead = ahead && ahead !== cur ? pracShape(ahead) : shape;
     if (cur && cur.fret > 0) vis.shape = shape;
     const note = cur ? { string: cur.string, fret: cur.fret, key: cur.key } : { string: 0, fret: 0, key: "rest", rest: true };
-    XBassStage33.frame({ zoom: !!state.zoom47, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
+    XBassStage33.frame({ zoom: !!state.zoom47, pick: !!state.pick48, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
   }
   function tick(dt, now) {
     holdLoop();
@@ -1176,7 +1176,7 @@
         if (n.t > noteT + 3) break;
         win.push(n);
       }
-      XBassStage33.frame({ zoom: zoomWanted(noteT), t: noteT, dt: dt, note: note, rest: !!note.rest, playing: !!(mediaPlaying || freeRun), shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
+      XBassStage33.frame({ zoom: zoomWanted(noteT), pick: !!state.pick48, t: noteT, dt: dt, note: note, rest: !!note.rest, playing: !!(mediaPlaying || freeRun), shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
     }
     if (window.XBassSettings33) XBassSettings33.tick(noteT, mediaPlaying || freeRun, 60 / (state.bpm || 96), firstBeatT());
   }
@@ -2490,6 +2490,8 @@
     const z = $("btn-zoom47"), s = $("btn-slow47");
     if (z) { z.classList.toggle("on", !!state.zoom47); z.setAttribute("aria-pressed", state.zoom47 ? "true" : "false"); }
     if (s) { s.classList.toggle("on", !!state.slow47); s.setAttribute("aria-pressed", state.slow47 ? "true" : "false"); }
+    const pk = $("btn-pick47");
+    if (pk) { pk.classList.toggle("on", !!state.pick48); pk.setAttribute("aria-pressed", state.pick48 ? "true" : "false"); }
   }
   function setSpeedUI(v) {
     state.speed = v;
@@ -2505,6 +2507,7 @@
     paintToggles();
   }
   function toggleZoom() { state.zoom47 = !state.zoom47; paintToggles(); }
+  function togglePick() { state.pick48 = !state.pick48; try { localStorage.setItem("xbass.pick48", state.pick48 ? "1" : "0"); } catch (e) {} paintToggles(); }
   function placeMarkers(score) {
     const strip = $("note-strip");
     if (!strip) return;
@@ -2802,6 +2805,8 @@
     bindSyncTap("btn-focus-b", () => setFocusEdge("b"));
     bindSyncTap("btn-zoom47", toggleZoom);
     bindSyncTap("btn-slow47", toggleSlow);
+    bindSyncTap("btn-pick47", togglePick);
+    try { state.pick48 = localStorage.getItem("xbass.pick48") === "1"; } catch (e) {}
     paintToggles();
     bindStrip();
     bindMarkers();
