@@ -25,6 +25,79 @@ function engine(g, x, y, z, r) {
   return e;
 }
 
+// b68: menacing armored sky-dreadnought (replaces the simple saucer / box hull). Photo-detailed armour texture,
+// layered plates, bridge tower, wing sponsons with engines, and real weapon mounts (userData.mounts).
+let ARMOR = null;
+function armorTex() {
+  if (!ARMOR) {
+    ARMOR = new THREE.TextureLoader().load(new URL("../img/boss_armor.webp?v=68", import.meta.url).href);
+    ARMOR.wrapS = ARMOR.wrapT = THREE.RepeatWrapping; ARMOR.colorSpace = THREE.SRGBColorSpace; ARMOR.anisotropy = 4;
+  }
+  return ARMOR;
+}
+function armor(tint, rep) {
+  const t = armorTex().clone(); t.needsUpdate = true; t.repeat.set(rep, rep);
+  return new THREE.MeshStandardMaterial({ fog: false, map: t, color: tint, metalness: 0.42, roughness: 0.48, bumpMap: t, bumpScale: 0.8, emissive: 0x15171b });
+}
+function dreadnought(g, variant, glowC) {
+  const tint = [0xffffff, 0xe4f2f2, 0xffe8e2][variant] || 0xffffff;
+  const hullM = armor(tint, 0.045), plateM = armor(tint, 1), darkM = armor(0x7a7e86, 1.4);
+  const lamp = glow(glowC);
+  const add = (geo, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (sx) o.scale.set(sx, sy, sz); g.add(o); return o; };
+  // keel hull: arrow-shaped warship silhouette, extruded with heavy bevels
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -66); sh.lineTo(7, -50); sh.lineTo(13, -26); sh.lineTo(15, 10); sh.lineTo(13, 38); sh.lineTo(8, 48);
+  sh.lineTo(-8, 48); sh.lineTo(-13, 38); sh.lineTo(-15, 10); sh.lineTo(-13, -26); sh.lineTo(-7, -50); sh.closePath();
+  const keel = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 9, bevelEnabled: true, bevelSize: 2.4, bevelThickness: 2.4, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, 5.5, 0), hullM);
+  g.add(keel);
+  // ventral armoured belly + keel blade
+  add(new THREE.CylinderGeometry(9, 6, 70, 8, 1).rotateX(Math.PI / 2), hullM, 0, -4, 2, 1, 0.55, 1);
+  add(new THREE.BoxGeometry(1.6, 7, 52), darkM, 0, -9, 6);
+  // dorsal layered armour plates along the spine
+  for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(20 - i * 0.6, 1.8, 11), plateM, 0, 7.6 + (i % 2) * 0.5, -40 + i * 13);
+  // bridge tower (3 tiers) with glowing slit windows + masts
+  add(new THREE.BoxGeometry(14, 6, 18), plateM, 0, 11, 14);
+  add(new THREE.BoxGeometry(10, 5, 12), plateM, 0, 16.5, 16);
+  add(new THREE.BoxGeometry(7, 3.5, 7), darkM, 0, 20.5, 17);
+  add(new THREE.BoxGeometry(10.2, 0.7, 0.4), lamp, 0, 17.5, 9.8);
+  add(new THREE.BoxGeometry(7.2, 0.6, 0.4), lamp, 0, 21, 13.4);
+  for (const x of [-2.2, 2.2]) add(new THREE.CylinderGeometry(0.25, 0.35, 12, 5), darkM, x, 27, 18);
+  // side armour belts with vents (visible broadside)
+  for (const s of [-1, 1]) {
+    add(new THREE.BoxGeometry(2.2, 6, 60), plateM, s * 16, 3.5, 4);
+    for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.5, 1.2, 6), lamp, s * 17.2, 2.4, -18 + i * 11).material = glow(0xff5a20);
+  }
+  // swept wing sponsons with two engine nacelles each
+  const ws = new THREE.Shape();
+  ws.moveTo(0, -14); ws.lineTo(64, 8); ws.lineTo(68, 20); ws.lineTo(40, 18); ws.lineTo(0, 22); ws.closePath();
+  const flames = [];
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(ws, { depth: 3, bevelEnabled: true, bevelSize: 1, bevelThickness: 1, bevelSegments: 1 }).rotateX(Math.PI / 2).translate(0, 4, 0), hullM);
+    wing.scale.x = s; wing.position.x = s * 12; g.add(wing);
+    for (const x of [30, 52]) {
+      add(new THREE.CylinderGeometry(3.4, 3.8, 22, 12).rotateX(Math.PI / 2), darkM, s * x, 1.5, 10 + x * 0.22);
+      add(new THREE.TorusGeometry(3.6, 0.6, 6, 14), plateM, s * x, 1.5, -1 + x * 0.22);
+      flames.push(engine(g, s * x, 1.5, 21.2 + x * 0.22, 3.1));
+    }
+  }
+  // stern: twin tail fins + main engine bank
+  for (const s of [-1, 1]) { const f = add(new THREE.BoxGeometry(1.4, 14, 12), plateM, s * 7, 12, 40); f.rotation.z = s * 0.25; }
+  for (const x of [-6, 0, 6]) flames.push(engine(g, x, 4.5, 49.8, 2.8));
+  // bow ram
+  add(new THREE.ConeGeometry(4.2, 18, 4).rotateX(-Math.PI / 2).rotateZ(Math.PI / 4), darkM, 0, 3, -72);
+  // weapon mounts (local, unscaled) - the game spawns a destructible turret on each
+  const mounts = [
+    ["laser", 0, 23.5, 21],
+    ["gun", -7.5, 9.5, -34], ["gun", 7.5, 9.5, -34],
+    ["gun", -40, 6.5, 8], ["gun", 40, 6.5, 8],
+    ["msl", -66, 5, 16], ["msl", 66, 5, 16],
+    ["msl", 0, 9.5, -14],
+  ];
+  for (const m of mounts) add(new THREE.CylinderGeometry(m[0] === "laser" ? 3.2 : 3.4, 3.8, 1.4, 12), darkM, m[1], m[2] - 1.6, m[3]);
+  g.userData.mounts = mounts;
+  return flames;
+}
+
 export function createBossMesh(kind, variant = 0) {
   const g = new THREE.Group();
   const flames = [];
@@ -59,41 +132,10 @@ export function createBossMesh(kind, variant = 0) {
     g.add(cab);
     for (const x of [-40, -16, 16, 40]) flames.push(engine(g, x, 2, 20, 2.2));
     g.userData.span = 70;
-  } else if (kind === "dread") {
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(22, 9, 88), metal(0x12141a, 0.34));
-    hull.position.y = 4;
-    g.add(hull, outline(hull, 0xff1808));
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(150, 1.6, 36), metal(0x1a1e28, 0.4));
-    deck.position.set(0, 2, 4);
-    g.add(deck, outline(deck));
-    const bow = new THREE.Mesh(new THREE.ConeGeometry(8, 22, 6).rotateX(-Math.PI / 2), metal(0x0c0e14));
-    bow.position.set(0, 4, -52);
-    g.add(bow);
-    for (const s of [-1, 1]) {
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(6, 12, 14), metal(0x4a1414, 0.36));
-      tower.position.set(s * 36, 8, 6);
-      g.add(tower, outline(tower));
-      flames.push(engine(g, s * 18, 3, 36, 2.4));
-    }
-    g.userData.span = 78;
-  } else if (kind === "alien") {
-    const cols = [0x1a1030, 0x102028, 0x281018];
-    const glowC = [0xc45cff, 0x3dffe8, 0xff5a3a][variant] || 0xc45cff;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(36, 3.2, 10, 28).rotateX(Math.PI / 2), metal(cols[variant] || cols[0], 0.28));
-    g.add(ring, outline(ring, glowC));
-    const core = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 12), glow(glowC));
-    core.position.y = 2;
-    g.add(core);
-    const spine = new THREE.Mesh(new THREE.CapsuleGeometry(2.2, 40, 5, 8).rotateX(Math.PI / 2), metal(0x0c0c14));
-    spine.position.set(0, 1, 8);
-    g.add(spine);
-    for (const s of [-1, 1]) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(28, 0.6, 10), metal(cols[variant] || cols[0]));
-      fin.position.set(s * 40, 1, 6);
-      g.add(fin);
-      flames.push(engine(g, s * 22, 0, 16, 2));
-    }
-    g.userData.span = 56;
+  } else if (kind === "dread" || kind === "alien") {
+    const glowC = kind === "dread" ? 0xff3a1c : ([0xc45cff, 0x3dffe8, 0xff5a3a][variant] || 0xc45cff);
+    flames.push(...dreadnought(g, kind === "dread" ? 0 : variant, glowC));
+    g.userData.span = 70;
   } else {
     g.userData.span = 80;
   }
@@ -103,5 +145,48 @@ export function createBossMesh(kind, variant = 0) {
     const s = 0.75 + (k || 1) * 0.45 + Math.random() * 0.12;
     for (const e of flames) e.scale.setScalar(s);
   };
+  return g;
+}
+
+// b68: detailed destructible weapon turrets for the boss (twin cannon / missile pod / laser emitter)
+export function createBossTurret(role) {
+  const g = new THREE.Group(), pivot = new THREE.Group(), elev = new THREE.Group(), tips = [];
+  const A = armor(0xf0f2f6, 0.6), D = armor(0x9a9ea6, 0.8);
+  const mk = (geo, m, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); (parent || g).add(o); return o; };
+  g.add(pivot); pivot.add(elev);
+  let lens = null;
+  if (role === "gun") {
+    mk(new THREE.CylinderGeometry(2.7, 3.1, 1.6, 14), D, 0, 0, 0);
+    mk(new THREE.SphereGeometry(2.6, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1.25), A, 0, 0.6, 0.3, pivot);
+    mk(new THREE.BoxGeometry(3.4, 1.8, 1.6), A, 0, 1.4, -2.4, pivot);
+    elev.position.set(0, 1.4, -2.6);
+    for (const x of [-0.85, 0.85]) {
+      mk(new THREE.CylinderGeometry(0.34, 0.4, 9, 10).rotateX(Math.PI / 2), D, x, 0, -4.5, elev);
+      mk(new THREE.CylinderGeometry(0.55, 0.55, 1.4, 10).rotateX(Math.PI / 2), A, x, 0, -8.6, elev);
+      const t = new THREE.Object3D(); t.position.set(x, 0, -9.6); elev.add(t); tips.push(t);
+    }
+  } else if (role === "msl") {
+    mk(new THREE.CylinderGeometry(2.4, 2.8, 1.4, 12), D, 0, 0, 0);
+    elev.position.set(0, 2.4, 0);
+    mk(new THREE.BoxGeometry(6.4, 3.4, 5.4), A, 0, 0, 0, elev);
+    mk(new THREE.BoxGeometry(6.8, 0.5, 5.8), D, 0, 1.9, 0, elev);
+    const hole = new THREE.MeshBasicMaterial({ color: 0x0a0a0c }), rim = glow(0xff5020);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+      const x = (i - 1) * 2, y = (j - 0.5) * 1.5;
+      mk(new THREE.RingGeometry(0.5, 0.68, 12), rim, x, y, -2.72, elev);
+      mk(new THREE.CircleGeometry(0.5, 12), hole, x, y, -2.71, elev).rotation.y = Math.PI;
+    }
+    const t = new THREE.Object3D(); t.position.set(0, 0, -3.4); elev.add(t); tips.push(t);
+  } else {
+    mk(new THREE.CylinderGeometry(3, 3.4, 1.6, 16), D, 0, 0, 0);
+    mk(new THREE.CylinderGeometry(1.3, 1.8, 3.4, 10), A, 0, 2.2, 0, pivot);
+    elev.position.set(0, 4.4, 0);
+    mk(new THREE.CapsuleGeometry(1.5, 6, 4, 12).rotateX(Math.PI / 2), A, 0, 0, -1, elev);
+    for (let i = 0; i < 3; i++) mk(new THREE.TorusGeometry(1.75, 0.28, 6, 16), glow(0xff3020), 0, 0, -1.6 - i * 1.4, elev);
+    lens = mk(new THREE.SphereGeometry(0.95, 14, 10), glow(0xffd0b0), 0, 0, -5.4, elev);
+    const t = new THREE.Object3D(); t.position.set(0, 0, -6.2); elev.add(t); tips.push(t);
+  }
+  g.userData = { pivot, elev, tips, lens, turret: role };
+  g.traverse((o) => { o.frustumCulled = false; });
   return g;
 }

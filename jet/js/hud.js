@@ -1,6 +1,6 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
-import { placeLabel } from "./labelplace.js?v=67";
+import { placeLabel } from "./labelplace.js?v=68";
 const placed = [], obs = []; let obsT = -1e9;
 import { LABEL } from "./missions.js?v=48";
 import { tr } from "./i18n.js?v=48";
@@ -212,6 +212,12 @@ export function createHud() {
           const col = k >= 1 ? "#b6ff9a" : "#ffe14a";
           ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = k >= 1 ? 2.8 : 1.8; ctx.strokeRect(pr.x - R, pr.y - R, R * 2, R * 2); ctx.restore();
           label(pr.x, pr.y - R - 8, k >= 1 ? "LOCKED" : "LOCK", col, 10);
+        }
+        if (t.kind === "bossweapon" && t.maxHp && d < 6500) {   // b68: each boss weapon shows its own health bar + name
+          const w = 34, y = pr.y - Math.max(18, Math.min(40, 2600 / Math.max(d, 1) * 3)), f = Math.max(0, t.hp / t.maxHp);
+          ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(pr.x - w / 2 - 1, y - 1, w + 2, 5);
+          ctx.fillStyle = f > 0.5 ? "#ffb347" : f > 0.25 ? "#ff7a2e" : "#ff3b30"; ctx.fillRect(pr.x - w / 2, y, w * f, 3); ctx.restore();
+          if (d < 350) label(pr.x, y - 6, ({ gun: "CANNON", msl: "MISSILES", laser: "LASER", flare: "FLARES", mine: "MINES" })[t.role] || "WEAPON", "rgba(255,200,160,0.85)", 9);
         }
         if (t.kind === "boss") {
           const R = Math.max(28, Math.min(70, 4200 / Math.max(d, 1)));

@@ -1,17 +1,17 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=67";
-import { createHud } from "./hud.js?v=67";
-import { createControls } from "./controls.js?v=67";
-import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=67";
+import { createGame } from "./game.js?v=68";
+import { createHud } from "./hud.js?v=68";
+import { createControls } from "./controls.js?v=68";
+import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=68";
 import { createAudio, trackFor } from "./audio.js?v=58";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=48";
 import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
-import { setSurreal, tickStyle } from "./surreal.js?v=67";
+import { setSurreal, tickStyle } from "./surreal.js?v=68";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=67";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=68";
 
 const $ = (id) => document.getElementById(id);
 
