@@ -29,7 +29,7 @@
       '<div class="ts-bg"></div><div class="ts-head">' +
       '<button type="button" class="ts-nav" data-tsnav="home" aria-label="Home">⌂</button>' +
       '<button type="button" class="ts-nav" data-tsnav="back" aria-label="Back">‹</button>' +
-      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.5 · INK YOUR PLAYING HANDS</small></div></div>' +
+      '<div class="ts-logo">' + LOGO + '<div><b>TATTOO STUDIO</b><small>X-BASS 4.6 · INK YOUR PLAYING HANDS</small></div></div>' +
       '<button type="button" class="ts-nav ts-gear" data-tsnav="settings" aria-label="Settings">⚙</button>' +
       '<button type="button" class="ts-done" data-tsnav="done">Done</button></div>' +
       '<div class="ts-body"><div class="ts-table"><canvas id="ts-cv"></canvas><span class="ts-live">● LIVE · swipe a tattoo</span></div>' +

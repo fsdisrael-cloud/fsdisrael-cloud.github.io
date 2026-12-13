@@ -6,6 +6,13 @@
   "use strict";
   const M = window.XBassMeta33;
   const G = M.geo;
+  // 4.6 real P/J layout (J moved to the bridge position, as on Fender P/J basses): the neck pickup is now the P, so the
+  // plucking thumb anchors on the top edge of the P's E/A coil (pickTop is that edge, unchanged at the same height)
+  // other makers keep their own neck pickup by the heel (Ibanez SR / Rickenbacker toaster at x 1158) - see anchorX()
+  const PJ_FENDER = 902, PJ_HEEL = 1158;
+  function isFenderPJ() { return !window.XBassHead38 || XBassHead38.model() === "fender"; }
+  // 4.6 natural fingerstyle angle: the plucking hand turns ~10 deg counter-clockwise (fingers closer to perpendicular to the strings)
+  G.pluck = Object.assign({}, G.pluck, { rot: G.pluck.rot - 10 });
   const W = G.W, TH = G.topH, GAP = G.gap, BH = G.botH, H = TH + GAP + BH;
   const BOT = TH + GAP;
   const SC = M.sc;
@@ -32,7 +39,7 @@
   }
   let noteMap = new WeakMap();
   const IMG = "img33/";
-  const V = "?v=4.5";
+  const V = "?v=4.6";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
@@ -425,6 +432,8 @@
     f_palm: { back: null, wrist: [428, 820, 0], side: [282, 640, -1.45] }
   };
   let inkAs = null, studioInk = false;
+  const FLU = { 1: 0.2, 2: 0.215, 3: 0.21, 4: 0.115 };
+  const TH_P1 = [582, 414];   // 4.6 plucking-thumb proximal phalanx centre (between the web and the IP crease)
   function inkLayer(name, hc) {
     const m = M[name]; const TT = window.XBassTat37; if (!m || !TT) return;
     const tat = Object.assign({}, TT.DEF, look.tat || {});
@@ -487,7 +496,7 @@
       // thumb letter (slot 4 on the left hand, slot 5 on the right)
       if (pk && spots.indexOf("fingers") >= 0) {
         const ch = fing[handK === "fret" ? 4 : 5];
-        if (ch) letterAt(ch, L(PK.thumb_pad[0] - 12, PK.thumb_pad[1] - 34), Math.atan2(168, 68), 40);
+        if (ch) letterAt(ch, L(TH_P1[0], TH_P1[1]), Math.atan2(270, 330), 36);   // 4.6: centred on the thumb's proximal phalanx (was by the tip)
       }
     } else if (spots.indexOf("fingers") >= 0) {
       const f = name.slice(2);
@@ -495,13 +504,13 @@
       const K = kk.slice(0, 2), Tp = kk.slice(2, 4);
       const at = (u) => L(K[0] + (Tp[0] - K[0]) * u, K[1] + (Tp[1] - K[1]) * u);
       const ang = Math.atan2(Tp[1] - K[1], Tp[0] - K[0]);
-      const pnt = at(name[0] === "f" ? 0.4 : 0.36);
+      const pnt = at(name[0] === "f" ? (FLU[f] || 0.2) : 0.17);   // 4.6: fretting letters centred on the proximal phalanx
       let slot;
       if (name[0] === "f") slot = { "4": 0, "3": 1, "2": 2, "1": 3 }[f];
       else if (handK === "fret") slot = { p: 0, r: 1, m: 2, i: 3 }[f];
       else slot = { i: 6, m: 7, r: 8, p: 9 }[f];
       const ch = fing[slot];
-      if (ch) letterAt(ch, pnt, ang, 46);
+      if (ch) letterAt(ch, pnt, ang, name[0] === "f" ? 38 : 40);
     }
     TT.mode = "bw";
     if (!drew) return;
@@ -846,7 +855,7 @@
   /* 3.7 pluck model: every stroke is touch -> load -> pull-through -> recoil.
      The fingertip pad lands exactly on the active string (same stage Y), pre-loads it toward the thumb (the string
      visibly bends with the finger), releases through to rest on the next string (apoyando) and recoils to ready. */
-  const PL = { sweet: 965, touch: 0.085, load: 0.035, thru: 0.055, back: 0.17, pad: 3.5, loadPx: 3.2, dwell: 0.05 };   // 4.2: rest-stroke dwell on the lower string   // 3.9: pad lands ~60-85 ms before the onset
+  const PL = { sweet: 700, sweetHeel: 965, touch: 0.085, load: 0.035, thru: 0.055, back: 0.17, pad: 3.5, loadPx: 3.2, dwell: 0.05 };   // 4.2: rest-stroke dwell on the lower string   // 3.9: pad lands ~60-85 ms before the onset
   function evFor(f, t, notes) {
     let last = null, next = null;
     for (let k = 0; k < notes.length; k++) {
@@ -908,11 +917,16 @@
     for (let k = 0; k < notes.length; k++) { if (notes[k].t <= t + 0.12) tgtS = notes[k].string; else break; }
     if (still) tgtS = OFF;
     // 3.9: thumb rests on the pickup edge while plucking B / E / A, floats anchored on the lowest string for D / G / C
-    const low = tgtS <= OFF + 1;
-    const thumbY = sp("thumbY").to(low ? G.pickTop - (G.syT[0] < BASE.syT[0] ? BASE.syT[0] - G.syT[0] : 0) : G.syT[Math.max(0, Math.min(OFF, tgtS - 2))] - 4, still ? 8 : 10, dt, 1);
+    // 4.6: only the lowest string(s) (E, and B on 5/6-string) keep the thumb on the neck-pickup edge; A / D float the thumb
+    // on the E string, G / C on the A string (moving anchor, as real fingerstyle players do)
+    const low = tgtS <= OFF;
+    dbg.tgtS = tgtS;
+    const thumbS = tgtS >= OFF + 3 ? OFF + 1 : OFF;
+    const thumbY = sp("thumbY").to(low ? G.pickTop - (G.syT[0] < BASE.syT[0] ? BASE.syT[0] - G.syT[0] : 0) : G.syT[clamp(thumbS, 0, NS - 1)] - 4, still ? 8 : 10, dt, 1);
     // 4.2 thumb anchor glide: the thumb lifts a hair off its anchor while it slides between strings, then settles
     const tGlide = still ? 0 : clamp(Math.abs(sp("thumbY").v) / 260, 0, 1);
-    const thumbX = sp("thumbX").to(G.pickJ[0] - (low ? 0 : 4), still ? 8 : 10, dt, 1) - 2.2 * tGlide;
+    const fpj = isFenderPJ();
+    const thumbX = sp("thumbX").to((fpj ? PJ_FENDER : PJ_HEEL) - (low ? 0 : 4), still ? 8 : 10, dt, 1) - 2.2 * tGlide;
     const act = mot.actP;
     const sway = Math.sin(2 * Math.PI * t / (beat * 2)) * 1.0 * act;
     const reachT = sp("ptilt").to(still ? 0 : (tgtS - (OFF + 1.5)) * 0.9, 6, dt, 0.9);   // 4.0: wrist tilts reaching for low B/E vs high G/C
@@ -922,7 +936,7 @@
     let A = handA(s, rot, PK.thumb_pad[0], PK.thumb_pad[1], thumbX + sway * 0.4 + sweep, thumbY + bob + sway * 0.3 - 0.35 * sweep);
     // the I/M fingertips work the sweet spot between the P and J pickups
     const tipX = (ap(A, PK.i.slice(2, 4))[0] + ap(A, PK.m.slice(2, 4))[0]) / 2;
-    const hxo = sp("pxo").to(PL.sweet - tipX, 10, dt, 0.95);
+    const hxo = sp("pxo").to((fpj ? PL.sweet : PL.sweetHeel) - tipX, 10, dt, 0.95);
     A = A.slice(); A[4] += hxo;
     const tg = pluckTargets(t, notes, still);
     // 3.9 palm micro-recoil: each pull-through kicks the palm a hair toward the thumb and back on a soft spring
@@ -975,12 +989,12 @@
     // 4.0 dynamic contact shadows: tight and dark as each pad meets its string, soft and wide as it lifts away
     ["i", "m"].forEach(function (f) { const h = clamp(sp("ph" + f).to(tg[f].h, still ? 8 : 34, dt, 0.9), 0, 1); dbg["h" + f] = +h.toFixed(2); contactShadow(FI[f].tip, h, 1); });
     ["r", "p"].forEach(function (f) { contactShadow(FI[f].tip, 0.75, 0.55); });
-    const tp = ap(A, PK.thumb_pad); contactShadow([tp[0] - 4, tp[1] + 2], 0.06 + 0.4 * tGlide, 0.85);
+    const tp = ap(A, PK.thumb_pad); dbg.thumbPad = tp.map((v) => +v.toFixed(1)); dbg.hxo = +hxo.toFixed(1); contactShadow([tp[0] - 4, tp[1] + 2], 0.06 + 0.4 * tGlide, 0.85);
     drawLayer("p_palm", A, 1, shadow);
     order.forEach(function (f) {
       const q = FI[f];
       drawBent("p_" + f, q.Af, q.ch, q.K, q.T, q.c, { a: 0.45, dx: 6 + 6 * (1 - af[f]), dy: 9 + 8 * (1 - af[f]) });
-      if (look.rings && f === "m") drawRing(q.Af, q.K, q.T, 0.24);
+      if (look.rings && f === "m") drawRing(q.Af, q.K, q.T, 0.06);
       if (af[f] < 0.95 && (f === "i" || f === "m")) {
         const tip = q.tip;
         setStage();
@@ -1089,9 +1103,17 @@
     const g = ctx.createLinearGradient(-wd / 2, 0, wd / 2, 0);
     if (gold) { g.addColorStop(0, "#7a5a1e"); g.addColorStop(0.45, "#f7e3a1"); g.addColorStop(0.6, "#d3a64a"); g.addColorStop(1, "#6b4e18"); }
     else { g.addColorStop(0, "#6c727c"); g.addColorStop(0.45, "#fbfcfd"); g.addColorStop(0.6, "#c4c9d1"); g.addColorStop(1, "#5d636c"); }
-    ctx.globalAlpha = baseA * 0.35; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(1.5, 2.5, wd / 2, 3.6, 0, 0, 7); ctx.fill();
-    ctx.globalAlpha = baseA; ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, wd / 2, 3.4, 0, 0, 7); ctx.fill();
-    ctx.globalAlpha = baseA * 0.8; ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.ellipse(-wd * 0.12, -1, wd * 0.14, 0.9, 0, 0, 7); ctx.fill();
+    // 4.6: a real band wrapping the finger - constant-width metal strip that bows around the finger's curve (no flat washer),
+    // a thin occlusion line where it meets the skin, and a long specular streak along the polished crown
+    const hw = wd / 2, th = Math.max(2.6, wd * 0.11), bow = wd * 0.12;
+    const band = (o) => { ctx.beginPath(); ctx.moveTo(-hw, -th / 2 + o); ctx.quadraticCurveTo(0, -th / 2 + bow + o, hw, -th / 2 + o);
+      ctx.quadraticCurveTo(hw + th * 0.35, o, hw, th / 2 + o); ctx.quadraticCurveTo(0, th / 2 + bow + o, -hw, th / 2 + o);
+      ctx.quadraticCurveTo(-hw - th * 0.35, o, -hw, -th / 2 + o); ctx.closePath(); };
+    ctx.globalAlpha = baseA * 0.3; ctx.fillStyle = "#1a0c08"; band(1.4); ctx.fill();
+    ctx.globalAlpha = baseA; ctx.fillStyle = g; band(0); ctx.fill();
+    ctx.globalAlpha = baseA * 0.55; ctx.strokeStyle = "rgba(20,12,10,.8)"; ctx.lineWidth = 0.5; band(0); ctx.stroke();
+    ctx.globalAlpha = baseA * 0.75; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = Math.max(0.6, th * 0.22); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-hw * 0.55, -th * 0.12 + bow * 0.7); ctx.quadraticCurveTo(-hw * 0.1, -th * 0.12 + bow * 1.02, hw * 0.2, -th * 0.12 + bow * 0.95); ctx.stroke();
     ctx.restore(); ctx.globalAlpha = baseA;
   }
   /* full dorsal hand (fingers flat, forearm visible) for the Tattoo Studio table: tinted skin, nails, ink, jewellery */
@@ -1165,8 +1187,8 @@
     ctx = x; fit = { s: 1, ox: 0, oy: 0 }; baseA = 1;
     try {
       if (look.rings) {
-        if (pl) drawRingAt(x, FA.m, PK.m.slice(0, 2), PK.m.slice(2, 4), 0.24);
-        else { drawRingAt(x, FA.r, PK.r.slice(0, 2), PK.r.slice(2, 4), 0.22); drawRingAt(x, FA.i, PK.i.slice(0, 2), PK.i.slice(2, 4), 0.26); }
+        if (pl) drawRingAt(x, FA.m, PK.m.slice(0, 2), PK.m.slice(2, 4), 0.06);
+        else { drawRingAt(x, FA.r, PK.r.slice(0, 2), PK.r.slice(2, 4), 0.06); drawRingAt(x, FA.i, PK.i.slice(0, 2), PK.i.slice(2, 4), 0.06); }
       }
       if (look.bracelet) { const w = TSPOT.p_palm.wrist; braceletAt(x, I, [w[0] - 108, w[1] + 28], [w[0] + 108, w[1] + 28], true); }
     } finally { ctx = saveCtx; fit = saveFit; baseA = saveBA; }
@@ -1307,12 +1329,20 @@
   /* 3.6 finger shading: each finger is rendered off-screen so joint creases (PIP / DIP), knuckle catch-lights and
      fingertip pressure blush are painted only on skin - an arched, multi-joint finger instead of a flat stick. */
   const fcv = {};
+  // 4.6 joint positions along K->T on each fretting-finger photo: [PIP, DIP] (pinky shows from just under its PIP)
+  const FJ = { 1: [0.32, 0.69], 2: [0.35, 0.72], 3: [0.34, 0.72], 4: [0.17, 0.58] };
   function drawFingerShaded(name, A, bendK, pressK, sh) {
     const m = M[name], im = tinted[name] || imgs[name];
     if (!im || !m) return;
     if (sh) {
       const s = imgs[name + "_sh"];
-      if (s) { ctx.globalAlpha = baseA * sh.a; setT(A, sh.dx, sh.dy); ctx.drawImage(s, m.x - m.shpad, m.y - m.shpad, m.w + 2 * m.shpad, m.h + 2 * m.shpad); }
+      // 4.6: a finger's cast shadow only lands on the neck (wood + strings) - never floating over the palm / finger roots below it
+      if (s) {
+        ctx.save(); setStage();
+        if (G.boardBotB != null) { ctx.beginPath(); ctx.rect(-4000, -4000, 12000, 4000 + BOT + G.boardBotB); ctx.clip(); }
+        ctx.globalAlpha = baseA * sh.a; setT(A, sh.dx, sh.dy); ctx.drawImage(s, m.x - m.shpad, m.y - m.shpad, m.w + 2 * m.shpad, m.h + 2 * m.shpad);
+        ctx.restore();
+      }
     }
     let c = fcv[name];
     if (!c) c = fcv[name] = document.createElement("canvas");
@@ -1326,9 +1356,13 @@
       x.globalCompositeOperation = "source-atop";
       const g = x.createLinearGradient(K[0], K[1], T[0], T[1]);
       const d = (a) => "rgba(34,12,8," + a.toFixed(3) + ")", l = (a) => "rgba(255,238,224," + a.toFixed(3) + ")";
-      g.addColorStop(0, d(0.2 * b)); g.addColorStop(0.16, d(0.04 * b)); g.addColorStop(0.3, l(0.1 * b));
-      g.addColorStop(0.4, d(0.3 * b)); g.addColorStop(0.47, l(0.2 * b)); g.addColorStop(0.56, d(0.02 * b));
-      g.addColorStop(0.65, d(0.22 * b)); g.addColorStop(0.71, l(0.12 * b)); g.addColorStop(0.8, d(0));
+      // 4.6: creases sit on each finger's real PIP / DIP joints (measured on the macro finger photos): the bent joint
+      // folds into a dark wrinkle on the palm side of the knuckle with a soft catch-light on the knuckle's crown
+      const J = FJ[name.slice(2)] || FJ[1], P0 = J[0], D0 = J[1];
+      g.addColorStop(0, d(0.06 * b)); g.addColorStop(Math.max(0.02, P0 - 0.13), d(0.02 * b));
+      g.addColorStop(P0 - 0.04, l(0.06 * b)); g.addColorStop(P0 - 0.012, d(0.17 * b)); g.addColorStop(P0 + 0.004, d(0.05 * b));
+      g.addColorStop(P0 + 0.016, d(0.13 * b)); g.addColorStop(P0 + 0.05, l(0.13 * b)); g.addColorStop(P0 + 0.11, d(0.01 * b));
+      g.addColorStop(D0 - 0.03, l(0.05 * b)); g.addColorStop(D0, d(0.14 * b)); g.addColorStop(D0 + 0.035, l(0.09 * b)); g.addColorStop(Math.min(0.9, D0 + 0.1), d(0));
       g.addColorStop(1, "rgba(150,40,40," + (0.12 * pk).toFixed(3) + ")");
       x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
     }
@@ -1442,9 +1476,10 @@
       ctx.drawImage(art, sx, 0, sw, ah, dx - (i ? 0.4 : 0), top, dw + (i < 4 ? 0.8 : 0), hh);
     }
     // the neck's cast shadow lying across the top of the palm, tighter with grip
-    const sh = ctx.createLinearGradient(0, top, 0, top + 10);
-    sh.addColorStop(0, "rgba(14,6,6," + (0.5 + 0.15 * grip).toFixed(2) + ")"); sh.addColorStop(1, "rgba(14,6,6,0)");
-    ctx.fillStyle = sh; ctx.beginPath(); ctx.rect(x0 + 6, top, wd - 12, 10); ctx.fill();
+    const sh = ctx.createLinearGradient(0, top, 0, top + 9);
+    sh.addColorStop(0, "rgba(14,6,6," + (0.3 + 0.1 * grip).toFixed(2) + ")"); sh.addColorStop(1, "rgba(14,6,6,0)");
+    ctx.save(); ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, top, wd * 0.46, 9, 0, 0, 7); ctx.clip();
+    ctx.fillStyle = sh; ctx.fillRect(x0, top, wd, 9); ctx.restore();
     // contact crease on the wood: soft occlusion just above the edge where flesh meets the neck + a warm skin rim
     const oc = ctx.createLinearGradient(0, top - 6, 0, top + 1);
     oc.addColorStop(0, "rgba(0,0,0,0)"); oc.addColorStop(1, "rgba(0,0,0," + (still ? 0.3 : 0.42).toFixed(2) + ")");
@@ -1609,7 +1644,7 @@
       const q = info[k];
       const bendK = clamp(0.35 + 0.65 * (1 - q.lift) + (1 - q.a) * 1.5, 0, 1);
       drawFingerShaded("f_" + q.f, q.A, bendK, q.pressing ? Math.min(1.4, 1 - q.lift + 0.5 * onK) : 0, { a: 0.62 - 0.26 * q.lift, dx: 2 + 8 * q.lift, dy: 3 + 12 * q.lift });
-      if (look.rings && (q.f === 3 || q.f === 1)) drawRing(q.A, FK[q.f].slice(0, 2), FK[q.f].slice(2, 4), q.f === 3 ? 0.2 : 0.24);
+      if (look.rings && (q.f === 3 || q.f === 1)) drawRing(q.A, FK[q.f].slice(0, 2), FK[q.f].slice(2, 4), q.f === 3 ? 0.1 : 0.09);
     }
     // forearm falls off into the studio shadow at the panel's lower edge (no hard sprite cut-off)
     setStage();
@@ -1738,8 +1773,11 @@
     // pluck hand (clip to top panel)
     // slap posture holds through a slap/pop passage (auto-detected), fingerstyle elsewhere
     let slapOn = look.slap;
-    if (!slapOn && look.autoSlap) for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n.tq && n.tq.k !== "finger" && n.t > t - 0.16 && n.t < t + 0.26) { slapOn = true; break; } }
-    const mix = sp("slapMix").to(slapOn ? 1 : 0, 30, dt);
+    // 4.6: the posture holds through the whole slap/pop passage (no flicker between notes) and the switch itself is a
+    // quick ~70 ms dissolve, so the two hand poses are never seen double-exposed for long
+    if (!slapOn && look.autoSlap) for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n.tq && n.tq.k !== "finger" && n.t > t - 0.9 && n.t < t + 0.3) { slapOn = true; break; } }
+    const mix = sp("slapMix").to(slapOn ? 1 : 0, 70, dt);
+    dbg.slapMix = +mix.toFixed(3);
     ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, 0, W, TH); ctx.clip();
     if (mix < 0.98) { ctx.globalAlpha = 1; drawPluckAlpha(t, dt, notes, o.beat || 0.5, 1 - mix); }
     if (mix > 0.02) drawSlap(t, dt, notes, mix);
@@ -1776,7 +1814,7 @@
     return null;
   }
   window.XBassStage33 = {
-    mount: mount, frame: frame, resize: resize, setLook: setLook, hit: hit, handArt: handArt, artSpots: function () { return { box: [200, -340, 750, 905], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 2, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 150], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.36), wrist: [TSPOT.p_palm.wrist[0], -92], fing: ["p", "r", "m", "i"].map((f) => PK[f].slice(0, 2).map((v, i) => v + (PK[f][i + 2] - v) * 0.36 * 1.12)), thumb: [PK.thumb_pad[0] - 12, PK.thumb_pad[1] - 34], side: TSPOT.p_palm.side, tips: [(PK.i[2] + PK.m[2]) / 2, (PK.i[3] + PK.m[3]) / 2] }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
+    mount: mount, frame: frame, resize: resize, setLook: setLook, hit: hit, handArt: handArt, artSpots: function () { return { box: [200, -340, 750, 905], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 2, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 150], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.17), wrist: [TSPOT.p_palm.wrist[0], -92], fing: ["p", "r", "m", "i"].map((f) => PK[f].slice(0, 2).map((v, i) => v + (PK[f][i + 2] - v) * 0.17 * 1.12)), thumb: TH_P1.slice(), side: TSPOT.p_palm.side, tips: [(PK.i[2] + PK.m[2]) / 2, (PK.i[3] + PK.m[3]) / 2] }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
     motion: function () { return { stillF: mot.stillF, stillP: mot.stillP, rest: mot.rest, actF: mot.actF, actP: mot.actP, energy: motionEnergy() }; }
   };
 })();
