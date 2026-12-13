@@ -1050,7 +1050,7 @@
       const tpNow = ap(A, PK.thumb_pad);
       A[4] += (grip[0] - tpNow[0]) * pkM; A[5] += (grip[1] - tpNow[1]) * pkM;
       const cl = (f, v) => { af[f] = af[f] + (v - af[f]) * pkM; };
-      cl("i", 0.46); cl("m", 0.42); cl("r", 0.42); cl("p", 0.46);
+      cl("i", 0.56); cl("m", 0.5); cl("r", 0.5); cl("p", 0.54);
       cu.i = cu.i + (1.12 - cu.i) * pkM; cu.m = cu.m + (1.05 - cu.m) * pkM;
       const tp = ap(A, PK.thumb_pad), tip = [tp[0] - dir[0] * L * 0.52, tp[1] - dir[1] * L * 0.52];
       plec = { tip: tip, ang: ang, L: L, a: ss(pkM * 1.4), tp: tp };
@@ -1193,7 +1193,7 @@
     const p = ap(Af, [K[0] + (T[0] - K[0]) * u, K[1] + (T[1] - K[1]) * u]);
     const q = ap(Af, [K[0] + (T[0] - K[0]) * (u + 0.05), K[1] + (T[1] - K[1]) * (u + 0.05)]);
     const ang = Math.atan2(q[1] - p[1], q[0] - p[0]) + Math.PI / 2;
-    const wd = Math.hypot(Af[0], Af[1]) * 48;
+    const wd = Math.hypot(Af[0], Af[1]) * 60;   // 4.9: a touch wider than the finger so the band wraps it instead of cutting across
     setStage(); ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(ang);
     const gold = look.metal === "gold";
     const g = ctx.createLinearGradient(-wd / 2, 0, wd / 2, 0);
@@ -1201,7 +1201,7 @@
     else { g.addColorStop(0, "#6c727c"); g.addColorStop(0.45, "#fbfcfd"); g.addColorStop(0.6, "#c4c9d1"); g.addColorStop(1, "#5d636c"); }
     // 4.6: a real band wrapping the finger - constant-width metal strip that bows around the finger's curve (no flat washer),
     // a thin occlusion line where it meets the skin, and a long specular streak along the polished crown
-    const hw = wd / 2, th = Math.max(2.6, wd * 0.11), bow = wd * 0.12;
+    const hw = wd / 2, th = Math.max(3.2, wd * 0.15), bow = wd * 0.16;
     const band = (o) => { ctx.beginPath(); ctx.moveTo(-hw, -th / 2 + o); ctx.quadraticCurveTo(0, -th / 2 + bow + o, hw, -th / 2 + o);
       ctx.quadraticCurveTo(hw + th * 0.35, o, hw, th / 2 + o); ctx.quadraticCurveTo(0, th / 2 + bow + o, -hw, th / 2 + o);
       ctx.quadraticCurveTo(-hw - th * 0.35, o, -hw, -th / 2 + o); ctx.closePath(); };
@@ -1937,13 +1937,13 @@
     const zk = clamp(sp("zoomK").to(o.zoom ? 1 : 0, 6, dt, 1), 0, 1);
     dbg.zoom = +zk.toFixed(3);
     if (zk > 0.004) {
-      const f0 = fit, zf = 1 + 0.6 * ss(zk);
+      const f0 = fit, zf = 1 + 0.33 * ss(zk);   // 4.9: 1.33x so the top string always stays in frame
       // 4.8: frame the played string AND the knuckles (the view may run ~30 px past the panel's lower edge into the dark)
       const cy0 = BOT + BH / 2, hy = BOT + clamp((zoomSY + 182) / 2, 0, BH);
       const hxS = sp("zoomX").to(zoomHX || W / 2, 8, dt, 1);
       const halfW = W / (2 * zf), halfH = BH / (2 * zf);
       const hyS = sp("zoomY").to(hy, 6, dt, 1);
-      const fx = clamp(W / 2 + (hxS - W / 2) * ss(zk), halfW, W - halfW), fy = clamp(cy0 + (hyS - cy0) * ss(zk), BOT + halfH - 6, BOT + BH - halfH + 12);
+      const fx = clamp(W / 2 + (hxS - W / 2) * ss(zk), halfW, W - halfW), fy = clamp(cy0 + (hyS - cy0) * ss(zk), BOT + halfH - 6, Math.max(BOT + halfH - 6, BOT + G.syB[0] - 14 + halfH));
       const sc = f0.s * zf, scrX = f0.ox + (W / 2) * f0.s, scrY = f0.oy + cy0 * f0.s;
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(f0.ox, f0.oy + BOT * f0.s, W * f0.s, BH * f0.s); ctx.clip();
       fit = { s: sc, ox: scrX - fx * sc, oy: scrY - fy * sc }; dbg.zhx = Math.round(hxS); dbg.zfx = Math.round(fx);

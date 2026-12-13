@@ -83,13 +83,15 @@
     x.fillStyle = metalGrad(x, -3.5, 0, 3.5, 0, C);
     x.fillRect(-3.2, -(p.ky * dir - Math.abs(p.y)) , 6.4, (p.ky * dir - Math.abs(p.y)) - 8);
     // soft contact shadow of the key on the backdrop
-    x.save(); x.translate(3, 5); x.globalAlpha = 0.5; x.filter = "blur(3px)"; x.fillStyle = "#000"; (kind === "fly" ? flyPath : cloverPath)(x, 30, 26); x.fill(); x.restore();
-    const w = 30, h = 26;
+    x.save(); x.translate(3, 5); x.globalAlpha = 0.5; x.filter = "blur(3px)"; x.fillStyle = "#000"; (kind === "fly" ? flyPath : cloverPath)(x, 36, 31); x.fill(); x.restore();
+    const w = 36, h = 31;   // 4.9: real cloverleaf proportion vs the 0.74 headstock (was 30x26 - read as tiny blobs)
     (kind === "fly" ? flyPath : cloverPath)(x, w, h);
     const g = x.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
     g.addColorStop(0, C[0]); g.addColorStop(0.35, C[1]); g.addColorStop(0.55, C[2]); g.addColorStop(0.8, C[1]); g.addColorStop(1, C[3]);
     x.fillStyle = g; x.fill();
-    x.lineWidth = 0.9; x.strokeStyle = "rgba(0,0,0,.55)"; x.stroke();
+    x.lineWidth = 1.1; x.strokeStyle = "rgba(0,0,0,.7)"; x.stroke();
+    // 4.9 pressed-steel dish: darker rim falling off toward the edge, bright centre (real stamped cloverleaf)
+    { const dg = x.createRadialGradient(-2, -2, 2, 0, 0, w * 0.6); dg.addColorStop(0, "rgba(255,255,255,.18)"); dg.addColorStop(0.7, "rgba(0,0,0,0)"); dg.addColorStop(1, "rgba(0,0,0,.35)"); x.save(); x.clip(); x.fillStyle = dg; x.fillRect(-w, -h, 2 * w, 2 * h); x.restore(); }
     // 4.1 brushed metal: fine concentric turning marks + a sharp environment reflection band
     x.save(); x.clip();
     for (let r = 2; r < 20; r += 1.1) { x.beginPath(); x.arc(-1, -2, r, 0, 7); x.lineWidth = 0.45; x.strokeStyle = r % 2.2 < 1.1 ? "rgba(255,255,255,.09)" : "rgba(0,0,0,.08)"; x.stroke(); }
@@ -255,7 +257,7 @@
   }
   /* ---------- playing stage ---------- */
   const cache = { bot: null, botKey: "", top: null, topKey: "" };
-  const SS = 2;   // offscreen supersampling
+  const SS = 3;   // offscreen supersampling (4.9: 3x for crisp keys / posts on 3x iPhones)
   function sample(src, sx, sy) {
     try { const c = document.createElement("canvas"); c.width = c.height = 1; const x = c.getContext("2d"); x.drawImage(src, sx, sy, 1, 1, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return "rgb(" + d[0] + "," + d[1] + "," + d[2] + ")"; } catch (e) { return "#0e1420"; }
   }
@@ -277,7 +279,10 @@
     // 4.2: the Rickenbacker crest (300 px) ran past the 281 px left of the frame - compacted along the head so the tip,
     // posts and keys sit cleanly inside the playing screen (strings still meet the nut exactly)
     if (m === "rick") x.scale((1600 - G.nut - 30) / 300, 1);
-    paintHead(x, { model: m, n: n, color: hc, ys: ys, gauge: gauge });
+    // 4.9: the whole headstock + tuning keys drawn at 0.74 about the nut so the keys never clip on the panel edges;
+    // string positions are pre-scaled so the strings still meet the nut exactly
+    const HK = 0.74; x.scale(HK, HK);
+    paintHead(x, { model: m, n: n, color: hc, ys: ys.map((v) => v / HK), gauge: gauge.map((v) => v / HK) });
     x.restore(); x.restore();
     cache.bot = { c: c, x0: X0, w: w }; cache.botKey = key;
     return cache.bot;

@@ -503,3 +503,13 @@ html.portrait .pill { height: 32px; padding: 0 10px; }
 .round.tog47 svg{width:58%;height:58%}
 .round.tog47.on{background:linear-gradient(180deg,#ffd84a,#e0a800);color:#1a1300;box-shadow:0 0 0 2px #fff3a0,0 0 14px rgba(255,210,60,.55)}
 .round.tog47.pick48 svg{width:62%;height:62%}
+
+/* 4.9 tighter chart: just enough room under the staff for low notes, lyrics right under it; the freed height goes to the bass */
+@media (max-height: 430px) { .strip-box { height: 60px; } .lyric-bar { height: 20px; } .lyric-lane .sync-btn { height: 20px; } .lane:not(.lyric-lane) .sync-btn { height: 28px; } }
+html.portrait .strip-box { height: 60px; }
+html.portrait .lyric-bar { height: 20px; }
+html.portrait .lyric-word, html.portrait .lyric-ph { font-size: 13px; top: 1px; }
+html.portrait .lyric-lane .sync-btn { height: 20px; }
+html.portrait .lane .sync-btn { height: 28px; }
+#view-play .strip-box { margin: 1px 0 0; }
+@media (max-height: 430px) { .lyric-word, .lyric-ph { top: 1px; } }
