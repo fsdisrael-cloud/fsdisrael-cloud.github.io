@@ -1,20 +1,20 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
-import { createPost } from "./post.js?v=67";
+import { createPost } from "./post.js?v=68";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=48";
-import { createSky } from "./sky.js?v=67";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=67";
-import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=67";
-import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=67";
-import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=67";
+import { createSky } from "./sky.js?v=68";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=68";
+import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=68";
+import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
+import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=48";
-import { setQuality, FX as FXQ } from "./tex.js?v=67";
-import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=67";
-import { createGiftObject } from "./giftslook.js?v=56";
-import { giftPoints } from "./giftspawn.js?v=56";
+import { setQuality, FX as FXQ } from "./tex.js?v=68";
+import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=68";
+import { createGiftObject } from "./giftslook.js?v=68";
+import { giftPoints } from "./giftspawn.js?v=68";
 import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=62";
 import { bossPlan } from "./bossplan.js?v=59";
-import { createBossMesh } from "./bosslook.js?v=62";
+import { createBossMesh, createBossTurret } from "./bosslook.js?v=68";
 
 const V = () => new THREE.Vector3();
 const tA = V(), tB = V(), tC = V(), tD = V(), tE = V();
@@ -423,10 +423,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const sea = t.kind === "ship";
       const col = air ? 0xff2a22 : sea ? 0xc45bff : 0xff8a1e;
       t.glow.color.setHex(col);
-      const gm = air ? 1.35 : sea ? 1.42 : 1.32;   // b67: slightly more glow on ground + sea targets; air stays metallic
+      const gm = air ? 0.95 : sea ? 1.05 : 1.0;   // b68: targets still glow, but noticeably less (was 1.35 / 1.42 / 1.32)
       const base = night ? 0.55 : 0.1;
       t.glow.opacity = Math.min(1, (base + (night ? 0.45 : 0.62) * k) * gm);
-      t.glow.userData.px.value = ((night ? 2.4 : 0.7) + (night ? 6.2 : 3.8) * k) * (air ? 1.2 : 1);
+      t.glow.userData.px.value = ((night ? 1.9 : 0.55) + (night ? 4.8 : 2.8) * k) * (air ? 1.1 : 1);   // b68: thinner glow rim
       const b = t.obj?.userData?.beacon;
       if (b) { b.visible = night || Math.sin((t.t || 0) * 7) > 0; b.scale.setScalar(night ? 1.7 : 0.35); }
     }
@@ -705,9 +705,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     let wantPitch = THREE.MathUtils.clamp((t.holdY - t.pos.y) * 0.004 + Math.sin(t.t * 0.7 + t.ph) * (t.mode === "flee" ? 0.2 : 0.07), -0.35, 0.35);   // b35: fleeing jets jink up/down too
     if (t.breakT > 0) wantPitch = t.pull * 0.45;
     if (t.pos.y - groundAt(t.pos.x, t.pos.z) < 400) wantPitch = 0.4;
-    t.pitch += (wantPitch - t.pitch) * dt * 1.2;
+    t.pitch += THREE.MathUtils.clamp((wantPitch - t.pitch) * 1.2, -0.55, 0.55) * dt;   // b68: rate-limited pitch (no lurches)
     const pf = fwdFrom(player.yaw, player.pitch, V()), onSix = pf.dot(tD.subVectors(t.pos, player.pos).normalize()) > 0.65 && pf.dot(fwdFrom(t.yaw, t.pitch, V())) > 0.3;
-    if (onSix && dist < 1500) { const desired = THREE.MathUtils.clamp(player.speed * (dist > 600 ? 0.92 : 1.015), 105, 220); t.speed += (desired - t.speed) * Math.min(1, dt * 0.5); }
+    if (onSix && dist < 1500) { const desired = THREE.MathUtils.clamp(player.speed * (dist > 600 ? 0.92 : 1.015), 105, 220); t.speed += (desired - t.speed) * Math.min(1, dt * 0.5); t.cruise = t.speed; }
     fwdFrom(t.yaw, t.pitch, t.vel).multiplyScalar(t.speed);
     t.pos.addScaledVector(t.vel, dt);
     t.obj.rotation.set(t.pitch, t.yaw, -t.bank - (t.rollA || 0), "YXZ");
@@ -2047,17 +2047,38 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     { const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); ring.position.set(c.x, c.y + 0.4, c.z); scene.add(ring);
       const t0 = performance.now(); const step = () => { const q = (performance.now() - t0) / 1400; if (q >= 1) { scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); return; } ring.scale.setScalar(4 + q * 90 * k); ring.material.opacity = 0.8 * (1 - q); requestAnimationFrame(step); }; step(); }
   }
+  const bossFalls = [];
+  function bossBreak(t) {
+    const o = t.obj; if (t.beam) t.beam.visible = false;
+    const parts = [new THREE.Group(), new THREE.Group()];
+    for (const q of parts) { q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); scene.add(q); }
+    for (const c of [...o.children]) parts[c.position.z < -8 ? 0 : 1].add(c);
+    scene.remove(o);
+    const fw = fwdFrom(o.rotation.y, 0, V());
+    parts.forEach((q, i) => bossFalls.push({ g: q, v: V().copy(t.vel || V()).multiplyScalar(0.5).addScaledVector(fw, i ? 26 : -26).add(V(0, 12, 0)), spin: (i ? 1 : -1) * (0.22 + Math.random() * 0.2), life: 7 }));
+  }
+  function updateBossFalls(dt) {
+    for (let i = bossFalls.length - 1; i >= 0; i--) {
+      const f = bossFalls[i], P = f.g.position; f.life -= dt; f.v.y -= 24 * dt;
+      P.addScaledVector(f.v, dt); f.g.rotateZ(f.spin * dt); f.g.rotateX(f.spin * 0.35 * dt);
+      if (Math.random() < dt * 14) puff(P, V(0, 10, 0), 10, 46, 3.2, 0x222226);
+      if (Math.random() < dt * 16) fx(V().copy(P).add(V((Math.random() - 0.5) * 60, 0, (Math.random() - 0.5) * 60)), V(0, 6, 0), 8, 3, 0.4, 0xff7020);
+      if (f.life <= 0 || P.y < groundAt(P.x, P.z) + 6) { explode(P.clone(), 60, 2.4); scene.remove(f.g); bossFalls.splice(i, 1); }
+    }
+  }
   function kill(t, byAlly = false) {
     t.alive = false;
     if (t.kind === "bossweapon" && t.owner && t.owner.alive && !t.owner._dying && t.owner.pods.every((p) => !p.alive)) {
       t.owner._dying = true; t.owner.hp = 0; kill(t.owner, byAlly);
     }
+    if (t.kind === "bossweapon" && t.owner && t.local) { (t.owner.scars = t.owner.scars || []).push(t.local.clone()); explode(t.pos.clone(), 26, 1.6); spawnDebris(t.pos, 6, 60, t.vel); }   // b68
     if (t.kind === "ship") { waterSplash(t.pos, 1.4); for (let i = 0; i < 14; i++) puff(tA.copy(t.pos).add(tB.set((Math.random() - 0.5) * 20, 4 + Math.random() * 6, (Math.random() - 0.5) * 20)), tB.set((Math.random() - 0.5) * 4, 10 + Math.random() * 10, (Math.random() - 0.5) * 4), 6, 30, 5 + Math.random() * 3, i % 3 ? 0x1c1c1e : 0xff7a20); }   /* b38: fire + black smoke on ships */
     if (!byAlly && !GROUND_NO[t.kind] && (selTgt === t || lockTarget === t || tapTarget === t)) {   // b33: lock jumps to the nearest next ground/sea target
       let nb = null, nd = 4500 * 4500; for (const o of targets) { if (o === t || !o.alive || o.submerged || GROUND_NO[o.kind] || o.kind === "balloon") continue; const d = o.pos.distanceToSquared(t.pos); if (d < nd) { nd = d; nb = o; } }
       if (nb) { setTimeout(() => { if (nb.alive) { tapTarget = nb; tapT = 6; tgtFlash = 1.2; lockTarget = null; lockCand = null; lockTime = 0; } }, 0); }
     }
     if (t.kind === "ship" && t.sea !== "sub") t.sink = 4.6;
+    else if (t.kind === "boss") bossBreak(t);   // b68: dreadnought breaks in two and falls
     else scene.remove(t.obj);
     if (t.kind === "jet" && !t.heli && !byAlly && wrecks.length < 4 && Math.random() < 0.6) addWreck(t);
     const size = t.kind === "boss" ? 75 : t.kind === "ship" ? 30 : t.kind === "jet" ? 16 : t.kind === "base" ? (t.sub === "fuel" ? 30 : 22) : 14;
@@ -2291,6 +2312,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const y = Math.max(p.y, groundAt(p.x, p.z) + 170);
     return new THREE.Vector3(p.x, y, p.z);
   }
+  function giftScatter() {   // b68: a random spot anywhere around you (all directions, near and far)
+    const o = player ? player.pos : center, a = Math.random() * Math.PI * 2, r = 900 + Math.random() * 7000;
+    const x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r;
+    return new THREE.Vector3(x, Math.max(o.y + (Math.random() - 0.4) * 220, groundAt(x, z) + 170), z);
+  }
   function scatterGifts() {
     for (const z of prizes) scene.remove(z.mesh);
     prizes.length = 0;
@@ -2304,15 +2330,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         placed++;
       } catch (e) { console.warn("gift", e); }
     }
+    for (let i = 0; i < 16; i++) { try { const k = GIFT_POOL[(i + 3) % GIFT_POOL.length]; placeGift(k === "life" ? "cash" : k, giftScatter(), k === "cash" || k === "life" ? cashWorth() : 0); placed++; } catch (e) { console.warn("gift", e); } }   // b68: many more gifts scattered across the whole map
     if (!placed) console.warn("gifts: none spawned");
     prizeT = 12;
   }
   function cashWorth() { const r = Math.random(); return r < 0.46 ? 500 : r < 0.76 ? 1000 : r < 0.93 ? 2000 : 5000; }
   function spawnPrize() {
-    if (!player || prizes.length >= 10) return;
+    if (!player || prizes.length >= 26) return;   // b68: more gifts on the map
     let kind = GIFT_POOL[Math.floor(Math.random() * GIFT_POOL.length)];
     if (kind === "life" && (lives >= LIVES_MAX || prizes.some((z) => z.kind === "life"))) kind = "cash";
-    try { placeGift(kind, giftAhead(prizes.length), kind === "cash" ? cashWorth() : 0); } catch (e) { console.warn("gift", e); }
+    try { placeGift(kind, prizes.length % 2 ? giftScatter() : giftAhead(prizes.length), kind === "cash" ? cashWorth() : 0); } catch (e) { console.warn("gift", e); }
   }
   function flashGift(kind) {
     const el = document.querySelector(GIFT_BTN[kind] || ".w-msl");
@@ -2352,7 +2379,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const hold = ops && ["load", "ready", "reload", "app", "final", "rollout", "turn"].includes(ops.mode);
     if (!hold && !crashing && !ended && player && prizes.length < 12) {
       prizeT -= dt;
-      if (prizeT <= 0) { prizeT = 9 + Math.random() * 7; spawnPrize(); }
+      if (prizeT <= 0) { prizeT = 5 + Math.random() * 4; spawnPrize(); }   // b68: gifts refill faster
     }
     for (let i = prizes.length - 1; i >= 0; i--) {
       const z = prizes[i]; z.t += dt;
@@ -2831,6 +2858,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         jetSpawner.remaining--;
       }
     }
+    if (bossFalls.length) updateBossFalls(dt);
     for (const t of targets) {
       if (t.sink > 0) {
         t.sink -= dt;
@@ -3033,7 +3061,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const kind = plan.kind === "seven" ? "form" : plan.kind;
     const rank = Math.max(1, Math.round((L.n || 5) / 5));
     const obj = createBossMesh(plan.kind, plan.variant || 0);
-    const scale = plan.kind === "seven" ? 1.35 : plan.kind === "dread" ? 4.1 : plan.kind === "bomber" ? 3.7 : 3.5;
+    const scale = plan.kind === "seven" ? 1.35 : obj.userData.mounts ? 2.7 : plan.kind === "bomber" ? 3.7 : 3.5;   // b68: dreadnought sized to fit your view
     obj.scale.setScalar(scale);
     obj.userData.radius = 90;
     const p = player.pos.clone().addScaledVector(fwdFrom(player.yaw, 0, V()), DUEL_GAP);
@@ -3048,6 +3076,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       ["flare", -span * 0.22, -1, span * 0.2], ["flare", span * 0.22, -1, span * 0.2],
       ["mine", -span * 0.12, -2, -4], ["mine", span * 0.12, -2, -4],
     ];
+    if (obj.userData.mounts) slots.splice(0, slots.length, ...obj.userData.mounts.map((m) => [m[0], m[1], m[2], m[3]]));   // b68: weapons sit on the dreadnought's real mounts
     if (plan.kind === "seven") {
       const keys = ["red", "camo", "black", "sand", "red", "camo", "black"];
       for (let i = 0; i < 7; i++) {
@@ -3057,16 +3086,21 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       }
     } else {
       slots.forEach((s, i) => {
+        let pod;
+        if (s[0] === "gun" || s[0] === "msl" || s[0] === "laser") { pod = createBossTurret(s[0]); pod.scale.setScalar(scale * (obj.userData.mounts ? 1.5 : 1.5)); }   // b68: big visible turrets
+        else {
         const pod = new THREE.Group(), metal = new THREE.Mesh(new THREE.CylinderGeometry(s[0] === "laser" ? 1.6 : 1.1, 1.4, s[0] === "msl" ? 8 : 5, 8).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: s[0] === "laser" ? 0xff2a20 : 0x3a414c, metalness: 0.7, roughness: 0.35 }));
         pod.add(metal);
         const eye = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: s[0] === "flare" ? 0xffe14d : s[0] === "mine" ? 0x66ffcc : 0xff5c21, toneMapped: false }));
         eye.position.z = 3; pod.add(eye);
-        const t = addTarget("bossweapon", pod, p.clone(), { hp: 10 + rank, maxHp: 10 + rank, radius: 16, owner: b, local: V(s[1], s[2], s[3]), role: s[0], cool: 1.2 + i * 0.25, objective: false });
+        }
+        const hp0 = (s[0] === "laser" ? 16 : s[0] === "msl" ? 12 : 10) + rank;
+        const t = addTarget("bossweapon", pod, p.clone(), { hp: hp0, maxHp: hp0, radius: s[0] === "laser" ? 26 : s[0] === "gun" || s[0] === "msl" ? 22 : 16, owner: b, local: V(s[1], s[2], s[3]), role: s[0], cool: 1.2 + i * 0.25, objective: false });
         if (s[0] === "laser") b.laserPod = t;
         b.pods.push(t);
       });
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 1600, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3520, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-      beam.position.z = 860; beam.visible = false; obj.add(beam); b.beam = beam;
+      beam.visible = false; beam.scale.setScalar(1 / scale); obj.add(beam); b.beam = beam;   // b68: beam is placed at the emitter every frame
     }
     setAlert("BOSS - DESTROY EVERY WEAPON", 5); events.toast?.(b.name, "bad"); audio.warn?.();
   }
@@ -3090,6 +3124,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     b.obj.userData.burn?.(1);
     b.obj.updateMatrixWorld(true);
     const turn = Math.floor(b.clock / 2.8) % 5, order = ["gun", "msl", "flare", "mine", "laser"];
+    if (b.pods.length && !b.pods.some((q) => q.role === "flare") && (b.flT = (b.flT ?? 7) - dt) <= 0) { b.flT = 10; enemyFlares(b, null); }   // b68: hull flares
+    if (b.scars) for (const sc of b.scars) {   // b68: knocked-out weapons burn and smoke on the hull
+      const w = V().copy(sc).multiplyScalar(b.obj.scale.x || 1).applyEuler(b.obj.rotation).add(b.obj.position);
+      if (Math.random() < dt * 9) puff(w, V(0, 14, 0), 5, 26, 2.6, 0x26262a);
+      if (Math.random() < dt * 12) fx(w, V(0, 8, 0), 5, 2, 0.35, 0xff7a22);
+    }
     for (const p of b.pods) if (p.alive) {
       if (b.form) {
         const w = b.clock * 0.9 + p.lane;
@@ -3099,20 +3139,36 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       p.pos.copy(p.local).multiplyScalar(b.obj.scale.x || 1).applyEuler(b.obj.rotation).add(b.obj.position);
       if (!b.form) p.obj.rotation.copy(b.obj.rotation);
       p.obj.position.copy(p.pos); p.vel.copy(b.vel); p.cool -= dt;
+      if (p.obj.userData.pivot) {   // b68: turrets track you
+        p.obj.updateMatrixWorld(true); const lc = p.obj.worldToLocal(V().copy(player.pos)), pv = p.obj.userData.pivot;
+        pv.rotation.y += wrapPi(Math.atan2(-lc.x, -lc.z) - pv.rotation.y) * Math.min(1, dt * 2.5);
+        p.obj.userData.elev.rotation.x = THREE.MathUtils.clamp(Math.atan2(lc.y, Math.hypot(lc.x, lc.z)), -0.35, 0.9);
+        p.obj.updateMatrixWorld(true);
+      }
       const role = p.role || "gun";
       if (p.cool > 0 || order[turn] !== role) continue;
       p.cool = 2.4 + Math.random();
-      if (role === "gun" || role === "mine") enemyShot(p.pos, role === "mine" ? 0.16 : 0.08);
-      else if (role === "msl" && threatAhead(b.pos) && airMissiles() < maxMsl()) launchSam(b, "jet");
+      const tp = p.obj.userData.tips;   // b68: every weapon fires from its own barrel / tube
+      if (role === "gun" && tp) for (const tip of tp) { const o = tip.getWorldPosition(V()); enemyShot(o, 0.08); fx(o, null, 7, 16, 0.14, 0xffc070); }
+      else if (role === "gun" || role === "mine") enemyShot(p.pos, role === "mine" ? 0.16 : 0.08);
+      else if (role === "msl" && threatAhead(b.pos) && airMissiles() < maxMsl()) { const o = tp ? tp[0].getWorldPosition(V()) : p.pos.clone(); launchSam({ pos: o, vel: b.vel, speed: b.speed }, "jet"); puff(o, V(0, 6, 0), 6, 22, 1.6, 0xd8d8d8); fx(o, null, 9, 20, 0.2, 0xffa040); }
       else if (role === "flare") enemyFlares(b, null);
     }
-    const lp = b.laserPod && b.laserPod.alive, phase = b.clock % 14, laser = lp && phase > 12.2;
+    const lp = b.laserPod && b.laserPod.alive, phase = b.clock % 14, laser = lp && phase > 12.2, charge = lp && phase > 10.5 && phase <= 12.2;
     if (b.beam) b.beam.visible = !!laser;
-    if (lp && phase <= 12.2 && b.beam) { const wd = V().subVectors(player.pos, b.pos).normalize(); b.laserDir.copy(wd); const ld = wd.clone().applyQuaternion(b.obj.quaternion.clone().invert()); b.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), ld); b.beam.position.copy(ld).multiplyScalar(860); }   // b63: laser locks on while charging, then fires where you were
-    if (lp && phase > 10.5 && phase <= 12.2) setAlert("BOSS LASER - BREAK AWAY", 0.3);
-    if (laser) {
-      const dir = b.laserDir, rel = V().subVectors(player.pos, b.pos), along = rel.dot(dir);
-      if (along > 0 && along < 1600 && rel.addScaledVector(dir, -along).length() < 28) damagePlayer(16 * dt, null, true);
+    if (lp) {   // b68: the beam comes out of the laser emitter, charging first
+      const lo = b.laserPod.obj.userData, ep = lo.tips ? lo.tips[0].getWorldPosition(V()) : b.laserPod.pos.clone();
+      if (lo.lens) lo.lens.scale.setScalar(charge ? 1 + (phase - 10.5) * 1.5 : laser ? 2.4 + Math.random() * 0.4 : 1);
+      if (!laser) b.laserDir.copy(V().subVectors(player.pos, ep).normalize());
+      if (b.beam) {
+        b.beam.position.copy(b.obj.worldToLocal(V().copy(ep).addScaledVector(b.laserDir, 800)));
+        b.beam.quaternion.copy(b.obj.quaternion).invert().multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.laserDir));
+      }
+      if (charge) { setAlert("BOSS LASER - BREAK AWAY", 0.3); if (Math.random() < dt * 25) fx(ep, null, 3, 9, 0.18, 0xff5030); }
+      if (laser) {
+        const dir = b.laserDir, rel = V().subVectors(player.pos, ep), along = rel.dot(dir);
+        if (along > 0 && along < 1600 && rel.addScaledVector(dir, -along).length() < 28) damagePlayer(16 * dt, null, true);
+      }
     }
   }
   function updateJet(t, dt, hostile) {
@@ -3129,7 +3185,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     jetThreat(t, dt);
     tA.subVectors(player.pos, t.pos);
     const dist = tA.length(); hostile *= assist ? 0.55 + 0.45 * skill : 1; dogfightCues(t, dist);
-    let goal = tB.copy(player.pos).addScaledVector(player.vel, Math.min(0.5, dist / 900));   // b24: weaker lead = they chase you less well
+    let goal = tB.copy(player.pos).addScaledVector(player.vel, Math.min(0.5, dist / Math.max(400, t.speed + 600)) * (1 - 0.35 * ezv()));   // b68: smooth lead-pursuit (intercept time), still weaker for beginners
     fwdFrom(t.yaw, t.pitch, tC);
     const inFront = tC.dot(tA) > 0;
     if (t.flyby) {
@@ -3143,21 +3199,25 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     } else if (dist < 220 && inFront) { goal = tB.copy(t.pos).addScaledVector(tC, 300).add(tD.set(Math.cos(t.t) * 400, 120, Math.sin(t.t) * 400)); }
     const gx = goal.x - t.pos.x, gz = goal.z - t.pos.z, gy = goal.y - t.pos.y;
     // b24: they jink left and right in a dogfight; you follow with small corrections
-    t.jinkT = (t.jinkT || 0) - dt; if (t.jinkT <= 0) { t.jinkT = 0.8 + Math.random() * 1.5; t.jinkDir = Math.random() < 0.5 ? -1 : 1; t.jinkAmp = 0.25 + Math.random() * 0.4; }
+    t.jinkT = (t.jinkT || 0) - dt; if (t.jinkT <= 0) { t.jinkT = 1.2 + Math.random() * 1.8; t.jinkDir = Math.random() < 0.5 ? -1 : 1; t.jinkAmp = 0.2 + Math.random() * 0.35; }
     const jk = dist < 1100 ? 1 : 0.3;
-    const wantYaw = Math.atan2(-gx, -gz) + t.jinkDir * t.jinkAmp * jk * (inFront ? 0.5 : 1);
+    t.jinkS = (t.jinkS || 0) + (t.jinkDir * t.jinkAmp * jk * (inFront ? 0.5 : 1) - (t.jinkS || 0)) * Math.min(1, dt * 1.4);   // b68: jinks flow as swooping S-curves, no snapping
+    const wantYaw = Math.atan2(-gx, -gz) + t.jinkS;
     const turn = (0.58 + L.difficulty * 0.3) * (1 - 0.5 * ezv());   // beginners: the jets turn slower than the player can
     let yr = THREE.MathUtils.clamp(wrapPi(wantYaw - t.yaw) * 1.3, -turn, turn);
     if (t.breakT > 0) yr = t.breakDir * 2.2;
-    t.yaw += yr * dt;
-    t.bank += (THREE.MathUtils.clamp(-yr / turn, -1, 1) * 1.05 - t.bank) * dt * 2.5;
+    t.yr = (t.yr || 0) + (yr - (t.yr || 0)) * Math.min(1, dt * 3.2);   // b68: turn rate builds up and eases off like a real airframe (roll-in, then pull)
+    t.yaw += t.yr * dt;
+    { const bk = THREE.MathUtils.clamp(Math.atan(t.speed * t.yr / 9.81 * 0.09), -1.3, 1.3);   // b68: bank follows the coordinated-turn angle
+      t.bank += (-bk - t.bank) * Math.min(1, dt * 3); }
+    t.cruise = t.cruise || t.speed; t.speed += ((t.cruise * (1 - 0.1 * Math.min(1, Math.abs(t.yr) / Math.max(0.3, turn)))) - t.speed) * Math.min(1, dt * 0.6);   // b68: bleeds a little speed in hard turns
     let wantPitch = THREE.MathUtils.clamp(Math.atan2(gy, Math.hypot(gx, gz)), -0.5, 0.5);
     if (t.breakT > 0) wantPitch = t.pull * 0.45;
     const g = groundAt(t.pos.x, t.pos.z);
     if (t.pos.y - g < 160) wantPitch = 0.45;
     t.pitch += (wantPitch - t.pitch) * dt * 1.2;
     const pf = fwdFrom(player.yaw, player.pitch, V()), onSix = pf.dot(tD.subVectors(t.pos, player.pos).normalize()) > 0.65 && pf.dot(fwdFrom(t.yaw, t.pitch, V())) > 0.3;
-    if (onSix && dist < 1500) { const desired = THREE.MathUtils.clamp(player.speed * (dist > 600 ? 0.92 : 1.015), 105, 220); t.speed += (desired - t.speed) * Math.min(1, dt * 0.5); }
+    if (onSix && dist < 1500) { const desired = THREE.MathUtils.clamp(player.speed * (dist > 600 ? 0.92 : 1.015), 105, 220); t.speed += (desired - t.speed) * Math.min(1, dt * 0.5); t.cruise = t.speed; }
     fwdFrom(t.yaw, t.pitch, t.vel).multiplyScalar(t.speed);
     t.pos.addScaledVector(t.vel, dt);
     t.obj.rotation.set(t.pitch, t.yaw, -t.bank, "YXZ");
@@ -3984,7 +4044,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     ejectNow() { if (running && !crashing && player) { if (ops) { ops = null; opsHud(); } startEject(); } },
     dropMoab, armShield, counts() { return { moabs, shields, shieldT, laserT }; },
     stats: () => stats,
-    dbg: { landDist: () => ops && ops.F ? Math.round(Math.hypot(ops.F.x - player.pos.x, ops.F.z - player.pos.z)) : null, sam: () => { launchSam({ pos: player.pos.clone().add(V(300, -250, -700)), vel: V() }, "site"); return true; }, boss: () => { spawnBoss(); return true; }, bossLaser: () => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; b.clock = 15.3; return true; }, beamOn: () => { const b = targets.find((t) => t.alive && t.kind === "boss"); return b ? b.beam.visible : null; }, dive: () => { player.pos.y = groundAt(player.pos.x, player.pos.z) + 320; player.q.setFromEuler(_eu.set(-0.75, player.yaw, 0, "YXZ")); player.vel.set(0, -150, 0); }, slow: () => { player.speed = 70; }, opsMode: () => ops ? ops.mode : null, proj: () => { const out = []; const add = (t, k) => { const v = t.pos.clone().project(camera); if (v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95) out.push({ k, x: Math.round((v.x + 1) / 2 * innerWidth), y: Math.round((1 - v.y) / 2 * innerHeight), d: Math.round(t.pos.distanceTo(player.pos)) }); }; for (const t of targets) if (t.alive) add(t, t.heli ? "heli" : t.kind); for (const a of allies) if (a.alive) add(a, "ally"); return out; },
+    dbg: { landDist: () => ops && ops.F ? Math.round(Math.hypot(ops.F.x - player.pos.x, ops.F.z - player.pos.z)) : null, sam: () => { launchSam({ pos: player.pos.clone().add(V(300, -250, -700)), vel: V() }, "site"); return true; }, boss: () => { spawnBoss(); return true; }, bossNear: (g = 300) => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; b.anchor.copy(player.pos).addScaledVector(fwdFrom(player.yaw, 0, V()), g); b.anchor.y = player.pos.y + 40; return true; }, bossHit: (n = 1) => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; let k = 0; for (const q of b.pods) if (q.alive && k < n) { k++; q.hp = 0; kill(q); } return k; }, bossLaser: () => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; b.clock = 15.3; return true; }, beamOn: () => { const b = targets.find((t) => t.alive && t.kind === "boss"); return b ? b.beam.visible : null; }, dive: () => { player.pos.y = groundAt(player.pos.x, player.pos.z) + 320; player.q.setFromEuler(_eu.set(-0.75, player.yaw, 0, "YXZ")); player.vel.set(0, -150, 0); }, slow: () => { player.speed = 70; }, opsMode: () => ops ? ops.mode : null, proj: () => { const out = []; const add = (t, k) => { const v = t.pos.clone().project(camera); if (v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95) out.push({ k, x: Math.round((v.x + 1) / 2 * innerWidth), y: Math.round((1 - v.y) / 2 * innerHeight), d: Math.round(t.pos.distanceTo(player.pos)) }); }; for (const t of targets) if (t.alive) add(t, t.heli ? "heli" : t.kind); for (const a of allies) if (a.alive) add(a, "ally"); return out; },
       stage: () => { const f = fwdFrom(player.yaw, player.pitch, V()), r = V(-f.z, 0, f.x).normalize(); const put = (t, df, dr, du) => { t.pos.copy(player.pos).addScaledVector(f, df).addScaledVector(r, dr); t.pos.y += du; t.yaw = player.yaw + Math.PI; };
         const js = targets.filter((t) => t.alive && t.kind === "jet" && !t.heli); if (js[0]) put(js[0], 560, 200, 70); let h = targets.find((t) => t.alive && t.heli) || spawnHeli(player.pos); put(h, 720, -260, -40); h.hoverY = h.pos.y;
         let a = allies.find((x) => x.alive && x.kind === "jet") || addAlly("jet", createAllyJet(), player.pos.clone()); put(a, 420, -120, 90); a.yaw = player.yaw; },
