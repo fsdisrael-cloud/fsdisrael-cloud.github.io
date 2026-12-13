@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="background:#07070a">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,23 +13,37 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
+  <style>html,body{background:#07070a;margin:0}</style>
   <script>
+    /* 4.9.1: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '4.9';
-      fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
-        .then(function(r){ return r.ok ? r.json() : null; })
-        .then(function(d){
-          if (d && d.build && d.build !== cur && sessionStorage.getItem('xbass_reloaded') !== d.build) {
-            sessionStorage.setItem('xbass_reloaded', d.build);
-            var u = new URL(location.href);
-            u.searchParams.set('v', d.build);
-            location.replace(u.toString());
-          }
-        }).catch(function(){});
+      var cur = '4.9.1', KEY = 'xbass.reloadGuard';
+      function guardOk(b){
+        try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
+        return true;
+      }
+      function reloadTo(b){
+        try { localStorage.setItem(KEY, JSON.stringify({ b: b, t: Date.now() })); } catch (e) {}
+        var u = new URL(location.href); u.searchParams.set('v', b); location.replace(u.toString());
+      }
+      window.addEventListener('load', function(){
+        setTimeout(function(){
+          try {
+            fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+              .then(function(r){ return r.ok ? r.json() : null; })
+              .then(function(d){ if (d && d.build && d.build !== cur && guardOk(d.build)) reloadTo(d.build); })
+              .catch(function(){});
+          } catch (e) {}
+        }, 1500);
+        /* watchdog: if the app never booted (blank screen), retry once with a fresh URL */
+        setTimeout(function(){
+          if (!window.__xbassBooted && guardOk('boot' + cur)) reloadTo('boot' + cur + '.' + Date.now());
+        }, 9000);
+      });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=4.9">
-<link rel="stylesheet" href="css/studio33.css?v=4.9">
+  <link rel="stylesheet" href="css/app.css?v=4.9.1">
+<link rel="stylesheet" href="css/studio33.css?v=4.9.1">
 <script>
 (function () {
   function fit() {
@@ -41,7 +55,7 @@
 })();
 </script>
 </head>
-<body>
+<body style="background:#07070a">
 <main id="app">
 
   <section id="view-home" class="view on">
@@ -54,7 +68,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
     <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
     <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v4.9</div>
+    <div class="ver">v4.9.1</div>
   </section>
 
   <section id="view-players" class="view">
@@ -278,19 +292,19 @@
     </form>
   </div>
 </main>
-<script src="js/glyphs33.js?v=4.9"></script>
-<script src="js/meta33.js?v=4.9"></script>
-<script src="js/score.js?v=4.9"></script>
-<script src="js/tech35.js?v=4.9"></script>
-<script src="js/strings37.js?v=4.9"></script>
-<script src="js/head38.js?v=4.9"></script>
-<script src="js/tattoo37.js?v=4.9"></script>
-<script src="js/tat40.js?v=4.9"></script>
-<script src="js/stage33.js?v=4.9"></script>
-<script src="js/pickups40.js?v=4.9"></script>
-<script src="js/synth40.js?v=4.9"></script>
-<script src="js/app.js?v=4.9"></script>
-<script src="js/settings33.js?v=4.9"></script>
-<script src="js/studio37.js?v=4.9"></script>
+<script defer src="js/glyphs33.js?v=4.9.1"></script>
+<script defer src="js/meta33.js?v=4.9.1"></script>
+<script defer src="js/score.js?v=4.9.1"></script>
+<script defer src="js/tech35.js?v=4.9.1"></script>
+<script defer src="js/strings37.js?v=4.9.1"></script>
+<script defer src="js/head38.js?v=4.9.1"></script>
+<script defer src="js/tattoo37.js?v=4.9.1"></script>
+<script defer src="js/tat40.js?v=4.9.1"></script>
+<script defer src="js/stage33.js?v=4.9.1"></script>
+<script defer src="js/pickups40.js?v=4.9.1"></script>
+<script defer src="js/synth40.js?v=4.9.1"></script>
+<script defer src="js/app.js?v=4.9.1"></script>
+<script defer src="js/settings33.js?v=4.9.1"></script>
+<script defer src="js/studio37.js?v=4.9.1"></script>
 </body>
 </html>
