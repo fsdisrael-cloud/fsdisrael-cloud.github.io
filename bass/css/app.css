@@ -199,12 +199,12 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
 .loop-span.locked { background: #e1061c; }
 .loop-mark {
   position: absolute; left: 0; top: 0; z-index: 4;
-  width: 32px; height: 28px; margin: 0; padding: 0; border: 0;
-  background: transparent; touch-action: none;
+  width: 40px; height: 34px; margin: 0; padding: 0; border: 0;
+  background: transparent; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
 }
 .loop-mark::before {
   content: "";
-  position: absolute; left: 6px; top: 1px;
+  position: absolute; left: 12px; top: 1px;
   border-left: 8px solid transparent;
   border-right: 8px solid transparent;
   border-top: 12px solid #148a32;
@@ -472,6 +472,12 @@ html.portrait #app {
   .bpm button, .round.jump { width: 30px; height: 30px; }
   .pill { height: 32px; padding: 0 10px; }
 }
+/* 4.7: an upright iPhone shows the same rotated landscape layout, so it gets the same compact transport */
+html.portrait .transport { gap: 6px; min-height: 50px; padding-top: 3px; padding-bottom: 3px; }
+html.portrait .faders { gap: 8px; }
+html.portrait .round { width: 36px; height: 36px; }
+html.portrait .bpm button, html.portrait .round.jump { width: 30px; height: 30px; }
+html.portrait .pill { height: 32px; padding: 0 10px; }
 
 /* 4.3: lefty players see a mirrored (left-handed) headstock, like their real bass */
 #head-svg.lefty { transform: scaleX(-1); }
@@ -482,3 +488,16 @@ html.portrait #app {
 	.first46{position:absolute;left:0;right:0;top:calc(100% + 3px);width:100%;min-height:22px;height:22px;z-index:6;padding:0 4px;white-space:nowrap;text-align:center;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:linear-gradient(180deg,rgba(40,40,46,.85),rgba(14,14,18,.85));color:#fff;font:700 9px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 2px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18);touch-action:manipulation}
 .first46.did{background:linear-gradient(180deg,#3ad07a,#1a8a4a);border-color:#7ff0ad}
 .media-slot iframe, .media-slot video { border-radius: inherit; }
+
+/* 4.7 yellow focus range (zoom / slow-mo learning window): triangles on the bottom edge of the chart, START / FINISH buttons */
+.focus-span{position:absolute;left:0;bottom:12px;height:2px;width:0;background:#f5c400;pointer-events:none;z-index:3}
+.focus-span.unset{opacity:.35!important;background:repeating-linear-gradient(90deg,#f5c400 0 6px,transparent 6px 10px)}
+.focus-mark{position:absolute;left:0;bottom:0;z-index:5;width:40px;height:34px;margin:0;padding:0;border:0;background:transparent;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.focus-mark::before{content:"";position:absolute;left:12px;bottom:1px;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:12px solid #f5c400;filter:drop-shadow(0 -1px 0 rgba(0,0,0,.5))}
+.focus-mark.unset::before{opacity:.45}
+.sync-btn.focus-btn{background:linear-gradient(180deg,#ffd84a,#e0a800);color:#1a1300;min-width:50px;padding:0 5px;font-size:10px;letter-spacing:.03em;touch-action:manipulation}
+.sync-btn.focus-btn.did{background:#fff3a0}
+.sync-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent;position:relative;z-index:5}
+.round.tog47{color:#fff;font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.round.tog47 svg{width:58%;height:58%}
+.round.tog47.on{background:linear-gradient(180deg,#ffd84a,#e0a800);color:#1a1300;box-shadow:0 0 0 2px #fff3a0,0 0 14px rgba(255,210,60,.55)}

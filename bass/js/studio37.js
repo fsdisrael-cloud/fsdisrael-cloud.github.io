@@ -372,7 +372,7 @@
     if (!c || c.src !== im) { c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const y = c.getContext("2d"); y.drawImage(im, 0, 0); y.globalCompositeOperation = "source-in"; y.fillStyle = "#0a0c10"; y.fillRect(0, 0, c.width, c.height); c.src = im; shc[k] = c; }
     return c;
   }
-  function pt(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  function pt(e) { const r = cv.getBoundingClientRect(); return document.documentElement.classList.contains("portrait") ? [e.clientY - r.top, r.right - e.clientX] : [e.clientX - r.left, e.clientY - r.top]; }
   function zoneAt(p) { let best = null, bd = 1e9; zones.forEach((z) => { const d = Math.hypot(z.x - p[0], z.y - p[1]); if (d < z.r * 1.15 && d < bd) { bd = d; best = z; } }); return best; }
   function onDown(e) { const p = pt(e); drag = { x: p[0], y: p[1], z: zoneAt(p) }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} }
   function onMove(e) { if (drag) drag.mx = pt(e)[0] - drag.x; }

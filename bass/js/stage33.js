@@ -759,7 +759,7 @@
     for (let p = 0; p < 2; p++) {
       const panel = p ? "bot" : "top";
       for (let i = 0; i < NS; i++) {
-        if (only != null && (p || i !== only)) continue;
+        if (only === -1) { if (!p) continue; } else if (only != null && (p || i !== only)) continue;
         const y0 = p ? BOT + G.syB[i] : G.syT[i];
         const x0 = p ? 0 : G.bridgeT, x1 = p ? G.nut + 2 : W;
         const th = (p ? G.thB[i] : G.thT[i]);
@@ -1488,6 +1488,7 @@
     ctx.beginPath(); ctx.moveTo(x0 + 14, top + 1.3); ctx.lineTo(x1 - 14, top + 1.3); ctx.stroke();
     dbg.cradle = [Math.round(x0), Math.round(x1), +top.toFixed(1)];
   }
+  let zoomHX = 0;
   function drawFret(t, dt, shapeNow, shapeAhead, onsetT, notes) {
     const s = G.fret.scale * (isMale() ? 1.05 : 1);
     const still = mot.stillF;
@@ -1515,6 +1516,7 @@
       const g = ss((0.16 - dn) / 0.16), d = (pressX(nxt.fret) - pressX(cur.fret)) * g;
       xs = fretPlan(shapeNow, shapeNow.press).map((x) => x + d);
     }
+    zoomHX = (xs[0] + xs[3]) / 2;
     const BASE = G.fret.rot + 14;                         // 3.6: forearm from lower-left - fingers lean toward the headstock
     const A0 = handA(s, BASE, 400, 500, 0, 0);
     for (let f = 1; f <= 4; f++) F_NEU[f] = ap(A0, FK[f].slice(2, 4));
@@ -1782,9 +1784,36 @@
     if (mix < 0.98) { ctx.globalAlpha = 1; drawPluckAlpha(t, dt, notes, o.beat || 0.5, 1 - mix); }
     if (mix > 0.02) drawSlap(t, dt, notes, mix);
     ctx.restore();
-    ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH); ctx.clip();
-    drawFret(t, dt, o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, o.shapeAhead || o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, lastOnset, notes);
-    ctx.restore();
+    const shapeF = o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, aheadF = o.shapeAhead || o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 };
+    // 4.7 Zoom: the neck panel smoothly zooms in on the fretting hand; the hand stays centred and the neck glides under it
+    const zk = clamp(sp("zoomK").to(o.zoom ? 1 : 0, 6, dt, 1), 0, 1);
+    dbg.zoom = +zk.toFixed(3);
+    if (zk > 0.004) {
+      const f0 = fit, zf = 1 + 0.6 * ss(zk);
+      const cy0 = BOT + BH / 2, hy = BOT + ((G.boardTopB || 30) + (G.boardBotB || 110)) / 2 + 6;
+      const hxS = sp("zoomX").to(zoomHX || W / 2, 8, dt, 1);
+      const halfW = W / (2 * zf), halfH = BH / (2 * zf);
+      const fx = clamp(W / 2 + (hxS - W / 2) * ss(zk), halfW, W - halfW), fy = clamp(cy0 + (hy - cy0) * ss(zk), BOT + halfH, BOT + BH - halfH);
+      const sc = f0.s * zf, scrX = f0.ox + (W / 2) * f0.s, scrY = f0.oy + cy0 * f0.s;
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(f0.ox, f0.oy + BOT * f0.s, W * f0.s, BH * f0.s); ctx.clip();
+      fit = { s: sc, ox: scrX - fx * sc, oy: scrY - fy * sc }; dbg.zhx = Math.round(hxS); dbg.zfx = Math.round(fx);
+      try {
+        setStage(); ctx.fillStyle = "#05070d"; ctx.fillRect(0, BOT, W, BH);
+        ctx.drawImage(botImg, 0, BOT, W, BH);
+        if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
+        boardPores();
+        if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
+        drawStrings(t, mot.rest ? null : o.note, -1);
+        setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH); ctx.clip();
+        drawFret(t, dt, shapeF, aheadF, lastOnset, notes);
+      } finally { fit = f0; ctx.restore(); }
+      // thin gold frame = zoom is on
+      setStage(); ctx.save(); ctx.globalAlpha = 0.55 * zk; ctx.strokeStyle = "#f5c400"; ctx.lineWidth = 2; ctx.strokeRect(1, BOT + 1, W - 2, BH - 2); ctx.restore();
+    } else {
+      ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH); ctx.clip();
+      drawFret(t, dt, shapeF, aheadF, lastOnset, notes);
+      ctx.restore();
+    }
     // panel vignette for studio depth
     setStage();
     const vg = ctx.createLinearGradient(0, 0, 0, TH);
@@ -1800,9 +1829,12 @@
   function hit(cx, cy) {
     if (!cv) return null;
     const r = cv.getBoundingClientRect(); if (!r.width) return null;
-    let x = cx - r.left; const y = cy - r.top;
-    if (cv.closest && cv.closest("#view-play.lefty")) x = r.width - x;
-    const k = cv.width / r.width, sx = (x * k - fit.ox) / fit.s, sy = (y * k - fit.oy) / fit.s;
+    // 4.7: upright iPhone = the app is rotated 90 deg, so screen Y is the canvas x axis
+    const P = document.documentElement.classList.contains("portrait");
+    let x = P ? cy - r.top : cx - r.left; const y = P ? r.right - cx : cy - r.top;
+    const rw = P ? r.height : r.width;
+    if (cv.closest && cv.closest("#view-play.lefty")) x = rw - x;
+    const k = cv.width / rw, sx = (x * k - fit.ox) / fit.s, sy = (y * k - fit.oy) / fit.s;
     const near = (ys, v, g) => { let bi = -1, bd = 1e9; ys.forEach((q, i) => { const d = Math.abs(q - v); if (d < bd) { bd = d; bi = i; } }); return bd <= g * 0.75 ? bi : -1; };
     if (sy >= BOT && sy <= BOT + BH) {
       const s = near(G.syB, sy - BOT, gB); if (s < 0) return null;
