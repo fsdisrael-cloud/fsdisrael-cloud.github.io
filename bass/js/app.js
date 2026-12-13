@@ -958,7 +958,10 @@
     b.className = "first46";
     b.textContent = "1ST NOTE";
     b.setAttribute("aria-label", "Sync first note");
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); syncFirst(); });
+    let last1 = 0;
+    const fire1 = (e) => { const now = performance.now(); if (now - last1 < 350) return; last1 = now; if (e.cancelable) e.preventDefault(); e.stopPropagation(); syncFirst(); };
+    b.addEventListener("pointerdown", fire1);
+    b.addEventListener("touchstart", fire1, { passive: false });
     slot.appendChild(b);
   }
   function mediaTime() {
@@ -1132,7 +1135,7 @@
     const shape = pracShape(cur), shapeAhead = ahead && ahead !== cur ? pracShape(ahead) : shape;
     if (cur && cur.fret > 0) vis.shape = shape;
     const note = cur ? { string: cur.string, fret: cur.fret, key: cur.key } : { string: 0, fret: 0, key: "rest", rest: true };
-    XBassStage33.frame({ t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
+    XBassStage33.frame({ zoom: !!state.zoom47, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
   }
   function tick(dt, now) {
     holdLoop();
@@ -1173,7 +1176,7 @@
         if (n.t > noteT + 3) break;
         win.push(n);
       }
-      XBassStage33.frame({ t: noteT, dt: dt, note: note, rest: !!note.rest, playing: !!(mediaPlaying || freeRun), shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
+      XBassStage33.frame({ zoom: zoomWanted(noteT), t: noteT, dt: dt, note: note, rest: !!note.rest, playing: !!(mediaPlaying || freeRun), shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
     }
     if (window.XBassSettings33) XBassSettings33.tick(noteT, mediaPlaying || freeRun, 60 / (state.bpm || 96), firstBeatT());
   }
@@ -1551,6 +1554,7 @@
   }
 
   window.XBass = {
+    reloadFocus47: function () { loadFocus(); },
     home: function () { home(); },
     player: function () { return state.current || ""; },
     selectPlayer: function (name) { state.current = name || ""; loadPlayer(state.current); persist(); },
@@ -2400,12 +2404,107 @@
       if (!seekHold || Math.abs(seekHold.t - start) > 0.25) seekTo(start, false);
     }
   }
-  function timeFromX(clientX) {
+  /* 4.7 iPhone fix: when the phone is upright the whole app is rotated 90 deg (html.portrait), so the strip's time axis
+     runs along screen Y - the old clientX math made the green triangles / strip scrub ignore a real finger drag */
+  function isPortrait() { return document.documentElement.classList.contains("portrait"); }
+  function axisPos(e) { return isPortrait() ? e.clientY : e.clientX; }
+  function timeFromEv(e) {
     const strip = $("note-strip");
     if (!strip) return noteScore();
     const rect = strip.getBoundingClientRect();
-    return noteScore() + ((clientX - rect.left) - PLAYHEAD) / PPS;
+    const lx = isPortrait() ? e.clientY - rect.top : e.clientX - rect.left;
+    return noteScore() + (lx - PLAYHEAD) / PPS;
   }
+  /* 4.7 yellow focus range (zoom / slow-mo learning window), kept per song */
+  function focusKey() { return state.songKey || (state.source && state.source.id) || "free"; }
+  function focusMap() { try { return JSON.parse(localStorage.getItem("xbass.focus47") || "{}") || {}; } catch (e) { return {}; } }
+  function loadFocus() { const f = focusMap()[focusKey()]; state.focusA = f ? f[0] : null; state.focusB = f ? f[1] : null; state.focusFor = focusKey(); }
+  function saveFocus() { const m = focusMap(); if (state.focusA == null) delete m[focusKey()]; else m[focusKey()] = [+state.focusA.toFixed(3), +state.focusB.toFixed(3)]; try { localStorage.setItem("xbass.focus47", JSON.stringify(m)); } catch (e) {} }
+  function focusBounds() {
+    if (state.focusFor !== focusKey()) loadFocus();
+    let a = state.focusA, b = state.focusB;
+    if (a == null || b == null || !isFinite(a) || !isFinite(b)) return null;
+    if (b < a) { const s = a; a = b; b = s; }
+    if (b - a < 0.35) b = a + 0.35;
+    return { a: a, b: b };
+  }
+  function focusShown(score) { const f = focusBounds(); return f ? { a: f.a, b: f.b, set: true } : { a: score + 0.6, b: score + 3.6, set: false }; }
+  function setFocusEdge(which) {
+    const now = noteScore(), f = focusBounds();
+    if (which === "a") { state.focusA = now; state.focusB = f && f.b > now + 0.35 ? f.b : now + 4; }
+    else { state.focusB = now; state.focusA = f && f.a < now - 0.35 ? f.a : Math.max(0, now - 4); }
+    saveFocus(); flashSync($(which === "a" ? "btn-focus-a" : "btn-focus-b"));
+  }
+  function zoomWanted(score) {
+    if (!state.zoom47) return false;
+    const f = focusBounds();
+    return !f || (score >= f.a - 0.25 && score <= f.b + 0.25);
+  }
+  function placeFocus(score, wMax) {
+    const f = focusShown(score), w = wMax;
+    const x1 = PLAYHEAD + (f.a - score) * PPS, x2 = PLAYHEAD + (f.b - score) * PPS;
+    [["focus-a", x1], ["focus-b", x2]].forEach(([id, x]) => {
+      const el = $(id); if (!el) return;
+      el.style.transform = "translate3d(" + Math.max(0, Math.min(w - 40, x - 20)).toFixed(1) + "px,0,0)";
+      el.classList.toggle("unset", !f.set);
+    });
+    const span = $("focus-span"); if (!span) return;
+    const l = Math.max(0, Math.min(x1, x2)), r = Math.min(w, Math.max(x1, x2));
+    span.classList.toggle("unset", !f.set);
+    if (r - l < 1) span.style.opacity = "0";
+    else { span.style.opacity = ""; span.style.transform = "translate3d(" + l.toFixed(1) + "px,0,0)"; span.style.width = (r - l).toFixed(1) + "px"; }
+  }
+  function bindFocus() {
+    let fd = null;
+    ["focus-a", "focus-b"].forEach((id) => {
+      const el = $(id); if (!el) return;
+      el.addEventListener("pointerdown", (e) => {
+        if (e.button != null && e.button !== 0) return;
+        e.preventDefault(); e.stopPropagation();
+        const f = focusShown(noteScore());
+        state.focusA = f.a; state.focusB = f.b;
+        const which = el.dataset.which === "b" ? "b" : "a";
+        fd = { which: which, moved: false, x: e.clientX, y: e.clientY, grab: timeFromEv(e) - (which === "a" ? f.a : f.b) };
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!fd) return;
+      const dx = e.clientX - fd.x, dy = e.clientY - fd.y;
+      if (!fd.moved && dx * dx + dy * dy < 25) return;
+      fd.moved = true;
+      const t = timeFromEv(e) - fd.grab;
+      if (fd.which === "a") state.focusA = Math.max(0, Math.min(t, state.focusB - 0.35));
+      else state.focusB = Math.max(t, state.focusA + 0.35);
+    });
+    const end = () => {
+      if (!fd) return;
+      const tapped = !fd.moved; fd = null;
+      saveFocus();
+      if (tapped) { const f = focusBounds(); if (f) seekTo(Math.max(0, f.a + (state.noteOffset || 0)), false); }
+    };
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  }
+  function paintToggles() {
+    const z = $("btn-zoom47"), s = $("btn-slow47");
+    if (z) { z.classList.toggle("on", !!state.zoom47); z.setAttribute("aria-pressed", state.zoom47 ? "true" : "false"); }
+    if (s) { s.classList.toggle("on", !!state.slow47); s.setAttribute("aria-pressed", state.slow47 ? "true" : "false"); }
+  }
+  function setSpeedUI(v) {
+    state.speed = v;
+    $("speed").value = String(v);
+    $("speed-val").textContent = v.toFixed(2) + "×";
+    applySpeed();
+    persist();
+  }
+  function toggleSlow() {
+    state.slow47 = !state.slow47;
+    if (state.slow47) { state.speedBefore47 = state.speed && state.speed !== 0.5 ? state.speed : 1; setSpeedUI(0.5); }
+    else setSpeedUI(state.speedBefore47 || 1);
+    paintToggles();
+  }
+  function toggleZoom() { state.zoom47 = !state.zoom47; paintToggles(); }
   function placeMarkers(score) {
     const strip = $("note-strip");
     if (!strip) return;
@@ -2424,10 +2523,11 @@
     [["loop-a", x1], ["loop-b", x2]].forEach(([id, x]) => {
       const el = $(id);
       if (!el) return;
-      const shown = Math.max(0, Math.min(wMax - 32, x - 16));
+      const shown = Math.max(0, Math.min(wMax - 40, x - 20));
       el.style.transform = "translate3d(" + shown.toFixed(1) + "px,0,0)";
       el.classList.toggle("locked", !!state.loopLock);
     });
+    placeFocus(score, wMax);
     const span = $("loop-span");
     if (!span) return;
     const left = Math.max(0, Math.min(x1, x2));
@@ -2462,7 +2562,7 @@
         state.loopB = bounds.b;
         const which = el.dataset.which === "b" ? "b" : "a";
         const cur = which === "a" ? state.loopA : state.loopB;
-        markDrag = { which: which, moved: false, x: e.clientX, y: e.clientY, grab: timeFromX(e.clientX) - cur };
+        markDrag = { which: which, moved: false, x: e.clientX, y: e.clientY, grab: timeFromEv(e) - cur };
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
       });
     });
@@ -2473,7 +2573,7 @@
       if (!markDrag.moved && dx * dx + dy * dy < 36) return;
       markDrag.moved = true;
       if (state.loopLock) return;
-      const t = timeFromX(e.clientX) - markDrag.grab;
+      const t = timeFromEv(e) - markDrag.grab;
       const gap = 0.35;
       if (markDrag.which === "a") state.loopA = Math.min(t, state.loopB - gap);
       else state.loopB = Math.max(t, state.loopA + gap);
@@ -2500,16 +2600,16 @@
     let drag = null;
     strip.addEventListener("pointerdown", (e) => {
       pauseMedia();
-      drag = { x: e.clientX, t: mediaTime() };
+      drag = { x: axisPos(e), t: mediaTime() };
       try { strip.setPointerCapture(e.pointerId); } catch (err) {}
     });
     strip.addEventListener("pointermove", (e) => {
       if (!drag) return;
-      seekTo(drag.t - (e.clientX - drag.x) / PPS, true);
+      seekTo(drag.t - (axisPos(e) - drag.x) / PPS, true);
     });
     const end = (e) => {
       if (!drag) return;
-      seekTo(drag.t - (e.clientX - drag.x) / PPS, false);
+      seekTo(drag.t - (axisPos(e) - drag.x) / PPS, false);
       drag = null;
     };
     strip.addEventListener("pointerup", end);
@@ -2590,15 +2690,18 @@
     const el = $(id);
     if (!el) return;
     let last = 0;
-    el.addEventListener("pointerdown", (e) => {
-      if (e.button != null && e.button !== 0) return;
+    const fire = (e) => {
+      if (e.type === "pointerdown" && e.button != null && e.button !== 0) return;
       const now = performance.now();
-      if (now - last < 280) return;
+      if (now - last < 350) return;
       last = now;
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       e.stopPropagation();
       fn();
-    });
+    };
+    el.addEventListener("pointerdown", fire);
+    el.addEventListener("touchstart", fire, { passive: false });
+    el.addEventListener("click", (e) => { if (performance.now() - last > 600) fire(e); });
   }
 
   function setStringCount(n) {
@@ -2695,8 +2798,14 @@
     document.documentElement.style.setProperty("--ph", PLAYHEAD + "px");
     bindSyncTap("btn-sync-notes", syncNotes);
     bindSyncTap("btn-sync-lyrics", syncLyrics);
+    bindSyncTap("btn-focus-a", () => setFocusEdge("a"));
+    bindSyncTap("btn-focus-b", () => setFocusEdge("b"));
+    bindSyncTap("btn-zoom47", toggleZoom);
+    bindSyncTap("btn-slow47", toggleSlow);
+    paintToggles();
     bindStrip();
     bindMarkers();
+    bindFocus();
     $("btn-loop").addEventListener("click", () => {
       state.loop = !state.loop;
       $("btn-loop").classList.toggle("on", state.loop);
@@ -2706,6 +2815,7 @@
     });
     $("speed").addEventListener("input", () => {
       state.speed = +$("speed").value;
+      if (state.slow47 && state.speed !== 0.5) { state.slow47 = false; paintToggles(); }
       $("speed-val").textContent = state.speed.toFixed(2) + "×";
       applySpeed();
       persist();
