@@ -2843,6 +2843,7 @@
 
     window.addEventListener("resize", () => { if (current === "home") layoutHome(); });
     if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (current === "home") layoutHome(); });
+    window.__xbassBooted = true;
     const later = () => { ensureStage(); };
     if (window.requestIdleCallback) requestIdleCallback(later, { timeout: 500 });
     else setTimeout(later, 0);
