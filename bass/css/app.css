@@ -257,6 +257,7 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
   box-shadow: 0 6px 18px rgba(0,0,0,.28);
 }
 .media-slot:empty { display: none; }
+.media-slot { overflow: visible; }
 .media-slot iframe, .media-slot video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .media-slot audio { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .audio-face {
@@ -474,3 +475,10 @@ html.portrait #app {
 
 /* 4.3: lefty players see a mirrored (left-handed) headstock, like their real bass */
 #head-svg.lefty { transform: scaleX(-1); }
+
+/* 4.6 ad pill + one-tap first-note lock (inside the video box, never over the chart) */
+.ad-pill46{position:absolute;top:0;right:calc(100% + 4px);white-space:nowrap;z-index:6;padding:3px 8px;border-radius:999px;background:rgba(10,10,12,.72);color:#ffd36b;font:600 10px/1.2 -apple-system,system-ui,sans-serif;letter-spacing:.06em;border:1px solid rgba(255,211,107,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .2s}
+.ad-pill46.on{opacity:1}
+	.first46{position:absolute;left:0;right:0;top:calc(100% + 3px);width:100%;min-height:26px;z-index:6;padding:0 4px;white-space:nowrap;text-align:center;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:linear-gradient(180deg,rgba(40,40,46,.85),rgba(14,14,18,.85));color:#fff;font:700 9px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 2px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18);touch-action:manipulation}
+.first46.did{background:linear-gradient(180deg,#3ad07a,#1a8a4a);border-color:#7ff0ad}
+.media-slot iframe, .media-slot video { border-radius: inherit; }
