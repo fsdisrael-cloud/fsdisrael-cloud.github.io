@@ -2410,13 +2410,21 @@
     const strip = $("note-strip");
     if (!strip) return;
     const w = strip.clientWidth || 280;
+    // 4.6: loop markers never park under the video box (it overlays the right end of the strip)
+    let wMax = w;
+    const slot = $("media-slot");
+    if (slot && slot.childElementCount && slot.offsetWidth) {
+      const lx = (el) => { let x = 0; while (el && el.id !== "view-play") { x += el.offsetLeft; el = el.offsetParent; } return x; };
+      const cut = lx(strip) + w - lx(slot) + 4;
+      if (cut > 0 && cut < w - 64) wMax = w - cut;
+    }
     const bounds = loopBounds();
     const x1 = PLAYHEAD + (bounds.a - score) * PPS;
     const x2 = PLAYHEAD + (bounds.b - score) * PPS;
     [["loop-a", x1], ["loop-b", x2]].forEach(([id, x]) => {
       const el = $(id);
       if (!el) return;
-      const shown = Math.max(0, Math.min(w - 32, x - 16));
+      const shown = Math.max(0, Math.min(wMax - 32, x - 16));
       el.style.transform = "translate3d(" + shown.toFixed(1) + "px,0,0)";
       el.classList.toggle("locked", !!state.loopLock);
     });

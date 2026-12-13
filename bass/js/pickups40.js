@@ -1,5 +1,5 @@
 /* X-BASS 4.0 per-maker body hardware on the top (plucking) panel, aligned to the live 4 / 5 / 6 strings:
-   Fender P/J split-coil + J bridge pickup on the contoured 3-ply guard, Music Man StingRay oversized dual-row humbucker
+   Fender P/J split-coil (neck position) + J bridge pickup on the body by the bridge (4.6: real P/J order), Music Man StingRay oversized dual-row humbucker
    on the oval guard, Ibanez SR dual matte soapbars (no guard), Rickenbacker 4003 chrome-bezel bridge pickup + toaster
    neck pickup on the two-tier white guard. Painted once per look into a 2x cache over the cleaned body plate. */
 (function () {
@@ -101,10 +101,12 @@
       blackBody(x, q[1], y0, q[2], y1 - y0, 9);
       yy.forEach((sy) => { pole(x, q[1] + q[2] / 2, sy - g * 0.2, 5.2); pole(x, q[1] + q[2] / 2, sy + g * 0.2, 5.2); });
     });
-    const y0 = Math.min(107, ys[0] - g * 0.95), y1 = ys[n - 1] + g * 0.8;
-    blackBody(x, 1126, y0, 64, y1 - y0, 9);
-    [[1158, y0 - 7]].forEach((e) => screw(x, e[0], e[1], 3.6, true));
-    ys.forEach((sy) => { pole(x, 1158 - 13, sy, 5); pole(x, 1158 + 13, sy, 5); });
+    // 4.6: the J is the BRIDGE pickup on a real P/J (~1.9" before the P's D/G coil, on the body just off the guard edge)
+    const JX = 718, y0 = Math.min(107, ys[0] - g * 0.95), y1 = ys[n - 1] + g * 0.8;
+    blackBody(x, JX - 32, y0, 64, y1 - y0, 9);
+    [[JX, y0 - 7]].forEach((e) => screw(x, e[0], e[1], 3.6, true));
+    [[JX - 37, (y0 + y1) / 2 - g * 0.6], [JX + 37, (y0 + y1) / 2 + g * 0.6]].forEach((e) => screw(x, e[0], e[1], 3.4, true));
+    ys.forEach((sy) => { pole(x, JX - 13, sy, 5); pole(x, JX + 13, sy, 5); });
   }
   function musicman(x, ys, g, col) {
     const p = new Path2D("M640,330 C600,262 590,150 626,84 C652,38 712,20 790,18 C880,16 990,26 1090,22 C1170,20 1236,24 1282,46 C1322,66 1336,104 1326,150 C1318,190 1302,250 1296,330 Z");
@@ -190,7 +192,7 @@
         const y0 = ys[0] - g * 0.9, y1 = ys[ys.length - 1] + g * 0.9, cx = 154;
         if (m === "ibanez") { blackBody(x, cx - 17, y0, 34, y1 - y0, 12, true); x.strokeStyle = "rgba(0,0,0,.45)"; x.lineWidth = 0.8; x.beginPath(); x.moveTo(cx, y0 + 9); x.lineTo(cx, y1 - 9); x.stroke(); }
         else if (m === "rick") { chromeBody(x, cx - 15, y0, 30, y1 - y0, 12); [-7, 7].forEach((d) => { x.fillStyle = "#16181c"; rr(x, cx + d - 2, y0 + 11, 4, y1 - y0 - 22, 2); x.fill(); }); }
-        else if (m === "fender") { blackBody(x, cx - 15, y0, 30, y1 - y0, 6); ys.forEach((sy) => { pole(x, cx - 6, sy, 2.6); pole(x, cx + 6, sy, 2.6); }); }
+        // 4.6: fender P/J has no pickup by the neck heel (the J lives at the bridge) - plain guard there
       } catch (e) { /* cosmetic */ }
       cacheB.c = c; cacheB.key = key;
     }
