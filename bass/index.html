@@ -15,9 +15,9 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 4.9.2: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 4.9.3: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '4.9.2', KEY = 'xbass.reloadGuard';
+      var cur = '4.9.3', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -26,6 +26,18 @@
         try { localStorage.setItem(KEY, JSON.stringify({ b: b, t: Date.now() })); } catch (e) {}
         var u = new URL(location.href); u.searchParams.set('v', b); location.replace(u.toString());
       }
+      /* a stale service worker or Cache Storage can keep serving the broken splash after this build ships */
+      try {
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+          navigator.serviceWorker.getRegistrations().then(function (rs) {
+            if (!rs || !rs.length) return;
+            Promise.all(rs.map(function (r) { return r.unregister(); })).then(function () {
+              if (guardOk('sw' + cur)) reloadTo('sw' + cur);
+            }).catch(function () {});
+          }).catch(function () {});
+        }
+        if (window.caches && caches.keys) caches.keys().then(function (keys) { keys.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
+      } catch (e) {}
       window.addEventListener('load', function(){
         setTimeout(function(){
           try {
@@ -42,8 +54,8 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=4.9.2">
-<link rel="stylesheet" href="css/studio33.css?v=4.9.2">
+  <link rel="stylesheet" href="css/app.css?v=4.9.3">
+<link rel="stylesheet" href="css/studio33.css?v=4.9.3">
 <script>
 (function () {
   function fit() {
@@ -68,7 +80,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
     <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
     <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v4.9.2</div>
+    <div class="ver">v4.9.3</div>
   </section>
 
   <section id="view-players" class="view">
@@ -292,19 +304,82 @@
     </form>
   </div>
 </main>
-<script defer src="js/glyphs33.js?v=4.9.2"></script>
-<script defer src="js/meta33.js?v=4.9.2"></script>
-<script defer src="js/score.js?v=4.9.2"></script>
-<script defer src="js/tech35.js?v=4.9.2"></script>
-<script defer src="js/strings37.js?v=4.9.2"></script>
-<script defer src="js/head38.js?v=4.9.2"></script>
-<script defer src="js/tattoo37.js?v=4.9.2"></script>
-<script defer src="js/tat40.js?v=4.9.2"></script>
-<script defer src="js/stage33.js?v=4.9.2"></script>
-<script defer src="js/pickups40.js?v=4.9.2"></script>
-<script defer src="js/synth40.js?v=4.9.2"></script>
-<script defer src="js/app.js?v=4.9.2"></script>
-<script defer src="js/settings33.js?v=4.9.2"></script>
-<script defer src="js/studio37.js?v=4.9.2"></script>
+<script>
+/* 4.9.3: Continue is tappable before deferred scripts, audio, or hand images. */
+(function () {
+  var HITS = [["hit-new",470,416,410,78],["hit-saved",470,492,410,76],["hit-go",470,564,410,80],["hit-gear",1180,14,70,90]];
+  function layout() {
+    var view = document.getElementById("view-home");
+    if (!view) return;
+    var vw = view.clientWidth, vh = view.clientHeight;
+    if (!vw || !vh) return;
+    var iw = 1280, ih = 720, scale = Math.max(vw / iw, vh / ih);
+    var ox = (vw - iw * scale) / 2, oy = (vh - ih * scale) / 2, i, h, el;
+    for (i = 0; i < HITS.length; i++) {
+      h = HITS[i]; el = document.getElementById(h[0]);
+      if (!el) continue;
+      el.style.left = (ox + h[1] * scale) + "px";
+      el.style.top = (oy + h[2] * scale) + "px";
+      el.style.width = (h[3] * scale) + "px";
+      el.style.height = (h[4] * scale) + "px";
+    }
+  }
+  function goContinue(e) {
+    var fromClick = e && e.type === "click";
+    if (window.__xbassHomeAction) { window.__xbassHomeAction("continue", fromClick); return; }
+    if (window.__xbassContinued) return;
+    if (!fromClick) {
+      window.__xbassSwallowClick = true;
+      setTimeout(function () { window.__xbassSwallowClick = false; }, 400);
+    }
+    window.__xbassContinued = true;
+    var home = document.getElementById("view-home"), song = document.getElementById("view-song");
+    if (home) home.classList.remove("on");
+    if (song) song.classList.add("on");
+  }
+  function atPoint(e) {
+    var home = document.getElementById("view-home"), btn = document.getElementById("hit-go");
+    if (!home || !btn || !home.classList.contains("on")) return;
+    var t = e.changedTouches && e.changedTouches[0];
+    var x = t ? t.clientX : e.clientX, y = t ? t.clientY : e.clientY;
+    var r = btn.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return;
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) goContinue();
+  }
+  var btn = document.getElementById("hit-go");
+  if (btn) {
+    btn.addEventListener("pointerup", goContinue);
+    btn.addEventListener("touchend", goContinue);
+    btn.addEventListener("click", goContinue);
+  }
+  document.addEventListener("pointerup", atPoint);
+  document.addEventListener("touchend", atPoint);
+  /* swallow only the click that belongs to this tap, so it cannot hit the next screen */
+  document.addEventListener("click", function (e) {
+    if (!window.__xbassSwallowClick) return;
+    window.__xbassSwallowClick = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  layout();
+  window.addEventListener("resize", layout);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", layout);
+  requestAnimationFrame(layout);
+})();
+</script>
+<script defer src="js/glyphs33.js?v=4.9.3"></script>
+<script defer src="js/meta33.js?v=4.9.3"></script>
+<script defer src="js/score.js?v=4.9.3"></script>
+<script defer src="js/tech35.js?v=4.9.3"></script>
+<script defer src="js/strings37.js?v=4.9.3"></script>
+<script defer src="js/head38.js?v=4.9.3"></script>
+<script defer src="js/tattoo37.js?v=4.9.3"></script>
+<script defer src="js/tat40.js?v=4.9.3"></script>
+<script defer src="js/stage33.js?v=4.9.3"></script>
+<script defer src="js/pickups40.js?v=4.9.3"></script>
+<script defer src="js/synth40.js?v=4.9.3"></script>
+<script defer src="js/app.js?v=4.9.3"></script>
+<script defer src="js/settings33.js?v=4.9.3"></script>
+<script defer src="js/studio37.js?v=4.9.3"></script>
 </body>
 </html>

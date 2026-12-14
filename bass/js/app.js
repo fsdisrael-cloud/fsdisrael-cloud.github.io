@@ -562,6 +562,8 @@
     if (name === "players") renderPlayers();
     if (name === "song") { renderLibrary(); renderRecent(); $("song-who").textContent = state.current || ""; }
     if (name === "home") requestAnimationFrame(layoutHome);
+    /* stage images (including h492 hands) start only after the splash is left, and never block the tap */
+    if (name !== "home") setTimeout(ensureStage, 0);
     if (name === "tuner") tunerEnter();
     if (name === "settings") applyI18n();
   }
@@ -2625,7 +2627,7 @@
       if (!Ctx) return;
       if (!clickSound.ctx) clickSound.ctx = new Ctx();
       const ctx = clickSound.ctx;
-      if (ctx.state === "suspended") ctx.resume();
+      if (ctx.state === "suspended") { const p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
       const t0 = ctx.currentTime;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -2644,8 +2646,10 @@
     if (kind === "new") openNew();
     else if (kind === "saved") go("players");
     else if (kind === "continue") {
-      if (!state.current && state.players.length) state.current = state.players[state.players.length - 1];
-      persist();
+      try {
+        if (!state.current && state.players.length) state.current = state.players[state.players.length - 1];
+        persist();
+      } catch (e) {}
       go("song");
     } else if (kind === "settings") go("settings");
   }
@@ -2655,28 +2659,67 @@
     else if (n === "song") toSong();
     else go(n);
   }
+  function homeTapLock() {
+    const now = performance.now();
+    if (now - tapLock < 350) return false;
+    tapLock = now;
+    return true;
+  }
   function armHome() {
-    document.querySelectorAll("#view-home .hit, #view-home [data-nav]").forEach((el) => {
+    const nodes = document.querySelectorAll("#view-home .hit, #view-home [data-nav]");
+    const armSwallow = () => {
+      window.__xbassSwallowClick = true;
+      clearTimeout(armSwallow.t);
+      armSwallow.t = setTimeout(() => { window.__xbassSwallowClick = false; }, 400);
+    };
+    const activate = (el, swallow) => {
+      if (!el || !homeTapLock()) return;
+      if (swallow !== false) armSwallow();
+      el.classList.add("pressed");
+      setTimeout(() => el.classList.remove("pressed"), 140);
+      const spec = HITS.find((h) => h[0] === el.id);
+      const nav = el.dataset.nav;
+      try {
+        if (spec) runHit(spec[5]);
+        else if (nav) runNav(nav);
+      } catch (e) {}
+      setTimeout(clickSound, 0);
+    };
+    /* shared with the inline splash binder so Continue works before this file loads, and only once */
+    window.__xbassHomeAction = (kind, fromClick) => {
+      if (!homeTapLock()) return;
+      if (!fromClick) armSwallow();
+      try { runHit(kind); } catch (e) {}
+      setTimeout(clickSound, 0);
+    };
+    nodes.forEach((el) => {
       const fire = (e) => {
         if (e.type === "pointerdown" && e.button != null && e.button !== 0) return;
-        const now = performance.now();
-        if (now - tapLock < 350) return;
-        tapLock = now;
-        if (e.cancelable) e.preventDefault();
-        e.stopPropagation();
-        el.classList.add("pressed");
-        clickSound();
-        const spec = HITS.find((h) => h[0] === el.id);
-        const nav = el.dataset.nav;
-        setTimeout(() => {
-          el.classList.remove("pressed");
-          if (spec) runHit(spec[5]);
-          else if (nav) runNav(nav);
-        }, 55);
+        if (e.type === "pointerup" && e.button != null && e.button !== 0) return;
+        activate(el, e.type !== "click");
       };
-      el.addEventListener("pointerdown", fire);
-      el.addEventListener("touchstart", fire, { passive: false });
+      el.addEventListener("pointerup", fire);
+      el.addEventListener("touchend", fire);
+      el.addEventListener("click", fire);
     });
+    /* iOS can deliver the touch to whatever sits under a rotated layer; the visual box still counts */
+    const fromPoint = (e) => {
+      const home = $("view-home");
+      if (!home || !home.classList.contains("on")) return;
+      const t = e.changedTouches && e.changedTouches[0];
+      const x = t ? t.clientX : e.clientX;
+      const y = t ? t.clientY : e.clientY;
+      if (x == null || y == null) return;
+      let found = null;
+      nodes.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) return;
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) found = el;
+      });
+      if (found) activate(found, true);
+    };
+    document.addEventListener("pointerup", fromPoint);
+    document.addEventListener("touchend", fromPoint);
   }
   function ensureStage() {
     if (stageReady) return;
@@ -2844,9 +2887,7 @@
     window.addEventListener("resize", () => { if (current === "home") layoutHome(); });
     if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (current === "home") layoutHome(); });
     window.__xbassBooted = true;
-    const later = () => { ensureStage(); };
-    if (window.requestIdleCallback) requestIdleCallback(later, { timeout: 500 });
-    else setTimeout(later, 0);
+    if (window.__xbassContinued) go("song");
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

@@ -8,7 +8,7 @@
   const voices = {};
   function build() {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-    try { ac = new AC({ latencyHint: "interactive" }); } catch (e) { ac = new AC(); }
+    try { try { ac = new AC({ latencyHint: "interactive" }); } catch (e) { ac = new AC(); } } catch (e) { ac = null; return null; }
     out = ac.createGain(); out.gain.value = 0.85;
     const low = ac.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 110; low.gain.value = 4.5;
     const mid = ac.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 650; mid.Q.value = 0.8; mid.gain.value = -2.5;
@@ -25,12 +25,15 @@
     return ac;
   }
   function unlock() {
+    try {
     if (!ac && !build()) return false;
-    if (ac.state !== "running") { try { ac.resume(); } catch (e) {} }
+    if (ac && ac.state !== "running") { try { const p = ac.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
     if (!unlock.done) { try { const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); unlock.done = true; } catch (e) {} }
     return true;
+    } catch (e) { return false; }
   }
-  ["touchend", "pointerup", "keydown", "click"].forEach((ev) => window.addEventListener(ev, function () { unlock(); }, { capture: true, passive: true }));
+  /* bubble, not capture: the splash Continue handler runs first and is never blocked by audio startup */
+  ["touchend", "pointerup", "keydown", "click"].forEach((ev) => window.addEventListener(ev, function () { unlock(); }, { passive: true }));
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function pluck(midi, o) {
     o = o || {};
