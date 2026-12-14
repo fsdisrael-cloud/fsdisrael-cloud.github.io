@@ -42,6 +42,19 @@
   const V = "?v=4.6";
   const LAYERS = ["p_palm", "p_i", "p_m", "p_r", "p_p", "f_palm", "f_1", "f_2", "f_3", "f_4", "f_thumb", "slap_thumb", "slap_pop"];
   const imgs = {};
+  /* 4.9.2 photoreal hands: three pre-baked photo cut-outs (img/h492), same motion rig, shown in place of the old cut-up sprites */
+  const ph = {};
+  const PHC = { pick_hand: { tip: [590, 432], sc: 0.80 }, finger_hand: { tip: [545, 490], sc: 0.80 }, slap_hand: { tip: [600, 340], sc: 0.80 }, fret_hand: { tips: [[228, 22], [152, 55], [92, 100], [30, 140]], span: 230 } };
+  function phDraw(im, ax, ay, x, y, sc, rotDeg, alpha, shk) {
+    if (!im || alpha <= 0.003) return;
+    ctx.save(); setStage();
+    const k = fit.s * (dpr || 1);
+    ctx.globalAlpha = Math.min(1, alpha) * baseA;
+    ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 16 * k * (shk || 1); ctx.shadowOffsetX = 5 * k; ctx.shadowOffsetY = 9 * k;
+    ctx.translate(x, y); ctx.rotate(rotDeg * Math.PI / 180); ctx.scale(sc, sc);
+    ctx.drawImage(im, -ax, -ay);
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
   let bgTop = null, bgBot = null, bgTopB = null, bgBotB = null, tinted = {};
   const look = {
@@ -105,6 +118,7 @@
       jobs.push(loadImg(IMG + n + "_sh.webp" + V).then((im) => { imgs[n + "_sh"] = im; }));
     });
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
+    ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => jobs.push(loadImg("img/h492/" + n + ".webp?v=4.9.2").then((im) => { ph[n] = im; })));
     Promise.all(jobs).then(() => { ready = true; retint(); });
   }
   function hex(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; }
@@ -1057,6 +1071,22 @@
       pick.xi = pick.xm = tip[0];
       dbg.pickTip = tip.map((v) => +v.toFixed(1));
     }
+    if (ph.pick_hand && ph.finger_hand) {
+      // photoreal hands: the finger-style hand follows the I/M stroke, the pick hand follows the plectrum tip
+      const tx = (ap(A, PK.i.slice(2, 4))[0] + ap(A, PK.m.slice(2, 4))[0]) / 2, tyy = (ty.i + ty.m) / 2;
+      const kPick = pkM > 0.004 && plec ? ss(pkM) : 0;
+      if (!plec) { pick.xi = tx; pick.xm = tx; }
+      const F = PHC.finger_hand, P = PHC.pick_hand;
+      if (kPick < 0.999) phDraw(ph.finger_hand, F.tip[0], F.tip[1], tx, tyy, F.sc, 0, 1);
+      if (kPick > 0.003) {
+        phDraw(ph.pick_hand, P.tip[0], P.tip[1], plec.tip[0], plec.tip[1], P.sc, 0, kPick);
+      }
+      if (pull.s >= 0 && pull.p > 0.3 && pull.p <= PL.loadPx + 0.01) {
+        ctx.save(); setStage(); ctx.beginPath(); ctx.rect(pull.x0 - 9, 0, 18, TH); ctx.clip();
+        drawStrings(t, null, pull.s); ctx.restore();
+      }
+      return A;
+    }
     const wb = isMale() ? 1.1 : 1;
     const order = ["r", "p", "m", "i"];
     const shadow = { a: 0.5, dx: 10, dy: 16 };
@@ -1401,6 +1431,13 @@
     const A1 = handA(s, -5 + 8 * strike, tn[0], tn[1], xNeck, sy + off + 2);
     const pp = popPose, y = pp.y, rot = pp.rot, sc = pp.sc, pn = M.slap_pop.nails.reduce((a, b) => (b[1] > a[1] ? b : a));
     const A2 = handA(s * sc * 0.82, rot - 2, pn[0], pn[1], xNeck - 20, y);
+    if (ph.slap_hand && ph.finger_hand) {
+      const S1 = PHC.slap_hand, F1 = PHC.finger_hand;
+      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck, sy + off + 2, S1.sc, -3 + 5 * strike, mix * (1 - popMix));
+      if (popMix > 0.02) phDraw(ph.finger_hand, F1.tip[0], F1.tip[1], xNeck - 20, y, F1.sc, 0, mix * popMix);
+      if (pull.p > 0.5 && mix > 0.5) { ctx.save(); setStage(); ctx.beginPath(); ctx.rect(xNeck - 90, 0, 150, TH); ctx.clip(); drawStrings(t, null, pull.s); ctx.restore(); }
+      return;
+    }
     if (popMix < 0.98) drawLayer("slap_thumb", A1, mix * (1 - popMix), { a: 0.5, dx: 10 + 6 * (1 - strike), dy: 16 + 8 * (1 - strike) });
     if (popMix > 0.02) drawLayer("slap_pop", A2, mix * popMix, { a: 0.5, dx: 10 + 30 * (sc - 1) * 10, dy: 16 + 50 * (sc - 1) * 10 });
     // hooked string passes over the fingertip while it is pulled
@@ -1744,9 +1781,23 @@
     if (press >= 0 && vOn > 0) { bend.s = string; bend.a = 2.4 * vib5; bend.x = info[press].tip[0]; }
     dbg.press = press; dbg.tips = info.map((q) => q.tip.map((v) => +v.toFixed(1))); dbg.tg = tg.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]);
     dbg.fretX = shapeNow.frets && press >= 0 ? [+wireB(shapeNow.frets[press]).toFixed(1), +wireB(shapeNow.frets[press] - 1).toFixed(1)] : null; dbg.sy = sy;
+    const phF = ph.fret_hand ? PHC.fret_hand : null;
+    let phPl = null;
+    if (phF) {
+      // photoreal fretting hand: the pressing fingertip lands exactly on its target; the other fingertips follow the photo's pose
+      const dN = Math.hypot(F_NEU[1][0] - F_NEU[4][0], F_NEU[1][1] - F_NEU[4][1]);
+      const sc = clamp(dN / phF.span, 0.35, 1.4) * 1.04, k0 = press >= 0 ? press : 0;
+      const rot = clamp(tilt * 0.8, -6, 6) + 5;
+      const r = rot * Math.PI / 180, cr = Math.cos(r), sr = Math.sin(r);
+      const a0 = phF.tips[k0], tgt = info[k0].tip;
+      const place = (p) => { const dx = (p[0] - a0[0]) * sc, dy = (p[1] - a0[1]) * sc; return [tgt[0] + cr * dx - sr * dy, tgt[1] + sr * dx + cr * dy]; };
+      phPl = { sc: sc, rot: rot, a0: a0, tgt: tgt };
+      info.forEach(function (q, i) { q.tip = place(phF.tips[i]); });
+    } else {
     if (peek > 0.03) { drawThumb(A, dt, s, peek, boardTop, grip, tilt); setStage(); } else dbg.thumb = null;
     drawLayer("f_palm", A, 1, { a: 0.5, dx: 9, dy: 14 });
     drawCradle(A, grip, still);
+    }
     // contact: pad shadow + ambient occlusion on the board, the string pressed down to the wood behind the fret wire
     info.forEach(function (q) {
       const k = clamp(1 - q.lift / 0.6, 0, 1);
@@ -1779,9 +1830,10 @@
       ctx.fillStyle = "#fff6e8"; ctx.beginPath(); ctx.arc(wx, y, 2.2, 0, 7); ctx.fill();
       ctx.globalAlpha = 1;
     });
-    drawWebs(info);
+    if (phPl) phDraw(ph.fret_hand, phPl.a0[0], phPl.a0[1], phPl.tgt[0], phPl.tgt[1], phPl.sc, phPl.rot, 1, 0.8);
+    else drawWebs(info);
     // fingers back to front: pinky first; arched joints shaded on pressing and hovering fingers
-    for (let k = 3; k >= 0; k--) {
+    for (let k = 3; k >= 0 && !phPl; k--) {
       const q = info[k];
       const bendK = clamp(0.35 + 0.65 * (1 - q.lift) + (1 - q.a) * 1.5, 0, 1);
       drawFingerShaded("f_" + q.f, q.A, bendK, q.pressing ? Math.min(1.4, 1 - q.lift + 0.5 * onK) : 0, { a: 0.62 - 0.26 * q.lift, dx: 2 + 8 * q.lift, dy: 3 + 12 * q.lift });
