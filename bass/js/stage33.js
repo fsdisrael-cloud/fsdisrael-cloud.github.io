@@ -106,8 +106,16 @@
   function wireB(n) { return n <= 0 ? G.nut : G.nut - G.LB * (1 - Math.pow(2, -n / 12)); }
   function pressX(n) { if (n <= 0) return G.nut - 14; const a = wireB(n), b = wireB(n - 1); return a + 0.24 * (b - a); }
   /* ---------------- loading & tint ---------------- */
-  function loadImg(src) {
-    return new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  function loadImg(src, timeoutMs) {
+    return new Promise((res) => {
+      const im = new Image();
+      let settled = false;
+      const finish = (v) => { if (settled) return; settled = true; res(v); };
+      const timer = setTimeout(() => finish(null), timeoutMs || 10000);
+      im.onload = () => { clearTimeout(timer); finish(im.naturalWidth ? im : null); };
+      im.onerror = () => { clearTimeout(timer); finish(null); };
+      try { im.src = src; } catch (e) { clearTimeout(timer); finish(null); }
+    });
   }
   function load() {
     if (loading) return; loading = true;
@@ -118,8 +126,11 @@
       jobs.push(loadImg(IMG + n + "_sh.webp" + V).then((im) => { imgs[n + "_sh"] = im; }));
     });
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
-    ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => jobs.push(loadImg("img/h492/" + n + ".webp?v=4.9.2").then((im) => { ph[n] = im; })));
-    Promise.all(jobs).then(() => { ready = true; retint(); });
+    /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
+    ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
+      loadImg("img/h492/" + n + ".webp?v=4.9.3", 8000).then((im) => { if (im) ph[n] = im; });
+    });
+    Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
   function hex(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; }
   function pixels(im) {
