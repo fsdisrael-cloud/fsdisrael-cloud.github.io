@@ -79,7 +79,8 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
   padding: 0;
   border: 0;
   /* iOS skips hit-testing on fully transparent buttons */
-  background-image: linear-gradient(rgba(0,0,0,.004), rgba(0,0,0,.004));
+  /* 4.9.4: shorthand so the browser's default light-grey button colour is cleared; still not fully transparent for iOS hit-testing */
+  background: rgba(0,0,0,.004);
   border-radius: 12px;
 }
 .hit:active, .hit.pressed {
