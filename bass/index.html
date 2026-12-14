@@ -15,9 +15,9 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 4.9.3: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 4.9.4: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '4.9.3', KEY = 'xbass.reloadGuard';
+      var cur = '4.9.4', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -54,8 +54,8 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=4.9.3">
-<link rel="stylesheet" href="css/studio33.css?v=4.9.3">
+  <link rel="stylesheet" href="css/app.css?v=4.9.4">
+<link rel="stylesheet" href="css/studio33.css?v=4.9.4">
 <script>
 (function () {
   function fit() {
@@ -80,7 +80,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
     <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
     <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v4.9.3</div>
+    <div class="ver">v4.9.4</div>
   </section>
 
   <section id="view-players" class="view">
@@ -305,7 +305,7 @@
   </div>
 </main>
 <script>
-/* 4.9.3: Continue is tappable before deferred scripts, audio, or hand images. */
+/* 4.9.4: Continue is tappable before deferred scripts, audio, or hand images. */
 (function () {
   var HITS = [["hit-new",470,416,410,78],["hit-saved",470,492,410,76],["hit-go",470,564,410,80],["hit-gear",1180,14,70,90]];
   function layout() {
@@ -367,19 +367,19 @@
   requestAnimationFrame(layout);
 })();
 </script>
-<script defer src="js/glyphs33.js?v=4.9.3"></script>
-<script defer src="js/meta33.js?v=4.9.3"></script>
-<script defer src="js/score.js?v=4.9.3"></script>
-<script defer src="js/tech35.js?v=4.9.3"></script>
-<script defer src="js/strings37.js?v=4.9.3"></script>
-<script defer src="js/head38.js?v=4.9.3"></script>
-<script defer src="js/tattoo37.js?v=4.9.3"></script>
-<script defer src="js/tat40.js?v=4.9.3"></script>
-<script defer src="js/stage33.js?v=4.9.3"></script>
-<script defer src="js/pickups40.js?v=4.9.3"></script>
-<script defer src="js/synth40.js?v=4.9.3"></script>
-<script defer src="js/app.js?v=4.9.3"></script>
-<script defer src="js/settings33.js?v=4.9.3"></script>
-<script defer src="js/studio37.js?v=4.9.3"></script>
+<script defer src="js/glyphs33.js?v=4.9.4"></script>
+<script defer src="js/meta33.js?v=4.9.4"></script>
+<script defer src="js/score.js?v=4.9.4"></script>
+<script defer src="js/tech35.js?v=4.9.4"></script>
+<script defer src="js/strings37.js?v=4.9.4"></script>
+<script defer src="js/head38.js?v=4.9.4"></script>
+<script defer src="js/tattoo37.js?v=4.9.4"></script>
+<script defer src="js/tat40.js?v=4.9.4"></script>
+<script defer src="js/stage33.js?v=4.9.4"></script>
+<script defer src="js/pickups40.js?v=4.9.4"></script>
+<script defer src="js/synth40.js?v=4.9.4"></script>
+<script defer src="js/app.js?v=4.9.4"></script>
+<script defer src="js/settings33.js?v=4.9.4"></script>
+<script defer src="js/studio37.js?v=4.9.4"></script>
 </body>
 </html>
