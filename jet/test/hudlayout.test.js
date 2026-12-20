@@ -72,7 +72,7 @@ async function main() {
     return JSON.stringify(boxes);
   })()`;
   const hits = [];
-  for (const [w, h, name] of [[932, 430, "landscape"], [390, 844, "portrait"]]) {
+  for (const [w, h, name] of [[844, 390, "iphone13-land"], [932, 430, "landscape"], [390, 844, "portrait"]]) {
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: true });
     await new Promise((r) => setTimeout(r, 200));
     const raw = await send("Runtime.evaluate", { expression: expr, returnByValue: true });

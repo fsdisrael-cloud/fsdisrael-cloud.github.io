@@ -13,18 +13,18 @@ const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
 export function expoAxis(v) {
-  const dz = 0.035, a = Math.abs(v);
+  const dz = 0.045, a = Math.min(1, Math.abs(v));
   if (a <= dz) return 0;
-  // Raw deflection, not a renormalized curve: 10% stick stays about 10% rate. Linear until 30%, then a ramp to full.
-  const u = Math.min(1, a);
-  const out = u <= 0.3 ? u : 0.3 + ((u - 0.3) / 0.7) ** 1.65 * 0.7;
+  // Progressive cubic curve: light stick nudges give silky fine left/right aim corrections; full throw gives sharp 0-360 breaks.
+  const n = (a - dz) / (1 - dz);
+  const out = 0.26 * n + 0.74 * n * n * n;
   return Math.sign(v) * Math.min(1, out);
 }
 
 // ---- easy-to-adjust configuration ----
 export const CONTROL_CFG = {
   stickDragUpIsNoseUp: true,  // build 19 default: push the stick UP = nose UP (climb). INVERT PITCH toggle (settings) = real aircraft style
-  stickRadiusPx: 56,         // drag distance for full deflection
+  stickRadiusPx: 64,         // drag distance for full deflection
   tiltRangePitchDeg: 32,     // degrees of tilt for full pitch input
   tiltRangeRollDeg: 38,      // degrees of tilt for full roll input
   tiltDeadZoneDeg: 2.5,
@@ -188,13 +188,8 @@ export function createControls() {
           if (joy.side === flickDir && now - flickAt < 480) { rollEdge = joy.side * 2; flickAt = -1000; say("roll"); }
           else { flickDir = joy.side; flickAt = now; }
         }
-        if (enabled && now - (joy.t0 || 0) < 230 && (joy.maxd || 0) < 0.32) {
-          if (now - tapLast > 340) tapN = 0;
-          tapLast = now; tapN++;
-          clearTimeout(tapTO);
-          if (tapN >= 2) { tapN = 0; bombEdge = true; say("bomb"); joy.x = joy.y = 0; }
-          else if (tapN === 1) { tapTO = setTimeout(() => { tapN = 0; if (enabled) { rocketEdge = true; say("missile"); } }, 300); }
-        } else tapN = 0;
+        // b69: Stick is 100% steering — a light touch or stick nudge NEVER accidentally fires a missile or bomb.
+        clearTimeout(tapTO); tapN = 0;
       },
     });
     root.addEventListener("contextmenu", (e) => e.preventDefault());

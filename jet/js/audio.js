@@ -495,15 +495,17 @@ export function createAudio() {
         const set = (p, v, tc) => { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, tc); };
         const gK = Math.max(0, gainK);
         // b25: pitch and body swing clearly with the throttle: idle growl -> screaming turbine
+        // b69: richer turbine spool + deep afterburner roar at high throttle / G-load
         const thr = Math.max(0, Math.min(1, throttle));
-        set(engine.o.frequency, 36 + thr * 70 + thr * thr * 90, 0.18);
-        set(engine.o2.frequency, 22 + thr * 36, 0.18);
-        set(engine.nf.frequency, 220 + thr * 900 + thr * thr * 1600, 0.16);
-        set(engine.of.frequency, (cockpit ? 140 : 220) + thr * 420 + thr * thr * 380, 0.2);
-        set(engine.g.gain, ((cockpit ? 0.045 : 0.07) + thr * 0.1 + thr * thr * 0.16) * gK, 0.14);
-        set(engine.nf.Q, 0.28 + thr * 0.55, 0.2);
-        set(engine.wh.frequency, 480 + thr * 1400 + thr * thr * 1800, 0.14); if (engine.wh2) set(engine.wh2.frequency, (480 + thr * 1400 + thr * thr * 1800) * 1.47, 0.14);
-        set(engine.whg.gain, ((cockpit ? 0.003 : 0.008) + thr * thr * 0.05) * gK, 0.16);
+        const abK = Math.max(0, (thr - 0.72) / 0.28);
+        set(engine.o.frequency, 38 + thr * 76 + thr * thr * 105 + abK * 24, 0.15);
+        set(engine.o2.frequency, 24 + thr * 40 + abK * 14, 0.15);
+        set(engine.nf.frequency, 240 + thr * 980 + thr * thr * 1850 + abK * 900, 0.14);
+        set(engine.of.frequency, (cockpit ? 150 : 240) + thr * 480 + thr * thr * 460 + abK * 260, 0.16);
+        set(engine.g.gain, ((cockpit ? 0.052 : 0.082) + thr * 0.12 + thr * thr * 0.19 + abK * 0.09) * gK, 0.12);
+        set(engine.nf.Q, 0.32 + thr * 0.62 + abK * 0.35, 0.18);
+        set(engine.wh.frequency, 520 + thr * 1500 + thr * thr * 1950, 0.12); if (engine.wh2) set(engine.wh2.frequency, (520 + thr * 1500 + thr * thr * 1950) * 1.49, 0.12);
+        set(engine.whg.gain, ((cockpit ? 0.005 : 0.011) + thr * thr * 0.062) * gK, 0.14);
         const sk = Math.max(0, Math.min(1, (speed - 100) / 260)), ld = Math.max(0, Math.min(1, load));
         set(engine.wf.frequency, 360 + sk * sk * 2200 + ld * 700, 0.15);
         set(engine.wg.gain, ((cockpit ? 0.03 : 0.05) + sk * sk * 0.26 + ld * 0.1) * gK, 0.15);
@@ -521,12 +523,12 @@ export function createAudio() {
     gun() {
       if (!ctx || !sfxOn || ctx.state !== "running") return; const now = ctx.currentTime; gunT = now;
       if (!gunV) {
-        gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: 7000 });
-        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(0.5, now + 0.012); }
+        gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: 8800 });
+        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(0.62, now + 0.01); }
       }
       if (!gunTimer) { const chk = () => { if (!ctx || ctx.currentTime - gunT > 0.14) gunStop(); else gunTimer = setTimeout(chk, 50); }; gunTimer = setTimeout(chk, 90); }
     },
-    rocket() { if (titleMix) return; play("rocket", { gain: 0.92, rate: 0.94, rate2: 0.78, lp: 4800, lp2: 1600, prio: 2 }); },
+    rocket() { if (titleMix) return; noise({ dur: 0.09, peak: 0.42, type: "bandpass", f0: 2400, f1: 700, q: 1.4, a: 0.003, prio: 2 }); play("rocket", { gain: 1.0, rate: 0.98, rate2: 0.76, lp: 6200, lp2: 1800, prio: 2 }); },
     /** enemy jet streaking past: doppler roar (pitch falls as it passes); gain by closeness */
     flyby(gain = 0.7) { play("pass", { gain, rate: 1.28, rate2: 0.72, lp: 14000, lp2: 3000, prio: 2 }); },
     bomb() { if (titleMix) return; play("bomb", { gain: 0.55, rate: 0.96, rate2: 0.8, lp: 4800, lp2: 1800, prio: 2 }); },
@@ -550,7 +552,7 @@ export function createAudio() {
       if (!seekerNode) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = 960; g.gain.value = 0; o.connect(g); g.connect(sfxGain); o.start(); seekerNode = { o, g }; }
       seekerNode.g.gain.setTargetAtTime(on && sfxOn ? 0.025 : 0, ctx.currentTime, 0.035);
     },
-    lock() { if (!gate("lock", 900)) return; tone({ f0: 880, dur: 0.2, peak: 0.045, a: 0.03 }); },
+    lock() { if (!gate("lock", 900)) return; tone({ f0: 980, dur: 0.08, peak: 0.075, type: "triangle", a: 0.006 }); tone({ f0: 1480, dur: 0.14, peak: 0.085, type: "triangle", a: 0.008, delay: 0.085 }); },
     rwr(v = 0.05, f = 900) { tone({ f0: f, dur: 0.07, peak: Math.min(0.1, v * 0.9), type: "square", a: 0.004, prio: 2 }); },
     /** b24: steady radar-lock growl (enemy radar has you); off when nothing locks you */
     rwrLock(on) {

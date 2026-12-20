@@ -284,7 +284,23 @@ export function createHud() {
     if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));ctx.save();ctx.fillStyle="rgba(8,12,20,.8)";ctx.fillRect(W*.2,Math.max(H*.18,112),W*.6,30);ctx.fillStyle="#ff593e";ctx.fillRect(W*.2+3,Math.max(H*.18,112)+22,(W*.6-6)*Math.max(0,hp),5);label(W*.5,Math.max(H*.18,112)+14,`${boss.name}  |  ${pods} WEAPONS`,"#ffb28f",11);ctx.restore();}
     if(s.landingGuide){const g=s.landingGuide,cx=W*.5,cy=H*.43;ctx.save();ctx.strokeStyle="rgba(220,245,240,.6)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-42,cy);ctx.lineTo(cx+42,cy);ctx.moveTo(cx,cy-32);ctx.lineTo(cx,cy+32);ctx.stroke();const ex=Math.max(-32,Math.min(32,-g.x*.5)),ey=Math.max(-24,Math.min(24,g.dy*.6));ctx.strokeStyle="#ffb34b";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(cx+ex,cy-25);ctx.lineTo(cx+ex,cy+25);ctx.moveTo(cx-32,cy+ey);ctx.lineTo(cx+32,cy+ey);ctx.stroke();label(cx,cy+48,g.carrier?"CARRIER APPROACH":"RUNWAY APPROACH","#ffce8b",10);ctx.restore();}
     // incoming missiles
-    for (const m of s.missiles) if (m.active) { const pr = project(m.p, cam); if (pr.on) { /* b37: no ring - the missile itself is drawn */ } else edgeArrow(m.p, cam, "#ff2222", true); }
+    for (const m of s.missiles) if (m.active) {
+      const pr = project(m.p, cam);
+      if (pr.on) {
+        const dist = Math.round(m.p.distanceTo(s.pos));
+        const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.018);
+        const r = Math.max(9, Math.min(18, 22 - dist * 0.008));
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 58, 34, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pr.x, pr.y - r); ctx.lineTo(pr.x + r, pr.y);
+        ctx.lineTo(pr.x, pr.y + r); ctx.lineTo(pr.x - r, pr.y);
+        ctx.closePath(); ctx.stroke();
+        label(pr.x, pr.y - r - 6, "MSL " + dist + "m", "#ff5238", 10);
+        ctx.restore();
+      } else edgeArrow(m.p, cam, "#ff2222", true);
+    }
     // CCIP marker
     if (s.ccip) { const pr = project(s.ccip, cam); if (pr.on) { circle(pr.x, pr.y, 9, "#ff8a2a", 3); ctx.fillStyle = "#ff8a2a"; ctx.beginPath(); ctx.arc(pr.x, pr.y, 3, 0, 7); ctx.fill(); } }
     // b21: bomb aim: line from the impact point to the snapped ground target + a bright cross on the target
