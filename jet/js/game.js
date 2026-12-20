@@ -418,15 +418,18 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const night = !!(L && L.time === "night");
     for (const t of targets) {
       if (!t.glow) continue;
-      const d = camera.position.distanceTo(t.pos), k = THREE.MathUtils.clamp((d - 180) / 2200, 0, 1);
+      const d = camera.position.distanceTo(t.pos);
+      // b69: Fade target glow smoothly to 0 as you close in (< 360m) so real metallic 3D shape & details read crisply!
+      const u = THREE.MathUtils.clamp((d - 320) / 1350, 0, 1);
+      const k = u * u * (3 - 2 * u);
       const air = t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon" || t.kind === "drone";
       const sea = t.kind === "ship";
-      const col = air ? 0xff2a22 : sea ? 0xc45bff : 0xff8a1e;
+      const col = air ? 0xff3628 : sea ? 0xc45bff : 0xff8e24;
       t.glow.color.setHex(col);
-      const gm = air ? 0.95 : sea ? 1.05 : 1.0;   // b68: targets still glow, but noticeably less (was 1.35 / 1.42 / 1.32)
-      const base = night ? 0.55 : 0.1;
-      t.glow.opacity = Math.min(1, (base + (night ? 0.45 : 0.62) * k) * gm);
-      t.glow.userData.px.value = ((night ? 1.9 : 0.55) + (night ? 4.8 : 2.8) * k) * (air ? 1.1 : 1);   // b68: thinner glow rim
+      const gm = air ? 0.72 : sea ? 0.78 : 0.75;
+      const base = night ? 0.18 * k : 0.0;
+      t.glow.opacity = Math.min(0.75, (base + (night ? 0.42 : 0.52) * k) * gm);
+      t.glow.userData.px.value = (0.15 + (night ? 3.2 : 2.2) * k) * (air ? 1.05 : 1);
       const b = t.obj?.userData?.beacon;
       if (b) { b.visible = night || Math.sin((t.t || 0) * 7) > 0; b.scale.setScalar(night ? 1.7 : 0.35); }
     }
@@ -1249,23 +1252,28 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const rolling = Math.abs(rollRate) > 0.3;
     if (rolling && !wasRolling) audio.whoosh?.();
     wasRolling = rolling;
-    const yawIn = st.roll * (1 - 0.2 * brkV) * (rolling ? 0.3 : 1);
-    const yawCmd = -yawIn * 1.9;
-    const yk = 1 - Math.exp(-dt * (Math.abs(yawIn) > 0.75 ? 26 : 18));
+    const yawIn = st.roll * (1 - 0.2 * brkV) * (rolling ? 0.35 : 1);
+    // b69: Coordinated bank-to-turn so banking 45-90° ALWAYS carves smoothly into the new heading instead of getting stuck!
+    const bankTurn = (!rolling && Math.abs(player.bank) > 0.06)
+      ? -Math.sin(player.bank) * Math.cos(player.pitch) * 0.85 * (1 - 0.35 * Math.abs(yawIn))
+      : 0;
+    const yawCmd = -yawIn * 1.75 + bankTurn;
+    // Smooth aerodynamic damping: crisp response on stick, gradual natural settling when released
+    const yk = 1 - Math.exp(-dt * (Math.abs(yawIn) > 0.75 ? 20 : Math.abs(yawIn) > 0.04 ? 13 : 4.2));
     smYawR += (yawCmd - smYawR) * yk;
     const easy = ((L && L.n) || 1) <= 10;
     const aimTgt = (lockTarget && lockTarget.alive) ? lockTarget : (lockCand && lockCand.alive ? lockCand : null);
-    if (aimTgt && stickMag < 0.42) {
+    if (aimTgt && stickMag < 0.48) {
       tB.subVectors(aimTgt.pos, player.pos);
       const dist = tB.length();
-      if (dist > 80 && dist < 3200) {
+      if (dist > 80 && dist < 3400) {
         const nose = fwdFrom(player.yaw, player.pitch, tD);
-        if (tB.dot(nose) / dist > 0.86) {
-          const gain = easy ? 1.4 : 0.85;
+        if (tB.dot(nose) / dist > 0.82) {
+          const gain = easy ? 1.55 : 0.95;
           const ye = headingErr(aimTgt);
           const pe = Math.atan2(tB.y, Math.hypot(tB.x, tB.z)) - player.pitch;
-          smYawR += -THREE.MathUtils.clamp(ye, -0.45, 0.45) * dt * 0.85 * gain;
-          smPR += THREE.MathUtils.clamp(pe, -0.28, 0.28) * dt * 1.6 * gain;
+          smYawR += -THREE.MathUtils.clamp(ye, -0.5, 0.5) * dt * 1.05 * gain;
+          smPR += THREE.MathUtils.clamp(pe, -0.32, 0.32) * dt * 1.85 * gain;
         }
       }
     }
@@ -1280,13 +1288,22 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       rotBody(AZN, rollRate * dt);
       rollAcc += rollRate * dt;
       if (Math.abs(rollAcc) >= Math.PI * 2) { rollAcc -= Math.sign(rollAcc) * Math.PI * 2; stats.loops++; score += 10; events.toast?.("360\u00b0 roll! +10"); haptics.pulse?.(); }
-      stickIdle = Math.min(stickIdle, 0.4);
+      stickIdle = Math.min(stickIdle, 0.35);
     } else {
-      if (Math.abs(rollRate) < 0.05) rollAcc *= Math.exp(-dt * 2);
-      const inv = Math.abs(player.bank) > 1.6;   // left upside down after a roll: hands off rolls upright sooner
-      const wantBank = Math.abs(st.roll) > 0.04 && !(inv && edgeHold === 0 && Math.abs(st.roll) < 0.5) ? THREE.MathUtils.clamp(st.roll, -1, 1) * 1.15 : (stickIdle > (inv ? 0.9 : 2.2) ? 0 : player.bank);
+      if (Math.abs(rollRate) < 0.05) rollAcc *= Math.exp(-dt * 2.5);
+      const inv = Math.abs(player.bank) > 1.55;
+      // b69: Smooth target bank + gentle auto-leveling when stick is released so flight feels fluid & natural
+      const hasRoll = Math.abs(st.roll) > 0.04;
+      const wantBank = hasRoll && !(inv && edgeHold === 0 && Math.abs(st.roll) < 0.5)
+        ? THREE.MathUtils.clamp(st.roll, -1, 1) * 1.25
+        : (stickIdle > (inv ? 0.3 : 0.45) ? 0 : player.bank * Math.exp(-dt * 1.1));
       const db = wrapPi(wantBank - player.bank);
-      rotBody(AZN, db * (1 - Math.exp(-dt * (Math.abs(st.roll) > 0.05 ? 9 : inv && stickIdle > 0.9 ? 2.6 : 0.4))));
+      const bkRate = hasRoll ? 8.5 : (inv ? 3.8 : 2.3);
+      rotBody(AZN, db * (1 - Math.exp(-dt * bkRate)));
+      // Gentle nose pitch auto-leveling when hands-off and not diving/climbing intentionally
+      if (stickIdle > 0.65 && Math.abs(player.pitch) > 0.08 && !inv) {
+        rotBody(AX, -player.pitch * Math.cos(player.bank) * (1 - Math.exp(-dt * 0.9)));
+      }
     }
     syncAngles();
   }
@@ -2505,7 +2522,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     m.p.set(shot.x, shot.y, shot.z);
     m.v.set(shot.vx, shot.vy, shot.vz);
     m.o.visible = true;
-    m.o.scale.setScalar(5.2);
+    m.o.scale.setScalar(6.5);
     if (elapsed - (launchSam.said || 0) > 5) { launchSam.said = elapsed; audio.warn(); setAlert("MISSILE", 1.0); }
     for (let i = 0; i < 5; i++) puff(tA.copy(m.p), tB.set((Math.random() - 0.5) * 16, from === "jet" ? 0 : 3 + Math.random() * 9, (Math.random() - 0.5) * 16), from === "jet" ? 3 : 7, from === "jet" ? 10 : 22, 3.2, 0xe8e8ea);
     fx(m.p, null, from === "jet" ? 6 : 14, 1, 0.25, 0xffd890, 0, 0);
@@ -3243,12 +3260,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function fireK() { return 1.3 + 1.7 * ezv(); }
   function enemyShot(origin, spread) {
     if (landing || (ops && (ops.mode === "rollout" || ops.mode === "turn"))) return;
-    { let live = 0; for (const b of bullets) if (b.enemy && !b.atAlly) live++; if (live >= (ezv() > 0.5 ? 5 : 9)) return; }
-    const lead = origin.distanceTo(player.pos) / 800;
-    tA.copy(player.pos).addScaledVector(player.vel, lead * 0.8).sub(origin).normalize();
-    spread *= 1 + 6 * ezv();   // beginner levels: tracers fly mostly wide of the jet
+    // b69: Visible, dodgeable incoming tracer streams from enemy jets, AA, ground guns & boss turrets
+    { let live = 0; for (const b of bullets) if (b.enemy && !b.atAlly) live++; if (live >= (ezv() > 0.5 ? 12 : 18)) return; }
+    const spd = 520;
+    const lead = origin.distanceTo(player.pos) / spd;
+    tA.copy(player.pos).addScaledVector(player.vel, lead * 0.65).sub(origin).normalize();
+    spread *= 1 + 3.8 * ezv();
     tA.x += (Math.random() - 0.5) * spread * 2; tA.y += (Math.random() - 0.5) * spread * 2; tA.z += (Math.random() - 0.5) * spread * 2;
-    bullets.push({ p: origin.clone(), v: tA.normalize().multiplyScalar(800), life: 1.8, enemy: true });
+    bullets.push({ p: origin.clone(), v: tA.normalize().multiplyScalar(spd), life: 2.6, enemy: true });
   }
 
   // ---------- weapon camera (green circle under the radar) ----------
@@ -3423,7 +3442,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const idx = b.ally ? ac++ : b.enemy ? ec++ : pc++;
       if (idx < MAXB) {
         _m.lookAt(tA.copy(b.p).add(b.v), b.p, UP);
-        { b.tr = (b.tr || 0) + dt * 950; const kw = Math.min(3.2, Math.max(1, b.p.distanceTo(camera.position) / 120)), zs = Math.min(6, Math.max(0.3, b.tr / 15.5)); _m.scale(_s.set(kw, kw, zs * (1 + (kw - 1) * 0.4))); }   // b66: tracers keep a readable on-screen width at range
+        { b.tr = (b.tr || 0) + dt * 950; const ek = b.enemy ? 1.55 : 1; const kw = Math.min(3.8, Math.max(1, b.p.distanceTo(camera.position) / 110)) * ek, zs = Math.min(6.8, Math.max(0.35, b.tr / 14.5)) * (b.enemy ? 1.25 : 1); _m.scale(_s.set(kw, kw, zs * (1 + (kw - 1) * 0.4))); }   // b66: tracers keep a readable on-screen width at range
         _m.setPosition(b.p);
         mesh.setMatrixAt(idx, _m);
       }

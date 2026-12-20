@@ -6,12 +6,14 @@
 export const PITCH_RATE = 1.45;
 export const ROLL_RATE = 2.8;
 
-export function expoStick(v, p) {
+export function expoStick(v, p = 2.4) {
+  const dz = 0.035;
   const a = Math.min(1, Math.abs(v));
-  if (a < 0.001) return 0;
-  // Linear through the first 30% so a small stick is not flattened a second time. The ramp is only the rest of the throw.
-  const u = a <= 0.3 ? a : 0.3 + ((a - 0.3) / 0.7) ** Math.max(1, p) * 0.7;
-  return Math.sign(v) * u;
+  if (a <= dz) return 0;
+  const n = (a - dz) / (1 - dz);
+  // Progressive cubic-blended curve: tiny nudges give silky fine aiming, full throw delivers sharp 0-360 authority.
+  const u = 0.26 * n + 0.74 * (n ** Math.max(1.8, p));
+  return Math.sign(v) * Math.min(1, u);
 }
 
 const dq = [0, 0, 0, 1];
@@ -40,11 +42,12 @@ function norm(a) {
 
 /** Frame-rate-independent rate. Released pitch coasts (the turn keeps going). Released roll stops sooner, but the bank stays where it is. */
 export function coastRates(st, dt, pitchStick, rollStick) {
-  const pitCmd = expoStick(pitchStick, 1.15) * PITCH_RATE;
-  const rollCmd = expoStick(rollStick, 1.05) * ROLL_RATE;
+  const pitCmd = expoStick(pitchStick, 2.2) * PITCH_RATE;
+  const rollCmd = expoStick(rollStick, 2.0) * ROLL_RATE;
   const pAbs = Math.abs(pitchStick), rAbs = Math.abs(rollStick);
-  const pK = 1 - Math.exp(-dt * (pAbs > 0.78 ? 22 : pAbs > 0.001 ? 12 : 0.5));
-  const rK = 1 - Math.exp(-dt * (rAbs > 0.78 ? 24 : rAbs > 0.001 ? 14 : 1.8));
+  // Smooth aerodynamic damping: crisp response on input, gradual natural settling on release (never abrupt, never stuck)
+  const pK = 1 - Math.exp(-dt * (pAbs > 0.78 ? 19 : pAbs > 0.001 ? 11 : 2.3));
+  const rK = 1 - Math.exp(-dt * (rAbs > 0.78 ? 21 : rAbs > 0.001 ? 12 : 3.2));
   st.pitch += (pitCmd - st.pitch) * pK;
   st.roll += (rollCmd - st.roll) * rK;
   return st;
@@ -101,8 +104,8 @@ export function frontalMissile(shooter, player) {
   const dx = shooter.x - player.x, dy = shooter.y - player.y, dz = shooter.z - player.z;
   const d = Math.hypot(dx, dy, dz) || 1;
   const ahead = (dx * player.fx + dy * player.fy + dz * player.fz) / d;
-  if (ahead < 0.45 || d < 350 || d > 2200) return null;
-  const speed = 128;
+  if (ahead < 0.22 || d < 260 || d > 2600) return null;
+  const speed = 136;
   const ax = -dx / d, ay = -dy / d, az = -dz / d;
   return { x: shooter.x, y: shooter.y, z: shooter.z, vx: ax * speed, vy: ay * speed, vz: az * speed, speed };
 }

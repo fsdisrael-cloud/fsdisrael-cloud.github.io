@@ -102,36 +102,61 @@ export function createBossMesh(kind, variant = 0) {
   const g = new THREE.Group();
   const flames = [];
   if (kind === "bomber") {
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(4.2, 70, 6, 12).rotateX(Math.PI / 2), metal(0x4d5a46));
-    body.position.y = 3;
-    g.add(body, outline(body));
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(120, 0.9, 22), metal(0x6a7860));
-    wing.position.set(0, 3.2, -2);
-    g.add(wing, outline(wing, 0xff4422));
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(1.6, 14, 10), metal(0x4d5a46));
-    tail.position.set(0, 10, 28);
-    g.add(tail);
-    const stab = new THREE.Mesh(new THREE.BoxGeometry(28, 0.5, 8), metal(0x6a7860));
-    stab.position.set(0, 16, 26);
-    g.add(stab);
-    for (const s of [-1, 1]) for (const x of [18, 34]) {
-      const nac = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 10, 10).rotateZ(Math.PI / 2), metal(0x22262c, 0.32));
-      nac.position.set(s * x, 1.6, -2);
-      g.add(nac);
-      flames.push(engine(g, s * x, 1.6, 6, 1.5));
+    // b69: heavy armored Stratofortress dreadnought with distributed weapon hardpoints along its full span
+    const hullM = armor(0xc8d2c4, 0.85), plateM = armor(0xe2e8de, 0.65), darkM = armor(0x707872, 0.9);
+    const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    add(new THREE.BoxGeometry(16, 8.5, 76), hullM, 0, 3.5, 0);
+    add(new THREE.ConeGeometry(8.5, 22, 6).rotateX(-Math.PI / 2), darkM, 0, 3.2, -49);
+    add(new THREE.BoxGeometry(11, 5.5, 20), plateM, 0, 9.2, -16);
+    add(new THREE.BoxGeometry(10.5, 1.8, 4.5), glow(0xff4a24), 0, 10.6, -24.5);
+    const ws = new THREE.Shape();
+    ws.moveTo(0, -14); ws.lineTo(68, 6); ws.lineTo(64, 22); ws.lineTo(28, 18); ws.lineTo(0, 20); ws.closePath();
+    for (const s of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.ExtrudeGeometry(ws, { depth: 3.4, bevelEnabled: true, bevelSize: 0.9, bevelThickness: 0.9, bevelSegments: 1 }).rotateX(Math.PI / 2).translate(0, 4.5, 0), hullM);
+      w.scale.x = s; w.position.x = s * 7.5; g.add(w);
+      for (const x of [24, 46]) {
+        add(new THREE.CylinderGeometry(3.1, 3.5, 20, 12).rotateX(Math.PI / 2), darkM, s * x, 1.2, 6 + x * 0.16);
+        add(new THREE.TorusGeometry(3.3, 0.5, 6, 14), plateM, s * x, 1.2, -4 + x * 0.16);
+        flames.push(engine(g, s * x, 1.2, 16.5 + x * 0.16, 2.8));
+      }
+      add(new THREE.BoxGeometry(1.8, 15, 13), plateM, s * 6.5, 12.5, 34);
     }
-    g.userData.span = 62;
-  } else if (kind === "citadel") {
-    const sh = new THREE.Shape();
-    sh.moveTo(0, -48); sh.lineTo(110, 18); sh.lineTo(90, 32); sh.lineTo(30, 16); sh.lineTo(0, 26);
-    sh.lineTo(-30, 16); sh.lineTo(-90, 32); sh.lineTo(-110, 18); sh.closePath();
-    const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 5, bevelEnabled: true, bevelSize: 1.2, bevelThickness: 1.2, bevelSegments: 1 }).rotateX(Math.PI / 2), metal(0x241820, 0.46));
-    g.add(wing, outline(wing, 0xff1a10));
-    const cab = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8).scale(1.4, 0.45, 1.6), glow(0xff2a18));
-    cab.position.set(0, 4, -18);
-    g.add(cab);
-    for (const x of [-40, -16, 16, 40]) flames.push(engine(g, x, 2, 20, 2.2));
+    for (const x of [-4, 4]) flames.push(engine(g, x, 3.8, 39.5, 2.4));
+    const mounts = [
+      ["laser", 0, 13.2, -14],
+      ["gun", -8, 8.8, -30], ["gun", 8, 8.8, -30],
+      ["gun", -34, 6.2, 4], ["gun", 34, 6.2, 4],
+      ["msl", -58, 5.4, 12], ["msl", 58, 5.4, 12],
+      ["msl", 0, 8.8, 16],
+    ];
+    for (const m of mounts) add(new THREE.CylinderGeometry(3.1, 3.5, 1.4, 12), darkM, m[1], m[2] - 1.5, m[3]);
+    g.userData.mounts = mounts;
     g.userData.span = 70;
+  } else if (kind === "citadel") {
+    // b69: stealth obsidian flying-wing citadel with 8 distributed gun/missile/laser turrets
+    const hullM = armor(0xb8a8c4, 0.85), plateM = armor(0xd8cce0, 0.65), darkM = armor(0x5a5064, 0.92);
+    const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -44); sh.lineTo(74, 10); sh.lineTo(64, 24); sh.lineTo(24, 14); sh.lineTo(0, 26);
+    sh.lineTo(-24, 14); sh.lineTo(-64, 24); sh.lineTo(-74, 10); sh.closePath();
+    const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 5.5, bevelEnabled: true, bevelSize: 1.3, bevelThickness: 1.3, bevelSegments: 1 }).rotateX(Math.PI / 2).translate(0, 4.5, 0), hullM);
+    g.add(wing);
+    add(new THREE.BoxGeometry(20, 6.5, 36), plateM, 0, 8, -4);
+    add(new THREE.BoxGeometry(15, 2.0, 5), glow(0xff2a18), 0, 9.8, -22);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(8, 1.2, 2.2), glow(0xff3a1c), s * (16 + i * 13), 5.6, -12 + i * 6);
+    }
+    for (const x of [-38, -14, 14, 38]) flames.push(engine(g, x, 3.2, 18, 2.7));
+    const mounts = [
+      ["laser", 0, 12.6, -6],
+      ["gun", -18, 7.6, -18], ["gun", 18, 7.6, -18],
+      ["gun", -42, 6.4, 2], ["gun", 42, 6.4, 2],
+      ["msl", -62, 5.8, 11], ["msl", 62, 5.8, 11],
+      ["msl", 0, 7.8, 16],
+    ];
+    for (const m of mounts) add(new THREE.CylinderGeometry(3.1, 3.5, 1.4, 12), darkM, m[1], m[2] - 1.5, m[3]);
+    g.userData.mounts = mounts;
+    g.userData.span = 72;
   } else if (kind === "dread" || kind === "alien") {
     const glowC = kind === "dread" ? 0xff3a1c : ([0xc45cff, 0x3dffe8, 0xff5a3a][variant] || 0xc45cff);
     flames.push(...dreadnought(g, kind === "dread" ? 0 : variant, glowC));
