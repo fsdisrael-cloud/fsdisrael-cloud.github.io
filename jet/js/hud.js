@@ -7,7 +7,7 @@ import { tr } from "./i18n.js?v=48";
 
 const ALLY = "#3dff8b";
 const COL = { boss:"#ff3b3b", bossweapon:"#ff8a40", jet: "#ff3b3b", tank: "#ff9c35", flak: "#ff9c35", sam: "#ff9c35", base: "#ff9c35", ship: "#bd6aff", pad: "#3dff8b", ring: "#ffe14d" };
-const v = new THREE.Vector3();
+const v = new THREE.Vector3(), _ub = new THREE.Vector3(), _dn = new THREE.Vector3();
 
 export function createHud() {
   const cv = document.getElementById("hud-canvas");
@@ -287,7 +287,7 @@ export function createHud() {
     for (const m of s.missiles) if (m.active) {
       const pr = project(m.p, cam);
       if (pr.on) {
-        const dist = Math.round(m.p.distanceTo(s.pos));
+        const dist = Math.round(m.p.distanceTo(s.player.pos));
         const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.018);
         const r = Math.max(9, Math.min(18, 22 - dist * 0.008));
         ctx.save();
@@ -310,7 +310,13 @@ export function createHud() {
       if (pa.on) {
         const bc = s.bombKind === "ship" ? "#bd6aff" : "#ff9c35"; ctx.save(); ctx.strokeStyle = bc; ctx.fillStyle = bc;   // b30: sea = purple, ground = orange ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 3;
         // b23: always a clear line from the aim point (or the jet) to the selected ground target
-        { const fx = pc && pc.on ? pc.x : W / 2, fy = pc && pc.on ? pc.y : H * 0.62;
+        { let fx = pc && pc.on ? pc.x : W / 2, fy = pc && pc.on ? pc.y : H * 0.62;
+          // b70: anchor the line at the jet's underbelly (3D), so it emerges from under the fuselage
+          if (s.viewMode !== "cockpit" && s.player && s.player.pos) {
+            const ub = _ub.copy(_dn.set(0, -1, 0)).applyQuaternion(s.player.q).multiplyScalar(1.6).add(s.player.pos);
+            const up = project(ub, cam);
+            if (!up.behind) { fx = up.x; fy = up.y; }
+          }
           ctx.lineWidth = 2.5; ctx.setLineDash([]); ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(pa.x, pa.y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
         if (s.tgtFlash > 0) { ctx.lineWidth = 3; ctx.globalAlpha = Math.min(1, s.tgtFlash); ctx.beginPath(); ctx.arc(pa.x, pa.y, 24 + (1.2 - s.tgtFlash) * 40, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
         if (s.bombName) { ctx.font = "700 12px 'Black Ops One', Fredoka, sans-serif"; ctx.textAlign = "left"; ctx.fillText(`TGT ${s.bombName} ${s.bombDist > 1000 ? (s.bombDist / 1000).toFixed(1) + " km" : Math.round(s.bombDist) + " m"}`, pa.x + 22, pa.y - 14); }
