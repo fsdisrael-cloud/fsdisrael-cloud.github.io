@@ -1247,8 +1247,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const rk = controls.rollKey ? controls.rollKey() : 0;
     edgeHold = (Math.abs(st.roll) > ROLL_EDGE && Math.abs(st.pitch) < 0.7) ? edgeHold + dt : 0;
     const rollWant = rk || (edgeHold > ROLL_HOLD ? Math.sign(st.roll) : 0);
-    if (rollWant) rollRate += (rollWant * ROLL_MAX - rollRate) * (1 - Math.exp(-dt * (Math.sign(rollRate) === rollWant ? 5.5 : 9)));
-    else rollRate *= Math.exp(-dt * 5.2);   // aerodynamic momentum: the roll carries on a little after release, then stops crisply
+    // b71: TRUE continuous body-axis roll rate from the stick. No bank-angle target, no angle cap anywhere:
+    // small nudges = slow silky fine roll, hard push = fast free roll through 90/180/360 for as long as it is held.
+    const rollMag = Math.abs(st.roll);
+    const rollCmd = rollWant || (rollMag > 0.015 ? Math.sign(st.roll) * Math.min(1, (rollMag - 0.015) / 0.985) ** 1.35 : 0);
+    if (rollCmd) rollRate += (rollCmd * ROLL_MAX - rollRate) * (1 - Math.exp(-dt * (Math.sign(rollRate) === Math.sign(rollCmd) || !rollRate ? 7.5 : 9)));
+    else rollRate *= Math.exp(-dt * 7.5);   // release: roll rate damps out smoothly, the bank stays exactly where it is
     const rolling = Math.abs(rollRate) > 0.3;
     if (rolling && !wasRolling) audio.whoosh?.();
     wasRolling = rolling;
@@ -1283,23 +1287,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     q.set(_flightQ[0], _flightQ[1], _flightQ[2], _flightQ[3]);
     rotWorld(AY, smYawR * dt);
     syncAngles();
-    if (rolling) {
-      // free body-axis roll: quaternion only, no Euler, no clamp -> passes 90/180/270/360 cleanly, no gimbal flip
-      rotBody(AZN, rollRate * dt);
-      rollAcc += rollRate * dt;
-      if (Math.abs(rollAcc) >= Math.PI * 2) { rollAcc -= Math.sign(rollAcc) * Math.PI * 2; stats.loops++; score += 10; events.toast?.("360\u00b0 roll! +10"); haptics.pulse?.(); }
-      stickIdle = Math.min(stickIdle, 0.35);
-    } else {
-      if (Math.abs(rollRate) < 0.05) rollAcc *= Math.exp(-dt * 2.5);
-      // b70: no forced auto-level - on release the jet HOLDS the bank / pitch / heading it was left at
-      const inv = Math.abs(player.bank) > 1.55;
-      const hasRoll = Math.abs(controls.stick.roll) > 0.04;
-      if (hasRoll && !(inv && edgeHold === 0 && Math.abs(st.roll) < 0.5)) {
-        const wantBank = THREE.MathUtils.clamp(st.roll, -1, 1) * 1.25;
-        const db = wrapPi(wantBank - player.bank);
-        rotBody(AZN, db * (1 - Math.exp(-dt * 8.5)));
-      }
-    }
+    // b71: always integrate the roll rate about the nose axis (quaternion only, no Euler, no clamp).
+    rotBody(AZN, rollRate * dt);
+    rollAcc += rollRate * dt;
+    if (Math.abs(rollAcc) >= Math.PI * 2) { rollAcc -= Math.sign(rollAcc) * Math.PI * 2; stats.loops++; score += 10; events.toast?.("360\u00b0 roll! +10"); haptics.pulse?.(); }
+    if (rolling) stickIdle = Math.min(stickIdle, 0.35);
+    else if (Math.abs(rollRate) < 0.05) rollAcc *= Math.exp(-dt * 2.5);
+    // b71: ZERO auto-leveling - released, the jet holds the bank / pitch / heading it was left at
     syncAngles();
   }
   const loopPull_ = false;
@@ -2342,13 +2336,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         placed++;
       } catch (e) { console.warn("gift", e); }
     }
-    for (let i = 0; i < 16; i++) { try { const k = GIFT_POOL[(i + 3) % GIFT_POOL.length]; placeGift(k === "life" ? "cash" : k, giftScatter(), k === "cash" || k === "life" ? cashWorth() : 0); placed++; } catch (e) { console.warn("gift", e); } }   // b68: many more gifts scattered across the whole map
+    for (let i = 0; i < 22; i++) { try { const k = GIFT_POOL[(i + 3) % GIFT_POOL.length]; placeGift(k === "life" ? "cash" : k, giftScatter(), k === "cash" || k === "life" ? cashWorth() : 0); placed++; } catch (e) { console.warn("gift", e); } }   // b68: many more gifts scattered across the whole map
     if (!placed) console.warn("gifts: none spawned");
     prizeT = 12;
   }
   function cashWorth() { const r = Math.random(); return r < 0.46 ? 500 : r < 0.76 ? 1000 : r < 0.93 ? 2000 : 5000; }
   function spawnPrize() {
-    if (!player || prizes.length >= 26) return;   // b68: more gifts on the map
+    if (!player || prizes.length >= 34) return;   // b71: more gifts   // b68: more gifts on the map
     let kind = GIFT_POOL[Math.floor(Math.random() * GIFT_POOL.length)];
     if (kind === "life" && (lives >= LIVES_MAX || prizes.some((z) => z.kind === "life"))) kind = "cash";
     try { placeGift(kind, prizes.length % 2 ? giftScatter() : giftAhead(prizes.length), kind === "cash" ? cashWorth() : 0); } catch (e) { console.warn("gift", e); }
@@ -2366,7 +2360,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     z.pop = 0.34;
     giftGot++;
     if (z.kind === "moab") { moabs = Math.min(3, moabs + 1); events.toast?.("MOAB +1", "good"); }
-    else if (z.kind === "shield") { shields = Math.min(3, shields + 1); if (shieldT <= 0) { shields = Math.max(0, shields - 1); shieldT = 7; } events.toast?.("SHIELD", "good"); }
+    else if (z.kind === "shield") { shields = Math.min(3, shields + 1); events.toast?.("SHIELD +1 - TAP SHIELD", "good"); }   // b71: a shield gift only adds a charge; the shield turns on ONLY from the shield button
     else if (z.kind === "missile") { player.rockets = RACK; events.toast?.("MISSILES", "good"); }
     else if (z.kind === "bomb" || z.kind === "bombs") { player.bombs = RACK; events.toast?.("BOMBS", "good"); }
     else if (z.kind === "fuel") { fuelV = 1; events.toast?.("FUEL", "good"); }
@@ -2391,7 +2385,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const hold = ops && ["load", "ready", "reload", "app", "final", "rollout", "turn"].includes(ops.mode);
     if (!hold && !crashing && !ended && player && prizes.length < 12) {
       prizeT -= dt;
-      if (prizeT <= 0) { prizeT = 5 + Math.random() * 4; spawnPrize(); }   // b68: gifts refill faster
+      if (prizeT <= 0) { prizeT = 3.5 + Math.random() * 3; spawnPrize(); if (Math.random() < 0.5) spawnPrize(); }   // b71: gifts refill faster   // b68: gifts refill faster
     }
     for (let i = prizes.length - 1; i >= 0; i--) {
       const z = prizes[i]; z.t += dt;
@@ -2435,22 +2429,39 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         const mat = new THREE.LineBasicMaterial({ color: 0xf7fbff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
         const line = new THREE.Line(geo, mat); line.frustumCulled = false; g.add(line); lines.push(line);
       }
-      const bubble = new THREE.Mesh(
-        new THREE.SphereGeometry(6.4, 28, 20),
-        new THREE.MeshPhysicalMaterial({
-          color: 0x8ec8ff, transparent: true, opacity: 0.22, roughness: 0.06, metalness: 0,
-          clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x1a4e88, emissiveIntensity: 0.35,
-          depthWrite: false, side: THREE.DoubleSide, fog: false,
-        }),
-      );
-      bubble.scale.set(1.25, 0.62, 1.85);
-      bubble.position.set(0, 0.15, 0.3);
+      // b71: jet-contoured energy shell = the jet's own skin scaled up ~1.3x about its centre, leaving a clean gap around the contour
+      const bubble = new THREE.Group();
+      const shMat = new THREE.MeshPhysicalMaterial({
+        color: 0x8ec8ff, transparent: true, opacity: 0.22, roughness: 0.06, metalness: 0,
+        clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x1a4e88, emissiveIntensity: 0.35,
+        depthWrite: false, side: THREE.DoubleSide, fog: false,
+      });
+      plane.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(plane.matrixWorld).invert();
+      const parts = [];
+      plane.traverse((o) => {
+        if (!o.isMesh || !o.geometry || o.userData.shieldPart) return;
+        for (let p = o; p; p = p.parent) { if (p === g || p.userData.noShield || (p.name && /gear|trail|flame|burner|glow|muzzle|shadow/i.test(p.name))) return; if (p === plane) break; }
+        if (!o.visible && o.parent !== plane) return;
+        parts.push(o);
+      });
+      const bb = new THREE.Box3();
+      for (const o of parts) { const m = new THREE.Mesh(o.geometry, shMat); m.matrixAutoUpdate = false; m.matrix.multiplyMatrices(inv, o.matrixWorld); m.userData.shieldPart = true; m.frustumCulled = false; bubble.add(m); bb.expandByObject(m); }
+      if (!parts.length) { const m = new THREE.Mesh(new THREE.SphereGeometry(6.4, 24, 16), shMat); m.scale.set(1.25, 0.62, 1.85); m.userData.shieldPart = true; bubble.add(m); }
+      else {
+        const ctr = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3());
+        const k = 1.22, pad = Math.max(size.x, size.z) * 0.035 + 0.25;   // scale + small fixed gap
+        const s = k + pad / Math.max(0.5, Math.max(size.x, size.y, size.z) * 0.5);
+        bubble.scale.setScalar(s);
+        bubble.position.copy(ctr).multiplyScalar(1 - s);
+      }
+      bubble.userData.shieldPart = true; bubble.userData.mat = shMat;
       bubble.frustumCulled = false;
       g.add(bubble);
       g.frustumCulled = false; plane.add(g); shieldFx = { g, lines, bubble };
     }
     shieldFx.g.visible = true;
-    if (shieldFx.bubble) shieldFx.bubble.material.opacity = 0.16 + 0.08 * (0.5 + 0.5 * Math.sin(performance.now() * 0.006));
+    if (shieldFx.bubble && shieldFx.bubble.userData.mat) shieldFx.bubble.userData.mat.opacity = 0.16 + 0.08 * (0.5 + 0.5 * Math.sin(performance.now() * 0.006));
     for (const line of shieldFx.lines) {
       const a = line.geometry.attributes.position.array;
       let x = (Math.random() - 0.5) * 14, y = (Math.random() - 0.5) * 3.2, z = -2 + Math.random() * 12;
@@ -2650,7 +2661,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     updateGear(dt);
     if (ops) {
       // b70: weapons enabled the moment the jet lifts off on takeoff (roll + airborne), no climb/altitude wait
-      const fight = ops.mode === "app" || ops.mode === "final" || (ops.mode === "roll" && ops.air > 0);
+      const fight = ops.mode === "app" || ops.mode === "final" || ops.mode === "roll";   // b71: weapons live from the takeoff roll / the instant the wheels leave the ground
       if (!fight) { controls.consumeLoop(); controls.consumeRocket(); controls.consumeBomb(); }
       updateOps(dt);
       if (ops && (ops.mode === "app" || ops.mode === "final" || ops.mode === "rollout" || ops.mode === "roll" || ops.mode === "turn")) { updateTargets(dt); updateProjectiles(dt); }
