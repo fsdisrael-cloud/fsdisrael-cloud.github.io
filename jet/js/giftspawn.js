@@ -5,9 +5,9 @@ export function giftPoints(origin, yaw, count) {
   const rx = fz, rz = -fx;
   const out = [];
   for (let i = 0; i < n; i++) {
-    const dist = 460 + (i % 5) * 170;
-    const side = ((i % 7) - 3) * 90;
-    const lift = 50 + (i % 4) * 45;
+    const dist = 430 + (i % 5) * 145;
+    const side = ((i % 7) - 3) * 72;
+    const lift = 26 + (i % 4) * 28;
     out.push({
       x: origin.x + fx * dist + rx * side,
       y: origin.y + lift,

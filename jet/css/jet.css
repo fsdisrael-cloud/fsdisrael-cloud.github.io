@@ -267,8 +267,9 @@ body.nv-on.in-game .nv { display: block; }
 @keyframes nvflick { 50% { opacity: .55; } }
 
 /* ---- v2 art: dark military opening screen ---- */
-.title { background: linear-gradient(180deg, rgba(4,6,10,.55) 0%, rgba(4,6,10,.15) 38%, rgba(4,6,10,.7) 100%), linear-gradient(180deg, #4f8fd8 0%, #8dbdf0 38%, #cfe3f2 62%, #8fa57a 63%, #4f6d3e 100%), #7fb0e6; }
-@media (orientation: landscape) { .title { background: linear-gradient(90deg, rgba(4,6,10,.2), rgba(4,6,10,.7)), linear-gradient(180deg, #4f8fd8 0%, #8dbdf0 38%, #cfe3f2 62%, #8fa57a 63%, #4f6d3e 100%), #7fb0e6; } }
+/* b72: let the live 3D canvas scenery show cleanly behind the title logo so night-vision/weather is immediately visible */
+.title { background: linear-gradient(180deg, rgba(4,6,10,.36) 0%, rgba(4,6,10,.06) 36%, rgba(4,6,10,.08) 64%, rgba(4,6,10,.48) 100%); }
+@media (orientation: landscape) { .title { background: linear-gradient(90deg, rgba(4,6,10,.16) 0%, rgba(4,6,10,.06) 50%, rgba(4,6,10,.42) 100%); } }
 .hero-jet { display: none !important; }
 .title-hint { color: #aeb6c2; }
 @media (orientation: portrait) { .objectives { top: calc(var(--safe-t) + 88px); } }
@@ -334,9 +335,8 @@ body.tp-c .time-pick { animation: pwr .8s .35s both; } body.tp-c .sec-links { an
 @media (orientation: landscape) { .time-pick { margin-top: 0; } .time-pick .seg button { height: 28px; font-size: 12px; } .tp-label { display: none; } .title-inner { gap: 6px !important; } }
 
 /* v10b: live scene preview behind the logo + NEW SCENE button */
-body.preview .screen.title { background: linear-gradient(180deg, rgba(3,5,8,.55) 0%, rgba(3,5,8,.05) 30%, rgba(3,5,8,.05) 65%, rgba(3,5,8,.6) 100%) !important; }
-body.preview.rolling .screen.title { background: linear-gradient(180deg, rgba(4,6,10,.55) 0%, rgba(4,6,10,.15) 38%, rgba(4,6,10,.7) 100%), linear-gradient(180deg, #4f8fd8 0%, #8dbdf0 38%, #cfe3f2 62%, #8fa57a 63%, #4f6d3e 100%), #7fb0e6 !important; }
-@media (orientation: landscape) { body.preview.rolling .screen.title { background: linear-gradient(90deg, rgba(4,6,10,.2), rgba(4,6,10,.7)), linear-gradient(180deg, #4f8fd8 0%, #8dbdf0 38%, #cfe3f2 62%, #8fa57a 63%, #4f6d3e 100%), #7fb0e6 !important; } }
+body.preview .screen.title { background: linear-gradient(180deg, rgba(3,5,8,.34) 0%, rgba(3,5,8,.04) 30%, rgba(3,5,8,.04) 68%, rgba(3,5,8,.42) 100%) !important; }
+body.preview.rolling .screen.title { background: linear-gradient(180deg, rgba(4,6,10,.48) 0%, rgba(4,6,10,.2) 50%, rgba(4,6,10,.55) 100%) !important; }
 body.rolling .plates, body.rolling .time-pick, body.rolling .sec-links, body.rolling .tap-prompt, body.rolling .scene-label { visibility: hidden; }
 .scene-label { font: 400 clamp(9px, 2.1vmin, 12px)/1.2 "Stencil", var(--mil), sans-serif; letter-spacing: .2em; color: #e9edf2; text-align: center; padding: 4px 10px; background: rgba(6,8,12,.62); border-left: 3px solid var(--amber); text-shadow: 0 1px 2px #000; max-width: 92vw; }
 body.tp-a .scene-label { visibility: hidden; }
