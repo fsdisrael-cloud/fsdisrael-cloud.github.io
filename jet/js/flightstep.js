@@ -3,16 +3,16 @@
 // Pull (positive pitch rate) rotates about the jet's own right axis.
 // Roll (positive) rotates about the nose and keeps going through 360.
 
-export const PITCH_RATE = 1.45;
-export const ROLL_RATE = 2.8;
+export const PITCH_RATE = 1.85;
+export const ROLL_RATE = 3.3;
 
 export function expoStick(v, p = 2.4) {
-  const dz = 0.035;
+  const dz = 0.03;
   const a = Math.min(1, Math.abs(v));
   if (a <= dz) return 0;
   const n = (a - dz) / (1 - dz);
-  // Progressive cubic-blended curve: tiny nudges give silky fine aiming, full throw delivers sharp 0-360 authority.
-  const u = 0.26 * n + 0.74 * (n ** Math.max(1.8, p));
+  // b72: snappier progressive curve for fun, responsive hard turns while keeping fine aim
+  const u = 0.36 * n + 0.64 * (n ** Math.max(1.7, p));
   return Math.sign(v) * Math.min(1, u);
 }
 
@@ -46,8 +46,8 @@ export function coastRates(st, dt, pitchStick, rollStick) {
   const rollCmd = expoStick(rollStick, 2.0) * ROLL_RATE;
   const pAbs = Math.abs(pitchStick), rAbs = Math.abs(rollStick);
   // Smooth aerodynamic damping: crisp response on input, gradual natural settling on release (never abrupt, never stuck)
-  const pK = 1 - Math.exp(-dt * (pAbs > 0.78 ? 19 : pAbs > 0.001 ? 11 : 2.3));
-  const rK = 1 - Math.exp(-dt * (rAbs > 0.78 ? 21 : rAbs > 0.001 ? 12 : 3.2));
+  const pK = 1 - Math.exp(-dt * (pAbs > 0.7 ? 24 : pAbs > 0.001 ? 16 : 2.6));
+  const rK = 1 - Math.exp(-dt * (rAbs > 0.7 ? 26 : rAbs > 0.001 ? 17 : 3.4));
   st.pitch += (pitCmd - st.pitch) * pK;
   st.roll += (rollCmd - st.roll) * rK;
   return st;
@@ -104,8 +104,8 @@ export function frontalMissile(shooter, player) {
   const dx = shooter.x - player.x, dy = shooter.y - player.y, dz = shooter.z - player.z;
   const d = Math.hypot(dx, dy, dz) || 1;
   const ahead = (dx * player.fx + dy * player.fy + dz * player.fz) / d;
-  if (ahead < 0.22 || d < 260 || d > 2600) return null;
-  const speed = 136;
+  if (ahead < 0.08 || d < 240 || d > 3400) return null;
+  const speed = 104;
   const ax = -dx / d, ay = -dy / d, az = -dz / d;
   return { x: shooter.x, y: shooter.y, z: shooter.z, vx: ax * speed, vy: ay * speed, vz: az * speed, speed };
 }

@@ -165,7 +165,7 @@ function addMark(g, kind, z, s) {
 /** Glass gift. `opt.color` overrides the type colour (money tiers). */
 export function createGiftObject(kind, opt = {}) {
   const col = opt.color != null ? opt.color : (COL[kind] || 0xfff2c4);
-  const opacity = kind === "cash" ? 0.3 : 0.34;   // b68: clearly see-through glass gifts
+  const opacity = kind === "cash" ? 0.58 : 0.64;   // b72: high-contrast visible in-air gifts
   const g = new THREE.Group();
   g.frustumCulled = false;
   let shell;
@@ -212,8 +212,23 @@ export function createGiftObject(kind, opt = {}) {
   g.userData.shell = shell;
   g.userData.col = col;
   g.traverse((o) => { o.frustumCulled = false; });
-  // ~80% of the jet's length (airframe is about 16 units; the raw glass is ~26).
-  if (kind !== "life") g.scale.setScalar(0.5);
+  // b72: bright emissive inner core + outer beacon ring so gifts stand out clearly in the sky
+  const core = new THREE.Mesh(
+    shared("giftCore", () => new THREE.SphereGeometry(7.2, 16, 12)),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  core.userData.own = true;
+  g.add(core);
+  const ring = new THREE.Mesh(
+    shared("giftBeaconRing", () => new THREE.RingGeometry(17, 21.5, 28)),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  ring.rotation.x = Math.PI * 0.5;
+  ring.userData.own = true;
+  g.add(ring);
+  g.traverse((o) => { o.frustumCulled = false; });
+  if (kind !== "life") g.scale.setScalar(0.95);
+  else g.scale.setScalar(1.35);
   return g;
 }
 

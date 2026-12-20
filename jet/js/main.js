@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=71";
-import { createHud } from "./hud.js?v=71";
-import { createControls } from "./controls.js?v=71";
+import { createGame } from "./game.js?v=72";
+import { createHud } from "./hud.js?v=72";
+import { createControls } from "./controls.js?v=72";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=68";
-import { createAudio, trackFor } from "./audio.js?v=71";
+import { createAudio, trackFor } from "./audio.js?v=72";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=48";
 import { createLoading } from "./loading.js?v=48";
@@ -560,7 +560,7 @@ requestAnimationFrame(frame);
   };
   $("scene-label")?.addEventListener("pointerup", pickScene);
   $("scene-label")?.addEventListener("click", pickScene);
-  const setLabel = () => { const r = preload?.level?.run; if (r) setArtFor(r.jet); const jn = JET_TYPES[r?.jet]?.name || "", j0 = jn.split(" ")[0]; $("scene-label").textContent = r ? `${r.place?.name || runLabel(r)} · ${/\d/.test(j0) ? j0 : jn}`.toUpperCase() : "";   /* b36: scene + jet only */ };
+  const setLabel = () => { const r = preload?.level?.run; if (r) setArtFor(r.jet); document.body.classList.toggle("nv-on", r?.time === "night"); const jn = JET_TYPES[r?.jet]?.name || "", j0 = jn.split(" ")[0]; $("scene-label").textContent = r ? `${r.place?.name || runLabel(r)} · ${/\d/.test(j0) ? j0 : jn}`.toUpperCase() : "";   /* b72: sync green night-vision preview on title screen */ };
   // dir 0 / 1: a new random scene; -1: step back to the previous scene; swiping left/right on the menu calls this
   async function reroll(dir = 0) {
     if (state !== "title" || body.classList.contains("rolling")) return;

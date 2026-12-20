@@ -95,7 +95,7 @@ export function createAudio() {
     const c = ctx;
     try { master.gain.cancelScheduledValues(0); master.gain.setValueAtTime(0, c.currentTime); } catch { /* ignore */ }
     if (tech) { try { clearInterval(tech.timer); } catch { /* ignore */ } tech = null; }
-    if (engine) { try { engine.o.stop(); engine.n.stop(); engine.o2 && engine.o2.stop(); engine.wh && engine.wh.stop(); engine.w && engine.w.stop(); engine.b && engine.b.stop(); engine.lfo && engine.lfo.stop(); engine.ab && engine.ab.n.stop(); } catch { /* ignore */ } engine = null; }
+    if (engine) { try { engine.o.stop(); engine.n.stop(); engine.o2 && engine.o2.stop(); engine.wh && engine.wh.stop(); engine.w && engine.w.stop(); engine.tw && engine.tw.stop(); engine.b && engine.b.stop(); engine.lfo && engine.lfo.stop(); engine.ab && engine.ab.n.stop(); } catch { /* ignore */ } engine = null; }
     if (current) { try { current.src.stop(); } catch { /* ignore */ } current = null; }
     // suspend first (instant), then close the context for good; a fresh one is built on CONT / NEW (inside the tap)
     try { const r = c.suspend(); if (r && r.then) r.then(() => { try { return c.close(); } catch { /* ignore */ } }).catch(() => {}); } catch { /* ignore */ }
@@ -481,12 +481,17 @@ export function createAudio() {
       const bf = ctx.createBiquadFilter(); bf.type = "lowpass"; bf.frequency.value = 260;
       const bg = ctx.createGain(); bg.gain.value = 0; const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 0;
       lfo.connect(lg); lg.connect(bg.gain); b.connect(bf); bf.connect(bg); bg.connect(sfxGain);
+      // b72: continuous turn-wind rush (starts low, swells smoothly, stabilizes during constant turn, fades on release)
+      const tw = ctx.createBufferSource(); tw.buffer = noiseBuf; tw.loop = true; tw.playbackRate.value = 0.92;
+      const twf = ctx.createBiquadFilter(); twf.type = "bandpass"; twf.frequency.value = 300; twf.Q.value = 0.85;
+      const twg = ctx.createGain(); twg.gain.value = 0;
+      tw.connect(twf); twf.connect(twg); twg.connect(sfxGain); tw.start();
       w.start(); b.start(0, 0.7); lfo.start();
-      engine = { o, of, n, nf, g, w, wf, wg, b, bg, lfo, lg, ab: null, o2, wh, whg, wh2 };
+      engine = { o, of, n, nf, g, w, wf, wg, tw, twf, twg, b, bg, lfo, lg, ab: null, o2, wh, whg, wh2 };
       nf.Q.value = 0.35;
       } catch { engine = null; }
     },
-    updateEngine(throttle, cockpit, speed = 150, load = 0, gainK = 1) {
+    updateEngine(throttle, cockpit, speed = 150, load = 0, gainK = 1, turnLoad = 0) {
       if (!engine || !ctx) return;
       const t = ctx.currentTime;
       if (t - lastEngineT < 0.1) return; // 10 Hz is plenty; avoids piling up AudioParam events (WebKit)
@@ -510,6 +515,12 @@ export function createAudio() {
         const sk = Math.max(0, Math.min(1, (speed - 100) / 260)), ld = Math.max(0, Math.min(1, load));
         set(engine.wf.frequency, 300 + sk * sk * 900 + ld * 300, 0.15);
         set(engine.wg.gain, ((cockpit ? 0.025 : 0.04) + sk * sk * 0.16 + ld * 0.07) * gK * 0.7 * 0.35, 0.15);
+        if (engine.twg) {
+          const tl = Math.max(0, Math.min(1, turnLoad));
+          const tc = tl > 0.04 ? 0.24 : 0.30;
+          set(engine.twf.frequency, 280 + tl * 640 + sk * 180, 0.2);
+          set(engine.twg.gain, tl * tl * (cockpit ? 0.12 : 0.16) * gK, tc);
+        }
         set(engine.bg.gain, (0.018 + sk * 0.045 + ld * 0.12) * gK, 0.15);
         set(engine.lg.gain, ld * 0.12 + sk * 0.02, 0.15);
         set(engine.lfo.frequency, 7 + sk * 6 + ld * 5, 0.2);
@@ -519,7 +530,7 @@ export function createAudio() {
       if (!engine) return;
       const e = engine; engine = null;
       try { e.g.gain.cancelScheduledValues(ctx.currentTime); e.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1); } catch { /* ignore */ }
-      setTimeout(() => { try { e.o.stop(); e.o2 && e.o2.stop(); e.wh && e.wh.stop(); e.wh2 && e.wh2.stop(); e.n.stop(); e.w.stop(); e.b.stop(); e.lfo.stop(); e.g.disconnect(); e.wg.disconnect(); e.bg.disconnect(); if (e.ab) { e.ab.n.stop(); e.ab.g.disconnect(); } } catch { /* ignore */ } }, 400);
+      setTimeout(() => { try { e.o.stop(); e.o2 && e.o2.stop(); e.wh && e.wh.stop(); e.wh2 && e.wh2.stop(); e.n.stop(); e.w.stop(); e.tw && e.tw.stop(); e.b.stop(); e.lfo.stop(); e.g.disconnect(); e.wg.disconnect(); e.twg && e.twg.disconnect(); e.bg.disconnect(); if (e.ab) { e.ab.n.stop(); e.ab.g.disconnect(); } } catch { /* ignore */ } }, 400);
     },
     gun() {
       if (!ctx || !sfxOn || ctx.state !== "running") return; const now = ctx.currentTime; gunT = now;
@@ -616,12 +627,15 @@ export function createAudio() {
       tone({ f0: 70, f1: 24, dur: 2.2, peak: 0.5, type: "sine", a: 0.01 });
     },
     flare() {
-      // Ejector bang, then the magnesium roar and a falling hiss.
-      noise({ dur: 0.05, peak: 0.55, type: "highpass", f0: 1800, a: 0.001, prio: 2 });
-      tone({ f0: 90, f1: 40, dur: 0.12, peak: 0.4, a: 0.002, prio: 2 });
-      noise({ dur: 0.55, peak: 0.42, type: "bandpass", f0: 900, f1: 2400, q: 0.6, a: 0.02, prio: 2 });
-      noise({ dur: 1.3, peak: 0.22, type: "highpass", f0: 3200, f1: 900, a: 0.08, prio: 1 });
-      tone({ f0: 1800, f1: 420, dur: 0.35, peak: 0.08, type: "sawtooth", a: 0.01, prio: 1 });
+      // b72: realistic rapid multi-flare salvo (6 staggered crisp ejector pops/crackles + brief magnesium hisses)
+      const delays = [0, 0.058, 0.118, 0.182, 0.25, 0.32];
+      for (let i = 0; i < delays.length; i++) {
+        const d = delays[i], v = 0.85 + (i % 3) * 0.12;
+        noise({ dur: 0.045, peak: 0.48 * v, type: "highpass", f0: 1900 + i * 140, a: 0.001, delay: d, prio: 2 });
+        tone({ f0: 135 + (i % 2) * 30, f1: 48, dur: 0.075, peak: 0.34 * v, a: 0.002, delay: d, prio: 2 });
+        noise({ dur: 0.24, peak: 0.22 * v, type: "bandpass", f0: 1400 + i * 160, f1: 2800, q: 0.85, a: 0.008, delay: d + 0.012, prio: 1 });
+      }
+      noise({ dur: 0.95, peak: 0.18, type: "highpass", f0: 3000, f1: 1100, a: 0.04, delay: 0.08, prio: 1 });
     },
     hiss() { noise({ dur: 0.9, peak: 0.2, type: "highpass", f0: 4500, f1: 2200, a: 0.03 }); },
     /** subtle rack-reload tick (missile / bomb back in the rack) and empty-rack click; both respect the Effects toggle */

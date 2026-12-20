@@ -17,7 +17,7 @@ export function expoAxis(v) {
   if (a <= dz) return 0;
   // Progressive cubic curve: light stick nudges give silky fine left/right aim corrections; full throw gives sharp 0-360 breaks.
   const n = (a - dz) / (1 - dz);
-  const out = 0.26 * n + 0.74 * n * n * n;
+  const out = 0.36 * n + 0.64 * n * n * n;   // b72: snappier mid-stick turn response
   return Math.sign(v) * Math.min(1, out);
 }
 
@@ -191,9 +191,15 @@ export function createControls() {
         const wasGun = stickGun || joy.lp; stickGun = false; joy.lp = false;
         if (eventType === "pointercancel" || eventType === "touchcancel") { clearTimeout(tapTO); tapN = 0; joy.x = joy.y = 0; return; }
         if (wasGun) { clearTimeout(tapTO); tapN = 0; return; }   // b71: long-press gun ends on release, never a missile/bomb
+        // b72: restore two quick left/right stick nudges = evade barrel-roll dodge (uses performance.now() consistently)
+        const held = performance.now() - (joy.t0 || 0);
+        if (enabled && joy.side && held < 270) {
+          const fnow = performance.now();
+          if (joy.side === flickDir && fnow - flickAt < 500) { rollEdge = joy.side * 2; flickAt = -1000; clearTimeout(tapTO); tapN = 0; say("roll"); return; }
+          else { flickDir = joy.side; flickAt = fnow; }
+        }
         // b71: firing tap = quick (<=240 ms) AND finger travel < 12 px. 1 tap = missile, 2 quick taps (<=320 ms apart) = bomb.
         // Measured with performance.now() at both ends (same clock as t0) - event.timeStamp is not reliable on every iOS build.
-        const held = performance.now() - (joy.t0 || 0);
         const isTap = enabled && held <= 240 && !joy.dragged && (joy.maxPx || 0) < 12;
         if (isTap) {
           const tnow = performance.now();
