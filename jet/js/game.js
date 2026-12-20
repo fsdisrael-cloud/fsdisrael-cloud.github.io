@@ -1254,7 +1254,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     wasRolling = rolling;
     const yawIn = st.roll * (1 - 0.2 * brkV) * (rolling ? 0.35 : 1);
     // b69: Coordinated bank-to-turn so banking 45-90° ALWAYS carves smoothly into the new heading instead of getting stuck!
-    const bankTurn = (!rolling && Math.abs(player.bank) > 0.06)
+    const bankTurn = (!rolling && Math.abs(st.roll) > 0.04 && Math.abs(player.bank) > 0.06)
       ? -Math.sin(player.bank) * Math.cos(player.pitch) * 0.85 * (1 - 0.35 * Math.abs(yawIn))
       : 0;
     const yawCmd = -yawIn * 1.75 + bankTurn;
@@ -1291,18 +1291,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       stickIdle = Math.min(stickIdle, 0.35);
     } else {
       if (Math.abs(rollRate) < 0.05) rollAcc *= Math.exp(-dt * 2.5);
+      // b70: no forced auto-level - on release the jet HOLDS the bank / pitch / heading it was left at
       const inv = Math.abs(player.bank) > 1.55;
-      // b69: Smooth target bank + gentle auto-leveling when stick is released so flight feels fluid & natural
-      const hasRoll = Math.abs(st.roll) > 0.04;
-      const wantBank = hasRoll && !(inv && edgeHold === 0 && Math.abs(st.roll) < 0.5)
-        ? THREE.MathUtils.clamp(st.roll, -1, 1) * 1.25
-        : (stickIdle > (inv ? 0.3 : 0.45) ? 0 : player.bank * Math.exp(-dt * 1.1));
-      const db = wrapPi(wantBank - player.bank);
-      const bkRate = hasRoll ? 8.5 : (inv ? 3.8 : 2.3);
-      rotBody(AZN, db * (1 - Math.exp(-dt * bkRate)));
-      // Gentle nose pitch auto-leveling when hands-off and not diving/climbing intentionally
-      if (stickIdle > 0.65 && Math.abs(player.pitch) > 0.08 && !inv) {
-        rotBody(AX, -player.pitch * Math.cos(player.bank) * (1 - Math.exp(-dt * 0.9)));
+      const hasRoll = Math.abs(controls.stick.roll) > 0.04;
+      if (hasRoll && !(inv && edgeHold === 0 && Math.abs(st.roll) < 0.5)) {
+        const wantBank = THREE.MathUtils.clamp(st.roll, -1, 1) * 1.25;
+        const db = wrapPi(wantBank - player.bank);
+        rotBody(AZN, db * (1 - Math.exp(-dt * 8.5)));
       }
     }
     syncAngles();
@@ -2654,7 +2649,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (controls.consumeView()) setView(viewMode === "cockpit" ? "chase" : "cockpit");
     updateGear(dt);
     if (ops) {
-      const fight = ops.mode === "app" || ops.mode === "final";
+      // b70: weapons enabled the moment the jet lifts off on takeoff (roll + airborne), no climb/altitude wait
+      const fight = ops.mode === "app" || ops.mode === "final" || (ops.mode === "roll" && ops.air > 0);
       if (!fight) { controls.consumeLoop(); controls.consumeRocket(); controls.consumeBomb(); }
       updateOps(dt);
       if (ops && (ops.mode === "app" || ops.mode === "final" || ops.mode === "rollout" || ops.mode === "roll" || ops.mode === "turn")) { updateTargets(dt); updateProjectiles(dt); }

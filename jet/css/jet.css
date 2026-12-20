@@ -1250,6 +1250,7 @@ body.in-game .weapons .wbtn .cnt { position: absolute; left: 50%; right: auto; t
   body.in-game #btn-view { width: auto !important; }   /* b67b: no empty 3rd slot - bar fits COCKPIT | CHASE only */
   body.in-game #btn-view .vseg { flex: none !important; }
   body.in-game #btn-view .vseg { padding: 0 5px !important; font-size: 9px !important; }
+  body.in-game .radar-wrap { margin-top: 10px; }   /* b70: COCKPIT/CHASE clear of SCORE above */
 }
 
 /* b69: realistic machined-titanium tactile cockpit controls & crisp HUD glass */

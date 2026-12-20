@@ -164,7 +164,7 @@ export function createControls() {
         if (!enabled || joy.active) return;
         // b29: the stick box overlaps the weapon buttons on small phones -> a touch on a weapon button is never a stick tap
         for (const wb of document.querySelectorAll(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #eject-handles")) { const r = wb.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) { if (wb.classList.contains("wbtn")) wb.dispatchEvent(new CustomEvent("jet-fwd")); return; } }
-        joy.active = true; joy.id = id; joy.sx = x; joy.sy = y; joy.t0 = e.timeStamp || performance.now(); joy.maxd = 0; joy.side = 0;
+        joy.active = true; joy.id = id; joy.sx = x; joy.sy = y; joy.px0 = x; joy.py0 = y; joy.maxPx = 0; joy.t0 = performance.now(); joy.maxd = 0; joy.side = 0;
         say("stick");
       },
       move(e, id, x, y) {
@@ -177,6 +177,7 @@ export function createControls() {
         { const rx = (x - joy.sx) / C.stickRadiusPx, ry = (y - joy.sy) / C.stickRadiusPx; joy.od = Math.abs(rx) > 1.22 && Math.abs(ry) < 0.75 * Math.abs(rx) ? Math.sign(rx) : 0; }   // b64: pushed past the rim sideways = roll now
         if (Math.abs(dx) > 0.72 && Math.abs(dy) < 0.45) joy.side = Math.sign(dx);
         joy.x = dx; joy.y = dy; joy.maxd = Math.max(joy.maxd || 0, m);
+        joy.maxPx = Math.max(joy.maxPx || 0, Math.hypot(x - joy.px0, y - joy.py0));   // b70: peak finger travel in px
       },
       up(e, id, eventType) {
         if (!(joy.active && id === joy.id)) return;
@@ -188,8 +189,18 @@ export function createControls() {
           if (joy.side === flickDir && now - flickAt < 480) { rollEdge = joy.side * 2; flickAt = -1000; say("roll"); }
           else { flickDir = joy.side; flickAt = now; }
         }
-        // b69: Stick is 100% steering — a light touch or stick nudge NEVER accidentally fires a missile or bomb.
-        clearTimeout(tapTO); tapN = 0;
+        // b70: firing tap = short (<=190 ms) AND almost no drift (<9 px). 1 tap = missile, 2 fast taps = bomb.
+        // Any small left/right drag (>=9 px) or hold (>190 ms) is steering only and never fires.
+        const isTap = enabled && now - (joy.t0 || 0) <= 190 && (joy.maxPx || 0) < 9 && (joy.maxd || 0) < 0.2;
+        if (isTap) {
+          if (tapN >= 1 && now - tapLast <= 300) {
+            clearTimeout(tapTO); tapN = 0; bombEdge = true; say("bomb");
+          } else {
+            tapN = 1; tapLast = now;
+            clearTimeout(tapTO);
+            tapTO = setTimeout(() => { tapN = 0; if (enabled) { rocketEdge = true; say("missile"); } }, 230);
+          }
+        } else { clearTimeout(tapTO); tapN = 0; }
       },
     });
     root.addEventListener("contextmenu", (e) => e.preventDefault());
