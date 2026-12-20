@@ -502,13 +502,14 @@ export function createAudio() {
         set(engine.o2.frequency, 24 + thr * 40 + abK * 14, 0.15);
         set(engine.nf.frequency, 180 + thr * 520 + thr * thr * 620 + abK * 260, 0.14);
         set(engine.of.frequency, (cockpit ? 130 : 190) + thr * 300 + thr * thr * 240 + abK * 140, 0.16);
-        set(engine.g.gain, ((cockpit ? 0.04 : 0.06) + thr * 0.08 + thr * thr * 0.11 + abK * 0.05) * gK * 0.62, 0.12);
+        set(engine.g.gain, ((cockpit ? 0.04 : 0.06) + thr * 0.08 + thr * thr * 0.11 + abK * 0.05) * gK * 0.62 * 0.35, 0.12);   // b71: engine ~35% volume while testing controls
         set(engine.nf.Q, 0.32 + thr * 0.62 + abK * 0.35, 0.18);
-        set(engine.wh.frequency, 240 + thr * 420 + thr * thr * 380, 0.12); if (engine.wh2) set(engine.wh2.frequency, (240 + thr * 420 + thr * thr * 380) * 1.5, 0.12);
-        set(engine.whg.gain, ((cockpit ? 0.002 : 0.004) + thr * thr * 0.014) * gK, 0.14);
+        set(engine.wh.frequency, 170 + thr * 300 + thr * thr * 260, 0.12);   // b71: lower whine pitch
+        if (engine.wh2) set(engine.wh2.frequency, (240 + thr * 420 + thr * thr * 380) * 1.5, 0.12);
+        set(engine.whg.gain, ((cockpit ? 0.002 : 0.004) + thr * thr * 0.014) * gK * 0.25, 0.14);   // b71: whine much softer
         const sk = Math.max(0, Math.min(1, (speed - 100) / 260)), ld = Math.max(0, Math.min(1, load));
         set(engine.wf.frequency, 300 + sk * sk * 900 + ld * 300, 0.15);
-        set(engine.wg.gain, ((cockpit ? 0.025 : 0.04) + sk * sk * 0.16 + ld * 0.07) * gK * 0.7, 0.15);
+        set(engine.wg.gain, ((cockpit ? 0.025 : 0.04) + sk * sk * 0.16 + ld * 0.07) * gK * 0.7 * 0.35, 0.15);
         set(engine.bg.gain, (0.018 + sk * 0.045 + ld * 0.12) * gK, 0.15);
         set(engine.lg.gain, ld * 0.12 + sk * 0.02, 0.15);
         set(engine.lfo.frequency, 7 + sk * 6 + ld * 5, 0.2);

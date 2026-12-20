@@ -48,7 +48,7 @@ export function createControls() {
   let zeroPitch = 35, zeroRoll = 0, wantCal = true, calAt = 0;
   let tgtEdge = 0, mslHeld = false, bombHeld = false, gunHeld = false, rocketEdge = false, bombEdge = false, viewEdge = false, boostKey = false, flareEdge = false, brakeHeld = false, brakeKey = false;
   // b24 one-finger mode: double-tap the stick = missile, triple-tap = bomb (short taps with almost no deflection, so they never move the jet)
-  let tapN = 0, tapLast = 0, tapTO = 0, rollEdge = 0, flickDir = 0, flickAt = -1000;
+  let tapN = 0, tapLast = 0, tapTO = 0, holdTO = 0, stickGun = false, rollEdge = 0, flickDir = 0, flickAt = -1000;
   const joy = { x: 0, y: 0, active: false, id: null, sx: 0, sy: 0 };
   const lk = { active: false, id: null, x: 0, y: 0 };
   let lookMode = "chase";
@@ -165,6 +165,9 @@ export function createControls() {
         // b29: the stick box overlaps the weapon buttons on small phones -> a touch on a weapon button is never a stick tap
         for (const wb of document.querySelectorAll(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #eject-handles")) { const r = wb.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) { if (wb.classList.contains("wbtn")) wb.dispatchEvent(new CustomEvent("jet-fwd")); return; } }
         joy.active = true; joy.id = id; joy.sx = x; joy.sy = y; joy.px0 = x; joy.py0 = y; joy.maxPx = 0; joy.t0 = performance.now(); joy.maxd = 0; joy.side = 0;
+        // b71: long press with no move (>=240 ms, <12 px) = machine gun while held
+        joy.dragged = false; joy.lp = false; clearTimeout(holdTO);
+        holdTO = setTimeout(() => { if (joy.active && enabled && !joy.dragged && (joy.maxPx || 0) < 12) { joy.lp = true; stickGun = true; clearTimeout(tapTO); tapN = 0; say("gun"); } }, 240);
         say("stick");
       },
       move(e, id, x, y) {
@@ -178,27 +181,28 @@ export function createControls() {
         if (Math.abs(dx) > 0.72 && Math.abs(dy) < 0.45) joy.side = Math.sign(dx);
         joy.x = dx; joy.y = dy; joy.maxd = Math.max(joy.maxd || 0, m);
         joy.maxPx = Math.max(joy.maxPx || 0, Math.hypot(x - joy.px0, y - joy.py0));   // b70: peak finger travel in px
+        if (joy.maxPx >= 12) { joy.dragged = true; clearTimeout(holdTO); if (stickGun) { stickGun = false; joy.lp = false; } }   // b71: a drag steers only and stops the long-press gun
       },
       up(e, id, eventType) {
         if (!(joy.active && id === joy.id)) return;
         joy.active = false; joy.id = null; joy.od = 0;
         const now = e.timeStamp || performance.now();   // input time, not handler time: robust when a frame is slow
+        clearTimeout(holdTO);
+        const wasGun = stickGun || joy.lp; stickGun = false; joy.lp = false;
         if (eventType === "pointercancel" || eventType === "touchcancel") { clearTimeout(tapTO); tapN = 0; joy.x = joy.y = 0; return; }
-        if (joy.maxd > 0.5) { clearTimeout(tapTO); tapN = 0; }
-        if (enabled && joy.side && now - joy.t0 < 250) {
-          if (joy.side === flickDir && now - flickAt < 480) { rollEdge = joy.side * 2; flickAt = -1000; say("roll"); }
-          else { flickDir = joy.side; flickAt = now; }
-        }
-        // b70: firing tap = short (<=190 ms) AND almost no drift (<9 px). 1 tap = missile, 2 fast taps = bomb.
-        // Any small left/right drag (>=9 px) or hold (>190 ms) is steering only and never fires.
-        const isTap = enabled && now - (joy.t0 || 0) <= 190 && (joy.maxPx || 0) < 9 && (joy.maxd || 0) < 0.2;
+        if (wasGun) { clearTimeout(tapTO); tapN = 0; return; }   // b71: long-press gun ends on release, never a missile/bomb
+        // b71: firing tap = quick (<=240 ms) AND finger travel < 12 px. 1 tap = missile, 2 quick taps (<=320 ms apart) = bomb.
+        // Measured with performance.now() at both ends (same clock as t0) - event.timeStamp is not reliable on every iOS build.
+        const held = performance.now() - (joy.t0 || 0);
+        const isTap = enabled && held <= 240 && !joy.dragged && (joy.maxPx || 0) < 12;
         if (isTap) {
-          if (tapN >= 1 && now - tapLast <= 300) {
+          const tnow = performance.now();
+          if (tapN >= 1 && tnow - tapLast <= 320) {
             clearTimeout(tapTO); tapN = 0; bombEdge = true; say("bomb");
           } else {
-            tapN = 1; tapLast = now;
+            tapN = 1; tapLast = tnow;
             clearTimeout(tapTO);
-            tapTO = setTimeout(() => { tapN = 0; if (enabled) { rocketEdge = true; say("missile"); } }, 230);
+            tapTO = setTimeout(() => { tapN = 0; if (enabled) { rocketEdge = true; say("missile"); } }, 320);
           }
         } else { clearTimeout(tapTO); tapN = 0; }
       },
@@ -324,9 +328,9 @@ export function createControls() {
   return {
     set lookBack(v) { LB = !!v; }, get lookBack() { return LB; },
     stick, look, update, mountStick, bindWeapons, bindAux, bindLookSurface, bindLoops() {},
-    setEnabled(v) { enabled = v; if (!v) { gunHeld = false; brakeHeld = false; joy.active = false; lk.active = false; joy.x = joy.y = 0; } },
+    setEnabled(v) { enabled = v; if (!v) { gunHeld = false; stickGun = false; clearTimeout(holdTO); clearTimeout(tapTO); tapN = 0; brakeHeld = false; joy.active = false; lk.active = false; joy.x = joy.y = 0; } },
     setLookMode(m) { lookMode = m; }, resetLook() { look.yaw = 0; look.pitch = 0; },
-    gunHeld: () => gunHeld,
+    gunHeld: () => gunHeld || stickGun,   // b71: stick long-press = machine gun
     consumeRocket() { const v = rocketEdge || mslHeld; rocketEdge = false; return v; },
     consumeBomb() { const v = bombEdge || bombHeld; bombEdge = false; return v; },
     /** b64: -1 / 0 / +1 continuous-roll request (Q/E, stick past its rim, tilt past full). */

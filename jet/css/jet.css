@@ -1281,3 +1281,9 @@ body.in-game .weapons .wbtn .cnt { position: absolute; left: 50%; right: auto; t
   left: -8%;
   top: -16%;
 }
+
+/* b71: realistic glowing tactical buttons - atom bomb orange, shield blue */
+#btn-moab.w-moab, body.in-game #btn-moab.w-moab { background: radial-gradient(circle at 34% 28%, #ffd9a0 0%, #ff9a2e 22%, #e0600c 52%, #8a3306 80%, #3a1402 100%); border: 2.5px solid #2a1204; box-shadow: inset 0 2px 3px rgba(255,240,210,.75), inset 0 -5px 9px rgba(60,15,0,.75), 0 0 10px rgba(255,130,30,.85), 0 0 22px rgba(255,100,10,.45), 0 3px 6px rgba(0,0,0,.6); color: #fff3dc; text-shadow: 0 0 6px rgba(255,200,120,.9), 0 1px 2px #3a1402; animation: none; }
+#btn-shield.w-shield, body.in-game #btn-shield.w-shield { background: radial-gradient(circle at 34% 28%, #d8f2ff 0%, #4fb4ff 24%, #1670d8 54%, #0a3578 82%, #03122e 100%); border: 2.5px solid #03102a; box-shadow: inset 0 2px 3px rgba(235,250,255,.8), inset 0 -5px 9px rgba(0,10,40,.75), 0 0 10px rgba(70,170,255,.9), 0 0 22px rgba(40,130,255,.5), 0 3px 6px rgba(0,0,0,.6); color: #eef8ff; text-shadow: 0 0 6px rgba(150,215,255,.95), 0 1px 2px #03122e; animation: none; }
+#btn-moab.w-moab:active, #btn-moab.w-moab.pressed { transform: translateY(1px) scale(.96); filter: brightness(1.15); }
+#btn-shield.w-shield:active, #btn-shield.w-shield.pressed, #btn-shield.w-shield.on { transform: translateY(1px) scale(.96); filter: brightness(1.2); }
