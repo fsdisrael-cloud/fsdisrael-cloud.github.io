@@ -10,9 +10,9 @@
   --gap: 12px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a1f; color: #fff; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; touch-action: none; overscroll-behavior: none; }
-canvas#game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-canvas#hud-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+html, body { margin: 0; height: 100%; height: 100dvh; overflow: hidden; background: #0b0a1f; color: #fff; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; touch-action: none; overscroll-behavior: none; }
+canvas#game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; display: block; }
+canvas#hud-canvas { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; pointer-events: none; z-index: 5; }
 .hidden { display: none !important; }
 #ios-haptic-switch, #ios-haptic-label { position: fixed; opacity: 0; pointer-events: none; width: 1px; height: 1px; left: -10px; top: -10px; }
 
@@ -2950,6 +2950,138 @@ body.in-game .aux .abtn.a-brake::before {
   body.in-game .settings {
     top: calc(env(safe-area-inset-top) + 76px) !important;
     right: calc(env(safe-area-inset-right) + 72px) !important;
+  }
+}
+
+/* Build 83: keep HOTAS inside the iPhone visual viewport, and restore EJECT + AUTO LAND. */
+:root { --vv-top: 0px; --vv-bottom: 0px; --vvh: 100dvh; }
+html, body { min-height: 100dvh; min-height: -webkit-fill-available; }
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr,
+body.in-game #stick.stick,
+body.in-game .stick {
+  position: fixed !important;
+  bottom: var(--vv-bottom, 0px) !important;
+  z-index: 50 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr { left: 0 !important; }
+body.in-game #stick.stick,
+body.in-game .stick { right: 0 !important; left: auto !important; }
+body.in-game .aux {
+  bottom: calc(var(--vv-bottom, 0px) + 242px) !important;
+  z-index: 51 !important;
+}
+body.in-game .weapons {
+  bottom: calc(var(--vv-bottom, 0px) + 2px) !important;
+}
+
+body.in-game #eject-handles.ej-h {
+  display: block !important;
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  width: 72px !important;
+  height: 38px !important;
+  bottom: calc(var(--vv-bottom, 0px) + env(safe-area-inset-bottom) + 66px) !important;
+  transform: translateX(-50%) !important;
+  z-index: 52 !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  background: transparent !important;
+}
+body.in-game #eject-handles.ej-h::before { inset: -10px -12px -4px !important; }
+body.in-game #eject-handles.ej-h i:nth-child(2) { display: none !important; }
+body.in-game #eject-handles.ej-h i:first-child {
+  display: block !important;
+  left: 8px !important;
+  right: 8px !important;
+  width: auto !important;
+  height: 26px !important;
+  top: 0 !important;
+  border: 5px solid transparent !important;
+  border-bottom-width: 0 !important;
+  border-radius: 16px 16px 6px 6px !important;
+  background: repeating-linear-gradient(-45deg, #ffc400 0 5px, #111 5px 10px) border-box !important;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+  box-shadow: 0 2px 3px rgba(0,0,0,.6);
+}
+body.in-game #eject-handles.ej-h span {
+  display: block !important;
+  top: auto !important;
+  bottom: 0 !important;
+  font-size: 8px !important;
+  letter-spacing: .14em !important;
+  color: #ffc400 !important;
+}
+body:not(.in-game) #eject-handles,
+.results:not(.hidden) ~ #eject-handles {
+  display: none !important;
+}
+
+body.in-game #btn-autoland.autoland,
+body.in-game #btn-autoland.autoland:not(.hidden) {
+  display: block !important;
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: calc(var(--vv-bottom, 0px) + env(safe-area-inset-bottom) + 112px) !important;
+  transform: translateX(-50%) !important;
+  z-index: 52 !important;
+  max-width: 128px !important;
+  padding: 7px 12px !important;
+  font-size: 10px !important;
+  letter-spacing: .12em !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  white-space: nowrap;
+  border: 1.4px solid rgba(255, 196, 74, .85) !important;
+  background: linear-gradient(180deg, #3a3320, #16120a) !important;
+  color: #ffe7a0 !important;
+  box-shadow: 0 0 10px rgba(255, 180, 40, .28) !important;
+}
+body.in-game #btn-autoland.autoland.hidden,
+body:not(.in-game) #btn-autoland {
+  display: none !important;
+}
+body.in-game #btn-autoland.autoland.urgent {
+  border-color: #ff4a3a !important;
+  color: #ffd2c8 !important;
+}
+
+@media (orientation: landscape) {
+  body.in-game #eject-handles.ej-h {
+    bottom: calc(var(--vv-bottom, 0px) + env(safe-area-inset-bottom) + 66px) !important;
+  }
+  body.in-game .aux {
+    bottom: calc(var(--vv-bottom, 0px) + 242px) !important;
+  }
+  body.in-game #btn-autoland.autoland,
+  body.in-game #btn-autoland.autoland:not(.hidden) {
+    bottom: calc(var(--vv-bottom, 0px) + env(safe-area-inset-bottom) + 112px) !important;
+  }
+}
+@media (orientation: portrait) {
+  body.in-game #eject-handles.ej-h {
+    bottom: calc(var(--vv-bottom, 0px) + env(safe-area-inset-bottom) + 58px) !important;
+  }
+  body.in-game .aux {
+    bottom: calc(var(--vv-bottom, 0px) + 214px) !important;
+  }
+  body.in-game #btn-autoland.autoland,
+  body.in-game #btn-autoland.autoland:not(.hidden) {
+    bottom: calc(var(--vv-bottom, 0px) + env(safe-area-inset-bottom) + 104px) !important;
+    max-width: 118px !important;
+    font-size: 9px !important;
+    padding: 6px 8px !important;
   }
 }
 

@@ -1,7 +1,7 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
 import { createGame } from "./game.js?v=83d";
-import { createHud } from "./hud.js?v=83e";
+import { createHud } from "./hud.js?v=83f";
 import { createControls } from "./controls.js?v=82gl";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=83c";
@@ -509,9 +509,31 @@ for (const [id, fn] of [["rs-cont", doCont], ["rs-new", doNew]]) { $(id).addEven
 $("pause-btn").addEventListener("click", () => { $("pause").classList.add("hidden"); state = "playing"; game.resume(); controls.calibrate(); });
 
 // ---------- resize ----------
-function onResize() { renderer.setSize(innerWidth, innerHeight, false); hud.resize(); }
+function syncVisualViewport() {
+  const vv = window.visualViewport;
+  const top = vv ? vv.offsetTop : 0;
+  const h = vv ? vv.height : innerHeight;
+  const bottom = Math.max(0, innerHeight - (top + h));
+  const root = document.documentElement;
+  root.style.setProperty("--vv-top", top + "px");
+  root.style.setProperty("--vv-bottom", bottom + "px");
+  root.style.setProperty("--vvh", h + "px");
+}
+function onResize() {
+  syncVisualViewport();
+  const vv = window.visualViewport;
+  const w = Math.round(vv ? vv.width : innerWidth);
+  const h = Math.round(vv ? vv.height : innerHeight);
+  renderer.setSize(w, h, false);
+  hud.resize();
+}
 window.addEventListener("resize", onResize);
 window.addEventListener("orientationchange", () => setTimeout(onResize, 250));
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", onResize);
+  visualViewport.addEventListener("scroll", onResize);
+}
+syncVisualViewport();
 
 // ---------- loop (adaptive resolution) ----------
 let liveLoad = false, previewOn = false, saveT = 0, last = performance.now(), fpsAcc = 0, fpsN = 0, slowT = 0;
@@ -693,7 +715,7 @@ renderer.domElement.addEventListener("webglcontextrestored", () => { document.ge
   const lab = document.getElementById("scene-label"), rr = document.getElementById("btn-reroll"), tap = document.getElementById("tap-fly");
   if (!lab || !rr || !tap) return;
   const row = document.createElement("div"); row.className = "t35-row"; const top = document.querySelector(".t26-top"); (top || tap.parentElement).append(row); row.append(lab, rr);   /* b36: caption row under the logo */
-  document.body.appendChild(tap); { const al = document.getElementById("btn-autoland"), fd = document.getElementById("fuel-dial"); if (al && fd) fd.parentNode.insertBefore(al, fd); }   /* b37: AUTO LAND left of fuel */ { const by = document.querySelector(".t26-by"), vv = document.getElementById("t32-ver"); if (by) document.body.appendChild(by); if (vv) document.body.appendChild(vv); row.prepend(rr); } /* b36: tap-fly out of transformed parent */
+  document.body.appendChild(tap); { const al = document.getElementById("btn-autoland"), hud = document.getElementById("hud"); if (al && hud) hud.appendChild(al); }   /* b83: keep AUTO LAND on the live HUD, not inside the hidden top bar */ { const by = document.querySelector(".t26-by"), vv = document.getElementById("t32-ver"); if (by) document.body.appendChild(by); if (vv) document.body.appendChild(vv); row.prepend(rr); } /* b36: tap-fly out of transformed parent */
   document.getElementById("btn-craft")?.remove();
 })();
 // b35: iOS forgets motion permission each session - re-ask on the first tap if TILT was left on

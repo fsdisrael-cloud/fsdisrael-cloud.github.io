@@ -25,7 +25,8 @@ export function createHud() {
 
   function resize() {
     dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    W = innerWidth; H = innerHeight;
+    const vv = window.visualViewport;
+    W = Math.round(vv ? vv.width : innerWidth); H = Math.round(vv ? vv.height : innerHeight);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const rs = radar.getBoundingClientRect().width || 120;
     radar.width = radar.height = Math.round(rs * dpr);
