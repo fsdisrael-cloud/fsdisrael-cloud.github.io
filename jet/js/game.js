@@ -512,7 +512,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (terrain.isWater(x, z)) continue;
       const h = groundAt(x, z);
       const sl = Math.abs(groundAt(x + 25, z) - h) + Math.abs(groundAt(x, z + 25) - h);
-      if (sl > 14) continue;
+      if (sl > 42) continue;
       return new THREE.Vector3(x, h, z);
     }
     return null;
@@ -4845,10 +4845,25 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       },
       hopIsland: () => {
         if (!player) return null;
-        let land = landSpot(player.pos.x, player.pos.z, 80, 2200);
+        let land = landSpot(player.pos.x, player.pos.z, 80, 2800);
         for (let i = 0; i < 10 && land && land.y < 18; i++) land = landSpot(land.x, land.z, 120, 900) || land;
+        if (!land) {
+          for (let r = 200; r < 4200 && !land; r += 160) {
+            for (let i = 0; i < 24; i++) {
+              const a = (i / 24) * Math.PI * 2;
+              const x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r;
+              if (!terrain.isWater(x, z) && groundAt(x, z) > 8) { land = new THREE.Vector3(x, groundAt(x, z), z); break; }
+            }
+          }
+        }
         if (land) { player.pos.x = land.x; player.pos.z = land.z; }
         player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z) + 240, 200);
+        let peak = null, ph = -1;
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2, x = player.pos.x + Math.cos(a) * 700, z = player.pos.z + Math.sin(a) * 700;
+          const h = groundAt(x, z); if (h > ph) { ph = h; peak = { x, z }; }
+        }
+        if (peak) player.yaw = Math.atan2(-(peak.x - player.pos.x), -(peak.z - player.pos.z));
         player.q.copy(levelQuat(_q)); syncAngles(); player.speed = 180;
         updatePlaneTransform(); snapCamera();
         return Math.round(player.pos.y - groundAt(player.pos.x, player.pos.z));
