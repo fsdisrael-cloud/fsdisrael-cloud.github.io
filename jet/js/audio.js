@@ -599,43 +599,30 @@ export function createAudio() {
     hitFar() { if (!gate("hitfar", 380)) return; play("hit", { gain: 0.1, rate: 0.7 + Math.random() * 0.2, lp: 2200, prio: 0 }); },
     hit() { if (!gate("hit", 140)) return; play("hit", { gain: 0.52, rate: 0.92 + Math.random() * 0.28, prio: 0 }); tone({ f0: 2140, f1: 640, dur: 0.055, peak: 0.22, type: "square", a: 0.001, prio: 2 }); tone({ f0: 180, f1: 70, dur: 0.08, peak: 0.14, type: "triangle", a: 0.002, prio: 2 }); },
     hurt() { if (!gate("hurt", 450)) return; noise({ dur: 0.28, peak: 0.28, type: "lowpass", f0: 600, f1: 250, a: 0.012 }); tone({ f0: 120, f1: 70, dur: 0.22, peak: 0.12, a: 0.015 }); },
-    acquire() { tone({ f0: 1180, dur: 0.038, peak: 0.028, a: 0.006 }); },
+    acquire() { /* b83: no repeating lock-on chirps during normal flight */ },
     seeker(on) {
       if (!ctx || held || ctx.state !== "running") return;
       if (!seekerNode) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = 960; g.gain.value = 0; o.connect(g); g.connect(sfxGain); o.start(); seekerNode = { o, g }; }
       seekerNode.g.gain.setTargetAtTime(on && sfxOn ? 0.025 : 0, ctx.currentTime, 0.035);
     },
     lock() { if (!gate("lock", 900)) return; tone({ f0: 920, dur: 0.07, peak: 0.08, type: "triangle", a: 0.005 }); tone({ f0: 1540, dur: 0.16, peak: 0.09, type: "triangle", a: 0.007, delay: 0.07 }); },
-    rwr(v = 0.05, f = 900) {
+    rwr(v = 0.2, f = 980) {
       if (!ctx || !sfxOn || held || ctx.state !== "running") return;
-      const peak = Math.min(0.55, Math.max(0.32, (v || 0.05) * 6.5));
+      const peak = Math.min(0.22, Math.max(0.18, v || 0.2));
       try {
-        const chirp = (f0, f1, delay, dur, pk) => {
-          const t = ctx.currentTime + delay;
-          const o = ctx.createOscillator(); o.type = "square"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-          const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-          o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + dur + 0.02);
-        };
-        chirp(1850, 2450, 0, 0.055, peak);
-        chirp(2450, 1850, 0.05, 0.04, peak * 0.72);
-        if (musicGain && musicOn) { const t = ctx.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setTargetAtTime(0.32, t, 0.04); musicGain.gain.setTargetAtTime(0.5 + 0.2 * intensity, t + 0.18, 0.12); }
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(f, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+        o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + 0.07);
       } catch { /* ignore */ }
     },
-    /** b24: steady radar-lock growl (enemy radar has you); off when nothing locks you */
-    rwrLock(on) {
-      if (!ctx || held || ctx.state !== "running") return;
-      try {
-        if (!rwrN) {
-          const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = 1850;
-          const lf = ctx.createOscillator(); lf.frequency.value = 18; const lg = ctx.createGain(); lg.gain.value = 0.5;
-          const g = ctx.createGain(); g.gain.value = 0; const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2100; f.Q.value = 1.6;
-          const am = ctx.createGain(); am.gain.value = 0.5; lf.connect(lg); lg.connect(am.gain);
-          o.connect(f); f.connect(am); am.connect(g); g.connect(sfxGain); o.start(); lf.start(); rwrN = { o, lf, g };
-        }
-        rwrN.g.gain.setTargetAtTime(on && sfxOn ? 0.38 : 0, ctx.currentTime, 0.05);
-        if (on && musicGain && musicOn) musicGain.gain.setTargetAtTime(0.34, ctx.currentTime, 0.08);
-        else if (!on && musicGain && musicOn) musicGain.gain.setTargetAtTime(0.5 + 0.2 * intensity, ctx.currentTime, 0.2);
-      } catch { /* ignore */ }
+    /** b83: constant radar-lock growl removed; missile warning is the short rwr() chirp only */
+    rwrLock() {
+      if (!ctx || !rwrN) return;
+      try { rwrN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); } catch { /* ignore */ }
     },
     /** b24: music intensity 0..1 (rises in dogfights): filter opens, tempo creeps up */
     setIntensity(x) {

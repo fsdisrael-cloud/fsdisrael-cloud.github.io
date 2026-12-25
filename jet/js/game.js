@@ -1,5 +1,5 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
-import { createPost } from "./post.js?v=83gl";
+import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=83gl";
 import { createSky } from "./sky.js?v=83gl";
@@ -3122,15 +3122,26 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   let rwrT = 0;
   function rwrUpdate(dt) {
+    audio.rwrLock?.(false);
     let dm = 1e9;
-    for (const m of missiles) if (m.active && !m.decoy) dm = Math.min(dm, m.p.distanceTo(player.pos));
-    let locking = false;
-    for (const t of targets) if (t.alive && (t.kind === "jet" || t.kind === "sam") && (t.elk || 0) > 0.5) { locking = true; break; }
-    audio.rwrLock?.(locking || dm < 1800);
-    if (locking) setAlert("RWR LOCK", 0.35);
+    for (const m of missiles) {
+      if (!m.active || m.decoy) continue;
+      tA.copy(player.pos).sub(m.p);
+      const d = tA.length();
+      if (d < 1 || d > 2600) continue;
+      tA.multiplyScalar(1 / d);
+      tB.copy(m.v);
+      if (tB.lengthSq() < 1e-4) continue;
+      if (tB.normalize().dot(tA) < 0.12) continue;
+      if (d < dm) dm = d;
+    }
     if (dm > 2600 || crashing) { rwrT = 0; return; }
     rwrT -= dt;
-    if (rwrT <= 0) { const k = THREE.MathUtils.clamp(dm / 2600, 0, 1); rwrT = 0.08 + k * 0.42; audio.rwr?.(0.08 + (1 - k) * 0.12, 1850 + (1 - k) * 600); }
+    if (rwrT <= 0) {
+      const k = THREE.MathUtils.clamp(dm / 2600, 0, 1);
+      rwrT = 0.14 + k * 0.52;
+      audio.rwr?.(0.18 + (1 - k) * 0.04, 920 + (1 - k) * 180);
+    }
   }
   function threatAhead(pos) {
     if (!player || !pos) return false;
@@ -3292,7 +3303,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const hardBreak = Math.abs(controls.stick.roll) > 0.86 || Math.abs(controls.stick.pitch) > 0.86;
     if (hardBreak) { lockTarget = lockCand = tapTarget = null; lockTime = tapT = 0; }
     lockBeepT -= dt;
-    if (lockCand && !lockTarget && lockBeepT <= 0) { audio.acquire?.(); lockBeepT = 0.12; }
+    if (lockCand && !lockTarget && lockBeepT <= 0) { lockBeepT = 0.12; }
     audio.seeker?.(false);   // b33: no continuous seeker tone
 
     // camera orbit objective
@@ -3974,34 +3985,65 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       ST.saved.length = 0;
     }
   }
+  const BLIT = { rt: null, scene: null, cam: null, mesh: null, mat: null };
+  function ensureCircleBlit() {
+    if (BLIT.mesh) return;
+    BLIT.mat = new THREE.ShaderMaterial({
+      transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false,
+      uniforms: { tMap: { value: null }, uRim: { value: new THREE.Color(0x4dff84) } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+      fragmentShader: `varying vec2 vUv; uniform sampler2D tMap; uniform vec3 uRim;
+        void main(){
+          vec2 p = vUv * 2.0 - 1.0; float r = length(p);
+          if (r > 1.0) discard;
+          vec3 col = texture2D(tMap, vUv).rgb;
+          float rim = smoothstep(0.86, 0.935, r) * (1.0 - smoothstep(0.965, 1.0, r));
+          col = mix(col, uRim * 1.28, rim * 0.92);
+          gl_FragColor = vec4(col, 1.0 - smoothstep(0.972, 1.0, r));
+        }`,
+    });
+    BLIT.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), BLIT.mat);
+    BLIT.mesh.frustumCulled = false;
+    BLIT.scene = new THREE.Scene();
+    BLIT.scene.add(BLIT.mesh);
+    BLIT.cam = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+  }
+  function insetTarget(cssW) {
+    const pr = renderer.getPixelRatio();
+    const size = Math.max(128, Math.min(512, Math.round(cssW * pr)));
+    if (!BLIT.rt || BLIT.rt.width !== size) {
+      BLIT.rt?.dispose();
+      BLIT.rt = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
+    }
+    return BLIT.rt;
+  }
   function renderInset(cam, cssX, cssY, cssW, cssH, rimHex = 0x4dff84) {
-    ensureStencilKit();
+    ensureCircleBlit();
     const canvas = renderer.domElement;
+    const cssWdt = canvas.clientWidth || innerWidth;
     const cssHgt = canvas.clientHeight || innerHeight;
-    const y = cssHgt - cssY - cssH;
-    const gl = renderer.getContext();
-    const hasStencil = (gl.getParameter(gl.STENCIL_BITS) || 0) > 0;
+    const rt = insetTarget(Math.max(cssW, cssH));
+    const prevTM = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setRenderTarget(rt);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, rt.width, rt.height);
+    renderer.clear();
+    renderer.render(scene, cam);
     renderer.setRenderTarget(null);
-    renderer.setScissorTest(true);
-    renderer.setViewport(cssX, y, cssW, cssH);
-    renderer.setScissor(cssX, y, cssW, cssH);
+    renderer.toneMapping = prevTM;
+    BLIT.cam.left = 0; BLIT.cam.right = cssWdt; BLIT.cam.top = cssHgt; BLIT.cam.bottom = 0;
+    BLIT.cam.updateProjectionMatrix();
+    BLIT.mesh.position.set(cssX + cssW / 2, cssHgt - cssY - cssH / 2, 0);
+    BLIT.mesh.scale.set(cssW, cssH, 1);
+    BLIT.mat.uniforms.tMap.value = rt.texture;
+    BLIT.mat.uniforms.uRim.value.setHex(rimHex);
     const auto = renderer.autoClear;
     renderer.autoClear = false;
-    if (hasStencil) {
-      renderer.clear(false, true, true);
-      renderer.render(ST.maskScene, ST.maskCam);
-      setSceneStencil(true);
-      try { renderer.render(scene, cam); }
-      finally { setSceneStencil(false); }
-      ST.ring.material.color.setHex(rimHex);
-      renderer.render(ST.ringScene, ST.maskCam);
-    } else {
-      renderer.clear();
-      renderer.render(scene, cam);
-    }
-    renderer.autoClear = auto;
     renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, canvas.clientWidth || innerWidth, cssHgt);
+    renderer.setViewport(0, 0, cssWdt, cssHgt);
+    renderer.render(BLIT.scene, BLIT.cam);
+    renderer.autoClear = auto;
   }
   function wcStandby() {
     const c = WC.ctx; if (!c) return;
@@ -4113,35 +4155,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   const LZ = { canvas: null, ctx: null, cam: null, last: 0 };
   function renderLockZoom() {
-    const locked = lockTarget && lockTarget.alive && lockTime >= 0.85;
     const canvas = LZ.canvas || (LZ.canvas = document.getElementById("lock-zoom"));
-    if (!canvas) return;
-    if (!locked) { canvas.dataset.live = "0"; return; }
-    if (!LZ.cam) {
-      LZ.cam = new THREE.PerspectiveCamera(22, 1, 0.8, 20000);
-      LZ.ctx = canvas.getContext("2d");
-      if (canvas.width !== 96) { canvas.width = 96; canvas.height = 96; }
-    }
-    const now = performance.now();
-    if (now - LZ.last < 50) return;
-    LZ.last = now;
-    const tg = lockTarget;
-    const dist = Math.max(62, Math.min(86, tg.pos.distanceTo(player.pos) * 0.14));
-    tA.subVectors(camera.position, tg.pos); if (tA.lengthSq() < 1e-4) tA.set(0, 2, 8); tA.normalize();
-    LZ.cam.position.copy(tg.pos).addScaledVector(tA, dist);
-    LZ.cam.position.y += 2.2;
-    LZ.cam.lookAt(tg.pos);
-    LZ.cam.up.set(0, 1, 0);
-    const planeWas = plane ? plane.visible : false; if (plane) plane.visible = false;
-    camFill.position.copy(LZ.cam.position); camFill.intensity = 6.4;
-    const land = innerWidth > innerHeight;
-    const sc = Math.min(innerWidth, innerHeight) / 420;
-    const rT = 16 * sc;
-    const side = Math.max(22, rT * 2);
-    const cx = innerWidth / 2, cy = land ? innerHeight / 2 : innerHeight / 2 - innerHeight * 0.035;
-    try { renderInset(LZ.cam, cx - side / 2, cy - side / 2, side, side, 0x7dffb4); }
-    finally { camFill.intensity = 0; if (plane) plane.visible = planeWas; }
-    canvas.dataset.live = "1";
+    if (canvas) canvas.dataset.live = "0";
   }
   function renderWeaponCam() {
     if (!WC.canvas) return;
