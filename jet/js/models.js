@@ -28,6 +28,7 @@ const tm = (geo, o = {}, ally = false) => {
 let ENV = null;
 export function initEnv(renderer) {
   if (ENV) return ENV;
+  try {
   const s = new THREE.Scene();
   const geo = new THREE.SphereGeometry(50, 32, 20);
   const col = [];
@@ -58,6 +59,11 @@ export function initEnv(renderer) {
   ENV = pm.fromScene(s, 0.018).texture;
   pm.dispose();
   return ENV;
+  } catch (e) {
+    console.warn("initEnv fallback", e);
+    ENV = null;
+    return null;
+  }
 }
 function pbr(o, det) { const m = new THREE.MeshStandardMaterial({ envMapIntensity: 0.75, ...o }); if (ENV) m.envMap = ENV; if (det) patchDetail(m, det); return m; }
 // b64: hero-jet skin - clear-coated titanium (sharp glossy highlights over the brushed panel detail) + warm sun rim light that sweeps across the airframe as it rolls
@@ -352,6 +358,9 @@ function buildJet(kind, vk = "", variant = null) {
   root.add(flame, core);
   const glow = kind === "player" ? glowSprite(bc[0], 4.6, 0.55) : glowSprite(bc[0], 4.2, 0.4);   // b66: calmer nozzle glow on AI jets, the airframe reads
   glow.position.set(0, 0, 7.4); root.add(glow);
+  // b75: second nozzle bloom (was referenced as glowB in burn() and crashed iPhone Safari on launch)
+  const glowB = kind === "player" ? glowSprite(0x6ec4ff, 2.6, 0.28) : glowSprite(bc[2] || bc[0], 2.2, 0.18);
+  glowB.position.set(0, 0, 7.05); root.add(glowB);
   const navL = new THREE.Object3D(), navR = new THREE.Object3D();
   // b21: wingtip anchors = the real outer tip of the wing mesh (same offset/mirroring as the wing meshes), used by the vapour trails
   { const pa = g.wing.attributes.position; let mx = 0; for (let i = 0; i < pa.count; i++) mx = Math.max(mx, Math.abs(pa.getX(i)));
@@ -369,6 +378,11 @@ function buildJet(kind, vk = "", variant = null) {
     cbar(0, 0.50, -3.12, 0.95, 0.06, 0.18);
     cbar(0, 0.34, -3.02, 1.15, 0.16, 0.42);
   cockpit.visible = false; root.add(cockpit);
+  if (kind === "player") {
+    const cabin = new THREE.PointLight(0xffe2c4, 1.6, 6, 1.4);
+    cabin.position.set(0, 1.15, -2.15);
+    cockpit.add(cabin);
+  }
 
   // b74: khaki flight-suit arms, glossy gloves on the stick/throttle, legs working the rudder pedals
   const hands = (() => {
@@ -405,10 +419,11 @@ function buildJet(kind, vk = "", variant = null) {
       for (let j = 0; j < 2; j++) { const sg = new THREE.Group(); tp.add(sg); const cap = new THREE.Mesh(capG(0.0185 - j * 0.002, 0.04), leather); cap.rotation.x = Math.PI / 2; cap.position.z = -0.03; sg.add(cap); const nx = new THREE.Group(); nx.position.z = -0.062; sg.add(nx); thSegs.push(sg); tp = nx; }
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.064, 0.07, 14), leather); cuff.rotation.x = Math.PI / 2 - 0.35; cuff.position.set(0.0, -0.075, 0.125); g.add(cuff);
       const sb = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.018, 0.02), strap); sb.position.set(0, -0.082, 0.122); sb.rotation.x = -0.35; g.add(sb);
-      const arm = new THREE.Mesh(capG(0.07, 0.55), cloth); arm.rotation.x = Math.PI / 2 - 0.35; arm.position.set(0.0, -0.18, 0.42); g.add(arm);
+      const arm = new THREE.Mesh(capG(0.078, 0.62), cloth); arm.rotation.x = Math.PI / 2 - 0.35; arm.position.set(0.0, -0.18, 0.46); g.add(arm);
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), cloth); elbow.position.set(0.0, -0.22, 0.18); g.add(elbow);
       return { g, fing, thSegs };
     };
-    const stick = new THREE.Group(); stick.position.set(0.18, 0.70, -2.94); stick.scale.setScalar(1.85); cockpit.add(stick);
+    const stick = new THREE.Group(); stick.position.set(0.18, 0.72, -2.88); stick.scale.setScalar(1.55); cockpit.add(stick);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.34, 12), metal); bar.position.y = 0.17; stick.add(bar);
     const grip = new THREE.Mesh(capG(0.03, 0.12), leather); grip.position.y = 0.36; stick.add(grip);
     const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 0.07, 12), leather); boot.position.y = 0.03; stick.add(boot);
@@ -421,13 +436,16 @@ function buildJet(kind, vk = "", variant = null) {
     const ej = new THREE.Group(); ej.position.set(0.0, 0.68, -2.82); cockpit.add(ej);
     const hz = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 8, 18), pbr({ color: 0xffc400, metalness: 0.2, roughness: 0.5 })); hz.rotation.x = Math.PI / 2 - 0.6; hz.scale.setScalar(1.6); ej.add(hz);
     const legs = [];
+    const kneeM = pbr({ color: 0x6e6244, metalness: 0.04, roughness: 0.7, envMapIntensity: 0.4 });
     for (const s of [-1, 1]) {
-      const hip = new THREE.Group(); hip.position.set(s * 0.20, 0.50, -2.62); cockpit.add(hip);
-      const thigh = new THREE.Mesh(capG(0.09, 0.34), cloth); thigh.rotation.x = Math.PI / 2 - 0.18; thigh.position.set(0, 0.02, -0.20); hip.add(thigh);
-      const shin = new THREE.Mesh(capG(0.07, 0.30), cloth); shin.rotation.x = Math.PI / 2 + 0.08; shin.position.set(0, -0.02, -0.50); hip.add(shin);
-      const ft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.26), bootM); ft.position.set(0, 0.00, -0.70); hip.add(ft);
-      const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.20), metal); pedal.position.set(s * 0.20, 0.46, -3.28); cockpit.add(pedal);
-      legs.push({ hip, pedal, s });
+      const hip = new THREE.Group(); hip.position.set(s * 0.22, 0.52, -2.42); cockpit.add(hip);
+      const thigh = new THREE.Mesh(capG(0.105, 0.40), cloth); thigh.rotation.x = Math.PI / 2 - 0.22; thigh.position.set(0, 0.00, -0.24); hip.add(thigh);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), kneeM); knee.position.set(0, -0.02, -0.46); hip.add(knee);
+      const shin = new THREE.Mesh(capG(0.078, 0.36), cloth); shin.rotation.x = Math.PI / 2 + 0.12; shin.position.set(0, -0.06, -0.66); hip.add(shin);
+      const ft = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.30), bootM); ft.position.set(0, -0.04, -0.88); hip.add(ft);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.32), pbr({ color: 0x0c0a08, metalness: 0.1, roughness: 0.7 })); sole.position.set(0, -0.09, -0.88); hip.add(sole);
+      const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.22), metal); pedal.position.set(s * 0.22, 0.38, -3.32); cockpit.add(pedal);
+      legs.push({ hip, pedal, s, knee });
     }
     const curl = (h, c, trig, k) => {
       for (let i = 0; i < 4; i++) { const base = c + (i === 0 ? trig * 0.35 : 0) + Math.sin(k * 1.7 + i) * 0.02; h.fing[i][0].rotation.y = -(0.62 + base * 0.5); h.fing[i][1].rotation.y = -(0.95 + base * 0.45); h.fing[i][2].rotation.y = -(0.8 + base * 0.35); }
@@ -444,9 +462,10 @@ function buildJet(kind, vk = "", variant = null) {
         thr.rotation.x = (0.5 - thrK) * 0.9 + 0.1 + Math.sin(tk * 1.1) * 0.01;
         curl(rh, 0.0, fire, tk); curl(lh, 0.05, 0, tk + 2);
         for (const lg of legs) {
-          lg.hip.rotation.x = -st.pitch * 0.12 + Math.sin(tk * 1.05 + lg.s) * 0.02;
-          lg.hip.rotation.z = lg.s * st.roll * 0.18;
+          lg.hip.rotation.x = -st.pitch * 0.16 + Math.sin(tk * 1.05 + lg.s) * 0.02;
+          lg.hip.rotation.z = lg.s * st.roll * 0.2;
           lg.pedal.rotation.x = lg.s * st.roll * 0.35 + st.pitch * 0.08;
+          if (lg.knee) lg.knee.position.y = -0.02 - Math.max(0, st.pitch) * 0.03;
         }
         if (eject > 0.001) {
           stick.remove(rh.g); cockpit.add(rh.g);
@@ -544,13 +563,17 @@ export function createPlayerJet(vk = "viper", variant = null) {
   j.userData.hardMissiles = loaded;
   return j;
 }
+export function setEnvTexture(tex) { if (tex) ENV = tex; return ENV; }
 export function setCockpitMode(plane, on) {
   const u = plane.userData;
-  u.canopy.visible = !on; u.pilot.visible = !on;
-  u.cockpit.visible = on;
-  if (u.hardMissiles) for (const m of u.hardMissiles) m.parent.visible = !on;
-  u.flame.visible = !on; u.core.visible = !on;
-  for (const m of u.bodyMeshes) m.visible = !on;
+  if (!u) return;
+  if (u.canopy) u.canopy.visible = !on;
+  if (u.pilot) u.pilot.visible = !on;
+  if (u.cockpit) u.cockpit.visible = on;
+  if (u.hardMissiles) for (const m of u.hardMissiles) if (m.parent) m.parent.visible = !on;
+  if (u.flame) u.flame.visible = !on;
+  if (u.core) u.core.visible = !on;
+  for (const m of u.bodyMeshes || []) m.visible = !on;
 }
 export function createEnemyJet(vk = "red", variant = null) {
   const g = buildJet("enemy", vk, variant);

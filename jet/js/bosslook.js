@@ -47,7 +47,7 @@ function armorTex() {
       g.putImageData(d, 0, 0);
       ARMOR.needsUpdate = true;
     };
-    img.src = new URL("../img/boss_armor.webp?v=74", import.meta.url).href;
+    img.src = new URL("../assets/textures/boss_armor_albedo.webp?v=75", import.meta.url).href;
   }
   return ARMOR;
 }

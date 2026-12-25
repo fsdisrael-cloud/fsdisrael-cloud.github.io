@@ -110,14 +110,35 @@ export function createControls() {
   // ---------- on-screen HOTAS stick ----------
   const SVG = `
 <svg class="stick-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <circle cx="100" cy="100" r="92" fill="rgba(6,22,12,0.10)" stroke="rgba(140,255,190,0.55)" stroke-width="1.6"/>
-  <circle cx="100" cy="100" r="78" fill="none" stroke="rgba(140,255,190,0.28)" stroke-width="1"/>
-  <path d="M100 10 l5 9 h-10Z" fill="rgba(255,196,90,0.85)"/>
-  <g class="stick-shadow"><ellipse cx="104" cy="112" rx="22" ry="28" fill="#000" opacity=".18"/></g>
-  <g class="stick-grip">
-    <circle cx="100" cy="100" r="22" fill="rgba(8,28,16,0.22)" stroke="rgba(170,255,210,0.8)" stroke-width="1.5"/>
-    <circle cx="100" cy="100" r="7" fill="none" stroke="rgba(170,255,210,0.7)" stroke-width="1.2"/>
-    <path d="M100 86 v28 M86 100 h28" stroke="rgba(170,255,210,0.55)" stroke-width="1.2"/>
+  <defs>
+    <radialGradient id="tb-base" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#4a525e"/><stop offset=".7" stop-color="#1c2128"/><stop offset="1" stop-color="#0b0d11"/></radialGradient>
+    <radialGradient id="tb-boot" cx=".42" cy=".38" r=".75"><stop offset="0" stop-color="#3a414b"/><stop offset=".65" stop-color="#171b21"/><stop offset="1" stop-color="#0a0c0f"/></radialGradient>
+    <radialGradient id="tb-grip" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#75808f"/><stop offset=".55" stop-color="#363e48"/><stop offset="1" stop-color="#0d0f13"/></radialGradient>
+    <radialGradient id="tb-hat" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#7d8896"/><stop offset="1" stop-color="#232a32"/></radialGradient>
+  </defs>
+  <circle cx="100" cy="100" r="97" fill="url(#tb-base)" stroke="#05070a" stroke-width="3"/>
+  <circle cx="100" cy="100" r="92" fill="none" stroke="#6b7684" stroke-width="1.5" opacity=".7"/>
+  <circle cx="188.0" cy="100.0" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="176.2" cy="144.0" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="144.0" cy="176.2" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="100.0" cy="188.0" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="56.0" cy="176.2" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="23.8" cy="144.0" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="12.0" cy="100.0" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="23.8" cy="56.0" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="56.0" cy="23.8" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="100.0" cy="12.0" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="144.0" cy="23.8" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/><circle cx="176.2" cy="56.0" r="2.6" fill="#9aa5b3" stroke="#0a0c10" stroke-width=".8"/>
+  <path d="M100 4 l7 12 h-14Z" fill="#e8892a" stroke="#05070a" stroke-width="1"/>
+  <circle cx="100" cy="100" r="74" fill="none" stroke="#2c333c" stroke-width="3"/>
+  <circle cx="100" cy="100" r="66" fill="url(#tb-boot)" stroke="#05070a" stroke-width="2.5"/>
+  <circle cx="100" cy="100" r="57" fill="none" stroke="#3d4551" stroke-width="2" opacity=".8"/>
+  <circle cx="100" cy="100" r="49" fill="none" stroke="#3d4551" stroke-width="2" opacity=".6"/>
+  <g class="stick-shadow"><ellipse cx="106" cy="114" rx="36" ry="46" fill="#000" opacity=".45"/></g>
+  <g class="stick-grip" transform="rotate(-8 100 100)">
+    <path d="M100 52 Q132 52 135 90 Q137 124 124 142 Q112 152 98 152 Q82 150 74 132 Q64 104 70 80 Q76 52 100 52Z" fill="url(#tb-grip)" stroke="#040507" stroke-width="2.5"/>
+    <path d="M78 76 Q82 58 100 57" stroke="#aab6c4" stroke-width="2.2" fill="none" opacity=".45" stroke-linecap="round"/>
+    <path d="M131 96 q9 8 0 16 M130 118 q9 8 -1 15" stroke="#05060a" stroke-width="2.4" fill="none" opacity=".85"/>
+    <path d="M73 112 q-7 8 0 17" stroke="#05060a" stroke-width="2.2" fill="none" opacity=".7"/>
+    <circle cx="98" cy="82" r="17" fill="#0b0e12" stroke="#030405" stroke-width="2"/>
+    <circle cx="98" cy="82" r="12.5" fill="url(#tb-hat)" stroke="#59636f" stroke-width="1"/>
+    <path d="M98 71 v22 M87 82 h22" stroke="#07090c" stroke-width="3.6"/>
+    <circle cx="98" cy="82" r="4.6" fill="#3b4450" stroke="#06070a" stroke-width="1"/>
+    <path d="M98 69 l3 3.5 h-6Z M98 95 l3 -3.5 h-6Z M85 82 l3.5 -3 v6Z M111 82 l-3.5 -3 v6Z" fill="#9aa6b4" opacity=".65"/>
+    <circle cx="121" cy="104" r="7.5" fill="#0b0e12" stroke="#030405" stroke-width="1.6"/><circle cx="121" cy="104" r="4.4" fill="#2d343d"/>
+    <circle cx="79" cy="98" r="9" fill="#14100f" stroke="#030405" stroke-width="1.8"/><circle cx="79" cy="98" r="5.8" fill="#c8322a" stroke="#4a0f0b" stroke-width="1"/><circle cx="77" cy="96" r="1.6" fill="#ff9a8f" opacity=".75"/>
+    <rect x="86" y="120" width="30" height="10" rx="4" fill="#0d1014" stroke="#030405" stroke-width="1.5"/><rect x="90" y="122.5" width="10" height="5" rx="2" fill="#4a5360"/>
+    <path d="M82 60 Q100 54 120 60" stroke="#d63b2f" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>
   </g>
 </svg>`;
 
