@@ -499,7 +499,7 @@ function buildJet(kind, vk = "", variant = null) {
   let gearK = 1;
   gear.visible = true;
   const setGear = (k) => {
-    gearK = k; gear.visible = k > 0.01;
+    gearK = k; gear.visible = k > 0.04;
     for (const lg of legs) {
       const e = k * k * (3 - 2 * k);
       if (lg.foldZ < 0) lg.piv.rotation.x = (1 - e) * 1.55;           // nose leg folds backwards

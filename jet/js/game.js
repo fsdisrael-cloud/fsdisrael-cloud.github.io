@@ -1,9 +1,9 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
 import { createPost } from "./post.js?v=80gl";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=81gl";
+import { buildTerrain } from "./terrain.js?v=81fix";
 import { createSky } from "./sky.js?v=80gl";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=80gl";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=81fix";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=79gl14";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=80gl";
 import { createCinema } from "./cinema.js?v=79gl14";
@@ -20,7 +20,7 @@ import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=80gl";
 import { biomeForLevel } from "./biomes.js?v=80gl";
 import { createJetFx } from "./jetfx.js?v=80gl";
-import { createPlayerChopper, stepChopper } from "./chopper.js?v=81gl";
+import { createPlayerChopper, stepChopper } from "./chopper.js?v=81fix";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
 import { createBossMesh, createBossTurret } from "./bosslook.js?v=75";
@@ -445,6 +445,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       plane.scale.setScalar(1.18);
     } else if (craft === "chopper") {
       plane = createPlayerChopper();
+      plane.traverse((o) => {
+        if (!o.isMesh || !o.material || o.material.isMeshBasicMaterial) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (!m) continue;
+          m.fog = false;
+          if (m.envMapIntensity != null) m.envMapIntensity = 1.25;
+          m.needsUpdate = true;
+        }
+      });
     } else {
       plane = createPlayerJet(colorKey, JET_TYPES[colorKey] || null);
       plane.scale.setScalar(0.98);
@@ -3184,6 +3194,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     controls.consumeView();
     if (viewMode !== "chase") setView("chase");
     updateGear(dt);
+    if (player && craft !== "chopper" && craft !== "roadster") {
+      const aglGear = player.pos.y - groundAt(player.pos.x, player.pos.z);
+      const gearDown = !!(landing || (ops && ["app", "final", "rollout", "load", "reload", "ready"].includes(ops.mode)) || (ops && ops.mode === "roll" && !(ops.air > 0.9)));
+      if (gearDown) gearSet(1);
+      else if (aglGear > 30) { gearSet(0); if (gearAnim > 0.02) { gearAnim = 0; plane.userData.setGear?.(0); } }
+    }
     if (ops) {
       // b70: weapons enabled the moment the jet lifts off on takeoff (roll + airborne), no climb/altitude wait
       const fight = ops.mode === "app" || ops.mode === "final" || ops.mode === "roll";   // b71: weapons live from the takeoff roll / the instant the wheels leave the ground
@@ -4858,6 +4874,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         }
         if (land) { player.pos.x = land.x; player.pos.z = land.z; }
         player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z) + 240, 200);
+        ops = null; camCut = null; gearAnim = gearWant = 0; plane.userData.setGear?.(0);
         let peak = null, ph = -1;
         for (let i = 0; i < 16; i++) {
           const a = (i / 16) * Math.PI * 2, x = player.pos.x + Math.cos(a) * 700, z = player.pos.z + Math.sin(a) * 700;

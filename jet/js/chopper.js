@@ -9,11 +9,11 @@ function pbr(o) {
 
 export function createPlayerChopper() {
   const root = new THREE.Group();
-  const olive = pbr({ color: 0x2c3424, metalness: 0.18, roughness: 0.72, clearcoat: 0.12, clearcoatRoughness: 0.62 });
-  const dark = pbr({ color: 0x141812, metalness: 0.38, roughness: 0.58 });
+  const olive = pbr({ color: 0x5c6844, metalness: 0.16, roughness: 0.6, clearcoat: 0.12, clearcoatRoughness: 0.5, emissive: 0x2a331c, emissiveIntensity: 0.18 });
+  const dark = pbr({ color: 0x2c3224, metalness: 0.34, roughness: 0.52, emissive: 0x161a12, emissiveIntensity: 0.08 });
   const glass = pbr({ color: 0x7ab8c8, metalness: 0.12, roughness: 0.05, transparent: true, opacity: 0.48, envMapIntensity: 1.85, clearcoat: 1, clearcoatRoughness: 0.08 });
   const metal = pbr({ color: 0x6a7068, metalness: 0.78, roughness: 0.32 });
-  const pod = pbr({ color: 0x3a4034, metalness: 0.46, roughness: 0.42 });
+  const pod = pbr({ color: 0x4a5438, metalness: 0.4, roughness: 0.42, emissive: 0x1c2214, emissiveIntensity: 0.1 });
   const add = (geo, mat, pos, rot, scale, parent = root) => {
     const m = new THREE.Mesh(geo, mat);
     if (pos) m.position.set(...pos);

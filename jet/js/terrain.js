@@ -295,6 +295,23 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
     let waterN = 0;
     for (let i = 0; i < rawGrid.length; i++) if (rawGrid[i] < 0.15) waterN++;
     if (waterN < rawGrid.length * 0.48) {
+      const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return n - Math.floor(n); };
+      const noise = (x, z) => {
+        const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+        const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+        const a = hash(ix, iz), b0 = hash(ix + 1, iz), c0 = hash(ix, iz + 1), d0 = hash(ix + 1, iz + 1);
+        return a + (b0 - a) * ux + (c0 - a) * uz + (a - b0 - c0 + d0) * ux * uz;
+      };
+      const fbm = (x, z) => {
+        let a = 0.5, s = 0, px = x, pz = z;
+        for (let o = 0; o < 5; o++) { s += a * noise(px, pz); const nx = px * 1.91 - pz * 1.27, nz = px * 1.27 + pz * 1.91; px = nx + 2.3; pz = nz + 7.1; a *= 0.52; }
+        return s;
+      };
+      const ridgeN = (x, z) => {
+        let a = 0.55, s = 0, px = x, pz = z;
+        for (let o = 0; o < 5; o++) { const n = 1 - Math.abs(noise(px, pz) * 2 - 1); s += a * n * n; const nx = px * 2.11 - pz * 1.09, nz = px * 1.09 + pz * 2.11; px = nx + 1.4; pz = nz + 8.6; a *= 0.5; }
+        return s;
+      };
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         const k = j * N + i;
         const x = pos.getX(k), z = pos.getZ(k);
@@ -303,9 +320,13 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
         if (island <= 0.02) {
           rawGrid[k] = -12; grid[k] = 0; pos.setY(k, 0);
         } else {
-          const ridge = Math.abs(Math.sin(i * 0.27 + j * 0.11)) * Math.abs(Math.cos(i * 0.13 - j * 0.21));
-          const peak = Math.pow(island, 1.08) * (110 + 190 * ridge + 70 * Math.max(0, Math.sin(i * 0.19) * Math.cos(j * 0.16)));
-          const h = Math.max(grid[k] * island, peak * 0.62 + grid[k] * 0.32);
+          const warpX = i + fbm(i * 0.031, j * 0.027) * 18;
+          const warpZ = j + fbm(i * 0.023 + 4.2, j * 0.029 - 2.7) * 18;
+          const mass = fbm(warpX * 0.018, warpZ * 0.016);
+          const ridge = ridgeN(warpX * 0.041, warpZ * 0.037);
+          const valley = Math.max(0, 0.42 - fbm(warpX * 0.012 + 9, warpZ * 0.013));
+          const peak = Math.pow(island, 1.12) * (48 + 210 * Math.pow(ridge, 1.35) * (0.35 + mass) + 90 * Math.pow(mass, 1.8) - 70 * valley);
+          const h = Math.max(grid[k] * island, Math.max(6, peak) * 0.72 + grid[k] * 0.22);
           grid[k] = h; rawGrid[k] = h; pos.setY(k, h);
         }
       }
