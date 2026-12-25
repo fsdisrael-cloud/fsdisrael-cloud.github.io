@@ -1,7 +1,7 @@
 // Build 78: cinematic Gerstner ocean, sculpted islands with surf, lit fleet wakes and searchlights.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=78";
-import { islandTextures } from "./glworld.js?v=78h";
+import { islandTextures } from "./glworld.js?v=78u";
 
 const OCEAN_NOISE = `
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -279,10 +279,21 @@ export function createWorldFx(scene) {
   function ensureBeam(ship, idx) {
     let b = beams.find((x) => x.ship === ship && x.idx === idx);
     if (b) return b;
-    const geo = new THREE.ConeGeometry(22, 520, 16, 1, true);
-    geo.translate(0, -260, 0);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color: 0xfff2c8, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+    const geo = new THREE.ConeGeometry(16, 280, 18, 1, true);
+    geo.translate(0, -140, 0);
+    const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uCam: { value: new THREE.Vector3() }, uOp: { value: 0.12 } },
+      vertexShader: `varying vec3 vWP; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `varying vec3 vWP; uniform vec3 uCam; uniform float uOp;
+        void main(){
+          float d = length(vWP - uCam);
+          float near = smoothstep(28.0, 110.0, d);
+          float far = 1.0 - smoothstep(220.0, 280.0, d);
+          float a = uOp * near * far;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(1.0, 0.94, 0.78, a);
+        }`,
     }));
     mesh.renderOrder = 3;
     scene.add(mesh);
@@ -334,8 +345,12 @@ export function createWorldFx(scene) {
           const sweep = Math.sin(t * (0.35 + k * 0.12) + b.ph) * 0.95;
           b.mesh.position.set(s.pos.x, (s.pos.y || 16) + 18, s.pos.z);
           b.mesh.rotation.set(0.62 + Math.sin(t * 0.4 + k) * 0.14, yaw + sweep + k * 0.7, 0);
-          b.mesh.visible = !!storm;
-          b.mesh.material.opacity = 0.10 + 0.06 * Math.sin(t * 3 + k);
+          const nearShip = cam.distanceTo(b.mesh.position) < 90;
+          b.mesh.visible = !!storm && !nearShip;
+          if (b.mesh.material.uniforms) {
+            b.mesh.material.uniforms.uCam.value.copy(cam);
+            b.mesh.material.uniforms.uOp.value = 0.08 + 0.04 * Math.sin(t * 3 + k);
+          }
         }
       }
     }

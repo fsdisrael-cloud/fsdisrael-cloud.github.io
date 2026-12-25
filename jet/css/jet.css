@@ -1595,10 +1595,7 @@ body.in-game .wcam-ring {
   background: none !important;
 }
 body.in-game .wcam-lbl {
-  position: absolute; left: 0; right: 0; top: 7px;
-  font: 700 7px/1 "Share Tech Mono", monospace; letter-spacing: .16em;
-  color: #d8ffe8; text-align: center; text-shadow: 0 1px 0 #000;
-  pointer-events: none;
+  display: none !important;
 }
 body.in-game .settings {
   top: calc(env(safe-area-inset-top) + 4px) !important;
@@ -1946,8 +1943,8 @@ body.in-game .tgt-tally span.zero { opacity: .42; }
 
 /* b77: iPhone portrait bottom controls — HOTAS corners, weapons clear, no text collisions */
 body.in-game #btn-exit {
-  left: calc(env(safe-area-inset-left) + 98px) !important;
-  top: calc(env(safe-area-inset-top) + 12px) !important;
+  left: calc(var(--safe-l) + 98px) !important;
+  top: calc(var(--safe-t) + 12px) !important;
   width: 26px !important;
   height: 26px !important;
   z-index: 45 !important;
@@ -2103,14 +2100,19 @@ body.on-title .t26-plate.gl-emblem {
   width: min(78vw, 340px) !important;
   aspect-ratio: auto !important;
   height: auto !important;
-  padding: 10px 18px 12px !important;
-  clip-path: none !important;
-  border-radius: 10px !important;
+  padding: 12px 22px 14px !important;
+  clip-path: polygon(2.5% 0, 97.5% 0, 100% 22%, 100% 78%, 97.5% 100%, 2.5% 100%, 0 78%, 0 22%) !important;
+  border-radius: 0 !important;
   background:
-    linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 28%, rgba(0,0,0,.28)),
-    repeating-linear-gradient(92deg, rgba(255,255,255,.05) 0 1px, rgba(0,0,0,.08) 1px 3px),
-    linear-gradient(180deg, #4a5560, #1a2028 62%, #10141a) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(160,190,180,.35), 0 10px 28px rgba(0,0,0,.55) !important;
+    linear-gradient(180deg, rgba(255,255,255,.46), rgba(255,255,255,.08) 16%, rgba(0,0,0,.12) 48%, rgba(255,255,255,.1) 100%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 1px, rgba(18,22,26,.22) 1px 2px),
+    linear-gradient(180deg, #9aa3ad, #4a545e 34%, #232a31 72%, #12161b) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.62),
+    inset 0 -2px 0 rgba(0,0,0,.5),
+    inset 0 0 0 1px rgba(110,255,190,.5),
+    0 0 20px rgba(70,255,176,.28),
+    0 14px 30px rgba(0,0,0,.55) !important;
   filter: none !important;
 }
 body.on-title .gl-word {
@@ -2171,6 +2173,8 @@ body.on-title .t26-cont {
 body.on-title .t26-bottom { gap: 10px !important; padding-bottom: calc(env(safe-area-inset-bottom) + 28px); }
 body.on-title .t26-by { display: none !important; }
 body.on-title #btn-title-settings { display: none !important; }
+body.on-title #btn-settings.gear span { display: none !important; }
+body.on-title #sec-links .slink { flex: 0 1 auto !important; min-width: 108px !important; }
 body.on-title .scene-label { color: #b8ffd4 !important; letter-spacing: .12em; }
 body.on-title .settings { top: calc(env(safe-area-inset-top) + 10px) !important; right: calc(env(safe-area-inset-right) + 10px) !important; }
 body.on-title .t32-ver, body.on-title #t32-ver { left: 12px !important; bottom: calc(env(safe-area-inset-bottom) + 8px) !important; }
@@ -2179,7 +2183,22 @@ body.on-title .t32-ver, body.on-title #t32-ver { left: 12px !important; bottom: 
   body.on-title .gl-emblem, body.on-title .t26-plate.gl-emblem { width: min(34vw, 280px) !important; }
   body.on-title .gl-word { font-size: clamp(28px, 8vh, 46px) !important; letter-spacing: .18em; }
   body.on-title .t26-top { padding-top: calc(env(safe-area-inset-top) + 8px) !important; }
-  body.on-title #tap-fly.t26-tap, body.on-title .t26-cont { min-width: 240px; height: 44px; }
+  body.on-title #tap-fly.t26-tap, body.on-title .t26-cont { min-width: 260px; height: 44px; }
+  body.on-title #tap-fly.t26-tap {
+    left: auto !important;
+    right: calc(env(safe-area-inset-right) + 16px) !important;
+    transform: none !important;
+    width: auto !important;
+    min-width: 260px !important;
+    max-width: 300px !important;
+    padding: 0 22px !important;
+    overflow: visible !important;
+  }
+  body.on-title #tap-fly .t26-tapt {
+    font-size: 20px !important;
+    letter-spacing: .08em !important;
+    white-space: nowrap !important;
+  }
   body.on-title .title-inner.t26 { padding-top: 4px !important; }
   body.on-title .sec-links { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 42%; transform: translateX(-50%); }
   body.on-title .settings { top: calc(env(safe-area-inset-top) + 8px) !important; right: calc(env(safe-area-inset-right) + 8px) !important; }
@@ -2203,7 +2222,8 @@ body.in-game .weapons {
 }
 body.in-game .aux {
   right: calc(env(safe-area-inset-right) + 6px) !important;
-  bottom: calc(env(safe-area-inset-bottom) + 292px) !important;
+  bottom: calc(env(safe-area-inset-bottom) + 338px) !important;
+  flex-direction: row !important;
 }
 body.in-game .ops {
   bottom: calc(env(safe-area-inset-bottom) + 300px) !important;
@@ -2239,6 +2259,7 @@ body.in-game #btn-takeoff.mil-btn {
     right: calc(env(safe-area-inset-right) + 184px) !important;
     bottom: calc(env(safe-area-inset-bottom) + 76px) !important;
   }
+  body.in-game .aux .abtn { width: 48px !important; height: 34px !important; }
   body.in-game .ops { bottom: calc(env(safe-area-inset-bottom) + 78px) !important; }
 }
 
@@ -2246,5 +2267,27 @@ body.in-game #btn-takeoff.mil-btn {
   background: linear-gradient(180deg, #2c353e, #12171d) !important;
   color: #d8ffe8 !important;
   border: 1px solid rgba(140,255,196,.5) !important;
+}
+
+/* iPhone: keep the top HUD row below the status bar and Dynamic Island */
+body.in-game #radar {
+  top: calc(var(--safe-t) + 12px) !important;
+}
+body.in-game #wcam.wcam,
+body.in-game #wcam.wcam.live {
+  top: calc(var(--safe-t) + 12px) !important;
+}
+body.in-game .vitals {
+  top: calc(var(--safe-t) + 102px) !important;
+}
+body.in-game .settings {
+  top: calc(var(--safe-t) + 100px) !important;
+  right: calc(var(--safe-r) + 8px) !important;
+}
+body.in-game .tgt-tally {
+  top: calc(var(--safe-t) + 70px) !important;
+}
+@media (orientation: landscape) {
+  body.in-game .tgt-tally { top: calc(var(--safe-t) + 118px) !important; }
 }
 

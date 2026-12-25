@@ -2,13 +2,13 @@
 import { createPost } from "./post.js?v=78i";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=77i";
-import { createSky } from "./sky.js?v=78i";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=78g";
+import { createSky } from "./sky.js?v=78x";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=78ad";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=78g";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=77f";
 import { createCinema } from "./cinema.js?v=78i";
-import { createWorldFx } from "./worldfx.js?v=78i";
-import { fogForMission, fogColorFor } from "./glworld.js?v=78i";
+import { createWorldFx } from "./worldfx.js?v=78v";
+import { fogForMission, fogColorFor } from "./glworld.js?v=78v";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
@@ -299,7 +299,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         if (_rbS.lengthSq() < 1e-6) { _rbS.set(0, 1, 0).cross(_rbA); if (_rbS.lengthSq() < 1e-8) _rbS.set(1, 0, 0); }
         _rbS.normalize();
         const k = q.t / o.life, w = (o.w0 + (o.w1 - o.w0) * Math.sqrt(k)) * (i === 0 ? 0.6 : 1);
-        const al = o.a * q.k * Math.pow(1 - k, o.fade || 1.4) * Math.min(1, q.t / 0.04 + (i === 0 ? 0 : 1) * 0.35);
+        const near = Math.max(0, Math.min(1, (cp.distanceTo(q.p) - 10) / 42));
+        const al = o.a * q.k * Math.pow(1 - k, o.fade || 1.4) * Math.min(1, q.t / 0.04 + (i === 0 ? 0 : 1) * 0.35) * near;
         const j = i * 9, c = i * 12;
         pos[j] = q.p.x - _rbS.x * w; pos[j + 1] = q.p.y - _rbS.y * w; pos[j + 2] = q.p.z - _rbS.z * w;
         pos[j + 3] = q.p.x; pos[j + 4] = q.p.y; pos[j + 5] = q.p.z;
@@ -2161,7 +2162,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tA.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce).multiplyScalar(dist).applyQuaternion(camQ);
       const bank = player.bank || 0, pitch = player.pitch || 0;
       tA.x += Math.sin(bank) * dist * 0.28;
-      tA.y += pitch * dist * 0.08 - dist * (portrait ? 0.10 : 0.08);
+      tA.y += pitch * dist * 0.08 - dist * (portrait ? 0.02 : 0.01);
+      tA.x += portrait ? 1.4 : 1.8;
       const want = tB.copy(player.pos).add(tA);
       const stiff = snap ? 1 : 1 - Math.exp(-dt * 6.4);
       camera.position.lerp(want, stiff);
@@ -2173,7 +2175,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tB.set(0, 0, -1).applyQuaternion(camQ);
       tC.copy(player.pos).addScaledVector(tB, lookAhead);
       tC.x -= Math.sin(bank) * 4.6;
-      tC.y += pitch * 2.2 + (portrait ? 2.4 : 1.8);
+      tC.x += portrait ? 1.1 : 1.6;
+      tC.y += pitch * 2.2 + (portrait ? 7.8 : 6.8);
       camera.up.set(0, 1, 0).applyQuaternion(camQ);
       camera.up.x += Math.sin(bank) * 0.28;
       camera.lookAt(tC);
@@ -2193,12 +2196,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     if (ops && ops.mode === "roll" && viewMode !== "cockpit" && player) {
       const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
-      camera.position.set(player.pos.x - fx * 30, player.pos.y + 11.5, player.pos.z - fz * 30);
-      const gy = Math.max(groundAt(camera.position.x, camera.position.z), strip ? strip.y : -1e9) + 3.4;
+      camera.near = 1.8;
+      camera.position.set(player.pos.x - fx * 124, player.pos.y + 26, player.pos.z - fz * 124);
+      const gy = Math.max(groundAt(camera.position.x, camera.position.z), strip ? strip.y : -1e9) + 4.2;
       if (camera.position.y < gy) camera.position.y = gy;
       camera.up.set(0, 1, 0);
-      camera.lookAt(player.pos.x + fx * 120, player.pos.y + 2.4, player.pos.z + fz * 120);
-      camera.fov = innerHeight > innerWidth ? 62 : 52;
+      camera.lookAt(player.pos.x + fx * 10, player.pos.y - 7.5, player.pos.z + fz * 10);
+      camera.fov = innerHeight > innerWidth ? 56 : 50;
     }
     if (dbgCam) dbgCam(camera);
     camera.aspect = innerWidth / innerHeight;
@@ -2899,9 +2903,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   // ---------- per-frame update ----------
   const rk = { hit: 0, hitJet: 0, miss: 0 };
   let rockReq = 0, bombReq = 0, fightI = 0, calledAt = -99;
+  let frameDt = 0.016;
   function update(dt) {
     if (!running) return;
     const rdt = dt;
+    frameDt = rdt;
     if (slowT > 0) { slowT -= dt; dt *= 0.3; }
     dt *= wcSlow;
     elapsed += dt;
@@ -3630,16 +3636,36 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   function wcStandby() {
     const c = WC.ctx; if (!c) return;
-    c.fillStyle = "#031006"; c.fillRect(0, 0, WCS, WCS);
-    for (let y = 0; y < WCS; y += 3) { c.fillStyle = "rgba(60,255,110,0.05)"; c.fillRect(0, y, WCS, 1); }
-    c.strokeStyle = "rgba(90,255,130,0.35)"; c.lineWidth = 1; c.beginPath(); c.moveTo(WCS / 2 - 14, WCS / 2); c.lineTo(WCS / 2 + 14, WCS / 2); c.moveTo(WCS / 2, WCS / 2 - 14); c.lineTo(WCS / 2, WCS / 2 + 14); c.stroke();
-    c.fillStyle = "rgba(120,255,150,0.6)"; c.font = "bold 11px monospace"; c.textAlign = "center"; c.fillText("MSL CAM", WCS / 2, WCS / 2 + 34); c.fillText("STANDBY", WCS / 2, WCS / 2 + 48);
+    c.fillStyle = "#071018"; c.fillRect(0, 0, WCS, WCS);
+    c.fillStyle = "rgba(220,236,230,0.88)"; c.font = "bold 11px monospace"; c.textAlign = "center";
+    c.fillText("MSL CAM", WCS / 2, WCS / 2 - 4); c.fillText("STANDBY", WCS / 2, WCS / 2 + 14);
     if (WC.canvas) { WC.canvas.style.opacity = 1; WC.canvas.dataset.live = "0"; WC.canvas.parentElement?.classList.add("live"); }
   }
   const wcQ = [];
-  function wcNext() { while (wcQ.length) { const q = wcQ.shift(); if (q.obj.active || q.obj.result == null) { wcStart(q.obj, q.label); return true; } } return false; }
-  function watchWeapon(obj, label) { if (WC.state === "follow" || WC.state === "boom") wcQ.push({ obj, label }); else wcStart(obj, label); }
-  function wcStart(obj, label) { wcResize(false); WC.obj = obj; WC.label = label === "BOMB" ? "BOMB CAM" : "MSL CAM"; WC.state = "follow"; WC.t = 0; WC.lastP.copy(obj.p); WC.lastV.copy(obj.v); WC.camP.copy(obj.p); if (WC.canvas?.parentElement) WC.canvas.parentElement.classList.add("live"); }
+  function weaponGap(o) {
+    const tg = camTarget(o);
+    return tg && o?.p ? tg.pos.distanceTo(o.p) : 1e9;
+  }
+  function wcNext() {
+    let best = -1, bd = 1e9;
+    for (let i = 0; i < wcQ.length; i++) {
+      const q = wcQ[i];
+      if (!(q.obj.active || q.obj.result == null)) continue;
+      const d = weaponGap(q.obj);
+      if (d < bd) { bd = d; best = i; }
+    }
+    if (best < 0) { wcQ.length = 0; return false; }
+    const q = wcQ.splice(best, 1)[0];
+    wcStart(q.obj, q.label);
+    return true;
+  }
+  function watchWeapon(obj, label) {
+    if ((WC.state === "follow" || WC.state === "boom") && WC.obj) {
+      if (WC.state === "follow" && weaponGap(obj) + 8 < weaponGap(WC.obj)) { wcQ.push({ obj: WC.obj, label: WC.label }); wcStart(obj, label); }
+      else wcQ.push({ obj, label });
+    } else wcStart(obj, label);
+  }
+  function wcStart(obj, label) { wcResize(false); WC.obj = obj; WC.label = label === "BOMB" ? "BOMB CAM" : "MSL CAM"; WC.state = "follow"; WC.t = 0; WC.lastP.copy(obj.p); WC.lastV.copy(obj.v); WC.camP.copy(obj.p); WC.boomP = WC.boomP || V(); WC.boomP.copy(obj.p); if (WC.canvas?.parentElement) WC.canvas.parentElement.classList.add("live"); }
   function previewTarget() {
     const ok = (t) => t && t.alive && !t.submerged && t.kind !== "ally" && t.kind !== "balloon" && t.pos.distanceTo(player.pos) < 5200;
     if (ok(lockTarget)) return lockTarget;
@@ -3660,18 +3686,46 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     return best;
   }
+  function placeBoomCam() {
+    tA.copy(WC.lastV); if (tA.lengthSq() < 1e-4) tA.set(0, 0, -1); else tA.normalize();
+    WC.camP.copy(WC.boomP || WC.lastP).addScaledVector(tA, -26); WC.camP.y += 7;
+    const gy = groundAt(WC.camP.x, WC.camP.z) + 5;
+    if (WC.camP.y < gy) WC.camP.y = gy;
+  }
   function updateWeaponCam(dt) {
     // slow-mo for the last ~0.45 s (game time) before impact, and briefly into the explosion
-    { let want = 1; if (WC.state === "follow" && WC.obj && WC.obj.active && WC.tgt && WC.tgt.alive) { const sp = Math.max(60, WC.obj.v.length()); if (WC.dist / sp < 0.45) want = 0.38; } else if (WC.state === "boom" && WC.t < 0.5) want = 0.45;
+    { let want = 1; if (WC.state === "follow" && WC.obj && WC.obj.active && WC.tgt && WC.tgt.alive) { const sp = Math.max(60, WC.obj.v.length()); if (WC.dist / sp < 0.45) want = 0.38; } else if (WC.state === "boom" && WC.t < 0.45) want = 0.45;
       wcSlow += (want - wcSlow) * Math.min(1, 6 * dt / Math.max(0.05, wcSlow)); }
     if (WC.state === "pre") { WC.state = "idle"; if (WC.canvas) wcStandby(); }
     if (WC.state === "idle" || !WC.canvas) { if (WC.canvas) wcStandby(); return; }
-    WC.t += dt;
+    WC.t += (WC.state === "boom" || WC.state === "fade") ? frameDt : dt;
     if (WC.state === "follow") {
       const o = WC.obj;
-      if (o.active) { WC.lastP.copy(o.p); WC.lastV.copy(o.v); tA.copy(o.v).normalize(); WC.camP.copy(o.p).addScaledVector(tA, 2.6); WC.tgt = camTarget(o); WC.dist = WC.tgt ? WC.tgt.pos.distanceTo(o.p) : 0; }
-      else { WC.state = o.result === "hit" ? "boom" : "fade"; WC.t = 0; if (WC.state === "fade" && wcNext()) return; }
-    } else if (WC.state === "boom") { if (WC.t > (wcQ.length ? 0.9 : 1.6)) { if (!wcNext()) { WC.state = "fade"; WC.t = 0; } } }
+      if (o.active) {
+        WC.lastP.copy(o.p); WC.lastV.copy(o.v);
+        WC.tgt = camTarget(o); WC.dist = WC.tgt ? WC.tgt.pos.distanceTo(o.p) : 0;
+        if (WC.tgt) {
+          tA.subVectors(WC.tgt.pos, o.p);
+          if (tA.lengthSq() < 1e-4) tA.copy(o.v);
+          if (tA.lengthSq() < 1e-4) tA.set(0, 0, -1); else tA.normalize();
+          const lead = Math.min(3.4, Math.max(1.2, WC.dist - 12));
+          WC.camP.copy(o.p).addScaledVector(tA, lead);
+          WC.camP.y += 0.55;
+          WC.boomP.copy(WC.tgt.pos);
+        } else {
+          tA.copy(o.v); if (tA.lengthSq() < 1e-4) tA.set(0, 0, -1); else tA.normalize();
+          WC.camP.copy(o.p).addScaledVector(tA, 3.2);
+          WC.camP.y += 0.55;
+        }
+      } else {
+        WC.boomP.copy(WC.tgt?.pos || WC.lastP);
+        placeBoomCam();
+        WC.state = o.result === "hit" ? "boom" : "fade"; WC.t = 0; if (WC.state === "fade" && wcNext()) return;
+      }
+    } else if (WC.state === "boom") {
+      placeBoomCam();
+      if (WC.t > 0.6) { if (!wcNext()) { WC.state = "fade"; WC.t = 0; } }
+    }
     else if (WC.state === "fade") { if (WC.t > 0.9) { if (!wcNext()) { WC.state = "idle"; wcStandby(); } } }
   }
   function renderWeaponCam() {
@@ -3690,26 +3744,44 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       cam.lookAt(tg.pos.x, tg.pos.y + Math.max(2, tg.radius * 0.18), tg.pos.z);
       fov = 36;
     } else if (WC.state === "follow") {
-      if (WC.tgt && WC.tgt.alive) {
+      cam.position.copy(WC.camP);
+      if (WC.tgt && (WC.tgt.alive || WC.dist < 40)) {
         cam.lookAt(WC.tgt.pos);
-        fov = 58;
-      } else cam.lookAt(tA.copy(WC.lastP).addScaledVector(tB.copy(WC.lastV).normalize(), 80));
-      fov = WC.tgt && WC.tgt.alive ? 58 : 64;
-    } else { cam.lookAt(WC.lastP); if (WC.state === "boom") fov = 72; }
-    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * 0.6; cam.updateProjectionMatrix(); }
+        const close = Math.max(0, Math.min(1, 1 - WC.dist / 1100));
+        fov = 38 - close * 3;
+      } else {
+        tA.copy(WC.lastV); if (tA.lengthSq() < 1e-4) tA.set(0, 0, -1); else tA.normalize();
+        cam.lookAt(tB.copy(WC.lastP).addScaledVector(tA, 90));
+        fov = 40;
+      }
+    } else {
+      cam.position.copy(WC.camP);
+      cam.lookAt(WC.boomP || WC.lastP);
+      fov = WC.state === "boom" ? 38 : 40;
+    }
+    cam.fov = fov; cam.near = 0.35; cam.updateProjectionMatrix();
+    cam.up.set(0, 1, 0);
     const rtPrev = renderer.getRenderTarget(), pr = outlineUniforms.uRes.value.clone();
     outlineUniforms.uRes.value.set(WCS * 2.2, WCS * 2.2);
     const wasMuz = muzzle.visible; muzzle.visible = false;
-    const hid = []; for (const rb of rbLive) if (rb.add && rb.mesh.visible) { rb.mesh.visible = false; hid.push(rb); }   // the weapon's own additive flame must not white-out its camera
+    const hid = []; for (const rb of rbLive) if (rb.mesh.visible) { rb.mesh.visible = false; hid.push(rb); }
     const mslMesh = WC.obj && WC.obj.o; const mslWas = mslMesh ? mslMesh.visible : false; if (mslMesh) mslMesh.visible = false;
+    const planeWas = plane ? plane.visible : false; if (plane) plane.visible = false;
+    const blobWas = blobSh ? blobSh.visible : false; if (blobSh) blobSh.visible = false;
     const cineWas = cinema.group?.visible; if (cinema.group) cinema.group.visible = false;
     const hidG = []; for (const z of prizes) if (z.mesh?.visible) { z.mesh.visible = false; hidG.push(z.mesh); }
+    const followClean = WC.state === "follow";
+    const fxWas = fxMesh.visible, puffWas = puffMesh.visible;
+    if (followClean) { fxMesh.visible = false; puffMesh.visible = false; }
     renderer.setRenderTarget(WC.rt); renderer.render(scene, cam); renderer.readRenderTargetPixels(WC.rt, 0, 0, WCS, WCS, WC.buf);
     renderer.setRenderTarget(rtPrev); outlineUniforms.uRes.value.copy(pr); muzzle.visible = wasMuz;
     if (mslMesh) mslMesh.visible = mslWas;
+    if (plane) plane.visible = planeWas;
+    if (blobSh) blobSh.visible = blobWas;
     if (cinema.group && cineWas != null) cinema.group.visible = cineWas;
     for (const m of hidG) m.visible = true;
     for (const rb of hid) rb.mesh.visible = true;
+    fxMesh.visible = fxWas; puffMesh.visible = puffWas;
     {
       // green-tinted scene; the target itself stays full colour, brighter and high-contrast inside a focus circle (plus brackets drawn below)
       const bf = WC.buf, dt8 = WC.img.data, n = WCS; let fx = -1, fy = -1, fr = 0;
@@ -3718,41 +3790,29 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         if (tC.z < 1 && tC.z > -1) { fx = (tC.x * 0.5 + 0.5) * n; fy = (0.5 - tC.y * 0.5) * n; const dd = Math.max(5, WC.tgt.pos.distanceTo(WC.camP)); fr = Math.max(n * 0.1, (Math.max(5, WC.tgt.radius) * 1.15 / dd) * (n / 2) / Math.tan(cam.fov * Math.PI / 360)); fr = Math.min(fr, n * 0.46); }
       }
       WC.fx = fx; WC.fy = fy; WC.fr = fr;
-      const night = (L && L.time === "night" ? 1.5 : 1) * (WC.state === "boom" ? 0.55 : 1), kt = pre ? 1 : 0.42;   // b23: light green cast (pre-fire preview = full green)
+      const lift = (L && L.time === "night" ? 1.24 : 1.08) * (WC.state === "boom" ? 0.92 : 1);
+      const k = WC.state === "boom" ? 1.1 : 1.16;
       for (let y = 0; y < n; y++) {
         const sy = n - 1 - y;
         for (let x = 0; x < n; x++) {
           const i4 = (sy * n + x) * 4, o4 = (y * n + x) * 4;
-          const r = bf[i4], g = bf[i4 + 1], bl = bf[i4 + 2], l = Math.min(255, (r * 0.3 + g * 0.59 + bl * 0.11) * night);
-          let m = 0;
-          if (fr > 0 && !pre) { const dx = x - fx, dy = y - fy, dr = Math.sqrt(dx * dx + dy * dy); m = dr < fr ? 1 : dr < fr * 1.35 ? 1 - (dr - fr) / (fr * 0.35) : 0; }
-          const tr = l * 0.2, tg = Math.min(255, l * 0.95 + 14), tb = l * 0.3;   // phosphor green
-          const k = 1.18, cr = Math.min(255, (r * night - 110) * k + 120), cg = Math.min(255, (g * night - 110) * k + 120), cb = Math.min(255, (bl * night - 110) * k + 120);   // contrast boost on the target
-          const nr = Math.min(255, (r * night - 12) * 1.08 + 10), ng = Math.min(255, (g * night - 12) * 1.08 + 10), nb = Math.min(255, (bl * night - 12) * 1.08 + 10);
-          const pr2 = tr * kt + nr * (1 - kt), pg2 = tg * kt + ng * (1 - kt), pb2 = tb * kt + nb * (1 - kt);
-          dt8[o4] = pr2 + (cr - pr2) * m; dt8[o4 + 1] = pg2 + (cg - pg2) * m; dt8[o4 + 2] = pb2 + (cb - pb2) * m; dt8[o4 + 3] = 255;
+          const r = bf[i4], g = bf[i4 + 1], bl = bf[i4 + 2];
+          dt8[o4] = Math.max(0, Math.min(255, (r * lift - 124) * k + 130));
+          dt8[o4 + 1] = Math.max(0, Math.min(255, (g * lift - 124) * k + 130));
+          dt8[o4 + 2] = Math.max(0, Math.min(255, (bl * lift - 124) * k + 130));
+          dt8[o4 + 3] = 255;
         }
       }
     }
     const c = WC.ctx; c.putImageData(WC.img, 0, 0);
     const K = WCS / 160;
-    if (WC.fr > 0) {   // target brackets
-      const x0 = WC.fx - WC.fr * 1.1, x1 = WC.fx + WC.fr * 1.1, y0 = WC.fy - WC.fr * 1.1, y1 = WC.fy + WC.fr * 1.1, q = WC.fr * 0.35;
-      c.strokeStyle = "rgba(255,230,120,0.95)"; c.lineWidth = 2 * K; c.beginPath();
-      for (const [px, py, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { c.moveTo(px + sx * q, py); c.lineTo(px, py); c.lineTo(px, py + sy * q); }
-      c.stroke();
-    }
-    c.strokeStyle = "rgba(150,255,170,0.8)"; c.lineWidth = 1.2 * K; c.beginPath();
-    for (const [x0, y0, x1, y1] of [[-30, 0, -20, 0], [20, 0, 30, 0], [0, -30, 0, -20], [0, 20, 0, 30]]) { c.moveTo(WCS / 2 + x0 * K, WCS / 2 + y0 * K); c.lineTo(WCS / 2 + x1 * K, WCS / 2 + y1 * K); }
-    c.stroke();
     c.shadowColor = "rgba(0,0,0,.9)"; c.shadowBlur = 3 * K;
-    c.fillStyle = "rgba(186,255,214,0.96)"; c.font = "bold " + Math.round(11 * K) + "px monospace"; c.textAlign = "center";
-    c.fillText(WC.label || "MSL CAM", WCS / 2, 18 * K);
-    if ((WC.state === "follow" || pre) && WC.tgt && WC.tgt.alive) { const nm = kindName(WC.tgt); c.fillStyle = "rgba(255,230,120,1)"; c.fillText(nm, WCS / 2, 32 * K); }
+    c.fillStyle = "rgba(232,244,240,0.96)"; c.font = "bold " + Math.round(9 * K) + "px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText(WC.label || "MSL CAM", WCS / 2, 14 * K);
+    if ((WC.state === "follow" || pre) && WC.tgt && WC.tgt.alive) { const nm = kindName(WC.tgt); c.fillStyle = "rgba(255,230,120,1)"; c.font = "bold " + Math.round(9 * K) + "px monospace"; c.fillText(nm, WCS / 2, 30 * K); }
     const distM = WC.dist > 0 ? WC.dist : (WC.tgt && WC.obj ? WC.tgt.pos.distanceTo(WC.obj.p || WC.lastP) : 0);
-    c.fillStyle = WC.state === "boom" ? "rgba(255,220,140,1)" : "rgba(186,255,214,0.96)";
+    c.fillStyle = WC.state === "boom" ? "rgba(255,220,140,1)" : "rgba(232,244,240,0.96)";
     c.fillText(WC.state === "follow" ? (distM > 0 ? Math.round(distM) + " M" : "TRACKING") : WC.state === "boom" ? "IMPACT" : "LOST", WCS / 2, WCS - 12 * K);
-    if (WC.state === "boom") { c.fillStyle = `rgba(255,236,190,${Math.max(0, 0.72 - WC.t * 0.48)})`; c.fillRect(0, 0, WCS, WCS); }
     c.shadowBlur = 0;
     WC.canvas.dataset.live = "1";
     if (WC.canvas.parentElement) { WC.canvas.parentElement.style.visibility = ""; WC.canvas.parentElement.classList.add("live"); }
@@ -4218,12 +4278,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     TS.hp.set(hp.x, hp.y, hp.z);
     tsFrameQ(yaw, -0.32 + Math.sin(t * 0.5) * 0.06, 0.07, TS.hq);
     plane.position.copy(TS.hp); plane.quaternion.copy(TS.hq); plane.scale.setScalar(0.78); plane.visible = true; plane.userData.setGear?.(0);
-    plane.userData.burn?.(1.5 + Math.sin(t * 9) * 0.07, 1.0);
+    plane.userData.burn?.(0.42 + Math.sin(t * 9) * 0.04, 0.15);
+    if (plane.userData.flame) plane.userData.flame.visible = false;
+    if (plane.userData.core) plane.userData.core.visible = false;
     if (blobSh) blobSh.visible = false;
-    // afterburner light streaks
+    // soft tapered afterburner ribbons, fading behind the title jet
     for (let i = 0; i < 2; i++) {
-      if (!TS.rb[i]) TS.rb[i] = rbStart({ life: 0.5, w0: 0.5, w1: 0.05, r: 1, g: 0.55, b: 0.2, a: 0.9, add: true, fade: 0.9 });
-      rbEmit(TS.rb[i], tA.set((i ? 1 : -1) * 0.9 * 1.15, 0, 8.2 * 1.15).applyQuaternion(TS.hq).add(TS.hp));
+      if (!TS.rb[i]) TS.rb[i] = rbStart({ life: 0.92, w0: 0.38, w1: 0.015, r: 1, g: 0.78, b: 0.46, a: 0.42, add: true, fade: 1.9 });
+      rbEmit(TS.rb[i], tA.set((i ? 1 : -1) * 0.9 * 1.15, 0, 7.4 * 1.15).applyQuaternion(TS.hq).add(TS.hp));
     }
     // formation actors
     for (const a of TS.A) {
@@ -4335,7 +4397,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const a of allies) a.obj.visible = true;
     if (pad) pad.obj.visible = true;
     camera.fov = 60; camera.clearViewOffset(); camera.updateProjectionMatrix();
-    if (player && plane) { plane.scale.setScalar(craft === "roadster" ? 1.18 : 0.98); updatePlaneTransform(); snapCamera(); }
+    if (player && plane) { plane.scale.setScalar(craft === "roadster" ? 1.18 : 0.98); if (plane.userData.flame) plane.userData.flame.visible = true; if (plane.userData.core) plane.userData.core.visible = true; updatePlaneTransform(); snapCamera(); }
     for (const e of explosions) { e.active = false; e.g.visible = false; }
     fxs.length = 0; puffs.length = 0; rbClear(); boomLight.intensity = 0;
   }

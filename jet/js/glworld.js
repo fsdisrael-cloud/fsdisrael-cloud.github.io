@@ -88,99 +88,123 @@ export function buildProceduralEnv(renderer, opts = {}) {
   return env;
 }
 
-function cloudMaterial() {
-  return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: true, side: THREE.FrontSide, fog: false,
-    uniforms: {
-      uTime: FX.time,
-      uSunD: FX.sunDir,
-      uSunC: FX.sunCol,
-      uStorm: { value: 0 },
-      uCam: { value: new THREE.Vector3() },
-    },
-    vertexShader: `
-      varying vec3 vWP; varying vec3 vN; varying vec2 vUv; varying vec3 vLocal;
-      void main(){
-        vUv = uv; vLocal = position;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }`,
-    fragmentShader: `
-      varying vec3 vWP; varying vec3 vN; varying vec2 vUv; varying vec3 vLocal;
-      uniform float uTime, uStorm; uniform vec3 uSunD, uSunC, uCam;
-      ${NOISE}
-      void main(){
-        vec3 V = normalize(uCam - vWP);
-        vec3 L = normalize(uSunD);
-        vec3 p = vWP * 0.0036 + vec3(uTime * 0.012, 0.0, uTime * 0.007);
-        float dens = fbm3(p) * 0.62 + fbm3(p * 2.3 + 4.2) * 0.38;
-        float shell = 1.0 - length(vLocal) * 0.62;
-        float bite = n3(p * 3.1 + 2.7);
-        dens = smoothstep(0.22, 0.58, dens * 0.72 + shell * 0.46 - bite * 0.12);
-        dens *= smoothstep(0.0, 0.22, shell);
-        if (dens < 0.03) discard;
-        float wrap = clamp(dot(normalize(vN), L) * 0.35 + 0.65, 0.0, 1.0);
-        float under = smoothstep(-0.35, 0.55, vN.y);
-        vec3 ivory = mix(vec3(0.86, 0.91, 0.98), vec3(1.0, 0.99, 0.96), wrap);
-        vec3 slate = mix(vec3(0.46, 0.56, 0.70), vec3(0.92, 0.78, 0.62), wrap);
-        vec3 base = mix(ivory, slate, uStorm);
-        float scatter = 0.78 + 0.22 * wrap;
-        vec3 col = base * scatter * mix(0.90, 1.08, under);
-        col = max(col, mix(vec3(0.78, 0.84, 0.92), vec3(0.42, 0.50, 0.62), uStorm));
-        float rim = pow(1.0 - abs(dot(normalize(vN), V)), 1.8);
-        col += mix(vec3(0.72, 0.84, 1.0), uSunC, 0.45) * rim * (0.28 + 0.22 * (1.0 - uStorm));
-        col += uSunC * pow(max(dot(-V, L), 0.0), 2.0) * rim * (0.35 + 0.45 * uStorm);
-        float dist = length(vWP - uCam);
-        float fade = smoothstep(24.0, 140.0, dist) * (1.0 - smoothstep(12000.0, 18000.0, dist));
-        float alpha = smoothstep(0.03, 0.48, dens) * mix(0.70, 0.78, uStorm) * fade;
-        gl_FragColor = vec4(col, alpha);
-      }`,
-  });
+function puffHash(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+function puffNoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = puffHash(ix, iy), b = puffHash(ix + 1, iy), c = puffHash(ix, iy + 1), d = puffHash(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function puffFbm(x, y) {
+  let a = 0.5, s = 0, px = x, py = y;
+  for (let i = 0; i < 5; i++) {
+    s += a * puffNoise(px, py);
+    const nx = px * 1.72 - py * 1.18, ny = px * 1.18 + py * 1.72;
+    px = nx + 1.7; py = ny + 9.2; a *= 0.5;
+  }
+  return s;
+}
+function makeCloudPuffTex(storm) {
+  const S = 256;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const ctx = cv.getContext("2d");
+  const img = ctx.createImageData(S, S);
+  const d = img.data;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const u = (x + 0.5) / S * 2 - 1;
+      const v = (y + 0.5) / S * 2 - 1;
+      const r = Math.hypot(u, v * 1.08);
+      const n = puffFbm(u * 2.15 + 2.4, v * 2.15 - 1.3);
+      const n2 = puffFbm(u * 4.8 - 3.1, v * 4.6 + 5.2);
+      const radial = Math.max(0, 1 - r);
+      const fall = Math.pow(radial, 1.55);
+      let dens = fall * (0.42 + 0.78 * n) * (0.7 + 0.4 * n2);
+      dens = Math.max(0, dens - (storm ? 0.02 : 0.06));
+      dens *= radial * radial;
+      if (storm) dens = Math.min(1, dens * 1.18);
+      const top = 1 - y / (S - 1);
+      const cream = storm ? [0.78, 0.74, 0.70] : [1.0, 0.98, 0.94];
+      const under = storm ? [0.22, 0.30, 0.42] : [0.62, 0.74, 0.86];
+      const rim = storm ? [1.0, 0.72, 0.42] : [0.86, 0.93, 1.0];
+      const k = Math.min(1, top * 0.72 + n * 0.28);
+      let cr = under[0] + (cream[0] - under[0]) * k;
+      let cg = under[1] + (cream[1] - under[1]) * k;
+      let cb = under[2] + (cream[2] - under[2]) * k;
+      const edge = Math.pow(Math.max(0, r - 0.28), 1.4) * fall;
+      cr += (rim[0] - cr) * edge * (storm ? 0.55 : 0.22);
+      cg += (rim[1] - cg) * edge * (storm ? 0.42 : 0.18);
+      cb += (rim[2] - cb) * edge * (storm ? 0.18 : 0.12);
+      const i = (y * S + x) * 4;
+      d[i] = Math.round(Math.min(255, cr * 255));
+      d[i + 1] = Math.round(Math.min(255, cg * 255));
+      d[i + 2] = Math.round(Math.min(255, cb * 255));
+      d[i + 3] = Math.round(Math.min(255, dens * 255));
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 export function createVolumetricClouds(scene) {
-  const mat = cloudMaterial();
+  const dayTex = makeCloudPuffTex(false);
+  const stormTex = makeCloudPuffTex(true);
   const group = new THREE.Group();
   group.frustumCulled = false;
   scene.add(group);
-  const geo = new THREE.SphereGeometry(1, 14, 10);
-  {
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      const n = Math.sin(x * 7.1 + z * 3.3) * 0.08 + Math.sin(y * 9.4 + x * 4.2) * 0.06 + Math.cos(z * 11.0 - y * 5.5) * 0.05;
-      const k = 1 + n;
-      pos.setXYZ(i, x * k, y * (0.92 + n * 0.6), z * k);
-    }
-    geo.computeVertexNormals();
-  }
   const MAX = 36;
   let banks = [];
+  let stormOn = false;
 
   function clear() {
-    while (group.children.length) {
-      const o = group.children.pop();
-      o.geometry = null;
-    }
+    while (group.children.length) group.remove(group.children[0]);
     banks = [];
   }
 
   function addBank(b) {
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(b.cx, b.cy, b.cz);
-    mesh.scale.set(b.sx, b.sy, b.sz);
-    mesh.rotation.y = b.ph;
-    mesh.renderOrder = 3;
-    mesh.frustumCulled = false;
-    group.add(mesh);
-    b.mesh = mesh;
+    const bank = new THREE.Group();
+    bank.position.set(b.cx, b.cy, b.cz);
+    bank.frustumCulled = false;
+    const puffs = 5 + Math.floor((b.ph * 10) % 5);
+    const mat = new THREE.SpriteMaterial({
+      map: stormOn ? stormTex : dayTex,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      fog: false,
+        opacity: stormOn ? 0.96 : 0.86,
+    });
+    b.mat = mat;
+    b.sprites = [];
+    for (let i = 0; i < puffs; i++) {
+      const sp = new THREE.Sprite(mat);
+      const ang = b.ph + i * 2.15;
+      const rad = (i === 0 ? 0.04 : 0.28 + (i % 3) * 0.12) * b.sx;
+      sp.position.set(Math.cos(ang) * rad, ((i % 3) - 1) * b.sy * 0.16, Math.sin(ang * 1.3) * rad * 0.72);
+      const sc = (i === 0 ? 1.05 : 0.62 + (i % 4) * 0.1) * Math.max(b.sx, b.sz) * 0.92;
+      sp.scale.set(sc * (1.05 + (i % 2) * 0.12), sc * (0.62 + (i % 3) * 0.06), 1);
+      sp.material.rotation = b.ph + i * 0.7;
+      sp.renderOrder = 3;
+      sp.frustumCulled = false;
+      bank.add(sp);
+      b.sprites.push(sp);
+    }
+    group.add(bank);
+    b.mesh = bank;
     banks.push(b);
   }
 
   function build(count, center, half, storm, seed) {
     clear();
-    mat.uniforms.uStorm.value = storm ? 1 : 0;
+    stormOn = !!storm;
     let s = seed || 78;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const n = Math.min(MAX - 8, Math.max(20, count));
@@ -188,7 +212,7 @@ export function createVolumetricClouds(scene) {
       addBank({
         cx: center.x + (rnd() * 2 - 1) * half * 1.05,
         cz: center.z + (rnd() * 2 - 1) * half * 1.05,
-        cy: (storm ? 300 : 360) + rnd() * 240,
+        cy: (storm ? 250 : 360) + rnd() * 240,
         sx: 240 + rnd() * 220, sy: 140 + rnd() * 120, sz: 210 + rnd() * 200,
         ph: rnd() * 6.28,
       });
@@ -218,7 +242,6 @@ export function createVolumetricClouds(scene) {
   }
 
   function update(dt, cam) {
-    mat.uniforms.uCam.value.copy(cam);
     group.position.x += dt * 9.5;
     group.position.z += dt * 3.8;
     const t = FX.time.value;
@@ -234,11 +257,23 @@ export function createVolumetricClouds(scene) {
       b.mesh.position.z = b.cz;
       b.mesh.position.y = b.cy + Math.sin(t * 0.18 + b.ph) * 8.5;
       const k = 1 + Math.sin(t * 0.11 + b.ph) * 0.04;
-      b.mesh.scale.set(b.sx * k, b.sy * (1 + (k - 1) * 0.5), b.sz * k);
+      b.mesh.scale.set(k, 1 + (k - 1) * 0.5, k);
+      const dist = Math.hypot(wx - cam.x, b.mesh.position.y - cam.y, wz - cam.z);
+      const fade = Math.max(0, Math.min(1, (dist - 40) / 160)) * (1 - Math.max(0, Math.min(1, (dist - 14000) / 4000)));
+      if (b.mat) b.mat.opacity = (stormOn ? 0.96 : 0.86) * fade;
     }
   }
 
-  return { group, build, update, densityAt, setStorm(v) { mat.uniforms.uStorm.value = v ? 1 : 0; }, material: mat };
+  return {
+    group, build, update, densityAt,
+    setStorm(v) {
+      const next = !!v;
+      if (next === stormOn) return;
+      stormOn = next;
+      const map = stormOn ? stormTex : dayTex;
+      for (const b of banks) if (b.mat) { b.mat.map = map; b.mat.needsUpdate = true; }
+    },
+  };
 }
 
 export function runwayMaps() {
