@@ -1,8 +1,8 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=79gl14";
-import { createHud } from "./hud.js?v=79gl14";
-import { createControls } from "./controls.js?v=79gl14";
+import { createGame } from "./game.js?v=80gl";
+import { createHud } from "./hud.js?v=80gl";
+import { createControls } from "./controls.js?v=80gl";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=75";
 import { createHaptics } from "./haptics.js?v=48";
@@ -11,7 +11,7 @@ import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=77";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=80gl";
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 79;
+const BUILD = 80;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -198,11 +198,11 @@ const MENU_BUTTONS = [
 ];
 const SEC_LINKS = [
   { label: "HOW TO", run: () => showPanel("How to", HOW_HTML + `<p style="text-align:center;margin-top:14px"><a class="t26-cont" style="display:inline-block;text-decoration:none" href="howto/" target="_blank" rel="noopener"><span>OPEN FULL HOW-TO GUIDE</span></a></p>`) },    // PLACEHOLDER (function pending)
-  { label: "LEVELS", run: () => { showPanel("Levels", levelsHtml()); const f = document.getElementById("lv-jump"); f?.addEventListener("submit", (e) => { e.preventDefault(); const n = Math.max(1, Math.min(999, parseInt(document.getElementById("lv-num").value, 10) || 1)); levelNo = n; saveLevelNo(n); $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); clearSave(); play(); }); } },
+  { label: "LEVELS", run: () => { showPanel("Levels", levelsHtml()); const f = document.getElementById("lv-jump"); f?.addEventListener("submit", (e) => { e.preventDefault(); const n = Math.max(1, Math.min(999, parseInt(document.getElementById("lv-num").value, 10) || 1)); levelNo = n; saveLevelNo(n); $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); clearSave(); play(); }); document.getElementById("craft-pick")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-craft]"); if (!b) return; try { sessionStorage.setItem("jet-craft-session", b.dataset.craft); } catch { /* ignore */ } game.setCraft?.(b.dataset.craft); }); } },
 ];
 function levelsHtml() {
   const d = buildLevel(Math.max(1, Math.min(999, levelNo)));
-  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. Missions 1–19 fly the stealth fighter. The White Tesla Roadster Rocket appears as a guest on missions 20, 40, 60…</p>`;
+  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. Pick a craft below. Roadster Rocket still appears on missions 20, 40, 60… unless you choose otherwise. Chopper CAS missions arrive every third level.</p><div class="craft-pick" id="craft-pick"><button type="button" data-craft="jet">JET</button><button type="button" data-craft="chopper">CHOPPER</button><button type="button" data-craft="roadster">ROADSTER</button></div>`;
 }
 function starTotal(add = 0) {
   let n = 0; try { n = parseInt(localStorage.getItem("jet-stars") || "0", 10) || 0; } catch { /* ignore */ }
@@ -311,7 +311,13 @@ async function launch(n, fromTap, sv) {
   controls.calibrate(); controls.resetLook(); controls.setEnabled(true);
   try { localStorage.setItem("jet-view", "chase"); game.setView("chase"); } catch { /* ignore */ }
   try { localStorage.removeItem("jet-craft"); localStorage.removeItem("jet-craft-pick"); localStorage.removeItem("jet-roadster"); } catch { /* ignore */ }
-  try { game.deployLevelCraft?.(); } catch (e) { console.warn(e); }
+  try {
+    const qCraft = new URLSearchParams(location.search).get("craft");
+    const sess = sessionStorage.getItem("jet-craft-session");
+    if (qCraft) game.setCraft?.(qCraft);
+    else if (sess) game.setCraft?.(sess);
+    else game.deployLevelCraft?.();
+  } catch (e) { console.warn(e); }
   window.__applyThrottle?.(parseFloat(document.getElementById('thr').style.getPropertyValue('--t')) || 0.35);
   game.setTime(0);   // b26: no time limit - the run ends when the lives are gone
   game.setScore(sv ? sv.score : carryScore);
@@ -366,9 +372,15 @@ function onLevelEnd(r) {
   }
   if (won) { $("results").classList.remove("hidden"); let c = 6; cdEl.textContent = `Next level in ${c}`; window.__resCd = setInterval(() => { if (state !== "results") return clearInterval(window.__resCd); if (--c <= 0) { clearInterval(window.__resCd); launch(next); } else cdEl.textContent = `Next level in ${c}`; }, 1000); return; }
   if (!won) {
-    $("results").classList.remove("hidden"); $("res-title").textContent = "SHOT DOWN";
-    $("res-btn-label").textContent = `CONTINUE ▶ LEVEL ${n}`; carryLives = 5; carryScore = 0;
+    $("results").classList.remove("hidden"); $("res-title").textContent = "GAME OVER";
+    $("res-btn-label").textContent = "RETRY LEVEL"; carryLives = 5; carryScore = 0;
     $("res-btn").onclick = () => { clearInterval(window.__resCd); saveLevelNo(n); launch(n); };
+    try {
+      const best = Math.max(r.score, parseInt(localStorage.getItem("jet-best") || "0", 10) || 0);
+      localStorage.setItem("jet-best", String(best));
+      const frac = Math.max(0, Math.min(1, r.frac || 0));
+      $("res-sub").innerHTML = `Score ${r.score} · best ${best}<div class="retry-bar"><i style="width:${Math.round(frac * 100)}%"></i></div><small>Mission progress ${Math.round(frac * 100)}% — one more run</small>`;
+    } catch { /* ignore */ }
     b2.hidden = false; $("res-btn2-label").textContent = "SAVE SCORE";
     b2.onclick = () => { clearInterval(window.__resCd); $("results").classList.add("hidden"); showHighScores(r.score, () => { $("results").classList.remove("hidden"); $("res-btn-label").textContent = "NEW GAME"; $("res-btn").onclick = () => launch(1); b2.hidden = true; }); };
     let c = 9; cdEl.textContent = `Continue? ${c}`; window.__resCd = setInterval(() => { if (state !== "results") return clearInterval(window.__resCd); if (--c <= 0) { clearInterval(window.__resCd); cdEl.textContent = ""; } else cdEl.textContent = `Continue? ${c}`; }, 1000);
@@ -681,7 +693,6 @@ renderer.domElement.addEventListener("webglcontextrestored", () => { document.ge
   if (!lab || !rr || !tap) return;
   const row = document.createElement("div"); row.className = "t35-row"; const top = document.querySelector(".t26-top"); (top || tap.parentElement).append(row); row.append(lab, rr);   /* b36: caption row under the logo */
   document.body.appendChild(tap); { const al = document.getElementById("btn-autoland"), fd = document.getElementById("fuel-dial"); if (al && fd) fd.parentNode.insertBefore(al, fd); }   /* b37: AUTO LAND left of fuel */ { const by = document.querySelector(".t26-by"), vv = document.getElementById("t32-ver"); if (by) document.body.appendChild(by); if (vv) document.body.appendChild(vv); row.prepend(rr); } /* b36: tap-fly out of transformed parent */
-  document.getElementById("craft-pick")?.remove();
   document.getElementById("btn-craft")?.remove();
 })();
 // b35: iOS forgets motion permission each session - re-ask on the first tap if TILT was left on

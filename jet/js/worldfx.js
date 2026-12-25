@@ -22,6 +22,10 @@ export function createWorldFx(scene) {
       uAmp: { value: 1 },
       uFogC: { value: new THREE.Color(0xa8cce4) },
       uFogD: { value: 0.000034 },
+      uShallow: { value: new THREE.Vector3(0.015, 0.16, 0.34) },
+      uDeep: { value: new THREE.Vector3(0.002, 0.018, 0.09) },
+      uFoamC: { value: new THREE.Vector3(0.78, 0.88, 0.94) },
+      uNeon: { value: 0 },
     },
     vertexShader: `
       uniform float uTime, uAmp;
@@ -53,7 +57,7 @@ export function createWorldFx(scene) {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform float uTime, uStorm, uFogD; uniform vec3 uSunD, uSunC, uCam, uFogC;
+      uniform float uTime, uStorm, uFogD, uNeon; uniform vec3 uSunD, uSunC, uCam, uFogC, uShallow, uDeep, uFoamC;
       varying vec3 vWP; varying vec3 vN; varying float vFoam; varying float vCrest;
       ${OCEAN_NOISE}
       void main(){
@@ -73,25 +77,29 @@ export function createWorldFx(scene) {
         vec3 H = normalize(L + V);
         float ndv = max(dot(N, V), 0.0);
         float fres = pow(1.0 - ndv, 3.6);
-        float spec = pow(max(dot(N, H), 0.0), mix(220.0, 90.0, uStorm));
-        float spark = pow(max(dot(N, H), 0.0), 480.0);
-        float path = pow(max(dot(reflect(-L, N), V), 0.0), 16.0);
-        float glitter = pow(max(dot(reflect(-L, N), V), 0.0), 64.0) * (0.45 + 0.55 * rip3);
+        float spec = pow(max(dot(N, H), 0.0), mix(280.0, 110.0, uStorm));
+        float spark = pow(max(dot(N, H), 0.0), 720.0);
+        float path = pow(max(dot(reflect(-L, N), V), 0.0), 18.0);
+        float glitter = pow(max(dot(reflect(-L, N), V), 0.0), 96.0) * (0.45 + 0.55 * rip3);
         float depth = clamp(dist / 9000.0, 0.0, 1.0);
-        vec3 shallow = mix(vec3(0.015, 0.16, 0.34), vec3(0.025, 0.05, 0.09), uStorm);
-        vec3 mid = mix(vec3(0.006, 0.07, 0.24), vec3(0.015, 0.03, 0.07), uStorm);
-        vec3 deep = mix(vec3(0.002, 0.018, 0.09), vec3(0.006, 0.01, 0.03), uStorm);
+        vec3 shallow = mix(uShallow, vec3(0.025, 0.05, 0.09), uStorm);
+        vec3 mid = mix(mix(uShallow, uDeep, 0.45), vec3(0.015, 0.03, 0.07), uStorm);
+        vec3 deep = mix(uDeep, vec3(0.006, 0.01, 0.03), uStorm);
         vec3 col = mix(shallow, mid, 0.42 + depth * 0.28);
         col = mix(col, deep, depth * 0.78);
         col += (rip2 - 0.5) * 0.05 * close;
         vec3 sunC = mix(uSunC, vec3(1.0, 0.58, 0.22), uStorm * 0.62);
-        col += sunC * (spec * mix(2.6, 1.5, uStorm) + spark * 3.8 + path * mix(0.95, 0.62, uStorm) + glitter * 1.2);
+        col += sunC * (spec * mix(3.4, 1.7, uStorm) + spark * 5.2 + path * mix(1.15, 0.7, uStorm) + glitter * 1.7);
         vec3 skyR = mix(vec3(0.28, 0.52, 0.82), vec3(0.55, 0.32, 0.16), uStorm);
         vec3 horR = mix(vec3(0.62, 0.78, 0.92), vec3(0.95, 0.52, 0.22), uStorm);
         col = mix(col, mix(skyR, horR, pow(1.0 - ndv, 1.4)), fres * mix(0.28, 0.32, uStorm));
         float foamN = fbm(warp * 0.045 + vec2(t * 0.18, -t * 0.12));
         float foam = smoothstep(0.78, 0.95, foamN) * (0.18 + close * 0.28) * smoothstep(0.4, 1.8, vCrest);
-        col = mix(col, vec3(0.78, 0.88, 0.94), foam * mix(0.38, 0.22, uStorm));
+        col = mix(col, uFoamC, foam * mix(0.52, 0.28, uStorm));
+        if (uNeon > 0.5) {
+          float streak = pow(max(0.0, sin(vWP.x * 0.035 + t * 0.4) * sin(vWP.z * 0.028 - t * 0.3)), 8.0);
+          col += vec3(1.0, 0.45, 0.18) * streak * 0.22 + vec3(0.2, 0.8, 1.0) * streak * 0.12;
+        }
         float fogF = 1.0 - exp(-dist * uFogD * 1.05);
         col = mix(col, uFogC, clamp(fogF, 0.0, 0.88));
         float fade = 1.0 - smoothstep(5000.0, 6800.0, dist);
@@ -313,6 +321,15 @@ export function createWorldFx(scene) {
     if (density != null) oceanMat.uniforms.uFogD.value = density;
   }
 
+  function setBiome(b) {
+    if (!b) return;
+    oceanMat.uniforms.uShallow.value.set(b.waterShallow[0], b.waterShallow[1], b.waterShallow[2]);
+    oceanMat.uniforms.uDeep.value.set(b.waterDeep[0], b.waterDeep[1], b.waterDeep[2]);
+    oceanMat.uniforms.uFoamC.value.set(b.foam[0], b.foam[1], b.foam[2]);
+    oceanMat.uniforms.uNeon.value = b.neon || 0;
+    oceanMat.uniforms.uFogC.value.setHex(b.fog);
+  }
+
   function update(dt, cam, ships, strip, elapsed, storm) {
     ocean.position.x = cam.x;
     ocean.position.z = cam.z;
@@ -369,5 +386,5 @@ export function createWorldFx(scene) {
     }
   }
 
-  return { ocean, addIslandLife, update, clearLife, setMood, setFog };
+  return { ocean, addIslandLife, update, clearLife, setMood, setFog, setBiome };
 }

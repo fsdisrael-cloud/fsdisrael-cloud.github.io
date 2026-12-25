@@ -120,8 +120,8 @@ export function createRoadster() {
   const discM = pbr({ color: 0x8a9098, metalness: 0.85, roughness: 0.28 });
   const led = new THREE.MeshBasicMaterial({ color: 0xff1522, toneMapped: false, fog: false });
   const ledGlow = new THREE.MeshBasicMaterial({ color: 0xff3a44, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
-  const cyan = plume(0x6af4ff, 0.82);
-  const cyanCore = plume(0xffffff, 0.92);
+  const cyan = plume(0xeaf6ff, 0.78);
+  const cyanCore = plume(0xffffff, 0.94);
   const whiteSuit = pbr({ color: 0xf2f4f6, metalness: 0.04, roughness: 0.62, clearcoat: 0.15 });
   const glove = pbr({ color: 0xe8eaee, metalness: 0.08, roughness: 0.38 });
   const seatM = pbr({ color: 0xf7f8fa, metalness: 0.05, roughness: 0.55 });
@@ -211,6 +211,10 @@ export function createRoadster() {
   for (const s of [-1, 1]) {
     const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.62, 8), dark);
     gun.rotation.x = PI / 2; gun.position.set(s * 0.48, -0.02, -4.38); root.add(gun);
+    const sideN = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.08, 10), dark);
+    sideN.rotation.z = PI / 2; sideN.position.set(s * 1.62, -0.02, 0.2); root.add(sideN);
+    const sideP = new THREE.Mesh(new THREE.ConeGeometry(0.05, 1.1, 10, 1, true), cyan.clone());
+    sideP.rotation.z = s * PI / 2; sideP.position.set(s * 2.15, -0.02, 0.2); root.add(sideP); plumes.push(sideP);
   }
   const bay = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.95), dark);
   bay.position.set(0, -0.26, 0.12); root.add(bay);

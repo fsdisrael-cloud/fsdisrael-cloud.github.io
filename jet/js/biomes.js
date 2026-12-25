@@ -1,0 +1,130 @@
+// Build 80: five GL biomes cycling across missions. Applied between sorties only.
+export const BIOME_IDS = ["tropical", "desert", "arctic", "night", "volcanic"];
+
+export const BIOMES80 = {
+  tropical: {
+    id: "tropical",
+    name: "Sunlit Tropical Archipelago",
+    humidity: 1.0,
+    time: "day",
+    weather: "clear",
+    top: 0x0d5aaa,
+    hor: 0xd4eefc,
+    bot: 0x2a7aaa,
+    fog: 0xb8dcf0,
+    sun: 0xfff4d8,
+    waterShallow: [0.04, 0.42, 0.48],
+    waterDeep: [0.01, 0.08, 0.22],
+    foam: [0.92, 0.97, 0.98],
+    island: 0x3d8a3a,
+    haze: 0.000028,
+    cloud: 0xffffff,
+    night: 0,
+    lava: 0,
+    neon: 0,
+  },
+  desert: {
+    id: "desert",
+    name: "Desert Canyon / Mesa",
+    humidity: 0.15,
+    time: "day",
+    weather: "clear",
+    top: 0x3a78b8,
+    hor: 0xf0d2a0,
+    bot: 0xc4a070,
+    fog: 0xe0c090,
+    sun: 0xffe0a0,
+    waterShallow: [0.18, 0.22, 0.16],
+    waterDeep: [0.08, 0.1, 0.08],
+    foam: [0.86, 0.78, 0.62],
+    island: 0xc4a060,
+    haze: 0.000042,
+    cloud: 0xfff0d8,
+    night: 0,
+    lava: 0,
+    neon: 0,
+  },
+  arctic: {
+    id: "arctic",
+    name: "Arctic Snowy Fjords",
+    humidity: 0.6,
+    time: "day",
+    weather: "clear",
+    top: 0x4a78a8,
+    hor: 0xd8e8f4,
+    bot: 0x8aa8c0,
+    fog: 0xc8dce8,
+    sun: 0xe8f0ff,
+    waterShallow: [0.08, 0.22, 0.32],
+    waterDeep: [0.02, 0.06, 0.12],
+    foam: [0.9, 0.94, 0.98],
+    island: 0xd8e4ee,
+    haze: 0.000036,
+    cloud: 0xf2f6fa,
+    night: 0,
+    lava: 0,
+    neon: 0,
+  },
+  night: {
+    id: "night",
+    name: "Night Neon Coastal Harbor",
+    humidity: 0.7,
+    time: "night",
+    weather: "clear",
+    top: 0x040814,
+    hor: 0x1a2840,
+    bot: 0x0a1018,
+    fog: 0x1a2030,
+    sun: 0xd0e4ff,
+    waterShallow: [0.02, 0.06, 0.12],
+    waterDeep: [0.005, 0.012, 0.03],
+    foam: [0.35, 0.42, 0.55],
+    island: 0x1a2430,
+    haze: 0.00005,
+    cloud: 0x3a4458,
+    night: 1,
+    lava: 0,
+    neon: 1,
+  },
+  volcanic: {
+    id: "volcanic",
+    name: "Volcanic Caldera",
+    humidity: 0.35,
+    time: "dusk",
+    weather: "clear",
+    top: 0x1a1020,
+    hor: 0xff6a32,
+    bot: 0x2a1810,
+    fog: 0x6a3828,
+    sun: 0xff8a48,
+    waterShallow: [0.12, 0.06, 0.04],
+    waterDeep: [0.04, 0.02, 0.02],
+    foam: [0.7, 0.42, 0.28],
+    island: 0x2a2420,
+    haze: 0.000055,
+    cloud: 0xc8a090,
+    night: 0,
+    lava: 1,
+    neon: 0,
+  },
+};
+
+export function biomeForLevel(n, override) {
+  if (override && BIOMES80[override]) return BIOMES80[override];
+  try {
+    const q = new URLSearchParams(location.search).get("biome");
+    if (q && BIOMES80[q]) return BIOMES80[q];
+  } catch { /* ignore */ }
+  const i = Math.max(0, ((n || 1) - 1) % BIOME_IDS.length);
+  return BIOMES80[BIOME_IDS[i]];
+}
+
+export function biomePlaceHint(biomeId) {
+  return {
+    tropical: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" },
+    desert: { name: "Monument Valley", lat: 36.99, lon: -110.10, biome: "desert" },
+    arctic: { name: "Norwegian fjords", lat: 60.39, lon: 5.25, sea: true, biome: "snow" },
+    night: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" },
+    volcanic: { name: "Iceland highlands", lat: 64.0, lon: -19.0, biome: "mountains" },
+  }[biomeId] || null;
+}

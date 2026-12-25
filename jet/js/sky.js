@@ -50,15 +50,16 @@ export function createSky(scene, renderer) {
       sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() },
       stars: { value: 0 }, night: { value: 0 }, over: { value: 0 }, flash: { value: 0 }, uCam: { value: new THREE.Vector3() }, uT: { value: 0 }, uSur: style.uSur, uTime: style.uTime, uPsy: psy.uPsy, uPsyAmt: psy.uPsyAmt,
       uSky: { value: (() => { const t = new THREE.DataTexture(new Uint8Array([120, 170, 220, 255]), 1, 1); t.needsUpdate = true; return t; })() }, uPhoto: { value: 0 },
+      uBiome: { value: 0 }, uLava: { value: 0 }, uNeon: { value: 0 }, uSpace: { value: 0 },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
     fragmentShader: `
       varying vec3 vDir;
-      uniform vec3 top, hor, bot, sunCol, sunDir, uCam; uniform float stars, night, over, flash, uSur, uTime, uPsy, uPsyAmt, uT, uPhoto;
+      uniform vec3 top, hor, bot, sunCol, sunDir, uCam; uniform float stars, night, over, flash, uSur, uTime, uPsy, uPsyAmt, uT, uPhoto, uBiome, uLava, uNeon, uSpace;
       uniform sampler2D uSky;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
-      float fbm2(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
+      float fbm2(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 6; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
       ${skyHueChunk()}
       float hash(vec3 p){ p = fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       void main(){
@@ -98,9 +99,10 @@ export function createSky(scene, renderer) {
             vec2 pl = d.xz / (h + 0.06);
             float fadeH = smoothstep(0.0, 0.16, h);
             vec2 q1 = pl * vec2(0.5, 1.6) + uCam.xz * 0.000015 + vec2(uT * 0.004, uT * 0.0015);
-            float ci = smoothstep(0.52, 0.86, fbm2(q1 * 1.3 + fbm2(q1 * 0.7) * 0.8));
-            vec2 q2 = pl * 1.25 + uCam.xz * 0.00006 + vec2(uT * 0.009, -uT * 0.004);
-            float ac = smoothstep(0.55, 0.8, fbm2(q2 * 1.4 + 3.7));
+            float ci = smoothstep(0.48, 0.78, fbm2(q1 * 1.55 + fbm2(q1 * 0.85) * 0.9));
+            vec2 q2 = pl * 1.35 + uCam.xz * 0.00006 + vec2(uT * 0.009, -uT * 0.004);
+            float ac = smoothstep(0.50, 0.74, fbm2(q2 * 1.7 + 3.7));
+            float cu = smoothstep(0.46, 0.70, fbm2(q2 * 2.4 + vec2(uT * 0.012, 1.7)));
             float sl = pow(sdot, 4.0);
             vec3 litC = mix(vec3(1.0), sunCol * 1.15, 0.35 + 0.5 * lowSun);
             vec3 shC = mix(hor, top, 0.28) * (0.92 + 0.08 * lowSun);
@@ -113,10 +115,11 @@ export function createSky(scene, renderer) {
             float thick = smoothstep(0.0, 0.5, acS - ac * 0.4);
             accC *= 1.0 - 0.32 * thick * (1.0 - night);
             accC += sunCol * vec3(1.0, 0.82, 0.55) * clamp(ac - acS, 0.0, 1.0) * (0.9 + 1.2 * lowSun) * (1.0 - night);
-            col = mix(col, cirC, ci * 0.58 * k);
-            col = mix(col, accC, ac * 0.8 * k * (1.0 - smoothstep(0.35, 0.8, h)));
-            float bank = smoothstep(0.48, 0.78, fbm2(q2 * 0.7 + 9.1));
-            col = mix(col, mix(shC, litC, 0.55), bank * 0.22 * k * (1.0 - smoothstep(0.2, 0.7, h)));
+            col = mix(col, cirC, ci * 0.62 * k);
+            col = mix(col, accC, ac * 0.86 * k * (1.0 - smoothstep(0.35, 0.8, h)));
+            col = mix(col, mix(shC * 0.88, litC, 0.42 + 0.4 * fbm2(q2 * 3.6) + sl * 0.28), cu * 0.55 * k * (1.0 - smoothstep(0.22, 0.62, h)));
+            float bank = smoothstep(0.44, 0.72, fbm2(q2 * 0.7 + 9.1));
+            col = mix(col, mix(shC, litC, 0.55), bank * 0.26 * k * (1.0 - smoothstep(0.2, 0.7, h)));
           }
         }
         if (night > 0.5) {
@@ -141,13 +144,14 @@ export function createSky(scene, renderer) {
           col += rb * band * 0.55 * uPsyAmt * (1.0 - over * 0.7);
         }
         float s = sdot;
-        float disc = smoothstep(0.9982, 0.99915, s);
-        float ring = smoothstep(0.9965, 0.9975, s) - disc;
-        vec3 glow = sunCol * (pow(s, 8.0) * 0.28 + pow(s, 90.0) * 0.55 + pow(s, 420.0) * 1.05) * (1.0 - over * 0.75) * (night > 0.5 ? 0.18 : 1.0);
+        float disc = smoothstep(0.99885, 0.99955, s);
+        float ring = smoothstep(0.9972, 0.9984, s) - disc;
+        vec3 glow = sunCol * (pow(s, 8.0) * 0.32 + pow(s, 90.0) * 0.62 + pow(s, 520.0) * 1.35) * (1.0 - over * 0.75) * (night > 0.5 ? 0.18 : 1.0);
         col += glow;
-        vec3 discCol = night > 0.5 ? vec3(0.78, 0.84, 0.95) : vec3(1.15, 1.05, 0.82);
-        float discK = night > 0.5 ? 0.22 : 1.0;
-        col = mix(col, discCol * 1.15, disc * discK * (1.0 - over));
+        vec3 discCol = night > 0.5 ? vec3(0.78, 0.84, 0.95) : vec3(1.35, 1.18, 0.88);
+        float discK = night > 0.5 ? 0.28 : 1.0;
+        col = mix(col, discCol * 1.35, disc * discK * (1.0 - over));
+        col += sunCol * pow(s, 180.0) * 0.55 * (1.0 - over) * (night > 0.5 ? 0.2 : 1.0);
         col = mix(col, vec3(0.08), ring * 0.6 * (1.0 - over) * step(0.5, uSur));
         if (stars > 0.0 && h > 0.0) {
           vec3 g = floor(d * 520.0);
@@ -168,6 +172,26 @@ export function createSky(scene, renderer) {
           col += sunCol * vec3(1.0, 0.62, 0.38) * dust * exp(-abs(h) * 3.4) * 0.10 * (1.0 - night);
           float aur = pow(0.5 + 0.5 * sin(atan(d.z, d.x) * 4.0 + uT * 0.18 + h * 8.0), 3.0);
           col += vec3(0.18, 0.85, 0.72) * aur * smoothstep(0.18, 0.55, h) * (1.0 - smoothstep(0.7, 0.95, h)) * 0.08 * (1.0 - over);
+        }
+        if (uLava > 0.5) {
+          col = mix(col, col * vec3(1.18, 0.72, 0.48), 0.28);
+          col += vec3(0.55, 0.16, 0.04) * exp(-abs(h) * 6.0) * 0.22;
+        }
+        if (uNeon > 0.5) {
+          float city = exp(-abs(h) * 14.0);
+          col += vec3(1.0, 0.42, 0.18) * city * 0.18;
+          col += vec3(0.2, 0.85, 1.0) * city * 0.08 * (0.5 + 0.5 * sin(atan(d.z, d.x) * 18.0));
+        }
+        if (uSpace > 0.001) {
+          col = mix(col, vec3(0.01, 0.015, 0.04), uSpace);
+          float st = 0.0;
+          if (h > 0.0) {
+            vec3 g = floor(d * 640.0); vec3 f = fract(d * 640.0) - 0.5;
+            st = step(0.994, hash(g)) * smoothstep(0.2, 0.02, length(f));
+          }
+          col += vec3(st) * uSpace * 1.1;
+          col += vec3(0.18, 0.38, 0.72) * exp(-abs(h) * 18.0) * (1.0 - uSpace) * 0.0;
+          col = mix(col, col + vec3(0.12, 0.28, 0.55) * exp(-abs(h) * 22.0), uSpace * 0.65);
         }
         col += (hash(d * 913.7) - 0.5) / 120.0;   // dither against banding
         gl_FragColor = vec4(col, 1.0);
@@ -403,5 +427,19 @@ export function createSky(scene, renderer) {
     reapply() { if (lastArgs) apply(...lastArgs); },
     setThunderHandler(fn) { onThunder = fn; },
     isNight: () => state.time === "night",
+    applyBiome(b) {
+      if (!b) return;
+      skyMat.uniforms.top.value.setHex(b.top);
+      skyMat.uniforms.hor.value.setHex(b.hor);
+      skyMat.uniforms.bot.value.setHex(b.bot);
+      skyMat.uniforms.sunCol.value.setHex(b.sun);
+      skyMat.uniforms.night.value = b.night ? 1 : 0;
+      skyMat.uniforms.stars.value = b.night ? 0.9 : 0;
+      skyMat.uniforms.uBiome.value = ["tropical", "desert", "arctic", "night", "volcanic"].indexOf(b.id);
+      skyMat.uniforms.uLava.value = b.lava || 0;
+      skyMat.uniforms.uNeon.value = b.neon || 0;
+      renderer.setClearColor(b.fog);
+    },
+    setSpace(k) { skyMat.uniforms.uSpace.value = Math.max(0, Math.min(1, k || 0)); skyMat.uniforms.stars.value = Math.max(skyMat.uniforms.stars.value, k || 0); },
   };
 }
