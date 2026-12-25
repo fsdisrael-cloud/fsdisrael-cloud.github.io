@@ -102,20 +102,14 @@ function albedoTex(img, repeat = false) {
 export async function loadPhotoreal() {
   if (cache.ready) return cache.ready;
   cache.ready = (async () => {
-    const [sky, terrain, jet, boss] = await Promise.all([
-      loadImage(TEX.sky, TEX.skyJpg),
-      loadImage(TEX.terrain, TEX.terrainJpg),
+    const [jet, boss] = await Promise.all([
       loadImage(TEX.jet, TEX.jetJpg),
       loadImage(TEX.boss, TEX.bossJpg),
     ]);
-    cache.skyTex = albedoTex(sky, false);
-    cache.skyTex.mapping = THREE.EquirectangularReflectionMapping;
-    cache.maps.terrain = { map: albedoTex(terrain, true), normalMap: sobelNormalFrom(terrain, 3.1), roughnessMap: roughnessFrom(terrain, 0.72, 0.28) };
+    cache.skyTex = null;
+    cache.maps.terrain = null;
     cache.maps.jet = { map: albedoTex(jet, true), normalMap: sobelNormalFrom(jet, 2.6), roughnessMap: roughnessFrom(jet, 0.28, 0.38) };
     cache.maps.boss = { map: albedoTex(boss, true), normalMap: sobelNormalFrom(boss, 3.4), roughnessMap: roughnessFrom(boss, 0.42, 0.4) };
-    cache.maps.terrain.map.repeat.set(7, 7);
-    cache.maps.terrain.normalMap.repeat.set(7, 7);
-    cache.maps.terrain.roughnessMap.repeat.set(7, 7);
     cache.maps.jet.map.repeat.set(2.4, 2.4);
     cache.maps.jet.normalMap.repeat.set(2.4, 2.4);
     cache.maps.jet.roughnessMap.repeat.set(2.4, 2.4);

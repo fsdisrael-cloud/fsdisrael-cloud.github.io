@@ -1,5 +1,5 @@
 // Time of day + weather: sky dome, sun/moon, stars, lights, fog, toon clouds, rain/snow, lightning.
-import { FX } from "./tex.js?v=68";
+import { FX } from "./tex.js?v=76";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
@@ -8,14 +8,14 @@ export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
 
 const TOD = {
-  day: { elev: 55, az: 140, top: 0x2f7fd8, hor: 0xbfe3ff, bot: 0xd9efff, sun: 0xfff4dc, sunI: 2.3, hs: 0xcfe8ff, hg: 0x7a6a50, hI: 1.0, fog: 0xc4dcf0, tint: 0xffffff, cloud: 0xffffff, exp: 1.0, stars: 0 },
-  dawn: { elev: 9, az: 85, top: 0x4060a8, hor: 0xffb27a, bot: 0xffd2a8, sun: 0xffb070, sunI: 1.7, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.8, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.0, stars: 0.15 },
-  dusk: { elev: 12, az: 248, top: 0x24508f, hor: 0xffb056, bot: 0xffd090, sun: 0xffc070, sunI: 2.35, hs: 0xffd8a8, hg: 0x8a6840, hI: 1.85, fog: 0xf0b878, tint: 0xffe0b4, cloud: 0xffd4a0, exp: 1.05, stars: 0.12 },
+  day: { elev: 42, az: 148, top: 0x071433, hor: 0xff7a4a, bot: 0xffc078, sun: 0xffe2b0, sunI: 2.55, hs: 0x9ec8ff, hg: 0x6a5340, hI: 1.05, fog: 0xf0b888, tint: 0xfff1de, cloud: 0xfff8f2, exp: 1.04, stars: 0 },
+  dawn: { elev: 9, az: 85, top: 0x1a2458, hor: 0xff8a58, bot: 0xffc090, sun: 0xffb070, sunI: 1.85, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.85, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.0, stars: 0.15 },
+  dusk: { elev: 12, az: 248, top: 0x120e38, hor: 0xff6a3a, bot: 0xffb060, sun: 0xffc070, sunI: 2.45, hs: 0xffd8a8, hg: 0x8a6840, hI: 1.85, fog: 0xf0b878, tint: 0xffe0b4, cloud: 0xffd4a0, exp: 1.05, stars: 0.12 },
   night: { elev: 28, az: 200, top: 0x10243f, hor: 0x3d8f62, bot: 0x1c3a32, sun: 0xd0ecff, sunI: 1.45, hs: 0x7aab86, hg: 0x2a3830, hI: 1.25, fog: 0x243e36, tint: 0xb7c8b4, cloud: 0x9eb4a4, exp: 1.28, stars: 0.8 },
 };
 const WX = {
-  clear: { over: 0.0, near: 9000, far: 42000, clouds: 26, sunK: 1, rain: 0, snow: 0, lightning: false },
-  cloudy: { over: 0.06, near: 9000, far: 40000, clouds: 12, sunK: 0.95, rain: 0, snow: 0, lightning: false },
+  clear: { over: 0.0, near: 9000, far: 42000, clouds: 34, sunK: 1, rain: 0, snow: 0, lightning: false },
+  cloudy: { over: 0.06, near: 9000, far: 40000, clouds: 22, sunK: 0.95, rain: 0, snow: 0, lightning: false },
   rain: { over: 0.04, near: 9000, far: 40000, clouds: 10, sunK: 0.92, rain: 0.28, snow: 0, lightning: false },
   fog: { over: 0.02, near: 9000, far: 40000, clouds: 7, sunK: 0.96, rain: 0, snow: 0, lightning: false },
   snow: { over: 0.03, near: 9000, far: 40000, clouds: 8, sunK: 0.96, rain: 0, snow: 0.28, lightning: false },
@@ -155,11 +155,12 @@ export function createSky(scene, renderer) {
           float sw = sin(d.x * 9.0 + uTime * 0.4) * sin(d.z * 7.0 - uTime * 0.3) * smoothstep(0.0, 0.5, h);
           col += vec3(0.08, 0.05, 0.1) * sw;
         }
-        if (uPhoto > 0.01) {
-          float azu = atan(d.z, d.x) / 6.2831853 + 0.5;
-          float elv = asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5;
-          vec3 photo = texture2D(uSky, vec2(azu, elv)).rgb;
-          col = mix(col, photo, uPhoto * (1.0 - night * 0.72) * (1.0 - over * 0.35));
+        // b76: photo sky disabled — stylized atmospheric dome only
+        if (h > 0.02) {
+          float dust = fbm2(d.xz * 4.2 + vec2(uT * 0.03, -uT * 0.018));
+          col += sunCol * vec3(1.0, 0.62, 0.38) * dust * exp(-abs(h) * 3.4) * 0.10 * (1.0 - night);
+          float aur = pow(0.5 + 0.5 * sin(atan(d.z, d.x) * 4.0 + uT * 0.18 + h * 8.0), 3.0);
+          col += vec3(0.18, 0.85, 0.72) * aur * smoothstep(0.18, 0.55, h) * (1.0 - smoothstep(0.7, 0.95, h)) * 0.08 * (1.0 - over);
         }
         col += (hash(d * 913.7) - 0.5) / 120.0;   // dither against banding
         gl_FragColor = vec4(col, 1.0);
@@ -395,7 +396,7 @@ export function createSky(scene, renderer) {
     if (pl) ct.setHex(pl.cloud).multiplyScalar(nK);
     cloudMat.color.copy(ct); cloudReal.uniforms.uCol.value.copy(ct); cloudReal.uniforms.uDark.value = over > 0.5 ? 1 : 0; cloudReal.uniforms.uAmb.value.copy(hemiSkyColor(T, nK));
     cloudMat.emissive.copy(ct).multiplyScalar(time === "night" ? 0.34 : 0.28);
-    buildClouds(W.clouds, center, half, over > 0.5, seed, W.near < 500 ? 12 : state.weather === "rain" || state.weather === "storm" ? 10 : state.weather === "cloudy" ? 8 : state.weather === "snow" ? 8 : state.weather === "clear" ? 10 : 0);
+    buildClouds(W.clouds, center, half, over > 0.5, seed, W.near < 500 ? 14 : state.weather === "rain" || state.weather === "storm" ? 12 : state.weather === "cloudy" ? 12 : state.weather === "snow" ? 10 : state.weather === "clear" ? 16 : 0);
     rain.visible = W.rain > 0;
     rainMat.uniforms.uOp.value = 0.32 + 0.18 * Math.min(1, W.rain - 0.5);
     rainMat.uniforms.uCol.value.setHex(time === "night" ? 0x8aa0d0 : 0xd8e4ff);
@@ -406,6 +407,7 @@ export function createSky(scene, renderer) {
 
   function update(dt, camPos, camVel) {
     sky.position.copy(camPos); skyMat.uniforms.uCam.value.copy(camPos); skyMat.uniforms.uT.value += dt;
+    if (cloudGroup) { cloudGroup.position.x += dt * 11; cloudGroup.position.z += dt * 4.5; }
     const t = (performance.now() - t0) / 1000;
     psy.uPsy.value = t; FX.time.value = t;
     rainMat.uniforms.uTime.value = t; rainMat.uniforms.uCam.value.copy(camPos);
@@ -434,11 +436,7 @@ export function createSky(scene, renderer) {
 
   return {
     apply, update, state: () => state, cloudDensityAt, cloudAt: (i) => CP.length > i * 6 ? [CP[i * 6], CP[i * 6 + 1], CP[i * 6 + 2]] : null, cloudColor: () => cloudReal.uniforms.uCol.value,
-    setPhotoSky(tex, amount = 0.92) {
-      if (!tex) { skyMat.uniforms.uPhoto.value = 0; return; }
-      skyMat.uniforms.uSky.value = tex;
-      skyMat.uniforms.uPhoto.value = amount;
-    },
+    setPhotoSky() { skyMat.uniforms.uPhoto.value = 0; },
     reapply() { if (lastArgs) apply(...lastArgs); },
     setThunderHandler(fn) { onThunder = fn; },
     isNight: () => state.time === "night",

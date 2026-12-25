@@ -1,18 +1,19 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
-import { createPost } from "./post.js?v=75";
+import { createPost } from "./post.js?v=76";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=75";
-import { createSky } from "./sky.js?v=75";
+import { buildTerrain } from "./terrain.js?v=76e";
+import { createSky } from "./sky.js?v=76e";
 import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=75e";
-import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=75d";
-import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=75e";
-import { createCinema } from "./cinema.js?v=75";
+import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=76";
+import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=76e";
+import { createCinema } from "./cinema.js?v=76";
+import { createWorldFx } from "./worldfx.js?v=76";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=48";
 import { setQuality, FX as FXQ } from "./tex.js?v=68";
-import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=74c";
+import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=76b";
 import { createGiftObject } from "./giftslook.js?v=73";
 import { giftPoints } from "./giftspawn.js?v=73";
 import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=73";
@@ -44,8 +45,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const sky = createSky(scene, renderer);
   sky.setThunderHandler(() => audio.thunder());
   const cinema = createCinema(scene);
+  const worldFx = createWorldFx(scene);
   let craft = "jet";
-  try { craft = localStorage.getItem("jet-craft") === "roadster" ? "roadster" : "jet"; } catch { /* ignore */ }
+  function craftForLevel(n, seed) {
+    const lv = n || 1;
+    if (lv <= 1) return "jet";
+    if (lv === 2) return "roadster";
+    if (lv % 2 === 0) return "roadster";
+    if (((seed || 0) + lv) % 5 === 0) return "roadster";
+    return "jet";
+  }
   let photoEnv = null;
   let camLagX = 0, camLagY = 0, camLagZ = 0, killCamT = 0;
 
@@ -374,7 +383,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const env = photoEnv || initEnv(renderer);
     if (craft === "roadster") {
       plane = createRoadster();
-      plane.scale.setScalar(1.22);
+      plane.scale.setScalar(1.92);
     } else {
       plane = createPlayerJet(colorKey, JET_TYPES[colorKey] || null);
       plane.scale.setScalar(1.15);
@@ -384,9 +393,17 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     plane.add(muzzle);
     scene.add(plane);
   }
+  function deployLevelCraft() {
+    if (!L) return craft;
+    const want = craftForLevel(L.n, L.seed);
+    craft = want;
+    makePlayer(L.run?.jet || "viper");
+    if (player && plane) { plane.position.copy(player.pos); plane.quaternion.copy(player.q); }
+    if (craft === "roadster") events.toast?.("ROADSTER ROCKET DEPLOYED", "good");
+    return craft;
+  }
   function setCraft(next) {
     craft = next === "roadster" ? "roadster" : "jet";
-    try { localStorage.setItem("jet-craft", craft); } catch { /* ignore */ }
     if (plane && player) {
       const keep = { p: player.pos.clone(), q: player.q.clone() };
       makePlayer(L?.run?.jet || "viper");
@@ -394,7 +411,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       setCockpitMode(plane, viewMode === "cockpit");
       if (craft === "roadster") setRoadsterCockpit(plane, viewMode === "cockpit");
     }
-    events.toast?.(craft === "roadster" ? "ROADSTER ROCKET" : "FIGHTER JET", "good");
+    events.toast?.(craft === "roadster" ? "ROADSTER ROCKET DEPLOYED" : "FIGHTER JET", "good");
     return craft;
   }
 
@@ -969,16 +986,18 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     half = terrain.half; center.copy(terrain.center);
     style.uCenter.value.set(center.x, center.z);
     setQuality(opts.quality); for (const m of terrain.materials) patchTerrain(m); setLake(terrain.lake);
-    try { applyTerrainSkin(terrain.materials, photoEnv); } catch (e) { console.warn(e); }
     smokeMat.uniforms.uLight.value = level.time === "night" ? 0.3 : level.time === "dusk" || level.time === "dawn" ? 0.75 : 1;
     sky.apply(level.time, level.weather, { center, half, seed: (level.seed % 100000) + 1, terrain: terrain.materials, planet: level.run?.planet, season: level.run?.planetKey === "earth" ? SEASONS[level.run.season] : null });
-    try { sky.setPhotoSky?.(photorealSky(), level.time === "night" ? 0.28 : 0.94); } catch (e) { console.warn(e); }
-    scene.fog = new THREE.FogExp2(level.time === "night" ? 0x142033 : 0xe8c8a0, 0.000038);
+    try { sky.setPhotoSky?.(null, 0); } catch (e) { console.warn(e); }
+    scene.fog = new THREE.FogExp2(level.time === "night" ? 0x142033 : 0xf0b888, 0.000032);
+    try { worldFx.addIslandLife(terrain); } catch (e) { console.warn(e); }
 
     for (const o of level.objectives) progress[o.kind] = 0;
     setTargetStyle(level.run?.tgt || "army");
     applyWeaponStyle(level.run?.planet);
+    craft = craftForLevel(level.n, level.seed);
     makePlayer(level.run?.jet || "viper");
+    if (craft === "roadster") events.toast?.("ROADSTER ROCKET DEPLOYED", "good");
     { const env = photoEnv || initEnv(renderer); for (const m of terrain.materials) { m.envMap = env; m.needsUpdate = true; } try { applyEnvToScene(scene, env); } catch (e) { console.warn(e); } }
 
     // spawn: south of centre heading north
@@ -2061,9 +2080,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       camera.near = 0.5;
       camSurge += (throttle - camSurge) * (1 - Math.exp(-dt * 1.6));
       const boostK = (controls.boost() || throttle > 0.94) ? 1 : 0;
-      const cine = cinema.update({ plane, speed: player.speed, boost: boostK, rolling: !!(maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2, craft, elapsed, audio });
+      const cine = cinema.update({ plane, speed: player.speed, boost: boostK, rolling: !!(maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2, craft, elapsed, audio, inCloud });
       camera.fov = (portrait ? 80 : 60) + Math.max(0, player.speed - 140) * 0.12 + (camSurge - 0.35) * 12 + gload * 3.2 + (cine.fov || 0);
-      const dist = (craft === "roadster" ? (portrait ? 16 : 12) : (portrait ? 27 : 19)) + (camSurge - 0.35) * 11 + gload * 1.6 + boostK * 3.5;
+      const dist = (craft === "roadster" ? (portrait ? 13.5 : 10.5) : (portrait ? 27 : 19)) + (camSurge - 0.35) * 11 + gload * 1.6 + boostK * 3.5;
       const camLag = (maneuver && maneuver.kind === "roll") || Math.abs(controls.stick.roll) > 0.35 ? 16 : Math.max(2.4, (assist ? 3.6 : 4.5) - gload * 1.4);
       camQ.slerp(player.q, snap ? 1 : 1 - Math.exp(-dt * camLag));
       let el = 0.17 - look.pitch, az = look.yaw;
@@ -2800,6 +2819,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (ops && (ops.mode === "app" || ops.mode === "final" || ops.mode === "rollout" || ops.mode === "roll" || ops.mode === "turn")) { updateTargets(dt); updateProjectiles(dt); }
       if (fight && ops && !crashing) landCombat(dt);
       updateEffects(dt); updateCamera(dt); sky.update(dt, camera.position, player.vel);
+      try { worldFx.update(dt, camera.position, targets.filter((t) => t.alive && t.kind === "ship"), strip, elapsed); } catch (e) { /* keep flying */ }
       return;
     }
     if (!bossSpawned && L && (L.n || 0) % 5 === 0 && elapsed > 0.6) {
@@ -2966,6 +2986,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       rbUpdate(dt);
     }
     sky.update(dt, camera.position, player.vel);
+    try { worldFx.update(dt, camera.position, targets.filter((t) => t.alive && t.kind === "ship"), strip, elapsed); } catch (e) { /* keep flying */ }
   }
   function setAlert(m, t) { alertMsg = m; alertTimer = Math.max(alertTimer, t); }
 
@@ -3430,7 +3451,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   let wcSlow = 1;   // slow-mo factor for the last moments before a weapon hits
   function attachWeaponCam(canvas) {
     WC.canvas = canvas; canvas.width = canvas.height = WCS; WC.ctx = canvas.getContext("2d");
-    WC.cam = new THREE.PerspectiveCamera(62, 1, 0.5, 20000);
+    WC.cam = new THREE.PerspectiveCamera(62, 1, 0.18, 20000);
     wcResize(true);
     WC.lut = new Uint8Array(256); for (let i = 0; i < 256; i++) WC.lut[i] = Math.min(255, Math.round(255 * Math.pow(Math.min(1, (i / 255) * 1.5), 0.45)));
     wcStandby();
@@ -3449,12 +3470,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (let y = 0; y < WCS; y += 3) { c.fillStyle = "rgba(60,255,110,0.05)"; c.fillRect(0, y, WCS, 1); }
     c.strokeStyle = "rgba(90,255,130,0.35)"; c.lineWidth = 1; c.beginPath(); c.moveTo(WCS / 2 - 14, WCS / 2); c.lineTo(WCS / 2 + 14, WCS / 2); c.moveTo(WCS / 2, WCS / 2 - 14); c.lineTo(WCS / 2, WCS / 2 + 14); c.stroke();
     c.fillStyle = "rgba(120,255,150,0.6)"; c.font = "bold 11px monospace"; c.textAlign = "center"; c.fillText("WPN CAM", WCS / 2, WCS / 2 + 34); c.fillText("STANDBY", WCS / 2, WCS / 2 + 48);
-    if (WC.canvas) { WC.canvas.style.opacity = 1; WC.canvas.dataset.live = "0"; }
+    if (WC.canvas) { WC.canvas.style.opacity = 0; WC.canvas.dataset.live = "0"; WC.canvas.parentElement?.classList.remove("live"); }
   }
   const wcQ = [];
   function wcNext() { while (wcQ.length) { const q = wcQ.shift(); if (q.obj.active || q.obj.result == null) { wcStart(q.obj, q.label); return true; } } return false; }
   function watchWeapon(obj, label) { if (WC.state === "follow" || WC.state === "boom") wcQ.push({ obj, label }); else wcStart(obj, label); }
-  function wcStart(obj, label) { wcResize(false); WC.obj = obj; WC.label = label; WC.state = "follow"; WC.t = 0; WC.lastP.copy(obj.p); WC.lastV.copy(obj.v); WC.camP.copy(obj.p); }
+  function wcStart(obj, label) { wcResize(false); WC.obj = obj; WC.label = label === "BOMB" ? "BOMB CAM" : "MSL CAM"; WC.state = "follow"; WC.t = 0; WC.lastP.copy(obj.p); WC.lastV.copy(obj.v); WC.camP.copy(obj.p); if (WC.canvas?.parentElement) WC.canvas.parentElement.classList.add("live"); }
   function previewTarget() {
     const ok = (t) => t && t.alive && !t.submerged && t.kind !== "ally" && t.kind !== "balloon" && t.pos.distanceTo(player.pos) < 5200;
     if (ok(lockTarget)) return lockTarget;
@@ -3462,29 +3483,37 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (ok(bombLock)) return bombLock;
     return null;
   }
+  function camTarget(o) {
+    if (o?.target && o.target.alive) return o.target;
+    const preview = previewTarget();
+    if (preview) return preview;
+    let best = null, bd = 1e9;
+    const origin = o?.p || player.pos;
+    for (const t of targets) {
+      if (!t.alive || t.submerged || t.kind === "ally" || t.kind === "balloon") continue;
+      const d = t.pos.distanceTo(origin);
+      if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  }
   function updateWeaponCam(dt) {
     // slow-mo for the last ~0.45 s (game time) before impact, and briefly into the explosion
     { let want = 1; if (WC.state === "follow" && WC.obj && WC.obj.active && WC.tgt && WC.tgt.alive) { const sp = Math.max(60, WC.obj.v.length()); if (WC.dist / sp < 0.45) want = 0.38; } else if (WC.state === "boom" && WC.t < 0.5) want = 0.45;
       wcSlow += (want - wcSlow) * Math.min(1, 6 * dt / Math.max(0.05, wcSlow)); }
-    // b23: with nothing in flight, the round screen previews the locked / selected target (green render + label)
-    if (WC.canvas && player && !crashing) {
-      if (WC.state === "idle" || WC.state === "pre") {
-        const pv = previewTarget();
-        if (pv) { if (WC.state === "idle") { wcResize(false); WC.state = "pre"; WC.lastDraw = 0; } WC.tgt = pv; WC.dist = pv.pos.distanceTo(player.pos); }
-        else if (WC.state === "pre") { WC.state = "idle"; wcStandby(); }
-      }
-    } else if (WC.state === "pre") { WC.state = "idle"; if (WC.canvas) wcStandby(); }
-    if (WC.state === "idle" || WC.state === "pre" || !WC.canvas) return;
+    // b76: missile-cam PIP appears only while a weapon is in flight
+    if (WC.state === "pre") { WC.state = "idle"; if (WC.canvas) wcStandby(); }
+    if (WC.state === "idle" || !WC.canvas) return;
     WC.t += dt;
     if (WC.state === "follow") {
       const o = WC.obj;
-      if (o.active) { WC.lastP.copy(o.p); WC.lastV.copy(o.v); tA.copy(o.v).normalize(); tC.crossVectors(tA, tB.set(0, 1, 0)).normalize(); WC.camP.copy(o.p).addScaledVector(tA, -16).addScaledVector(tC, 3.4).add(tB.set(0, 2.4, 0)); WC.dist = o.target && o.target.alive ? o.target.pos.distanceTo(o.p) : 0; WC.tgt = o.target && o.target.alive ? o.target : null; }
+      if (o.active) { WC.lastP.copy(o.p); WC.lastV.copy(o.v); tA.copy(o.v).normalize(); WC.camP.copy(o.p).addScaledVector(tA, 2.6); WC.tgt = camTarget(o); WC.dist = WC.tgt ? WC.tgt.pos.distanceTo(o.p) : 0; }
       else { WC.state = o.result === "hit" ? "boom" : "fade"; WC.t = 0; if (WC.state === "fade" && wcNext()) return; }
     } else if (WC.state === "boom") { if (WC.t > (wcQ.length ? 0.9 : 1.6)) { if (!wcNext()) { WC.state = "fade"; WC.t = 0; } } }
     else if (WC.state === "fade") { if (WC.t > 0.9) { if (!wcNext()) { WC.state = "idle"; wcStandby(); } } }
   }
   function renderWeaponCam() {
-    if (WC.state === "idle" || !WC.canvas) return;
+    if (!WC.canvas) return;
+    if (WC.state === "idle") { WC.canvas.parentElement?.classList.remove("live"); return; }
     const now = performance.now(), pre = WC.state === "pre";
     if (now - WC.lastDraw < (pre ? 90 : 33)) return;
     WC.lastDraw = now;
@@ -3499,19 +3528,24 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       fov = 36;
     } else if (WC.state === "follow") {
       if (WC.tgt && WC.tgt.alive) {
-        // look at the target and zoom so the tank / ship / jet stays recognisable as the weapon closes in
         cam.lookAt(WC.tgt.pos);
-        const dd = Math.max(25, WC.tgt.pos.distanceTo(WC.camP));
-        fov = THREE.MathUtils.clamp(2 * Math.atan((Math.max(7, WC.tgt.radius) * 1.45) / dd) * 57.3, 2.6, 34);   // narrow: target fills the view and zooms in as it closes
-      } else cam.lookAt(tA.copy(WC.lastP).addScaledVector(tB.copy(WC.lastV).normalize(), 40));
-    } else { cam.lookAt(WC.lastP); if (WC.state === "boom") fov = 72; }   // b22: wide view on impact so the fireball does not wash out the frame
+        fov = 58;
+      } else cam.lookAt(tA.copy(WC.lastP).addScaledVector(tB.copy(WC.lastV).normalize(), 80));
+      fov = WC.tgt && WC.tgt.alive ? 58 : 64;
+    } else { cam.lookAt(WC.lastP); if (WC.state === "boom") fov = 72; }
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * 0.6; cam.updateProjectionMatrix(); }
     const rtPrev = renderer.getRenderTarget(), pr = outlineUniforms.uRes.value.clone();
     outlineUniforms.uRes.value.set(WCS * 2.2, WCS * 2.2);
     const wasMuz = muzzle.visible; muzzle.visible = false;
     const hid = []; for (const rb of rbLive) if (rb.add && rb.mesh.visible) { rb.mesh.visible = false; hid.push(rb); }   // the weapon's own additive flame must not white-out its camera
+    const mslMesh = WC.obj && WC.obj.o; const mslWas = mslMesh ? mslMesh.visible : false; if (mslMesh) mslMesh.visible = false;
+    const cineWas = cinema.group?.visible; if (cinema.group) cinema.group.visible = false;
+    const hidG = []; for (const z of prizes) if (z.mesh?.visible) { z.mesh.visible = false; hidG.push(z.mesh); }
     renderer.setRenderTarget(WC.rt); renderer.render(scene, cam); renderer.readRenderTargetPixels(WC.rt, 0, 0, WCS, WCS, WC.buf);
     renderer.setRenderTarget(rtPrev); outlineUniforms.uRes.value.copy(pr); muzzle.visible = wasMuz;
+    if (mslMesh) mslMesh.visible = mslWas;
+    if (cinema.group && cineWas != null) cinema.group.visible = cineWas;
+    for (const m of hidG) m.visible = true;
     for (const rb of hid) rb.mesh.visible = true;
     {
       // green-tinted scene; the target itself stays full colour, brighter and high-contrast inside a focus circle (plus brackets drawn below)
@@ -3549,13 +3583,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const [x0, y0, x1, y1] of [[-30, 0, -20, 0], [20, 0, 30, 0], [0, -30, 0, -20], [0, 20, 0, 30]]) { c.moveTo(WCS / 2 + x0 * K, WCS / 2 + y0 * K); c.lineTo(WCS / 2 + x1 * K, WCS / 2 + y1 * K); }
     c.stroke();
     c.shadowColor = "rgba(0,0,0,.9)"; c.shadowBlur = 3 * K;
-    c.fillStyle = "rgba(160,255,180,0.95)"; c.font = "bold " + Math.round(11 * K) + "px monospace"; c.textAlign = "center";
-    c.fillText(pre ? (lockTarget === WC.tgt ? "LOCKED" : "TARGET") : WC.label, WCS / 2, 20 * K);
-    if ((WC.state === "follow" || pre) && WC.tgt && WC.tgt.alive) { const nm = kindName(WC.tgt); c.fillStyle = "rgba(255,230,120,1)"; c.fillText(nm, WCS / 2, 33 * K); }
-    c.fillStyle = WC.state === "boom" ? "rgba(255,200,120,1)" : "rgba(160,255,180,0.95)";
-    c.fillText(pre ? (WC.dist > 1000 ? (WC.dist / 1000).toFixed(1) + " KM" : Math.round(WC.dist) + " M") : WC.state === "follow" ? (WC.dist > 0 ? Math.round(WC.dist) + " M" : "TRACKING") : WC.state === "boom" ? "IMPACT" : "LOST", WCS / 2, WCS - 14 * K);
+    c.fillStyle = "rgba(186,255,214,0.96)"; c.font = "bold " + Math.round(11 * K) + "px monospace"; c.textAlign = "center";
+    c.fillText(WC.label || "MSL CAM", WCS / 2, 18 * K);
+    if ((WC.state === "follow" || pre) && WC.tgt && WC.tgt.alive) { const nm = kindName(WC.tgt); c.fillStyle = "rgba(255,230,120,1)"; c.fillText(nm, WCS / 2, 32 * K); }
+    const distM = WC.dist > 0 ? WC.dist : (WC.tgt && WC.obj ? WC.tgt.pos.distanceTo(WC.obj.p || WC.lastP) : 0);
+    c.fillStyle = WC.state === "boom" ? "rgba(255,220,140,1)" : "rgba(186,255,214,0.96)";
+    c.fillText(WC.state === "follow" ? (distM > 0 ? Math.round(distM) + " M" : "TRACKING") : WC.state === "boom" ? "IMPACT" : "LOST", WCS / 2, WCS - 12 * K);
+    if (WC.state === "boom") { c.fillStyle = `rgba(255,236,190,${Math.max(0, 0.72 - WC.t * 0.48)})`; c.fillRect(0, 0, WCS, WCS); }
     c.shadowBlur = 0;
-    WC.canvas.dataset.live = "1"; if (WC.canvas.parentElement) WC.canvas.parentElement.style.visibility = "";
+    WC.canvas.dataset.live = "1";
+    if (WC.canvas.parentElement) { WC.canvas.parentElement.style.visibility = ""; WC.canvas.parentElement.classList.add("live"); }
     WC.canvas.style.opacity = WC.state === "fade" ? Math.max(0, 1 - WC.t / 0.9).toFixed(2) : 1;
   }
 
@@ -4118,6 +4155,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const t of targets) { t.obj.visible = false; }
     for (const a of allies) a.obj.visible = false;
     if (pad) pad.obj.visible = false;
+    if (craft !== "jet") { craft = "jet"; if (plane) makePlayer(L?.run?.jet || "viper"); }
     tsBuild();
   }
   function titleOff() {
@@ -4209,7 +4247,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     running: () => running,
     ended: () => ended,
     setView, view: () => viewMode,
-    setCraft, craft: () => craft,
+    setCraft, craft: () => craft, deployLevelCraft,
     barrelRoll: (d = 1) => startRoll(d),
     quit() { audio.seeker?.(false); audio.rwrLock?.(false); running = false; ended = true; controls.setEnabled(false); audio.stopEngine(); },
     level: () => L,

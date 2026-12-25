@@ -53,6 +53,7 @@ export function patchTerrain(mat) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = style.uTime; sh.uniforms.uSur = style.uSur; sh.uniforms.uCenter = style.uCenter;
     sh.uniforms.uLake = LAKE.tex; sh.uniforms.uLakeB = LAKE.box; sh.uniforms.uLakeOn = LAKE.on; sh.uniforms.uNoise = { value: noiseTex() }; const ph = terrainPhotos(); sh.uniforms.uTxG = ph.g; sh.uniforms.uTxR = ph.r; sh.uniforms.uT2 = FX.time; sh.uniforms.uSunD = FX.sunDir; sh.uniforms.uSunC = FX.sunCol;
+    // b76: keep stylized terrain; photo detail maps stay unused so the ground never reads as satellite wallpaper
     const HI = (FX.hi ? "#define UBU_HI\n" : "") + (/[?&]nodet/.test(location.search) ? "#define UBU_OFF\n" : "");
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nuniform float uTime; uniform float uSur; uniform vec2 uCenter; varying vec2 vWorldXZ; varying vec3 vWP; varying vec3 vWN;")
@@ -104,17 +105,20 @@ export function patchTerrain(mat) {
           vec3 jungle = mix(vec3(0.08, 0.26, 0.10), vec3(0.18, 0.48, 0.14), n2.r);
           vec3 beach = vec3(0.78, 0.66, 0.42);
           float shore = (1.0 - smoothstep(0.3, 10.0, vWP.y)) * (wat ? 0.0 : 1.0);
-          diffuseColor.rgb = mix(base, mix(jungle, volcanic, clamp(rock * 1.25 + elevK * 0.42, 0.0, 1.0)), 0.78);
-          diffuseColor.rgb = mix(diffuseColor.rgb, beach, shore * 0.72);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(1.05, 0.92, 0.78) * 0.95, rock * 0.28);
-          float phd = wat ? 0.0 : mix(pg, pr, clamp(rock * 1.6, 0.0, 1.0));
+          diffuseColor.rgb = mix(base, mix(jungle, volcanic, clamp(rock * 1.25 + elevK * 0.42, 0.0, 1.0)), 0.92);
+          diffuseColor.rgb = mix(diffuseColor.rgb, beach, shore * 0.82);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(1.05, 0.92, 0.78) * 0.95, rock * 0.18);
+          float phd = 0.0;
           ubuH = phd;
-          diffuseColor.rgb *= 1.0 + (wat ? (n1.r - 0.5) * 0.08 : det * 0.40 * (1.0 + rock * 0.6) + phd * 0.82);
+          diffuseColor.rgb *= 1.0 + (wat ? (n1.r - 0.5) * 0.08 : det * 0.28 * (1.0 + rock * 0.4));
           if (!wat) {   // b66: sun-glancing specular on canyon rock and sand (micro-detail catches the light)
             vec3 Vt = normalize(cameraPosition - vWP); vec3 Ht = normalize(normalize(uSunD) + Vt);
             vec3 nt = normalize(normalize(vWN) + vec3(pr, 0.0, pg) * 0.9);
             float spc = pow(max(dot(nt, Ht), 0.0), 26.0) * (0.05 + 0.16 * rock) * (1.0 - smoothstep(600.0, 5200.0, dd)) * clamp(0.6 + phd * 1.6, 0.0, 1.4);
             ubuGlint += uSunC * spc;
+            vec3 Vr = normalize(cameraPosition - vWP);
+            float rim = pow(1.0 - max(dot(normalize(vWN), Vr), 0.0), 2.4);
+            ubuGlint += vec3(1.0, 0.52, 0.28) * rim * 0.42;
             // b66: canyon rock strata (layered bands that wobble with noise), wind ripples on flat sand, darker creases = real relief
             float nearT = 1.0 - smoothstep(500.0, 3800.0, dd);
             float strata = sin(vWP.y * 0.42 + n1.g * 7.0 + n2.r * 1.5) * 0.6 + sin(vWP.y * 1.9 + n2.b * 4.0) * 0.4;
