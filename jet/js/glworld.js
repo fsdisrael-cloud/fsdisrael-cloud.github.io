@@ -129,16 +129,16 @@ function makeCloudPuffTex(storm) {
       dens *= radial * radial * (0.85 + 0.3 * n);
       if (storm) dens = Math.min(1, dens * 1.18);
       const top = 1 - y / (S - 1);
-      const cream = storm ? [0.78, 0.74, 0.70] : [1.0, 0.98, 0.94];
-      const under = storm ? [0.22, 0.30, 0.42] : [0.62, 0.74, 0.86];
-      const rim = storm ? [1.0, 0.72, 0.42] : [0.86, 0.93, 1.0];
+      const cream = storm ? [0.78, 0.74, 0.70] : [1.0, 0.97, 0.90];
+      const under = storm ? [0.22, 0.30, 0.42] : [0.52, 0.64, 0.78];
+      const rim = storm ? [1.0, 0.72, 0.42] : [1.0, 0.86, 0.58];
       const k = Math.min(1, top * 0.72 + n * 0.28);
       let cr = under[0] + (cream[0] - under[0]) * k;
       let cg = under[1] + (cream[1] - under[1]) * k;
       let cb = under[2] + (cream[2] - under[2]) * k;
       const edge = Math.pow(Math.max(0, r - 0.28), 1.4) * fall;
-      cr += (rim[0] - cr) * edge * (storm ? 0.55 : 0.22);
-      cg += (rim[1] - cg) * edge * (storm ? 0.42 : 0.18);
+      cr += (rim[0] - cr) * edge * (storm ? 0.55 : 0.48);
+      cg += (rim[1] - cg) * edge * (storm ? 0.42 : 0.32);
       cb += (rim[2] - cb) * edge * (storm ? 0.18 : 0.12);
       const i = (y * S + x) * 4;
       d[i] = Math.round(Math.min(255, cr * 255));
@@ -200,7 +200,7 @@ export function createVolumetricClouds(scene) {
       void main() {
         vec4 t = texture2D(map, vUv);
         if (t.a < 0.035) discard;
-        vec3 lit = mix(vec3(0.70, 0.80, 0.92), vec3(1.0, 0.99, 0.96), vUv.y);
+        vec3 lit = mix(vec3(0.62, 0.72, 0.86), vec3(1.0, 0.94, 0.78), vUv.y);
         vec3 stormC = mix(vec3(0.28, 0.32, 0.38), vec3(0.72, 0.70, 0.66), vUv.y);
         vec3 col = mix(t.rgb * lit, t.rgb * stormC, uStorm);
         gl_FragColor = vec4(col, t.a * uOpacity);
@@ -397,7 +397,7 @@ export function islandTextures() {
     return t;
   };
   const rock = mk((g, S) => {
-    g.fillStyle = "#3a3c3e"; g.fillRect(0, 0, S, S);
+    g.fillStyle = "#242628"; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 2800; i++) {
       const v = 48 + Math.random() * 62;
       g.fillStyle = `rgba(${v},${v * 0.98},${v * 0.94},${0.2 + Math.random() * 0.32})`;
@@ -405,7 +405,7 @@ export function islandTextures() {
     }
   });
   const grass = mk((g, S) => {
-    g.fillStyle = "#243c1c"; g.fillRect(0, 0, S, S);
+    g.fillStyle = "#1a2e14"; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 2800; i++) {
       g.fillStyle = `rgba(${22 + Math.random() * 36},${58 + Math.random() * 52},${18 + Math.random() * 22},${0.28})`;
       g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 6, 3 + Math.random() * 10);

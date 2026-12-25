@@ -60,15 +60,15 @@ function diamondCone() {
         float d = diamond(q);
         float cell = smoothstep(0.72, 0.18, d);
         float shimmer = 0.92 + 0.08 * sin(uT * 20.0 + z * 12.0);
-        vec3 core = vec3(0.875, 0.949, 1.0);
-        vec3 edge = vec3(0.435, 0.490, 1.0);
-        vec3 mag = vec3(0.690, 0.439, 1.0);
-        vec3 sheath = vec3(0.165, 0.298, 1.0);
+        vec3 core = vec3(0.92, 0.97, 1.0);
+        vec3 edge = vec3(0.38, 0.62, 1.0);
+        vec3 hot = vec3(1.0, 0.52, 0.18);
+        vec3 sheath = vec3(0.12, 0.28, 1.0);
         vec3 col = mix(sheath, mix(edge, core, cell), cell);
-        col = mix(col, mag, (1.0 - cell) * 0.35);
+        col = mix(col, hot, (1.0 - cell) * 0.42 + smoothstep(0.55, 1.0, z) * 0.28);
         float fade = (1.0 - z) * smoothstep(0.0, 0.08, z);
         float rad = 1.0 - abs(vUv.x - 0.5) * 2.0;
-        gl_FragColor = vec4(col * shimmer * (0.55 + cell * 1.4), fade * rad * uK * 0.85);
+        gl_FragColor = vec4(col * shimmer * (0.72 + cell * 1.7), fade * rad * uK * 1.05);
       }`,
   });
   const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.42, 7.2, 16, 1, true), mat);
@@ -125,8 +125,9 @@ export function createJetFx(scene) {
     const pull = Math.max(0, state?.pull || 0);
     const spd = player ? player.speed : 0;
     const aoa = pull * (1 - spd / Math.max(80, speedMax));
-    const wantLex = live && aoa > 0.55 && humidity > 0.2;
-    lexOp += ((wantLex ? Math.min(0.55, 0.2 + aoa * 0.5) * humidity : 0) - lexOp) * (1 - Math.exp(-dt * (wantLex ? 8 : 3.2)));
+    const bankK = Math.abs(state?.bank || 0);
+    const wantLex = live && (aoa > 0.42 || bankK > 0.38) && humidity > 0.2;
+    lexOp += ((wantLex ? Math.min(0.78, 0.28 + aoa * 0.55 + bankK * 0.35) * humidity : 0) - lexOp) * (1 - Math.exp(-dt * (wantLex ? 8 : 3.2)));
     lexL.material.uniforms.uOp.value = lexOp;
     lexR.material.uniforms.uOp.value = lexOp;
     lexL.material.uniforms.uT.value = elapsed;
@@ -152,7 +153,7 @@ export function createJetFx(scene) {
     for (const d of diamonds) {
       d.visible = !!ab;
       d.material.uniforms.uT.value = elapsed;
-      d.material.uniforms.uK.value = ab ? 0.55 + 0.45 * (boost ? 1 : 0.6) : 0;
+      d.material.uniforms.uK.value = ab ? 0.78 + 0.42 * (boost ? 1 : 0.6) : 0;
       d.material.uniforms.uAlt.value = altN;
       d.scale.set(1.08 * (ab ? 1.08 : 1), 1, 0.7 + throttle * 0.7 + boost * 0.5);
     }

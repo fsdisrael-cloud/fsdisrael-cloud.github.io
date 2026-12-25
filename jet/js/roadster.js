@@ -111,7 +111,7 @@ function makeWheel(tireM, rimM, discM) {
 
 export function createRoadster() {
   const root = new THREE.Group();
-  const pearl = pbr({ color: 0xe6e9ee, metalness: 0.48, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.04 });
+  const pearl = pbr({ color: 0xf4f6f8, metalness: 0.38, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.018 });
   const dark = pbr({ color: 0x0c0e12, metalness: 0.55, roughness: 0.38, clearcoat: 0.2 });
   const glass = pbr({ color: 0x020406, metalness: 1, roughness: 0.03, transparent: true, opacity: 0.88, clearcoat: 1, clearcoatRoughness: 0.015 });
   const carbon = pbr({ color: 0x12151a, metalness: 0.48, roughness: 0.42, clearcoat: 0.15 });
@@ -120,8 +120,8 @@ export function createRoadster() {
   const discM = pbr({ color: 0x8a9098, metalness: 0.85, roughness: 0.28 });
   const led = new THREE.MeshBasicMaterial({ color: 0xff1522, toneMapped: false, fog: false });
   const ledGlow = new THREE.MeshBasicMaterial({ color: 0xff3a44, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
-  const cyan = plume(0xeaf6ff, 0.78);
-  const cyanCore = plume(0xffffff, 0.94);
+  const cyan = plume(0xf4fbff, 0.92);
+  const cyanCore = plume(0xffffff, 1);
   const whiteSuit = pbr({ color: 0xf2f4f6, metalness: 0.04, roughness: 0.62, clearcoat: 0.15 });
   const glove = pbr({ color: 0xe8eaee, metalness: 0.08, roughness: 0.38 });
   const seatM = pbr({ color: 0xf7f8fa, metalness: 0.05, roughness: 0.55 });
@@ -309,8 +309,8 @@ export function createRoadster() {
       spoiler.position.y = 0.38 + spoilerK * 0.12;
       bar.material.color.setRGB(1, 0.08 + boost * 0.1, 0.12);
       for (const p of plumes) {
-        p.scale.set(0.75 + k * 0.45, k * 1.25, 0.75 + k * 0.45);
-        p.material.opacity = 0.34 + k * 0.48;
+        p.scale.set(0.95 + k * 0.55, k * 1.45, 0.95 + k * 0.55);
+        p.material.opacity = 0.52 + k * 0.46;
         p.visible = true;
       }
       for (const w of wheels) w.rotation.x -= 0.18 + fl * 0.22;

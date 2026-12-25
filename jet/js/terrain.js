@@ -127,7 +127,7 @@ function proceduralCanvas(size, seed) {
   return c;
 }
 
-function stylizedFromHeight(grid, rawGrid, SEG, seed) {
+function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
   const size = 1024, N = SEG + 1;
   const c = document.createElement("canvas");
   c.width = c.height = size;
@@ -147,17 +147,27 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed) {
     const slope = Math.abs(sample(grid, Math.min(SEG, fx + 1), fz) - h) + Math.abs(sample(grid, fx, Math.min(SEG, fz + 1)) - h);
     const nse = Math.sin(x * 0.071 + y * 0.053) * 0.5 + Math.sin(x * 0.019 - y * 0.027) * 0.5;
     let r, gg, b;
-    if (raw < 0.2 || h < 0.4) { r = 18; gg = 52 + nse * 6; b = 78 + nse * 8; }
-    else if (h < 5.2) { r = 214 + nse * 8; gg = 192 + nse * 5; b = 138 + nse * 4; }
-    else if (h < 8) { r = 168 + nse * 6; gg = 148; b = 102; }
-    else if (slope > 11 || h > 128) { r = 58 + slope * 0.42 + nse * 5; gg = 60 + nse * 3; b = 58; }
-    else if (h > 78) { r = 72 + nse * 6; gg = 74; b = 68; }
+    if (biome === "desert") {
+      const strata = Math.sin(h * 0.22 + nse * 2.8);
+      const scrub = Math.sin(x * 0.037 + y * 0.029) * 0.5 + Math.sin(x * 0.011 - y * 0.041) * 0.5;
+      if (raw < 0.2 || h < 0.4) { r = 28; gg = 22 + nse * 4; b = 18; }
+      else if (slope > 10 || h > 118) { r = 46 + slope * 0.28 + nse * 4; gg = 30 + nse * 3; b = 24; }
+      else if (h > 72) { r = 92 + nse * 5 + strata * 10; gg = 48 + nse * 3; b = 30; }
+      else if (scrub > 0.22) { r = 62 + nse * 4; gg = 68 + nse * 3; b = 34; }
+      else if (h < 8) { r = 168 + nse * 6; gg = 96 + nse * 4; b = 48; }
+      else { r = 156 + nse * 7 + strata * 14; gg = 78 + nse * 4; b = 40 + strata * 6; }
+      if (slope > 7) { r *= 0.62; gg *= 0.58; b *= 0.55; }
+    } else if (raw < 0.2 || h < 0.4) { r = 8; gg = 42 + nse * 5; b = 78 + nse * 8; }
+    else if (h < 5.2) { r = 206 + nse * 7; gg = 186 + nse * 5; b = 128 + nse * 4; }
+    else if (h < 8) { r = 92 + nse * 5; gg = 78; b = 58; }
+    else if (slope > 11 || h > 128) { r = 38 + slope * 0.32 + nse * 4; gg = 40 + nse * 3; b = 42; }
+    else if (h > 78) { r = 42 + nse * 5; gg = 62; b = 36; }
     else {
       const patch = Math.sin(x * 0.041 + y * 0.027) * 0.5 + Math.sin(x * 0.013 - y * 0.033) * 0.5 + nse * 0.35;
       const strata = Math.sin(h * 0.38 + nse * 2.2);
-      if (patch > 0.18) { r = 28 + nse * 4; gg = 52 + nse * 4; b = 24; }
-      else if (patch < -0.16 || strata > 0.55) { r = 64 + nse * 5; gg = 62; b = 56; }
-      else { r = 36 + nse * 4; gg = 58 + nse * 3; b = 28; }
+      if (patch > 0.18) { r = 22 + nse * 4; gg = 58 + nse * 4; b = 22; }
+      else if (patch < -0.16 || strata > 0.55) { r = 48 + nse * 5; gg = 46; b = 42; }
+      else { r = 28 + nse * 4; gg = 64 + nse * 3; b = 26; }
     }
     const k = (y * size + x) * 4;
     d[k] = Math.max(0, Math.min(255, r)); d[k + 1] = Math.max(0, Math.min(255, gg)); d[k + 2] = Math.max(0, Math.min(255, b)); d[k + 3] = 255;
@@ -183,7 +193,7 @@ function bumpFrom(canvas) {
   return t;
 }
 
-export async function buildTerrain(lat, lon, { quality = "high", onProgress } = {}) {
+export async function buildTerrain(lat, lon, { quality = "high", biome = "tropical", onProgress } = {}) {
   const c = merc(lon, lat);
   const k = Math.cos((lat * Math.PI) / 180); // mercator -> true metres
   const Z = 13, N = quality === "low" ? 5 : 6;
@@ -286,6 +296,10 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
       const rdg = ridgeN(i * 0.092, j * 0.092);
       const cliff = Math.pow(Math.max(0, rdg - 0.22), 1.18);
       grid[k] = h + Math.pow(t, 1.12) * 52 + cliff * (34 + h * 0.62) + Math.pow(rdg, 2.4) * 28;
+      if (biome === "desert" && grid[k] > 18) {
+        const mesa = Math.floor(grid[k] / 22) * 22;
+        grid[k] = mesa + (grid[k] - mesa) * 0.28 + cliff * 10;
+      }
     }
     for (let i = 0; i < pos.count; i++) pos.setY(i, grid[i]);
   }
@@ -335,7 +349,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
   }
   geo.computeVertexNormals();
   const texSize = quality === "low" ? 1024 : 2048;
-  const detailCanvas = stylizedFromHeight(grid, rawGrid, SEG, 76);
+  const detailCanvas = stylizedFromHeight(grid, rawGrid, SEG, 76, biome);
   const tex = new THREE.CanvasTexture(detailCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;

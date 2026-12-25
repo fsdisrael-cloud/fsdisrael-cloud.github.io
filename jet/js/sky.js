@@ -3,13 +3,13 @@ import { FX } from "./tex.js?v=78";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
-import { createVolumetricClouds } from "./glworld.js?v=82c";
+import { createVolumetricClouds } from "./glworld.js?v=83c";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
 
 const TOD = {
-  day: { elev: 46, az: 148, top: 0x1464b4, hor: 0xc4e4f8, bot: 0x3a84b4, sun: 0xfff2d4, sunI: 2.7, hs: 0xc8e8ff, hg: 0x2a5a3c, hI: 1.28, fog: 0xb4d4ec, tint: 0xfff8ee, cloud: 0xffffff, exp: 1.04, stars: 0 },
+  day: { elev: 46, az: 148, top: 0x0a3d8c, hor: 0xb7d8f0, bot: 0x2a6a9a, sun: 0xfff2d4, sunI: 2.7, hs: 0xc8e8ff, hg: 0x2a5a3c, hI: 1.28, fog: 0x8eb8d8, tint: 0xfff8ee, cloud: 0xffffff, exp: 1.02, stars: 0 },
   dawn: { elev: 11, az: 85, top: 0x2a3a78, hor: 0xff9a62, bot: 0xffc090, sun: 0xffb070, sunI: 1.95, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.9, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.02, stars: 0.12 },
   dusk: { elev: 5, az: 252, top: 0x050814, hor: 0xff6e2c, bot: 0x0c1018, sun: 0xff9a48, sunI: 1.85, hs: 0x8aa0b8, hg: 0x1a1814, hI: 1.05, fog: 0x141820, tint: 0xc8b8a8, cloud: 0xc5ced8, exp: 0.98, stars: 0.35 },
   night: { elev: 28, az: 200, top: 0x081428, hor: 0x1a3048, bot: 0x0c1824, sun: 0xd0ecff, sunI: 1.25, hs: 0x4a6a88, hg: 0x1a2830, hI: 0.95, fog: 0x142033, tint: 0x9aadc0, cloud: 0x6a7a88, exp: 1.18, stars: 0.85 },
@@ -83,7 +83,11 @@ export function createSky(scene, renderer) {
           // b65: multi-band scattering - deep ozone blue at the zenith, warm golden low band on the sun side when the sun is low
           vec3 sd = normalize(sunDir);
           float lowSun = (1.0 - smoothstep(0.08, 0.55, sd.y)) * (1.0 - night);
-          col = mix(col, col * vec3(0.84, 0.95, 1.14), smoothstep(0.3, 1.0, hh) * (1.0 - night) * 0.8);
+          col = mix(col, col * vec3(0.72, 0.88, 1.22), smoothstep(0.22, 1.0, hh) * (1.0 - night) * 0.92);
+          if (uBiome > 0.5 && uBiome < 1.5) {
+            col = mix(col, col * vec3(1.12, 0.92, 0.72), exp(-hh * 4.6) * 0.42);
+            col += sunCol * vec3(1.0, 0.62, 0.28) * exp(-hh * 8.0) * 0.12;
+          }
           float az = max(dot(normalize(d.xz + 1e-4), normalize(sd.xz + 1e-4)), 0.0);
           col += sunCol * vec3(1.0, 0.56, 0.26) * exp(-hh * 11.0) * pow(az, 2.2) * 0.16 * lowSun * (1.0 - over * 0.7);
           col = mix(col, col * vec3(1.06, 0.9, 1.08), exp(-hh * 5.0) * (1.0 - az) * lowSun * 0.35);
@@ -183,7 +187,7 @@ export function createSky(scene, renderer) {
           col += vec3(0.2, 0.85, 1.0) * city * 0.08 * (0.5 + 0.5 * sin(atan(d.z, d.x) * 18.0));
         }
         if (uSpace > 0.001) {
-          col = mix(col, vec3(0.01, 0.015, 0.04), uSpace);
+          col = mix(col, vec3(0.012, 0.01, 0.055), uSpace);
           float st = 0.0;
           if (h > 0.0) {
             vec3 g = floor(d * 640.0); vec3 f = fract(d * 640.0) - 0.5;

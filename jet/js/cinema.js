@@ -74,9 +74,11 @@ export function createCinema(scene) {
       r.visible = rib;
       r.material.opacity = rib ? 0.28 + boost * 0.25 : 0;
     }
-    const warp = THREE.MathUtils.clamp((speed - 210) / 170, 0, 1) * 0.55 + boost * 0.62;
+    const hudSpd = speed * 3.6;
+    const streakAt = window.__touchDev ? 520 : 650;
+    const warp = THREE.MathUtils.clamp((hudSpd - streakAt) / 220, 0, 1) * 0.78 + boost * 0.32;
     const cloud = Math.max(0, arguments[0]?.inCloud || 0);
-    streakEl.style.opacity = String(Math.min(0.72, warp * (craft === "roadster" ? 1.15 : 0.9) + Math.min(0.18, cloud * 0.18)));
+    streakEl.style.opacity = String(Math.min(0.78, warp * (craft === "roadster" ? 1.15 : 0.95) + Math.min(0.18, cloud * 0.18)));
     streakEl.style.transform = `scale(${1 + warp * 0.08})`;
     return { mach, fov: warp * (craft === "roadster" ? 16 : 12) };
   }

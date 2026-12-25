@@ -25,7 +25,8 @@ export function createHud() {
 
   function resize() {
     dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    W = innerWidth; H = innerHeight;
+    const vv = window.visualViewport;
+    W = Math.round(vv ? vv.width : innerWidth); H = Math.round(vv ? vv.height : innerHeight);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const rs = radar.getBoundingClientRect().width || 120;
     radar.width = radar.height = Math.round(rs * dpr);
@@ -69,30 +70,31 @@ export function createHud() {
     ctx.restore();
   }
 
-  /** One thin empty circle, a tiny center dot, and one outer ring that closes in while locking. */
+  function lockKindColor(t) {
+    if (!t) return "#ffc45a";
+    if (t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon" || t.heli) return "#ff3b3b";
+    if (t.kind === "ship" || t.kind === "sub") return "#bd6aff";
+    return "#ff9c35";
+  }
+  /** Closing diamond + corner brackets that snap onto the contact without covering the silhouette. */
   function lockReticle(x, y, inner, k, locked, color, elapsed) {
     const kk = Math.max(0, Math.min(1, k));
-    const pulse = locked ? 1 + 0.04 * Math.sin((elapsed || 0) * 7.2) : 1;
-    const rIn = Math.max(10, inner * 0.62) * pulse;
-    const gap = locked ? 3.2 : (1 - kk) * Math.max(28, inner * 1.8) + 10;
-    const rOut = rIn + gap;
+    const pulse = locked ? 1 + 0.035 * Math.sin((elapsed || 0) * 7.2) : 1;
+    const r = (Math.max(14, inner) + (locked ? 0 : (1 - kk) * 22)) * pulse;
     ctx.save();
     ctx.lineCap = "round";
-    ctx.strokeStyle = "rgba(0,0,0,0.5)";
-    ctx.lineWidth = 3.2;
-    ctx.beginPath(); ctx.arc(x, y, rIn, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y, rOut, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineJoin = "miter";
+    hbracket(x, y, r, color, locked ? 1.85 : 1.45);
+    ctx.strokeStyle = "rgba(0,0,0,0.45)";
+    ctx.lineWidth = 3.1;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * 0.72); ctx.lineTo(x + r * 0.72, y); ctx.lineTo(x, y + r * 0.72); ctx.lineTo(x - r * 0.72, y); ctx.closePath();
+    ctx.stroke();
     ctx.strokeStyle = color;
-    ctx.globalAlpha = locked ? 1 : 0.95;
-    ctx.lineWidth = locked ? 1.7 : 1.45;
-    ctx.beginPath(); ctx.arc(x, y, rIn, 0, Math.PI * 2); ctx.stroke();
-    ctx.lineWidth = locked ? 2.4 : 2.1;
-    ctx.beginPath(); ctx.arc(x, y, rOut, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.beginPath(); ctx.arc(x, y, 2.15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(x, y, 1.35, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = locked ? 1.55 : 1.25;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * 0.72); ctx.lineTo(x + r * 0.72, y); ctx.lineTo(x, y + r * 0.72); ctx.lineTo(x - r * 0.72, y); ctx.closePath();
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -142,30 +144,17 @@ export function createHud() {
     const land = W > H;
     const cy = land ? H / 2 : H / 2 - H * 0.035;
 
-    // open center: one razor-thin circle and a tiny dot; locked target zooms inside the circle
-    const rT = 16 * sc;
-    const lockedIn = s.lockTarget && s.lockTarget.alive && (s.lockTime || 0) >= 0.85;
+    // b83: restore the Build 74-75 gun-bore + crosshair. No empty center circle.
     const zoom = document.getElementById("lock-zoom");
-    if (lockedIn && zoom) {
-      zoom.dataset.live = "1";
-    }
-    ctx.save();
-    ctx.globalAlpha = 0.95;
-    ctx.strokeStyle = "rgba(0,0,0,0.38)"; ctx.lineWidth = 2.05;
-    ctx.beginPath(); ctx.arc(cx, cy, rT, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = "#7dffb4"; ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.arc(cx, cy, rT, 0, Math.PI * 2); ctx.stroke();
-    if (lockedIn) {
-      const spin = (s.elapsed || 0) * 1.8;
-      ctx.strokeStyle = "rgba(90,255,170,0.9)"; ctx.lineWidth = 1.35;
-      ctx.beginPath(); ctx.arc(cx, cy, rT + 5.5 * sc, spin, spin + Math.PI * 1.35); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, cy, rT + 5.5 * sc, spin + Math.PI, spin + Math.PI * 2.35); ctx.stroke();
-    }
-    ctx.fillStyle = "rgba(0,0,0,0.42)";
-    ctx.beginPath(); ctx.arc(cx, cy, 2.15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#e8fff4";
-    ctx.beginPath(); ctx.arc(cx, cy, 1.35, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    if (zoom) zoom.dataset.live = "0";
+    _hv.copy(P.pos).addScaledVector(s.fwd || _hd.set(-Math.sin(P.yaw), Math.sin(P.pitch || 0), -Math.cos(P.yaw)), 600);
+    const bs = project(_hv, cam);
+    const ax = bs.on ? bs.x : cx, ay = bs.on ? bs.y : cy;
+    const gap = 5.2 * sc, arm = 15.5 * sc;
+    hline(ax - arm, ay, ax - gap, ay, "#7dffb4", 1.55);
+    hline(ax + gap, ay, ax + arm, ay, "#7dffb4", 1.55);
+    hline(ax, ay - arm, ax, ay - gap, "#7dffb4", 1.55);
+    hline(ax, ay + gap, ax, ay + arm, "#7dffb4", 1.55);
 
     // delicate emerald compass + SCORE, kept below the iPhone status bar / Dynamic Island
     const hdg = (((-P.yaw * 180 / Math.PI) % 360) + 360) % 360;
@@ -276,7 +265,7 @@ export function createHud() {
     if (!s.player) return;
     const cam = s.camera;
     try { drawHMD(s, dt); } catch (e) { /* never break the frame */ }
-    // chase crosshair is replaced by the holographic boresight + flight-path marker
+    // gun-bore + is drawn in drawHMD; lock brackets track the contact
     v.copy(s.player.pos).addScaledVector(s.fwd, 500);
     const ch = project(v, cam);
     // targets
@@ -292,17 +281,20 @@ export function createHud() {
           const locked = t === s.lockTarget;
           const k = locked ? 1 : Math.min(1, s.lockTime / 0.42);
           const R = Math.max(16, Math.min(34, 2200 / Math.max(d, 1) * (t.radius / 8) + 10));
-          const flash = locked && Math.sin((s.elapsed || 0) * 14) > 0;
-          const col = locked ? (flash ? "#d8ffe8" : "#3dff8a") : "#ffc45a";
+          const col = lockKindColor(t);
           const self = project(s.player.pos, cam);
-          const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 168 : 132);
+          const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 54 : 46);
           if (!overJet) lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
-          if (locked && !overJet) {
+          if (!overJet && (locked || k > 0.35) && ch.on) {
             ctx.save();
-            ctx.strokeStyle = "rgba(80,255,150,0.95)";
-            ctx.lineWidth = 1.6;
-            const bw = 18, bh = 14;
-            ctx.strokeRect(pr.x - bw, pr.y - bh, bw * 2, bh * 2);
+            const dx = pr.x - ch.x, dy = pr.y - ch.y, len = Math.hypot(dx, dy) || 1;
+            const cut = Math.min(len * 0.42, 28);
+            ctx.strokeStyle = locked ? col : "rgba(255,196,90,0.88)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(ch.x + dx / len * 18, ch.y + dy / len * 18);
+            ctx.lineTo(pr.x - dx / len * cut, pr.y - dy / len * cut);
+            ctx.stroke();
             ctx.restore();
           }
         }
@@ -321,11 +313,14 @@ export function createHud() {
         if (t === s.lockTarget) {
           // lock reticle already drawn above
         } else {
-          // tiny subtle tick above the model (never covers it): chevron for air, dot for ground
-          const ty = pr.y - Math.max(12, Math.min(30, 1800 / Math.max(d, 1) * (t.radius / 8) + 8));
-          ctx.save(); ctx.fillStyle = air ? "rgba(255,70,60,0.22)" : "rgba(255,160,70,0.2)"; ctx.strokeStyle = "rgba(0,0,0,0.12)"; ctx.lineWidth = 1; ctx.beginPath();
-          if (air) { ctx.moveTo(pr.x - 4.5, ty - 4); ctx.lineTo(pr.x + 4.5, ty - 4); ctx.lineTo(pr.x, ty + 3); ctx.closePath(); } else ctx.rect(pr.x - 2.5, ty - 2.5, 5, 5);
-          ctx.stroke(); ctx.fill(); ctx.restore();
+          const col = lockKindColor(t);
+          const r = Math.max(13, Math.min(30, 1700 / Math.max(d, 1) * ((t.radius || 8) / 8) + 11));
+          ctx.save();
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 9;
+          ctx.globalAlpha = 0.88;
+          hbracket(pr.x, pr.y, r, col, 1.35);
+          ctx.restore();
         }
       } else if (t.kind === "jet") arrows.push({ t, d: d * 0.6, dist: d, pr });
       else if (t.objective) arrows.push({ t, d, pr });
