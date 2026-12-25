@@ -146,12 +146,8 @@ export function createHud() {
     const rT = 16 * sc;
     const lockedIn = s.lockTarget && s.lockTarget.alive && (s.lockTime || 0) >= 0.85;
     const zoom = document.getElementById("lock-zoom");
-    if (lockedIn && zoom && zoom.width > 2) {
-      ctx.save();
-      ctx.beginPath(); ctx.arc(cx, cy, rT - 1.1, 0, Math.PI * 2); ctx.clip();
-      ctx.globalAlpha = 0.94;
-      ctx.drawImage(zoom, cx - rT, cy - rT, rT * 2, rT * 2);
-      ctx.restore();
+    if (lockedIn && zoom) {
+      zoom.dataset.live = "1";
     }
     ctx.save();
     ctx.globalAlpha = 0.95;

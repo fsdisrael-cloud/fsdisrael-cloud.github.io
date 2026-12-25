@@ -85,9 +85,9 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
   const mover = document.querySelector("#thr .thr-mover");
   const thrSleeve = document.querySelector("#thr .thr-sleeve");
   if (mover) {
-    const y = (0.42 - t) * 14;
-    const rot = (t - 0.42) * 5;
-    const sc = 0.97 + t * 0.06;
+    const y = (0.42 - t) * 36;
+    const rot = (t - 0.42) * 8;
+    const sc = 0.96 + t * 0.08;
     mover.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
   }
   if (thrSleeve) {
@@ -100,10 +100,10 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
   const pull = spring.p * pd;
   const pivot = document.querySelector("#stick .stk-pivot");
   if (pivot) {
-    const y = pull * 8;
-    const rz = spring.r * 8;
-    const sy = 1 - Math.max(0, -pull) * 0.04 + Math.max(0, pull) * 0.03;
-    const tx = spring.r * 12;
+    const y = pull * 16;
+    const rz = spring.r * 16;
+    const sy = 1 - Math.max(0, -pull) * 0.06 + Math.max(0, pull) * 0.05;
+    const tx = spring.r * 18;
     pivot.style.transform = `translate3d(${tx.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rz.toFixed(2)}deg) scaleY(${sy.toFixed(3)})`;
   }
   const stkSleeve = document.querySelector("#stick .stk-sleeve");

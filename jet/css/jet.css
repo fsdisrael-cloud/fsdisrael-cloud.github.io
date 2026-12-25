@@ -1586,9 +1586,11 @@ body.in-game #wcam.wcam.live {
   z-index: 42;
   opacity: 1 !important;
   transform: none !important;
-  background: #04140c !important;
+  background: transparent !important;
 }
-body.in-game #wcam.wcam canvas { border-radius: 50% !important; background: #04140c !important; }
+body.in-game #wcam.wcam canvas { border-radius: 50% !important; background: transparent !important; }
+body.in-game #wcam.wcam canvas[data-live="0"] { background: #04140c !important; }
+body.in-game #wcam.wcam:has(canvas[data-live="0"]) { background: #04140c !important; }
 body.in-game .wcam-ring {
   border-radius: 50% !important;
   box-shadow: 0 0 0 1.6px rgba(110,255,180,.9), 0 0 14px rgba(80,255,160,.22), inset 0 0 14px rgba(0,0,0,.45) !important;
@@ -2889,6 +2891,34 @@ body.in-game .stick::after { right: 0; background: #121212; }
     flex: 0 0 24px !important;
     padding: 2px 1px !important;
   }
+}
+
+/* Build 82: BRAKE/FLARES icon and label sit side by side so the glyph never covers the word. */
+body.in-game .aux .abtn {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  padding: 0 5px !important;
+}
+body.in-game .aux .abtn .fe {
+  width: 14px !important;
+  height: 14px !important;
+  margin: 0 !important;
+  flex: 0 0 14px !important;
+}
+body.in-game .aux .abtn em {
+  position: static !important;
+  bottom: auto !important;
+  font-size: 8px !important;
+  line-height: 1 !important;
+  letter-spacing: .04em !important;
+}
+body.in-game .aux .abtn.a-brake::before {
+  font-size: 13px !important;
+  margin: 0 !important;
+  line-height: 1 !important;
 }
 
 /* Build 81 fix: landscape BRAKE/FLARES sit flush right above the stick, clear of MSL CAM and Settings. */

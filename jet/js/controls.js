@@ -9,7 +9,7 @@
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
-import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=80gl";
+import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=82gl";
 const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
@@ -168,7 +168,7 @@ export function createControls() {
         if (e.target?.closest?.(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #weapons, #aux, #thr")) return;
         // Weapon and HUD taps never enter stick or barrel-roll detection.
         for (const wb of document.querySelectorAll(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #eject-handles")) { const r = wb.getBoundingClientRect(); if (r.width && x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) return; }
-        joy.active = true; joy.id = id; joy.sx = x; joy.sy = y; joy.px0 = x; joy.py0 = y; joy.maxPx = 0; joy.t0 = performance.now(); joy.maxd = 0; joy.side = 0;
+        joy.active = true; joy.id = id; joy.sx = x; joy.sy = y; joy.px0 = x; joy.py0 = y; joy.maxPx = 0; joy.t0 = performance.now(); joy.maxd = 0; joy.side = 0; joy.flickPhase = 0; joy.flickSide = 0; joy.flickT = 0;
         // b71: long press with no move (>=240 ms, <12 px) = machine gun while held
         joy.dragged = false; joy.lp = false; clearTimeout(holdTO);
         holdTO = setTimeout(() => { if (joy.active && enabled && !joy.dragged && (joy.maxPx || 0) < 12) { joy.lp = true; stickGun = true; clearTimeout(tapTO); tapN = 0; say("gun"); } }, 240);
@@ -182,8 +182,17 @@ export function createControls() {
         const dist = Math.hypot(x - joy.sx, y - joy.sy), over = dist - C.stickRadiusPx * 1.6;
         if (over > 0) { const k = over / dist; joy.sx += (x - joy.sx) * k; joy.sy += (y - joy.sy) * k; }
         joy.od = 0;   // barrel rolls come only from two fast side flicks
-        if (Math.abs(dx) > 0.72 && Math.abs(dy) < 0.45) joy.side = Math.sign(dx);
+        if (Math.abs(dx) > 0.68 && Math.abs(dy) < 0.45) joy.side = Math.sign(dx);
         joy.x = dx; joy.y = dy; joy.maxd = Math.max(joy.maxd || 0, m);
+        // Thumb stays on the glass: peak -> center -> peak same side within 420 ms.
+        if (enabled && Math.abs(dy) < 0.5) {
+          const now = performance.now();
+          const ax = Math.abs(dx), side = Math.sign(dx) || joy.flickSide || 0;
+          if (joy.flickPhase === 1 && ax < 0.25) joy.flickPhase = 2;
+          else if (joy.flickPhase === 2 && ax > 0.68 && side === joy.flickSide && now - joy.flickT < 420) {
+            rollEdge = side * 2; joy.flickPhase = 0; joy.flickSide = 0; clearTimeout(tapTO); tapN = 0; say("roll");
+          } else if (ax > 0.68) { joy.flickPhase = 1; joy.flickSide = side; joy.flickT = now; }
+        }
         joy.maxPx = Math.max(joy.maxPx || 0, Math.hypot(x - joy.px0, y - joy.py0));   // b70: peak finger travel in px
         if (joy.maxPx >= 12) { joy.dragged = true; clearTimeout(holdTO); if (stickGun) { stickGun = false; joy.lp = false; } }   // b71: a drag steers only and stops the long-press gun
       },
@@ -206,12 +215,13 @@ export function createControls() {
         const isTap = enabled && held <= 240 && !joy.dragged && (joy.maxPx || 0) < 12;
         if (isTap) {
           const tnow = performance.now();
-          if (tapN >= 1 && tnow - tapLast <= 320) {
+          if (tapN >= 1 && tnow - tapLast <= 220) {
             clearTimeout(tapTO); tapN = 0; bombEdge = true; bombAnim = 0.32; say("bomb");
           } else {
             tapN = 1; tapLast = tnow;
+            rocketEdge = true; mslAnim = 0.28; say("missile");
             clearTimeout(tapTO);
-            tapTO = setTimeout(() => { tapN = 0; if (enabled) { rocketEdge = true; mslAnim = 0.28; say("missile"); } }, 320);
+            tapTO = setTimeout(() => { tapN = 0; }, 220);
           }
         } else { clearTimeout(tapTO); tapN = 0; }
       },

@@ -127,6 +127,7 @@ export function createPlayerChopper() {
   return root;
 }
 
+const _chopEu = new THREE.Euler(0, 0, 0, "YXZ");
 export function stepChopper(player, dt, input) {
   const st = input.stick || { pitch: 0, roll: 0 };
   const collective = input.throttle ?? 0.5;
@@ -153,12 +154,14 @@ export function stepChopper(player, dt, input) {
   const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw);
   player.vel.set(-sy * player.vf + cy * player.vh, player.vy, -cy * player.vf - sy * player.vh);
   player.speed = Math.hypot(player.vf, player.vh);
-  if (Math.abs(player.vf) > 4) player.yaw += THREE.MathUtils.clamp(player.vh * 0.012, -0.8, 0.8) * dt;
+  const hover = Math.abs(player.vf || 0) <= 4;
+  if (hover) player.yaw -= THREE.MathUtils.clamp(st.roll, -1, 1) * 1.25 * dt;
+  else player.yaw -= THREE.MathUtils.clamp(player.vh * 0.012, -0.8, 0.8) * dt;
   player.pos.addScaledVector(player.vel, dt);
   const minY = g + 8, maxY = g + 600;
   if (player.pos.y < minY) { player.pos.y = minY; player.vy = Math.max(0, player.vy); }
   if (player.pos.y > maxY) { player.pos.y = maxY; player.vy = Math.min(0, player.vy); }
   player.pos.y += hoverBob * dt * 0.15;
-  player.q.setFromEuler(new THREE.Euler(player.pitch, player.yaw, -player.bank, "YXZ"));
+  player.q.setFromEuler(_chopEu.set(player.pitch, player.yaw, -player.bank, "YXZ"));
   return { agl: player.pos.y - g, wash: Math.max(0, 1 - (player.pos.y - g) / 40) * (0.45 + collective * 0.55) };
 }
