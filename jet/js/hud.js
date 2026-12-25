@@ -314,13 +314,25 @@ export function createHud() {
           // lock reticle already drawn above
         } else {
           const col = lockKindColor(t);
-          const r = Math.max(13, Math.min(30, 1700 / Math.max(d, 1) * ((t.radius || 8) / 8) + 11));
-          ctx.save();
-          ctx.shadowColor = col;
-          ctx.shadowBlur = 9;
-          ctx.globalAlpha = 0.88;
-          hbracket(pr.x, pr.y, r, col, 1.35);
-          ctx.restore();
+          const ground = !(t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon" || t.heli);
+          const r = ground
+            ? Math.max(9, Math.min(18, 980 / Math.max(d, 1) * ((t.radius || 8) / 8) + 7))
+            : Math.max(13, Math.min(30, 1700 / Math.max(d, 1) * ((t.radius || 8) / 8) + 11));
+          let stacked = false;
+          if (ground) {
+            for (const o of placed) {
+              if (Math.hypot((o.x + o.w * 0.5) - pr.x, (o.y + o.h * 0.5) - pr.y) < r + 16) { stacked = true; break; }
+            }
+          }
+          if (!stacked) {
+            ctx.save();
+            ctx.shadowColor = col;
+            ctx.shadowBlur = ground ? 3 : 9;
+            ctx.globalAlpha = ground ? 0.78 : 0.88;
+            hbracket(pr.x, pr.y, r, col, ground ? 1.05 : 1.35);
+            ctx.restore();
+            if (ground) placed.push({ x: pr.x - r, y: pr.y - r, w: r * 2, h: r * 2 });
+          }
         }
       } else if (t.kind === "jet") arrows.push({ t, d: d * 0.6, dist: d, pr });
       else if (t.objective) arrows.push({ t, d, pr });

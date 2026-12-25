@@ -1052,12 +1052,12 @@ export function createSeat() {
 }
 export function createChute() {
   const g = new THREE.Group();
-  const cols = [0x5a6b3e, 0xe8e2cf];   // olive drab + off-white panels
+  const cols = [0xf25a18, 0xf4efe4, 0x1c2430];   // tactical orange / white / navy stripes
   const N = 12, R = 5.6, H = 2.7;
   const mats = cols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72, metalness: 0.04, side: THREE.DoubleSide, envMapIntensity: 0.7, emissive: c, emissiveIntensity: 0.04 }));
   for (let i = 0; i < N; i++) {
     const geo = new THREE.SphereGeometry(R, 6, 8, (i / N) * PI * 2, PI * 2 / N, 0, PI * 0.43);
-    const m = new THREE.Mesh(geo, mats[i % 2]); m.scale.y = H / R; g.add(m);
+    const m = new THREE.Mesh(geo, mats[i % cols.length]); m.scale.y = H / R; g.add(m);
   }
   const pts = [], top = Math.cos(PI * 0.43) * R * (H / R) * 0 + 0;
   const lineM = new THREE.LineBasicMaterial({ color: 0xdedbd0, transparent: true, opacity: 0.8 });

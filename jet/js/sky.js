@@ -92,7 +92,7 @@ export function createSky(scene, renderer) {
           col += sunCol * vec3(1.0, 0.56, 0.26) * exp(-hh * 11.0) * pow(az, 2.2) * 0.16 * lowSun * (1.0 - over * 0.7);
           col = mix(col, col * vec3(1.06, 0.9, 1.08), exp(-hh * 5.0) * (1.0 - az) * lowSun * 0.35);
           // soft horizon haze line
-          col = mix(col, mix(hor, sunCol, 0.25 * az) * 1.06, exp(-abs(h) * 30.0) * 0.32 * (1.0 - night * 0.7));
+          col = mix(col, mix(hor, sunCol, 0.34 * az) * 1.02, exp(-abs(h) * 18.0) * 0.22 * (1.0 - night * 0.7));
           // golden sun shafts radiating from the disc (slowly breathing)
           vec3 t1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0001))); vec3 t2 = cross(sd, t1);
           float ra = atan(dot(d, t2), dot(d, t1));

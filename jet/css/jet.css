@@ -1110,6 +1110,8 @@ body.on-title.title-ready .t26-lang,
 body.on-title.title-ready .t26-bottom,
 body.on-title.title-ready .sec-links,
 body.on-title.title-ready .t26-plate,
+body.on-title.title-ready .t26-logo,
+body.on-title.title-ready .logo3d,
 body.on-title.title-ready #btn-reroll,
 body.on-title.title-ready #scene-label {
   visibility: visible !important;
@@ -3083,5 +3085,153 @@ body.in-game #btn-autoland.autoland.urgent {
     font-size: 9px !important;
     padding: 6px 8px !important;
   }
+}
+
+/* =====================================================================
+   Build 84: original logo, iPhone full-bleed title, HUD lanes, no streaks
+   ===================================================================== */
+html, body {
+  background: #0a3d6e !important;
+  min-height: 100dvh !important;
+  min-height: -webkit-fill-available !important;
+  height: 100dvh !important;
+}
+canvas#game-canvas,
+canvas#hud-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+}
+#speed-streaks { display: none !important; opacity: 0 !important; }
+
+body.on-title .gl-emblem,
+body.on-title .t26-plate.gl-emblem,
+body.on-title .gl-word { display: none !important; }
+
+body.on-title .t26-logo,
+body.on-title .logo3d.logo-img {
+  display: block !important;
+  visibility: visible !important;
+  width: min(86vw, 420px) !important;
+  aspect-ratio: 1000 / 522 !important;
+  height: auto !important;
+  margin: 0 auto !important;
+  background: none !important;
+  clip-path: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  padding: 0 !important;
+}
+body.on-title.title-ready .t26-logo,
+body.on-title.title-ready .logo3d.logo-img {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+body.on-title #scene-label,
+body.on-title .scene-label,
+body.on-title .t35-row #scene-label {
+  background: rgba(6, 12, 24, 0.72) !important;
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  color: #f4fbff !important;
+  border: 1px solid rgba(120, 210, 255, 0.38) !important;
+  border-radius: 999px !important;
+  padding: 6px 14px !important;
+  text-shadow: 0 1px 2px #000, 0 0 10px rgba(80, 200, 255, 0.35) !important;
+  letter-spacing: .12em !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
+}
+
+body.on-title .t26-langbtn,
+body.on-title #btn-reroll,
+body.on-title .slink,
+body.on-title .t26-cont,
+body.on-title #tap-fly.t26-tap {
+  background: linear-gradient(180deg, rgba(18, 32, 48, 0.92), rgba(6, 12, 22, 0.94)) !important;
+  border: 1px solid rgba(110, 210, 255, 0.55) !important;
+  color: #e8f7ff !important;
+  border-radius: 8px !important;
+  clip-path: none !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 1px rgba(8, 18, 28, 0.7), 0 8px 18px rgba(0,0,0,.38) !important;
+  font-family: "Rajdhani", "Share Tech Mono", sans-serif !important;
+  letter-spacing: .14em !important;
+}
+body.on-title #tap-fly.t26-tap {
+  min-width: min(78vw, 320px);
+  height: 54px;
+}
+body.on-title #tap-fly .t26-tapt {
+  color: #fff6d8 !important;
+  text-shadow: 0 0 12px rgba(255, 186, 70, 0.45) !important;
+}
+body.on-title .sec-links {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+body.on-title .slink {
+  min-width: 86px !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+  font: 800 12px/36px "Rajdhani", sans-serif !important;
+}
+
+@media (orientation: landscape) {
+  body.on-title .t26-logo,
+  body.on-title .logo3d.logo-img { width: min(34vw, 280px) !important; }
+}
+
+body.in-game #btn-autoland.autoland,
+body.in-game #btn-autoland.autoland:not(.hidden) {
+  left: calc(env(safe-area-inset-left) + 8px) !important;
+  right: auto !important;
+  top: calc(var(--safe-t) + 148px) !important;
+  bottom: auto !important;
+  transform: none !important;
+  max-width: 112px !important;
+  padding: 6px 10px !important;
+  font-size: 10px !important;
+}
+body.in-game #eject-handles.ej-h {
+  left: calc(50% - 168px) !important;
+  right: auto !important;
+  transform: none !important;
+  bottom: calc(var(--vv-bottom, 0px) + env(safe-area-inset-bottom) + 62px) !important;
+}
+@media (orientation: landscape) {
+  body.in-game #btn-autoland.autoland,
+  body.in-game #btn-autoland.autoland:not(.hidden) {
+    left: calc(env(safe-area-inset-left) + 194px) !important;
+    top: calc(var(--safe-t) + 108px) !important;
+    bottom: auto !important;
+    transform: none !important;
+  }
+  body.in-game #eject-handles.ej-h {
+    left: calc(50% - 198px) !important;
+    transform: none !important;
+    bottom: calc(var(--vv-bottom, 0px) + env(safe-area-inset-bottom) + 64px) !important;
+  }
+}
+@media (orientation: portrait) {
+  body.in-game #btn-autoland.autoland,
+  body.in-game #btn-autoland.autoland:not(.hidden) {
+    left: calc(env(safe-area-inset-left) + 8px) !important;
+    top: calc(var(--safe-t) + 156px) !important;
+    bottom: auto !important;
+  }
+  body.in-game #eject-handles.ej-h {
+    left: calc(50% - 118px) !important;
+    transform: none !important;
+    bottom: calc(var(--vv-bottom, 0px) + env(safe-area-inset-bottom) + 48px) !important;
+  }
+}
+
+.crash {
+  letter-spacing: .22em !important;
 }
 
