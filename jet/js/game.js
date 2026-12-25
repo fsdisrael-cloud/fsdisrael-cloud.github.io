@@ -1102,7 +1102,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     half = terrain.half; center.copy(terrain.center);
     style.uCenter.value.set(center.x, center.z);
     style.uDesert.value = ((level.biome80 || biomeForLevel(level.n))?.id === "desert") ? 1 : 0;
-    setQuality(opts.quality); for (const m of terrain.materials) patchTerrain(m); setLake(terrain.lake);
+    setQuality(opts.quality); for (const m of terrain.materials) { patchTerrain(m); m.needsUpdate = true; } setLake(terrain.lake);
     smokeMat.uniforms.uLight.value = level.time === "night" ? 0.3 : level.time === "dusk" || level.time === "dawn" ? 0.75 : 1;
     const biome80 = level.biome80 || biomeForLevel(level.n);
     level.biome80 = biome80;
@@ -1116,10 +1116,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     try { sky.setPhotoSky?.(null, 0); } catch (e) { console.warn(e); }
     const stormMood = level.weather === "storm" || level.time === "dusk";
     const fogC = new THREE.Color(biome80?.fog || fogColorFor(stormMood, level.time === "day" || level.time === "dawn").getHex());
-    const fogD = (biome80?.haze || fogForMission(level.n, stormMood || level.weather === "fog", 0)) * (level.weather === "fog" ? 6.4 : 1.15);
+    const fogD = (biome80?.haze || fogForMission(level.n, stormMood || level.weather === "fog", 0)) * (level.weather === "fog" ? 6.4 : (biome80?.id === "desert" ? 0.72 : 1.15));
     scene.fog = new THREE.FogExp2(fogC.getHex(), fogD);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = stormMood ? 0.96 : (biome80?.id === "desert" ? 0.86 : 1.02);
+    renderer.toneMappingExposure = stormMood ? 0.96 : (biome80?.id === "desert" ? 0.74 : 1.02);
     try { worldFx.setMood?.(stormMood); worldFx.setBiome?.(biome80); worldFx.setFog?.(fogC, fogD); worldFx.addIslandLife(terrain); } catch (e) { console.warn(e); }
     try { photoEnv = buildEnvFromSky(renderer, { force: true, storm: stormMood }); if (photoEnv) { setEnvTexture(photoEnv); applyEnvToScene(scene, photoEnv); } } catch (e) { console.warn(e); }
 
@@ -2175,25 +2175,18 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   function ejCamera(c, dt) {
     const T = c.t;
-    if (T < 1.15 && plane) {
-      // b75: cockpit-floor upward view as the canopy blows and the seat rockets out
-      camera.near = 0.05;
-      tA.set(0, 0.18, -2.15).applyMatrix4(plane.matrixWorld);
-      camera.position.copy(tA);
-      camera.up.set(0, 0, -1).applyQuaternion(plane.quaternion);
-      tB.set(0, 1.4, -2.2).applyMatrix4(plane.matrixWorld);
-      camera.lookAt(tB);
-      camera.fov = 78;
-      return;
-    }
     camera.near = 0.5;
-    const ang = c.ang0 + T * 0.62, rad = Math.min(170, 24 + T * 16 + T * T * 2.4), elev = Math.min(0.55, 0.12 + T * 0.07);
+    const focus = c.ej && c.ej.st >= 1 ? c.ej.pos : (plane ? plane.position : c.p);
+    const jetP = plane && plane.visible ? plane.position : c.p;
+    tC.copy(focus).lerp(jetP, c.ej && c.ej.st >= 2 ? 0.38 : 0.18);
+    const ang = c.ang0 + T * 0.42, rad = Math.min(92, 28 + T * 11), elev = Math.min(0.42, 0.16 + T * 0.04);
     c.camR += (rad - c.camR) * (1 - Math.exp(-dt * 3));
     const ce = Math.cos(elev);
-    tA.set(c.foc.x + Math.sin(ang) * c.camR * ce, c.foc.y + Math.sin(elev) * c.camR + 4, c.foc.z + Math.cos(ang) * c.camR * ce);
-    camera.position.lerp(tA, c.camInit ? 1 - Math.exp(-dt * 6) : 1); c.camInit = true;
-    const gy = groundAt(camera.position.x, camera.position.z) + 5; if (camera.position.y < gy) camera.position.y = gy;
-    camera.up.set(0, 1, 0); camera.fov = 54 + Math.min(10, T * 2.2); camera.lookAt(c.foc);
+    tA.set(tC.x + Math.sin(ang) * c.camR * ce, tC.y + Math.sin(elev) * c.camR + 8, tC.z + Math.cos(ang) * c.camR * ce);
+    camera.position.lerp(tA, c.camInit ? 1 - Math.exp(-dt * 5) : 1); c.camInit = true;
+    const gy = groundAt(camera.position.x, camera.position.z) + 6; if (camera.position.y < gy) camera.position.y = gy;
+    camera.up.set(0, 1, 0); camera.fov = 56; camera.lookAt(tC);
+    camera.updateProjectionMatrix();
   }
   function crash(p, what) {
     if ((crashing && !(crashing.shot && !crashing.boomed)) || ended) return;

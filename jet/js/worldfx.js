@@ -81,12 +81,12 @@ export function createWorldFx(scene) {
           float h = gnoise(p);
           float hx = gnoise(p + vec2(e, 0.0));
           float hz = gnoise(p + vec2(0.0, e));
-          n += vec2(h - hx, h - hz) * amp * mix(0.55, 1.15, close);
+          n += vec2(h - hx, h - hz) * amp * mix(0.28, 0.82, close);
           amp *= 0.51;
           freq *= 1.917;
           ang += 2.39996323;
         }
-        return normalize(vec3(n.x * 1.55, 1.0, n.y * 1.55));
+        return normalize(vec3(n.x * 1.15, 1.0, n.y * 1.15));
       }
       void main(){
         vec3 V = normalize(uCam - vWP);

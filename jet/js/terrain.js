@@ -151,11 +151,11 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
       const strata = Math.sin(h * 0.28 + nse * 3.1);
       const scrub = Math.sin(x * 0.037 + y * 0.029) * 0.5 + Math.sin(x * 0.011 - y * 0.041) * 0.5;
       if (raw < 0.2 || h < 0.4) { r = 42; gg = 24 + nse * 3; b = 16; }
-      else if (slope > 10 || h > 118) { r = 118 + slope * 0.42 + nse * 5; gg = 52 + nse * 3; b = 28; }
-      else if (h > 72) { r = 168 + nse * 6 + strata * 16; gg = 78 + nse * 3; b = 36; }
-      else if (scrub > 0.22) { r = 92 + nse * 4; gg = 78 + nse * 3; b = 36; }
-      else if (h < 8) { r = 196 + nse * 6; gg = 112 + nse * 4; b = 52; }
-      else { r = 188 + nse * 7 + strata * 18; gg = 96 + nse * 4; b = 44 + strata * 6; }
+      else if (slope > 10 || h > 118) { r = 132 + slope * 0.42 + nse * 5; gg = 54 + nse * 3; b = 26; }
+      else if (h > 72) { r = 176 + nse * 6 + strata * 16; gg = 74 + nse * 3; b = 32; }
+      else if (scrub > 0.22) { r = 118 + nse * 4; gg = 72 + nse * 3; b = 32; }
+      else if (h < 8) { r = 186 + nse * 6; gg = 92 + nse * 4; b = 40; }
+      else { r = 174 + nse * 7 + strata * 18; gg = 82 + nse * 4; b = 36 + strata * 6; }
       if (slope > 6) { r *= 0.52; gg *= 0.46; b *= 0.40; }
     } else if (raw < 0.2 || h < 0.4) { r = 8; gg = 42 + nse * 5; b = 78 + nse * 8; }
     else if (h < 5.2) { r = 206 + nse * 7; gg = 186 + nse * 5; b = 128 + nse * 4; }
