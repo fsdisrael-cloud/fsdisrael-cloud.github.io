@@ -116,8 +116,8 @@ export function patchTerrain(mat) {
             ubuH += (rock * strata * 0.35 + (1.0 - rock) * rip * 0.18) * nearT;
           }
           if (wat) {
-            vec2 q1 = vWP.xz * 0.011 + vec2(uT2 * 0.012, uT2 * 0.006);
-            vec2 q2 = vWP.xz * 0.037 - vec2(uT2 * 0.02, -uT2 * 0.01);
+            vec2 q1 = vWP.xz * 0.013 + vec2(uT2 * 0.018, uT2 * 0.009);
+            vec2 q2 = vWP.xz * 0.042 - vec2(uT2 * 0.028, -uT2 * 0.014);
             vec4 w1 = texture2D(uNoise, q1), w2 = texture2D(uNoise, q2);
             float wFar = 1.0 - smoothstep(300.0, 3200.0, dd);
             vec3 wn = normalize(vec3(((w1.r - w1.g) * 0.3 + (w2.b - w2.a) * 0.22) * wFar, 1.0, ((w1.b - w1.a) * 0.3 + (w2.r - w2.g) * 0.22) * wFar));
@@ -138,8 +138,9 @@ export function patchTerrain(mat) {
             depth = max(depth, clamp(1.0 - lumM * 3.2, 0.0, 1.0) * 0.7);   // imagery brightness only as a soft depth hint, never as pixels
             vec3 deepC = vec3(0.015, 0.075, 0.16), shallowC = vec3(0.06, 0.36, 0.42);
             diffuseColor.rgb = mix(shallowC, deepC, smoothstep(0.0, 0.85, depth));
-            float foam = (1.0 - smoothstep(0.0, 0.12, depth)) * smoothstep(0.45, 0.75, w2.g * 0.6 + w3.r * 0.4 + 0.15 * sin(uT2 * 1.3 + vWP.x * 0.02));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.9, 0.92), foam * 0.7 * (1.0 - smoothstep(400.0, 3000.0, dd)));
+            float foam = (1.0 - smoothstep(0.0, 0.16, depth)) * smoothstep(0.4, 0.72, w2.g * 0.6 + w3.r * 0.4 + 0.18 * sin(uT2 * 1.5 + vWP.x * 0.024));
+            float whitecap = smoothstep(0.78, 0.96, w1.g * 0.5 + w2.r * 0.5) * (1.0 - smoothstep(200.0, 2800.0, dd));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.93, 0.95), (foam * 0.78 + whitecap * 0.35) * (1.0 - smoothstep(400.0, 3200.0, dd)));
             sp += pow(max(dot(wn, H), 0.0), 7.0) * 0.07 * (1.0 - smoothstep(0.1, 0.5, normalize(uSunD).y));   // b65: wide golden sun path at low sun
             ubuGlint = uSunC * sp + vec3(0.0);
             #ifdef USE_FOG

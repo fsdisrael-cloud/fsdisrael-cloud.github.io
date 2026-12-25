@@ -11,8 +11,8 @@ export function expoStick(v, p = 2.4) {
   const a = Math.min(1, Math.abs(v));
   if (a <= dz) return 0;
   const n = (a - dz) / (1 - dz);
-  // b72: snappier progressive curve for fun, responsive hard turns while keeping fine aim
-  const u = 0.36 * n + 0.64 * (n ** Math.max(1.7, p));
+  // b73: snappier mid-stick with fine aim, tighter pull
+  const u = 0.34 * n + 0.66 * (n ** Math.max(1.65, p));
   return Math.sign(v) * Math.min(1, u);
 }
 

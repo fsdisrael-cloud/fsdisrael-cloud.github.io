@@ -99,17 +99,17 @@ function glassMat(col, opacity) {
   const m = new THREE.MeshPhysicalMaterial({
     color: col,
     metalness: 0.0,
-    roughness: 0.05,
+    roughness: 0.035,
     transparent: true,
     opacity,
     emissive: col,
-    emissiveIntensity: 0.14,
+    emissiveIntensity: 0.08,
     clearcoat: 1,
-    clearcoatRoughness: 0.03,
-    iridescence: 0.55,
-    iridescenceIOR: 1.4,
-    specularIntensity: 1,
-    envMapIntensity: 1.6,
+    clearcoatRoughness: 0.02,
+    iridescence: 0.62,
+    iridescenceIOR: 1.45,
+    specularIntensity: 1.15,
+    envMapIntensity: 2.05,
     flatShading: false,   // b68: smooth sleek glass (no faceted frame look)
     fog: false,
     depthWrite: false,
@@ -165,7 +165,7 @@ function addMark(g, kind, z, s) {
 /** Glass gift. `opt.color` overrides the type colour (money tiers). */
 export function createGiftObject(kind, opt = {}) {
   const col = opt.color != null ? opt.color : (COL[kind] || 0xfff2c4);
-  const opacity = kind === "cash" ? 0.58 : 0.64;   // b72: high-contrast visible in-air gifts
+  const opacity = kind === "cash" ? 0.52 : 0.5;   // b73: clearer glass so specular highlights read
   const g = new THREE.Group();
   g.frustumCulled = false;
   let shell;
@@ -215,13 +215,13 @@ export function createGiftObject(kind, opt = {}) {
   // b72: bright emissive inner core + outer beacon ring so gifts stand out clearly in the sky
   const core = new THREE.Mesh(
     shared("giftCore", () => new THREE.SphereGeometry(7.2, 16, 12)),
-    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })
   );
   core.userData.own = true;
   g.add(core);
   const ring = new THREE.Mesh(
     shared("giftBeaconRing", () => new THREE.RingGeometry(17, 21.5, 28)),
-    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
   );
   ring.rotation.x = Math.PI * 0.5;
   ring.userData.own = true;

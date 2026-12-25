@@ -25,16 +25,16 @@ const P = {
   dubai: { name: "Gulf desert coast", lat: 25.13, lon: 55.17 },
 };
 export const LEVELS = [
-  { title: "Fjord Strike",    biome: "snow",      place: P.seward,    time: "day",   weather: "clear",  seconds: 120, jets: 3, tank: 3, flak: 1, sam: 0, base: 2, carrier: true,  hostile: 0.45, diff: 0.10 },
-  { title: "Desert Base",     biome: "desert",    place: P.monument,  time: "day",   weather: "clear",  seconds: 130, jets: 3, tank: 4, flak: 2, sam: 1, base: 4, carrier: false, hostile: 0.55, diff: 0.20 },
-  { title: "Lake Valley Raid", biome: "valley",   place: P.interlaken,time: "dawn",  weather: "clear",  seconds: 140, jets: 4, tank: 4, flak: 2, sam: 1, base: 4, carrier: true,  hostile: 0.60, diff: 0.30 },
-  { title: "Peak Patrol",     biome: "mountains", place: P.alps,      time: "day",   weather: "cloudy", seconds: 140, jets: 5, tank: 3, flak: 3, sam: 2, base: 3, carrier: false, hostile: 0.65, diff: 0.40 },
+  { title: "Carrier Strike",  biome: "snow",      place: P.seward,    time: "day",   weather: "clear",  seconds: 120, jets: 3, tank: 3, flak: 1, sam: 0, base: 2, carrier: true,  hostile: 0.45, diff: 0.10 },
+  { title: "Desert Radar",    biome: "desert",    place: P.monument,  time: "day",   weather: "clear",  seconds: 130, jets: 3, tank: 4, flak: 2, sam: 1, base: 4, carrier: false, hostile: 0.55, diff: 0.20 },
+  { title: "Jungle Raid",     biome: "valley",    place: P.interlaken,time: "dawn",  weather: "clear",  seconds: 140, jets: 4, tank: 4, flak: 2, sam: 1, base: 4, carrier: true,  hostile: 0.60, diff: 0.30 },
+  { title: "Canyon Corridor", biome: "mountains", place: P.alps,      time: "day",   weather: "cloudy", seconds: 140, jets: 5, tank: 3, flak: 3, sam: 2, base: 3, carrier: false, hostile: 0.65, diff: 0.40 },
   { title: "Sound Assault",   biome: "snow",      place: P.pws,       time: "dusk",  weather: "clear",  seconds: 150, jets: 5, tank: 5, flak: 3, sam: 2, base: 5, carrier: true,  hostile: 0.70, diff: 0.50 },
   { title: "Dune Storm",      biome: "desert",    place: P.wadirum,   time: "day",   weather: "clear",  seconds: 150, jets: 6, tank: 6, flak: 3, sam: 3, base: 6, carrier: false, hostile: 0.78, diff: 0.60 },
   { title: "Coast Valley",    biome: "valley",    place: P.normandy,  time: "dusk",  weather: "cloudy", seconds: 160, jets: 6, tank: 6, flak: 4, sam: 3, base: 6, carrier: true,  hostile: 0.85, diff: 0.70 },
-  { title: "Fjord Ridge",     biome: "mountains", place: P.fjord,     time: "dawn",  weather: "fog",    seconds: 160, jets: 7, tank: 6, flak: 4, sam: 4, base: 6, carrier: true,  hostile: 0.92, diff: 0.80 },
+  { title: "Arctic Ridge",    biome: "mountains", place: P.fjord,     time: "dawn",  weather: "fog",    seconds: 160, jets: 7, tank: 6, flak: 4, sam: 4, base: 6, carrier: true,  hostile: 0.92, diff: 0.80 },
   { title: "Glacier Night",   biome: "snow",      place: P.glacier,   time: "night", weather: "clear",  seconds: 170, jets: 8, tank: 7, flak: 5, sam: 4, base: 7, carrier: true,  hostile: 1.0,  diff: 0.90 },
-  { title: "Gulf Finale",     biome: "desert",    place: P.dubai,     time: "dusk",  weather: "clear",  seconds: 180, jets: 9, tank: 8, flak: 5, sam: 5, base: 8, carrier: true,  hostile: 1.1,  diff: 1.00 },
+  { title: "Volcano Fortress",biome: "desert",    place: P.dubai,     time: "dusk",  weather: "clear",  seconds: 180, jets: 9, tank: 8, flak: 5, sam: 5, base: 8, carrier: true,  hostile: 1.1,  diff: 1.00 },
 ];
 export const levelCount = () => LEVELS.length;
 const KEY = "jet-level-v1";

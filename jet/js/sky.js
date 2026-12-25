@@ -73,7 +73,9 @@ export function createSky(scene, renderer) {
           float sunSide = pow(sdot, 3.0);
           col += sunCol * sunSide * hz * 0.38 * (1.0 - over * 0.7);
           float g = 0.78; float mie = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * sdot, 1.5);
-          col += sunCol * mie * 0.018 * (1.0 - over * 0.85) * (0.35 + 0.65 * smoothstep(-0.05, 0.4, h));
+          col += sunCol * mie * 0.022 * (1.0 - over * 0.85) * (0.35 + 0.65 * smoothstep(-0.05, 0.4, h));
+          float hazeVol = exp(-abs(h) * 4.2) * (0.55 + 0.45 * fbm2(d.xz * 3.4 + uT * 0.02));
+          col = mix(col, mix(hor, sunCol, 0.18) * 0.92, hazeVol * 0.12 * (1.0 - night));
           // b65: multi-band scattering - deep ozone blue at the zenith, warm golden low band on the sun side when the sun is low
           vec3 sd = normalize(sunDir);
           float lowSun = (1.0 - smoothstep(0.08, 0.55, sd.y)) * (1.0 - night);
@@ -108,8 +110,10 @@ export function createSky(scene, renderer) {
             float thick = smoothstep(0.0, 0.5, acS - ac * 0.4);
             accC *= 1.0 - 0.32 * thick * (1.0 - night);
             accC += sunCol * vec3(1.0, 0.82, 0.55) * clamp(ac - acS, 0.0, 1.0) * (0.9 + 1.2 * lowSun) * (1.0 - night);
-            col = mix(col, cirC, ci * 0.52 * k);
-            col = mix(col, accC, ac * 0.74 * k * (1.0 - smoothstep(0.35, 0.8, h)));
+            col = mix(col, cirC, ci * 0.58 * k);
+            col = mix(col, accC, ac * 0.8 * k * (1.0 - smoothstep(0.35, 0.8, h)));
+            float bank = smoothstep(0.48, 0.78, fbm2(q2 * 0.7 + 9.1));
+            col = mix(col, mix(shC, litC, 0.55), bank * 0.22 * k * (1.0 - smoothstep(0.2, 0.7, h)));
           }
         }
         if (night > 0.5) {
@@ -371,7 +375,7 @@ export function createSky(scene, renderer) {
     renderer.toneMappingExposure = T.exp;
     renderer.setClearColor(fogCol);
     const tint = new THREE.Color(style.surreal ? (time === "night" ? 0xb0a0e0 : 0xffffff) : T.tint);
-    if (weather === "snow") tint.lerp(new THREE.Color(0xeef4ff), 0.25);
+    if (weather === "snow") tint.lerp(new THREE.Color(0xeef4ff), 0.12);
     if (se && se.snowOk) tint.multiplyScalar(1.0);   // b67b: winter tint itself is now [0.78, 0.83, 0.90]   // b67: less glowy snow, keep terrain contrast readable
     if (over > 0.4) tint.multiplyScalar(1 - over * 0.15);
     if (pl) tint.multiply(new THREE.Color(pl.tint[0], pl.tint[1], pl.tint[2]));

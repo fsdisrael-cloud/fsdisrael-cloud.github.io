@@ -2,7 +2,7 @@
 import * as THREE from "three";
 
 function metal(color, rough = 0.4) {
-  return new THREE.MeshStandardMaterial({ color, metalness: 0.62, roughness: rough, emissive: color, emissiveIntensity: 0.08 });
+  return new THREE.MeshStandardMaterial({ color, metalness: 0.7, roughness: Math.max(0.28, rough - 0.08), emissive: color, emissiveIntensity: 0.05 });
 }
 function glow(color) {
   return new THREE.MeshBasicMaterial({ color, toneMapped: false, side: THREE.DoubleSide });
@@ -37,7 +37,7 @@ function armorTex() {
 }
 function armor(tint, rep) {
   const t = armorTex().clone(); t.needsUpdate = true; t.repeat.set(rep, rep);
-  return new THREE.MeshStandardMaterial({ fog: false, map: t, color: tint, metalness: 0.42, roughness: 0.48, bumpMap: t, bumpScale: 0.8, emissive: 0x15171b });
+  return new THREE.MeshStandardMaterial({ fog: false, map: t, color: tint, metalness: 0.55, roughness: 0.38, bumpMap: t, bumpScale: 1.05, emissive: 0x121418 });
 }
 function dreadnought(g, variant, glowC) {
   const tint = [0xffffff, 0xe4f2f2, 0xffe8e2][variant] || 0xffffff;

@@ -17,7 +17,7 @@ export function expoAxis(v) {
   if (a <= dz) return 0;
   // Progressive cubic curve: light stick nudges give silky fine left/right aim corrections; full throw gives sharp 0-360 breaks.
   const n = (a - dz) / (1 - dz);
-  const out = 0.36 * n + 0.64 * n * n * n;   // b72: snappier mid-stick turn response
+  const out = 0.34 * n + 0.66 * n * n * n;   // b73: snappier mid-stick turn response
   return Math.sign(v) * Math.min(1, out);
 }
 

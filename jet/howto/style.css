@@ -91,3 +91,22 @@ html.lab3d .lab33 #lab-jet{display:none!important}
 .gf.cash i:before{content:"$";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:900 32px/1 sans-serif;text-shadow:0 1px 2px #000}
 .gf.life{color:#fff2c4}.gf.life i{background:linear-gradient(#e8eef6,#8aa0b8);clip-path:polygon(50% 18%,62% 46%,92% 50%,62% 56%,50% 84%,38% 56%,8% 50%,38% 46%);box-shadow:none}
 @media(max-width:650px){.gift-row{grid-template-columns:repeat(2,1fr)}}
+/* b73: printed jet-manual / בד״ח checklist paper */
+.checklist{margin:8px 0 48px;padding:22px 18px 10px;border-radius:8px;background:
+  repeating-linear-gradient(0deg,transparent,transparent 27px,#c9b48a22 28px),
+  linear-gradient(180deg,#f3ead4,#e7d7b4);color:#2a2418;border:1px solid #b89a62;box-shadow:0 10px 28px #0006,inset 0 0 0 8px #efe3c8}
+.checklist .eyebrow{color:#8a5a18}
+.checklist h2,.checklist .count{color:#2a2418;text-shadow:none}
+.checklist .control-card{background:linear-gradient(180deg,#f7f0de,#eadcbd);border:1px solid #b89a62;box-shadow:none;color:#2a2418}
+.checklist .control-card .label{color:#2a2418;text-shadow:none}
+.checklist .control-card .thumb{opacity:.88;border-image:none;border-bottom:2px solid #b89a62;box-shadow:none}
+.checklist .control-card .plus{color:#8a5a18;background:#f3ead4cc}
+@media(orientation:landscape) and (max-height:520px){
+  .langbar{min-height:52px;padding:6px 14px}
+  .heading{padding:16px 0 10px;min-height:0}
+  .heading h1{font-size:32px}
+  .realstage{width:min(100%,360px)!important}
+  .realstage.land{width:min(100%,760px)!important}
+  .lab33 .lab-row>.sky{height:150px!important}
+  .gift-sky{height:180px}
+}
