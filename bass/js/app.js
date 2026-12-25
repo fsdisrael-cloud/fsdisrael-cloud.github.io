@@ -303,7 +303,7 @@
       }
     }
     if (open) {
-      const base = vis.shape && vis.shape.system !== "octave" ? vis.shape : simandlShape(1);
+      const base = vis.shape && vis.shape.system !== "octave" ? vis.shape : ofpfShape(1);
       return {
         system: base.system, p: base.p, frets: base.frets.slice(), support: !!base.support,
         press: -1, string: clamp((note && note.string) | 0, 0, 3)
@@ -1120,7 +1120,7 @@
   }
   function pracShape(note) {
     if (!note || note.fret <= 0) {
-      const base = vis.shape && vis.shape.system !== "octave" ? vis.shape : simandlShape(1);
+      const base = vis.shape && vis.shape.system !== "octave" ? vis.shape : ofpfShape(1);
       return { system: base.system, p: base.p, frets: base.frets.slice(), support: !!base.support, press: -1, string: note ? note.string | 0 : 0 };
     }
     const src = vis.shape && shapeCovers(vis.shape, note.fret) ? vis.shape : chooseNewShape(note, [], 0);
@@ -2413,7 +2413,7 @@
         if (!item || !item.syncedLyrics) return;
         const name = (item.trackName || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
         const art = (item.artistName || "").toLowerCase();
-        if (name && want && name !== want && name.indexOf(want + " ") !== 0) return;
+        if (name && want && name !== want) return;
         if (wantArtist && art && art.indexOf(wantArtist.split(" ")[0]) < 0 && wantArtist.indexOf(art.split(" ")[0]) < 0) return;
         const d = duration ? Math.abs((+item.duration || 0) - duration) : 0;
         const score = (name === want ? 40 : 10) - d;
