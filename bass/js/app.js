@@ -117,6 +117,9 @@
   let freeRun = false;
   let stageReady = false;
   let tapLock = 0;
+  let lastChartT = 0;
+  let lastClockSeen = -1;
+  let clockMovedAt = 0;
 
   let audioCtx = null;
   let analyser = null;
@@ -670,6 +673,7 @@
     setStatus(t("ready"));
     startYouTube(song.video, "https://youtu.be/" + song.video);
     loadLyrics(song.artist, song.title, 0);
+    maybeLyrics();
   }
   function renderLibrary() {
     const box = $("song-list");
@@ -819,7 +823,9 @@
           onStateChange: function (e) {
             const PS = YT.PlayerState;
             if (e.data === PS.PLAYING) { mountFirstBtn(); applyVideoSync(false); }
-            setPlayingFlag(e.data === PS.PLAYING);
+            /* 4.9.5: BUFFERING after play is still live playback; only pause/end/cue freeze the chart */
+            if (e.data === PS.PLAYING || e.data === PS.BUFFERING) setPlayingFlag(true);
+            else if (e.data === PS.PAUSED || e.data === PS.ENDED || e.data === PS.CUED || e.data === PS.UNSTARTED) setPlayingFlag(false);
             maybeLyrics();
             if (e.data === PS.ENDED && state.loop && ytPlayer) {
               ytPlayer.seekTo(0, true);
@@ -895,7 +901,7 @@
       const got = vd && vd.video_id;
       if (got && want && got !== want) ad = true;
       const dur = ytPlayer.getDuration ? ytPlayer.getDuration() || 0 : 0;
-      const ons = soundedNotes();
+      const ons = (state.track || []).filter((n) => n && !n.rest);
       const lastT = ons.length ? ons[ons.length - 1].t : 0;
       if (!ad && dur > 3 && dur <= 65 && lastT > dur + 8) ad = true;
     } catch (e) {}
@@ -973,7 +979,7 @@
     try {
       if (state.source && state.source.type === "yt" && ytPlayer && ytPlayer.getCurrentTime) {
         const n = ytPlayer.getCurrentTime();
-        if (typeof n === "number") real = n;
+        if (typeof n === "number" && isFinite(n)) real = n;
         if (adCheck()) return 0;
       } else if (mediaEl) real = mediaEl.currentTime || 0;
     } catch (e) {}
@@ -1039,16 +1045,20 @@
     togglePlayRaw();
   }
   function togglePlayRaw() {
+    window.__xbassWantAudio = true;
+    if (window.XBassSynth40 && XBassSynth40.unlock) try { XBassSynth40.unlock(); } catch (e) {}
     if (!state.source) {
       freeRun = !freeRun;
       setPlayingFlag(freeRun);
       return;
     }
-    if (state.source.type === "yt" && ytPlayer && ytPlayer.getPlayerState) {
+    if (state.source.type === "yt") {
       try {
-        if (ytPlayer.getPlayerState() === YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
-        else ytPlayer.playVideo();
-      } catch (e) {}
+        if (!ytPlayer || !ytPlayer.getPlayerState) { pendingPlay = true; return; }
+        const st = ytPlayer.getPlayerState();
+        if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) ytPlayer.pauseVideo();
+        else { pendingPlay = true; ytPlayer.playVideo(); pendingPlay = false; }
+      } catch (e) { pendingPlay = true; }
       return;
     }
     if (mediaEl) {
@@ -1068,7 +1078,7 @@
       }
       const n = a[ans];
       if (n.rest) return { string: 0, fret: 0, key: "c" + ans, rest: true };
-      return { string: clamp(n.string | 0, 0, 3), fret: clamp(n.fret | 0, 0, 24), key: "c" + ans };
+      return { string: clamp(n.string | 0, 0, 5), fret: clamp(n.fret | 0, 0, 24), key: "c" + ans };
     }
     const eighth = 60 / state.bpm / 2;
     const idx = grooveOnset(Math.floor(Math.max(0, time) / eighth + 1e-6));
@@ -1139,10 +1149,37 @@
     const note = cur ? { string: cur.string, fret: cur.fret, key: cur.key } : { string: 0, fret: 0, key: "rest", rest: true };
     XBassStage33.frame({ zoom: !!state.zoom47, pick: !!state.pick48, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
   }
+  function chartLive(noteT) {
+    if (freeRun || mediaPlaying || clockOverride != null) return true;
+    if (lastClockSeen >= 0 && noteT > lastClockSeen + 0.0008) clockMovedAt = performance.now();
+    lastClockSeen = noteT;
+    return performance.now() - clockMovedAt < 280;
+  }
+  function paintLive(note, noteT, live) {
+    const el = $("now-live");
+    if (!el) return;
+    if (!live) { el.textContent = "READY · tap PLAY"; return; }
+    const names = window.XBassStrings37 ? XBassStrings37.names() : STR;
+    const off = window.XBassStrings37 ? XBassStrings37.off() : 0;
+    let finger = "—";
+    if (vis.shape && vis.shape.press >= 0) finger = String((vis.shape.press | 0) + 1);
+    else if (note && !note.rest && (note.fret | 0) <= 0) finger = "open";
+    const pitch = note && !note.rest ? ((names[(note.string | 0) + off] || STR[note.string] || "E") + (note.fret | 0)) : "REST";
+    const words = lyricSource(lyricScore());
+    let lyric = "";
+    for (let i = 0; i < words.length; i++) { if (words[i].t <= lyricScore() + 1e-4) lyric = words[i].label; else break; }
+    const tech = state.pick48 ? "PICK" : (note && note.tech === "slap" ? "SLAP" : "FINGER");
+    el.textContent = (live ? "LIVE " : "") + pitch + " · finger " + finger + " · " + tech + (lyric ? " · " + lyric : "");
+    el.dataset.note = pitch;
+    el.dataset.finger = finger;
+    el.dataset.lyric = lyric;
+    el.dataset.t = noteT.toFixed(3);
+  }
   function tick(dt, now) {
     holdLoop();
     if (!state.source && freeRun) freeTime += dt * (state.speed || 1);
     const noteT = noteScore();
+    lastChartT = noteT;
     const note = noteAt(noteT);
     renderKaraoke(noteT, lyricScore());
     if (note.key !== vis.key) {
@@ -1167,8 +1204,9 @@
       const far = noteAt(noteT + 0.24);
       if (far.key !== pressNote.key && !far.rest && Math.abs((far.fret | 0) - (pressNote.fret | 0)) >= 3) { shapeAhead = planShape(far, noteT + 0.24); vis.shape = shape; }
     }
-    synthTick(noteT, !!(mediaPlaying || freeRun));
-    if (window.XBassStage33 && !(mediaPlaying || freeRun) && prac.until > 0 && prac.t < prac.until + 1.2) { practiceFrame(dt); }
+    const live = chartLive(noteT);
+    synthTick(noteT, live);
+    if (window.XBassStage33 && !live && prac.until > 0 && prac.t < prac.until + 1.2) { practiceFrame(dt); }
     else if (window.XBassStage33) {
       const all = soundedNotes();
       const win = [];
@@ -1178,9 +1216,10 @@
         if (n.t > noteT + 3) break;
         win.push(n);
       }
-      XBassStage33.frame({ zoom: zoomWanted(noteT), pick: !!state.pick48, t: noteT, dt: dt, note: note, rest: !!note.rest, playing: !!(mediaPlaying || freeRun), shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
+      XBassStage33.frame({ zoom: zoomWanted(noteT), pick: !!state.pick48, t: noteT, dt: dt, note: note, rest: !!note.rest, playing: live, shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
     }
-    if (window.XBassSettings33) XBassSettings33.tick(noteT, mediaPlaying || freeRun, 60 / (state.bpm || 96), firstBeatT());
+    paintLive(note, noteT, live);
+    if (window.XBassSettings33) XBassSettings33.tick(noteT, live, 60 / (state.bpm || 96), firstBeatT());
   }
 
   function startLoop() {
@@ -1609,6 +1648,22 @@
       state.words = (words || []).map((w) => ({ t: +w.t || 0, label: String(w.label || "") }));
       const el = $("lyric-strip");
       if (el) el.dataset.win = "";
+    },
+    togglePick: function () { togglePick(); },
+    toggleZoom: function () { toggleZoom(); },
+    toggleSlow: function () { toggleSlow(); },
+    toggles: function () { return { pick: !!state.pick48, zoom: !!state.zoom47, slow: !!state.slow47 }; },
+    live: function () {
+      const note = noteAt(noteScore());
+      return {
+        t: noteScore(),
+        playing: chartLive(noteScore()),
+        note: note,
+        finger: vis.shape && vis.shape.press >= 0 ? (vis.shape.press | 0) + 1 : ((note && !note.rest && (note.fret | 0) <= 0) ? 0 : -1),
+        shape: vis.shape,
+        lyric: ($("now-live") && $("now-live").dataset.lyric) || "",
+        pick: !!state.pick48
+      };
     }
   };
 
@@ -2006,7 +2061,7 @@
   }
   function soundedNotes() {
     if (state.track && state.track.length) return state.track.filter((n) => n && !n.rest);
-    const time = noteScore();
+    const time = lastChartT;
     const e = eighth();
     const k0 = Math.floor(time / e) - 3;
     return grooveNotes(k0, k0 + 18, e);
@@ -2336,7 +2391,7 @@
   async function loadLyrics(artist, title, duration) {
     const token = ++loadLyrics.token;
     const lyric = $("lyric-strip");
-    if (!artist || !title || !duration) return;   // 3.6: wait for the real duration so the right recording/edit is picked
+    if (!artist || !title) return;   // 4.9.5: fetch lyrics immediately; duration only refines the edit match
     try {
       const url = "https://lrclib.net/api/search?artist_name=" + encodeURIComponent(artist) + "&track_name=" + encodeURIComponent(title);
       const r = await fetch(url);
@@ -2353,9 +2408,9 @@
         if (d < bestD) { bestD = d; best = item; }
       });
       if (!best || token !== loadLyrics.token) return;
-      const introGap = duration - (+best.duration || 0);   // 4.6: video longer than the studio cut = intro before the music
+      const introGap = duration ? duration - (+best.duration || 0) : 0;   // 4.6: video longer than the studio cut = intro before the music
       const introOk = introGap > 3 && introGap <= 12;
-      if (bestD > 6 && !introOk) { state.words = []; if (lyric) lyric.dataset.win = ""; return; }   // 3.6: wrong edit = no lyrics, never drifting ones
+      if (duration && bestD > 6 && !introOk) { state.words = []; if (lyric) lyric.dataset.win = ""; return; }   // 3.6: wrong edit = no lyrics, never drifting ones
       state.words = parseLrc(best.syncedLyrics);
       if (state.lyricAnchor != null && state.words.length) {
         state.lyricOffset = XBassScore.syncOffset(state.lyricAnchor, state.words[0].t);
@@ -2885,6 +2940,7 @@
     $("mic-btn").addEventListener("click", () => { tunerLeave(); tunerOn = true; tunerEnter(); });
 
     window.addEventListener("resize", () => { if (current === "home") layoutHome(); });
+    window.addEventListener("orientationchange", () => { setTimeout(() => { if (current === "home") layoutHome(); }, 80); });
     if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (current === "home") layoutHome(); });
     window.__xbassBooted = true;
     if (window.__xbassContinued) go("song");

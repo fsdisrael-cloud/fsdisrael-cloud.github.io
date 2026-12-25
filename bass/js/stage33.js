@@ -44,7 +44,7 @@
   const imgs = {};
   /* 4.9.2 photoreal hands: three pre-baked photo cut-outs (img/h492), same motion rig, shown in place of the old cut-up sprites */
   const ph = {};
-  const PHC = { pick_hand: { tip: [590, 432], sc: 0.80 }, finger_hand: { tip: [545, 490], sc: 0.80 }, slap_hand: { tip: [600, 340], sc: 0.80 }, fret_hand: { tips: [[228, 22], [152, 55], [92, 100], [30, 140]], span: 230 } };
+  const PHC = { pick_hand: { tip: [437, 928], sc: 0.52 }, finger_hand: { tip: [545, 490], sc: 0.80 }, slap_hand: { tip: [957, 555], sc: 0.50 }, fret_hand: { tips: [[228, 22], [152, 55], [92, 100], [30, 140]], span: 230 } };
   function phDraw(im, ax, ay, x, y, sc, rotDeg, alpha, shk) {
     if (!im || alpha <= 0.003) return;
     ctx.save(); setStage();
@@ -128,7 +128,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=4.9.3", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=4.9.5", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1090,7 +1090,10 @@
       const F = PHC.finger_hand, P = PHC.pick_hand;
       if (kPick < 0.999) phDraw(ph.finger_hand, F.tip[0], F.tip[1], tx, tyy, F.sc, 0, 1);
       if (kPick > 0.003) {
-        phDraw(ph.pick_hand, P.tip[0], P.tip[1], plec.tip[0], plec.tip[1], P.sc, 0, kPick);
+        /* 4.9.5: photoreal pick hand stays upright (wrist at the top, pick tip on the string) and rocks with down/up strokes */
+        const stroke = notes && notes.length ? pickStroke(t, notes, still) : tyy;
+        const rock = clamp((stroke - tyy) * 0.35, -8, 8);
+        phDraw(ph.pick_hand, P.tip[0], P.tip[1], plec.tip[0], plec.tip[1], P.sc, rock, kPick);
       }
       if (pull.s >= 0 && pull.p > 0.3 && pull.p <= PL.loadPx + 0.01) {
         ctx.save(); setStage(); ctx.beginPath(); ctx.rect(pull.x0 - 9, 0, 18, TH); ctx.clip();
@@ -1444,7 +1447,7 @@
     const A2 = handA(s * sc * 0.82, rot - 2, pn[0], pn[1], xNeck - 20, y);
     if (ph.slap_hand && ph.finger_hand) {
       const S1 = PHC.slap_hand, F1 = PHC.finger_hand;
-      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck, sy + off + 2, S1.sc, -3 + 5 * strike, mix * (1 - popMix));
+      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck, sy + off + 2, S1.sc, -8 + 10 * strike, mix * (1 - popMix));
       if (popMix > 0.02) phDraw(ph.finger_hand, F1.tip[0], F1.tip[1], xNeck - 20, y, F1.sc, 0, mix * popMix);
       if (pull.p > 0.5 && mix > 0.5) { ctx.save(); setStage(); ctx.beginPath(); ctx.rect(xNeck - 90, 0, 150, TH); ctx.clip(); drawStrings(t, null, pull.s); ctx.restore(); }
       return;
@@ -1829,6 +1832,9 @@
       ao.addColorStop(0, "rgba(3,5,10," + (Math.min(0.8, 0.55 * k * (1 + (q.pressing ? 0.45 * onK : 0)))).toFixed(3) + ")"); ao.addColorStop(1, "rgba(3,5,10,0)");
       ctx.fillStyle = ao; ctx.beginPath(); ctx.ellipse(q.tip[0] + 1, y + 3, 15, 7, 0, 0, 7); ctx.fill();
       if (!q.pressing) return;
+      // 4.9.5: photoreal one-piece hands skip the old string-across-finger strokes that read as cut rings
+      if (phPl) { ctx.fillStyle = "#fff6e8"; ctx.beginPath(); ctx.arc(wx, y, 2.2, 0, 7); ctx.fill(); }
+      else {
       // fret-wire occlusion: the fingertip's shadow falls across the wire it presses behind
       const og = ctx.createLinearGradient(wx - 5, 0, wx + 3, 0);
       og.addColorStop(0, "rgba(0,0,0,0)"); og.addColorStop(0.6, "rgba(0,0,0," + (0.38 * k).toFixed(3) + ")"); og.addColorStop(1, "rgba(0,0,0,0)");
@@ -1840,6 +1846,7 @@
       ctx.beginPath(); ctx.moveTo(wx + 1, y); ctx.lineTo(q.tip[0] - 6, y + 0.9); ctx.stroke();
       ctx.fillStyle = "#fff6e8"; ctx.beginPath(); ctx.arc(wx, y, 2.2, 0, 7); ctx.fill();
       ctx.globalAlpha = 1;
+      }
     });
     if (phPl) phDraw(ph.fret_hand, phPl.a0[0], phPl.a0[1], phPl.tgt[0], phPl.tgt[1], phPl.sc, phPl.rot, 1, 0.8);
     else drawWebs(info);

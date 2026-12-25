@@ -162,6 +162,11 @@
       nailRow() +
       row("Playing hand", seg("hand", [["right", "Right"], ["left", "Left"]], P.hand)) +
       '<div class="s3-tri s3-duo">' + mini("Slap mode", "slap") + mini("Auto slap", "autoSlap") + "</div>" +
+      '<div class="s3-tri" id="s3-learn">' +
+        '<button type="button" class="s3-chip" data-learn="pick">PICK</button>' +
+        '<button type="button" class="s3-chip" data-learn="zoom">ZOOM</button>' +
+        '<button type="button" class="s3-chip" data-learn="slow">SLOW-MO</button>' +
+      "</div>" +
       "</section>" +
       '<section class="s3-card s3-mid"><h3>Guitar Design</h3>' +
       '<div class="s3-prev"><canvas id="s3-prev" width="640" height="206"></canvas><span class="s3-live">● LIVE PREVIEW</span></div>' +
@@ -198,6 +203,8 @@
       const cc = r.querySelector(".s3-cc"), inp = cc.querySelector("input"); cc.classList.toggle("on", !!cur && !known); if (cur && cur !== "none") inp.value = cur;
     });
     const lat = $("s3-lat"); if (lat) lat.textContent = (P.latency > 0 ? "+" : "") + P.latency + " ms";
+    const tg = window.XBass && XBass.toggles ? XBass.toggles() : { pick: false, zoom: false, slow: false };
+    el.querySelectorAll("[data-learn]").forEach((b) => b.classList.toggle("on", !!tg[b.dataset.learn]));
   }
   function onClick(e) {
     const b = e.target.closest("button"); if (!b) return;
@@ -205,6 +212,12 @@
     audio();
     if (b.dataset.x) { close(); return; }
     if (b.dataset.studio) { if (window.XBassStudio37) XBassStudio37.open(); return; }
+    if (b.dataset.learn && window.XBass) {
+      if (b.dataset.learn === "pick" && XBass.togglePick) XBass.togglePick();
+      if (b.dataset.learn === "zoom" && XBass.toggleZoom) XBass.toggleZoom();
+      if (b.dataset.learn === "slow" && XBass.toggleSlow) XBass.toggleSlow();
+      refresh(el); return;
+    }
     if (b.dataset.chip) { P[b.dataset.chip] = !P[b.dataset.chip]; refresh(el); apply(); return; }
     if (b.parentNode.classList.contains("s3-seg")) {
       const k = b.parentNode.dataset.k; let v = b.dataset.v;

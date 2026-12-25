@@ -15,9 +15,9 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 4.9.4: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 4.9.5: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '4.9.4', KEY = 'xbass.reloadGuard';
+      var cur = '4.9.5', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -54,8 +54,8 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=4.9.4">
-<link rel="stylesheet" href="css/studio33.css?v=4.9.4">
+  <link rel="stylesheet" href="css/app.css?v=4.9.5">
+<link rel="stylesheet" href="css/studio33.css?v=4.9.5">
 <script>
 (function () {
   function fit() {
@@ -76,11 +76,11 @@
       <button class="nav-btn" type="button" data-nav="back" data-aria="back" aria-label="Back">←</button>
       <button class="nav-btn" type="button" data-nav="home" data-aria="home" aria-label="Home">⌂</button>
     </div>
-    <button id="hit-new" class="hit" type="button" data-aria="newPlayer" aria-label="New player"></button>
-    <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"></button>
-    <button id="hit-go" class="hit" type="button" data-aria="continue" aria-label="Continue"></button>
-    <button id="hit-gear" class="hit" type="button" data-aria="settings" aria-label="Settings"></button>
-    <div class="ver">v4.9.4</div>
+    <button id="hit-new" class="hit" type="button" data-aria="newPlayer" aria-label="New player"><span>NEW PLAYER</span></button>
+    <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
+    <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
+    <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
+    <div class="ver">v4.9.5</div>
   </section>
 
   <section id="view-players" class="view">
@@ -198,11 +198,14 @@
       <button id="btn-play" class="round" type="button" data-aria="play" aria-label="Play">▶</button>
       <button id="btn-fwd" class="round jump" type="button" aria-label="Forward 10 seconds">+10</button>
       <button class="round tuner-ear" type="button" data-nav="tuner" data-aria="tuner" aria-label="Tuner"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><path d="M15 24.5c-2.2 2.4-2.2 12.6 0 15"/><path d="M9.5 20.5c-3.4 4-3.4 19 0 23"/><path d="M49 24.5c2.2 2.4 2.2 12.6 0 15"/><path d="M54.5 20.5c3.4 4 3.4 19 0 23"/></g><path fill="#fff" d="M39.2 12.6c-6.2-4.6-15.4-2.2-18.6 5.2-1.8 4.2-1.2 8.2 1.2 11.2-2.2 2.2-3.2 5.4-2.4 8.6 1.1 4.4 5.2 7 9.6 6.6 1.4 3.2 4.8 5.6 8.8 5 4.6-.6 7.8-4.6 7.6-9.2 2.4-1.2 4.2-4 4.2-7.4 0-4.2-2.6-7.6-5.6-9 .6-4.2-.6-8.2-5-11z"/><path fill="#111" d="M35.4 22.8c-3.2.4-5.4 3.2-5 6.2.3 2.4 2.4 4 4.8 3.8.2 2.8-.6 5.4-2.8 6.8 2.8 1.2 6.2.4 7.6-2.2.8-1.6.6-3.4-.4-4.8 2-1.4 3-3.8 2.4-6.2-.8-3-3.6-4.8-6.6-4.4z"/></svg></button>
-      <button id="btn-zoom47" class="round tog47" type="button" aria-label="Zoom on the fretting hand" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14.6 14.6 20.5 20.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M10 7v6M7 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <button id="btn-slow47" class="round tog47 slow47" type="button" aria-label="Slow motion half speed" aria-pressed="false">&frac12;&times;</button>
-      <button id="btn-pick47" class="round tog47 pick48" type="button" aria-label="Play with a pick" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22.2C8.4 18.6 3.6 12.4 3.9 7.6 4.2 3.9 8 2.2 12 2.2s7.8 1.7 8.1 5.4c.3 4.8-4.5 11-8.1 14.6z" fill="currentColor"/><path d="M8 6.4c1.4-.9 3-1.2 4.6-1" stroke="#000" stroke-opacity=".35" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></button>
       <button id="btn-loop" class="round ghost" type="button" data-aria="loop" aria-label="Loop" aria-pressed="false">∞</button>
     </footer>
+    <div class="learn-bar" role="toolbar" aria-label="Learning tools">
+      <div id="now-live" class="now-live" aria-live="polite">READY · tap PLAY</div>
+      <button id="btn-pick47" class="learn-tog pick48" type="button" aria-label="Play with a pick" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22.2C8.4 18.6 3.6 12.4 3.9 7.6 4.2 3.9 8 2.2 12 2.2s7.8 1.7 8.1 5.4c.3 4.8-4.5 11-8.1 14.6z" fill="currentColor"/></svg><span>PICK</span></button>
+      <button id="btn-zoom47" class="learn-tog" type="button" aria-label="Zoom on the fretting hand" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14.6 14.6 20.5 20.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M10 7v6M7 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>ZOOM</span></button>
+      <button id="btn-slow47" class="learn-tog slow47" type="button" aria-label="Slow motion half speed" aria-pressed="false"><b>&frac12;&times;</b><span>SLOW</span></button>
+    </div>
   </section>
 
   <section id="view-tuner" class="view">
@@ -305,13 +308,22 @@
   </div>
 </main>
 <script>
-/* 4.9.4: Continue is tappable before deferred scripts, audio, or hand images. */
+/* 4.9.5: start-screen buttons stay visible and tappable before deferred scripts, including rotate/resize. */
 (function () {
-  var HITS = [["hit-new",470,416,410,78],["hit-saved",470,492,410,76],["hit-go",470,564,410,80],["hit-gear",1180,14,70,90]];
+  var HITS = [
+    ["hit-new",470,416,410,78,"new"],
+    ["hit-saved",470,492,410,76,"saved"],
+    ["hit-go",470,564,410,80,"continue"],
+    ["hit-gear",1180,14,70,90,"settings"]
+  ];
   function layout() {
     var view = document.getElementById("view-home");
     if (!view) return;
-    var vw = view.clientWidth, vh = view.clientHeight;
+    var vw = view.clientWidth || view.offsetWidth, vh = view.clientHeight || view.offsetHeight;
+    if (!vw || !vh) {
+      vw = window.innerWidth; vh = window.innerHeight;
+      if (document.documentElement.classList.contains("portrait")) { var s = vw; vw = vh; vh = s; }
+    }
     if (!vw || !vh) return;
     var iw = 1280, ih = 720, scale = Math.max(vw / iw, vh / ih);
     var ox = (vw - iw * scale) / 2, oy = (vh - ih * scale) / 2, i, h, el;
@@ -320,13 +332,14 @@
       if (!el) continue;
       el.style.left = (ox + h[1] * scale) + "px";
       el.style.top = (oy + h[2] * scale) + "px";
-      el.style.width = (h[3] * scale) + "px";
-      el.style.height = (h[4] * scale) + "px";
+      el.style.width = Math.max(44, h[3] * scale) + "px";
+      el.style.height = Math.max(36, h[4] * scale) + "px";
     }
   }
-  function goContinue(e) {
+  function goKind(kind, e) {
     var fromClick = e && e.type === "click";
-    if (window.__xbassHomeAction) { window.__xbassHomeAction("continue", fromClick); return; }
+    if (window.__xbassHomeAction) { window.__xbassHomeAction(kind, fromClick); return; }
+    if (kind !== "continue") return;
     if (window.__xbassContinued) return;
     if (!fromClick) {
       window.__xbassSwallowClick = true;
@@ -338,48 +351,57 @@
     if (song) song.classList.add("on");
   }
   function atPoint(e) {
-    var home = document.getElementById("view-home"), btn = document.getElementById("hit-go");
-    if (!home || !btn || !home.classList.contains("on")) return;
+    var home = document.getElementById("view-home");
+    if (!home || !home.classList.contains("on")) return;
     var t = e.changedTouches && e.changedTouches[0];
-    var x = t ? t.clientX : e.clientX, y = t ? t.clientY : e.clientY;
-    var r = btn.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) return;
-    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) goContinue();
+    var x = t ? t.clientX : e.clientX, y = t ? t.clientY : e.clientY, i, el, r;
+    if (x == null || y == null) return;
+    for (i = 0; i < HITS.length; i++) {
+      el = document.getElementById(HITS[i][0]);
+      if (!el) continue;
+      r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) { goKind(HITS[i][5], e); return; }
+    }
   }
-  var btn = document.getElementById("hit-go");
-  if (btn) {
-    btn.addEventListener("pointerup", goContinue);
-    btn.addEventListener("touchend", goContinue);
-    btn.addEventListener("click", goContinue);
-  }
+  HITS.forEach(function (h) {
+    var btn = document.getElementById(h[0]);
+    if (!btn) return;
+    var fire = function (e) { goKind(h[5], e); };
+    btn.addEventListener("pointerup", fire);
+    btn.addEventListener("touchend", fire);
+    btn.addEventListener("click", fire);
+  });
   document.addEventListener("pointerup", atPoint);
   document.addEventListener("touchend", atPoint);
-  /* swallow only the click that belongs to this tap, so it cannot hit the next screen */
   document.addEventListener("click", function (e) {
     if (!window.__xbassSwallowClick) return;
     window.__xbassSwallowClick = false;
     e.preventDefault();
     e.stopPropagation();
   }, true);
+  function relayout() { layout(); requestAnimationFrame(layout); }
   layout();
-  window.addEventListener("resize", layout);
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", layout);
+  window.addEventListener("resize", relayout);
+  window.addEventListener("orientationchange", function () { setTimeout(relayout, 60); setTimeout(relayout, 280); });
+  window.addEventListener("pageshow", relayout);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", relayout);
   requestAnimationFrame(layout);
 })();
 </script>
-<script defer src="js/glyphs33.js?v=4.9.4"></script>
-<script defer src="js/meta33.js?v=4.9.4"></script>
-<script defer src="js/score.js?v=4.9.4"></script>
-<script defer src="js/tech35.js?v=4.9.4"></script>
-<script defer src="js/strings37.js?v=4.9.4"></script>
-<script defer src="js/head38.js?v=4.9.4"></script>
-<script defer src="js/tattoo37.js?v=4.9.4"></script>
-<script defer src="js/tat40.js?v=4.9.4"></script>
-<script defer src="js/stage33.js?v=4.9.4"></script>
-<script defer src="js/pickups40.js?v=4.9.4"></script>
-<script defer src="js/synth40.js?v=4.9.4"></script>
-<script defer src="js/app.js?v=4.9.4"></script>
-<script defer src="js/settings33.js?v=4.9.4"></script>
-<script defer src="js/studio37.js?v=4.9.4"></script>
+<script defer src="js/glyphs33.js?v=4.9.5"></script>
+<script defer src="js/meta33.js?v=4.9.5"></script>
+<script defer src="js/score.js?v=4.9.5"></script>
+<script defer src="js/tech35.js?v=4.9.5"></script>
+<script defer src="js/strings37.js?v=4.9.5"></script>
+<script defer src="js/head38.js?v=4.9.5"></script>
+<script defer src="js/tattoo37.js?v=4.9.5"></script>
+<script defer src="js/tat40.js?v=4.9.5"></script>
+<script defer src="js/stage33.js?v=4.9.5"></script>
+<script defer src="js/pickups40.js?v=4.9.5"></script>
+<script defer src="js/synth40.js?v=4.9.5"></script>
+<script defer src="js/app.js?v=4.9.5"></script>
+<script defer src="js/settings33.js?v=4.9.5"></script>
+<script defer src="js/studio37.js?v=4.9.5"></script>
 </body>
 </html>
