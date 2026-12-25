@@ -92,7 +92,7 @@ export function createSky(scene, renderer) {
           vec3 t1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0001))); vec3 t2 = cross(sd, t1);
           float ra = atan(dot(d, t2), dot(d, t1));
           float rays = pow(0.5 + 0.5 * sin(ra * 19.0 + sin(ra * 5.0 + uT * 0.05) * 2.6), 3.0) * (0.6 + 0.4 * n2(vec2(ra * 6.0, uT * 0.1)));
-          col += sunCol * vec3(1.0, 0.82, 0.55) * rays * pow(sdot, 14.0) * 0.06 * (1.0 - over * 0.8) * (0.25 + lowSun) * (1.0 - night);
+          col += sunCol * vec3(1.0, 0.82, 0.55) * rays * pow(sdot, 14.0) * 0.0 * (1.0 - over * 0.8) * (0.25 + lowSun) * (1.0 - night);
           // b65: two layered cloud decks drifting with parallax (high cirrus streaks + a lower altocumulus bank)
           if (h > 0.0) {
             vec2 pl = d.xz / (h + 0.06);

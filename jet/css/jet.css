@@ -2278,7 +2278,7 @@ body.in-game #wcam.wcam.live {
   top: calc(var(--safe-t) + 12px) !important;
 }
 body.in-game .vitals {
-  top: calc(var(--safe-t) + 102px) !important;
+  display: none !important;
 }
 body.in-game .settings {
   top: calc(var(--safe-t) + 100px) !important;
@@ -2430,7 +2430,7 @@ body.in-game #btn-autoland.autoland {
   display: none !important;
 }
 body.in-game .tgt-tally {
-  top: calc(var(--safe-t) + 58px) !important;
+  top: calc(var(--safe-t) + 72px) !important;
 }
 body.in-game .wcam-lbl {
   display: block !important;
@@ -2469,5 +2469,419 @@ body.in-game #wcam.wcam .wcam-ring {
 
 @media (orientation: portrait) {
   body.in-game .ops { top: calc(env(safe-area-inset-top) + 92px) !important; }
+}
+
+/* Build 79 final: locked HOTAS sprites flush to the absolute corners. */
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr,
+body.in-game .weapons .thr.hotas-thr {
+  position: fixed !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: 0 !important;
+  width: 168px !important;
+  height: 238px !important;
+  z-index: 41 !important;
+  overflow: visible !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body.in-game #stick.stick,
+body.in-game .stick {
+  position: fixed !important;
+  right: 0 !important;
+  left: auto !important;
+  bottom: 0 !important;
+  width: 156px !important;
+  height: 238px !important;
+  z-index: 42 !important;
+  overflow: visible !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body.in-game .hotas-thr-rig,
+body.in-game .hotas-stk-rig,
+body.in-game .stick-persp,
+body.in-game .stk-pivot {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform-origin: 50% 78% !important;
+  pointer-events: none !important;
+}
+body.in-game .hotas-layer {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  object-position: bottom center !important;
+  pointer-events: none !important;
+  image-rendering: auto !important;
+  background: transparent !important;
+}
+body.in-game #thr .hotas-layer {
+  object-position: left bottom !important;
+  width: 112% !important;
+  height: 112% !important;
+  left: -4% !important;
+  bottom: -3% !important;
+}
+body.in-game #stick .hotas-layer {
+  object-position: right bottom !important;
+  width: 112% !important;
+  height: 112% !important;
+  left: auto !important;
+  right: -4% !important;
+  bottom: -3% !important;
+}
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr,
+body.in-game #stick.stick,
+body.in-game .stick { overflow: hidden !important; }
+body.in-game .hotas-sleeve {
+  transform-origin: bottom center !important;
+  opacity: 0;
+  z-index: 0 !important;
+}
+body.in-game .thr-mover,
+body.in-game .stk-mover { z-index: 1 !important; }
+body.in-game .weapons {
+  left: 50% !important;
+  right: auto !important;
+  bottom: 2px !important;
+  transform: translateX(-50%) !important;
+  width: min(292px, calc(100vw - 300px)) !important;
+  max-width: min(292px, calc(100vw - 300px)) !important;
+  z-index: 44 !important;
+}
+body.in-game .weapons .wbtn,
+body.in-game .weapons button {
+  min-width: 0 !important;
+  padding: 2px 4px !important;
+  font-size: 9px !important;
+}
+body.in-game .aux {
+  position: fixed !important;
+  right: 0 !important;
+  left: auto !important;
+  bottom: 214px !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 6px !important;
+  z-index: 46 !important;
+}
+body.in-game .aux .abtn {
+  width: 64px !important;
+  height: 28px !important;
+  margin: 0 !important;
+  border-radius: 6px 0 0 6px !important;
+}
+body.in-game #wcam.wcam,
+body.in-game #wcam.wcam.live {
+  position: fixed !important;
+  left: auto !important;
+  right: calc(env(safe-area-inset-right) + 8px) !important;
+  top: calc(env(safe-area-inset-top) + 8px) !important;
+  width: 78px !important;
+  height: 78px !important;
+}
+body.in-game .settings {
+  top: calc(env(safe-area-inset-top) + 92px) !important;
+  right: calc(env(safe-area-inset-right) + 10px) !important;
+}
+body.in-game #lvl-banner { top: 24% !important; }
+body.in-game .toasts { top: 20% !important; gap: 8px !important; }
+body.in-game .ops { top: calc(env(safe-area-inset-top) + 108px) !important; }
+
+@media (orientation: landscape) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 176px !important; height: 196px !important; bottom: 0 !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 164px !important; height: 196px !important; bottom: 0 !important; }
+  body.in-game .weapons {
+    width: min(340px, calc(100vw - 360px)) !important;
+    max-width: min(340px, calc(100vw - 360px)) !important;
+    bottom: 2px !important;
+  }
+  body.in-game .aux { right: 0 !important; bottom: 168px !important; }
+  body.in-game #wcam.wcam,
+  body.in-game #wcam.wcam.live {
+    right: calc(env(safe-area-inset-right) + 8px) !important;
+    top: calc(env(safe-area-inset-top) + 8px) !important;
+    width: 72px !important;
+    height: 72px !important;
+  }
+  body.in-game .settings { top: calc(env(safe-area-inset-top) + 86px) !important; }
+}
+
+@media (orientation: portrait) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 112px !important; height: 168px !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 104px !important; height: 168px !important; }
+  body.in-game .weapons {
+    width: 146px !important;
+    max-width: 146px !important;
+    gap: 2px !important;
+  }
+  body.in-game .weapons .wbtn,
+  body.in-game .weapons button,
+  body.in-game .weapons .orb {
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 36px !important;
+    font-size: 7px !important;
+    padding: 1px !important;
+  }
+  body.in-game .aux { bottom: 188px !important; }
+}
+
+/* Build 79 GL lock: corner HOTAS, flush BRAKE/FLARES, clean top HUD. */
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr,
+body.in-game .weapons .thr.hotas-thr {
+  left: 0 !important;
+  right: auto !important;
+  bottom: 0 !important;
+  width: 172px !important;
+  height: 208px !important;
+  overflow: hidden !important;
+}
+body.in-game #stick.stick,
+body.in-game .stick {
+  right: 0 !important;
+  left: auto !important;
+  bottom: 0 !important;
+  width: 160px !important;
+  height: 208px !important;
+  overflow: hidden !important;
+}
+body.in-game .hotas-base { z-index: 1 !important; }
+body.in-game .hotas-sleeve { z-index: 2 !important; transform-origin: 50% 100% !important; opacity: 1 !important; }
+body.in-game .thr-mover,
+body.in-game .stk-mover { z-index: 3 !important; }
+body.in-game .stk-pivot { z-index: 3 !important; }
+body.in-game .aux {
+  right: 0 !important;
+  left: auto !important;
+  bottom: 228px !important;
+  align-items: flex-end !important;
+}
+body.in-game .aux .abtn {
+  border-radius: 6px 0 0 6px !important;
+  margin-right: 0 !important;
+}
+body.in-game .weapons {
+  width: min(332px, calc(100vw - 360px)) !important;
+  max-width: min(332px, calc(100vw - 360px)) !important;
+  bottom: 2px !important;
+}
+body.in-game #wcam.wcam,
+body.in-game #wcam.wcam.live {
+  right: calc(env(safe-area-inset-right) + 8px) !important;
+  top: calc(env(safe-area-inset-top) + 8px) !important;
+  width: 84px !important;
+  height: 84px !important;
+}
+body.in-game .settings {
+  top: calc(env(safe-area-inset-top) + 112px) !important;
+  right: calc(env(safe-area-inset-right) + 28px) !important;
+}
+body.in-game #btn-exit {
+  left: 8px !important;
+  top: calc(var(--safe-t) + 112px) !important;
+}
+body.in-game .tgt-tally { top: calc(var(--safe-t) + 96px) !important; }
+body.in-game .tgt-tally span { font-size: 11px !important; color: #f2fff8 !important; opacity: 1 !important; background: rgba(2, 12, 10, 0.55); padding: 3px 6px; border-radius: 4px; }
+body.in-game .ops { top: calc(env(safe-area-inset-top) + 118px) !important; }
+body.in-game #lvl-banner { top: 28% !important; }
+body.in-game .toasts { top: 22% !important; }
+
+@media (orientation: landscape) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 172px !important; height: 204px !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 160px !important; height: 204px !important; }
+  body.in-game .aux { right: 0 !important; bottom: 224px !important; }
+  body.in-game .weapons {
+    width: min(340px, calc(100vw - 360px)) !important;
+    max-width: min(340px, calc(100vw - 360px)) !important;
+  }
+  body.in-game .tgt-tally { top: calc(var(--safe-t) + 98px) !important; }
+  body.in-game #btn-exit { top: calc(var(--safe-t) + 104px) !important; }
+}
+
+@media (orientation: portrait) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 102px !important; height: 176px !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 94px !important; height: 176px !important; }
+  body.in-game .weapons {
+    width: 176px !important;
+    max-width: 176px !important;
+    gap: 2px !important;
+  }
+  body.in-game .weapons .wbtn,
+  body.in-game .weapons button,
+  body.in-game .weapons .orb {
+    width: 25px !important;
+    min-width: 25px !important;
+    max-width: 25px !important;
+    height: 34px !important;
+    font-size: 6.5px !important;
+    flex: 0 0 25px !important;
+  }
+  body.in-game .aux { right: 0 !important; bottom: 214px !important; }
+  body.in-game #wcam.wcam,
+  body.in-game #wcam.wcam.live { width: 78px !important; height: 78px !important; }
+  body.in-game .settings { top: calc(env(safe-area-inset-top) + 108px) !important; right: calc(env(safe-area-inset-right) + 22px) !important; }
+  body.in-game .aux { right: 0 !important; bottom: 214px !important; }
+  body.in-game .tgt-tally { top: calc(var(--safe-t) + 92px) !important; }
+}
+
+/* Build 79 GL: locked sprites fill the absolute corners with no sea gap. */
+body.in-game #thr .hotas-layer,
+body.in-game #stick .hotas-layer {
+  object-fit: contain !important;
+  width: 100% !important;
+  height: 100% !important;
+  bottom: 0 !important;
+  top: auto !important;
+}
+body.in-game #thr .hotas-layer {
+  left: 0 !important;
+  right: auto !important;
+  object-position: left bottom !important;
+}
+body.in-game #stick .hotas-layer {
+  left: auto !important;
+  right: 0 !important;
+  object-position: right bottom !important;
+}
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr,
+body.in-game #stick.stick,
+body.in-game .stick {
+  overflow: hidden !important;
+  background: transparent !important;
+}
+body.in-game #thr.hotas-thr::after,
+body.in-game .thr.hotas-thr::after,
+body.in-game #stick.stick::after,
+body.in-game .stick::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 22px;
+  height: 12px;
+  z-index: 0;
+  pointer-events: none;
+}
+body.in-game #thr.hotas-thr::after,
+body.in-game .thr.hotas-thr::after { left: 0; background: #302f2b; }
+.hotas-seal { display: none; }
+body.in-game .hotas-seal {
+  display: block;
+  position: fixed;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  z-index: 60;
+  pointer-events: none;
+}
+body.in-game .hotas-seal-l { left: 0; background: #3a3934; }
+body.in-game .hotas-seal-r { right: 0; background: #141414; }
+body.in-game #stick.stick::after,
+body.in-game .stick::after { right: 0; background: #121212; }
+@media (orientation: landscape) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 186px !important; height: 236px !important; left: 0 !important; bottom: 0 !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 168px !important; height: 236px !important; right: 0 !important; bottom: 0 !important; }
+  body.in-game .aux { right: 0 !important; bottom: 268px !important; }
+  body.in-game .weapons {
+    width: min(360px, calc(100vw - 390px)) !important;
+    max-width: min(360px, calc(100vw - 390px)) !important;
+  }
+}
+@media (orientation: portrait) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 124px !important; height: 198px !important; left: 0 !important; bottom: 0 !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 116px !important; height: 198px !important; right: 0 !important; bottom: 0 !important; }
+  body.in-game .aux { right: 0 !important; bottom: 248px !important; }
+  body.in-game #thr .hotas-layer { width: 100% !important; height: 100% !important; left: 0 !important; bottom: 0 !important; }
+  body.in-game #stick .hotas-layer { width: 100% !important; height: 100% !important; right: 0 !important; bottom: 0 !important; }
+  body.in-game .weapons {
+    width: 116px !important;
+    max-width: 116px !important;
+    z-index: 52 !important;
+  }
+  body.in-game .weapons .wbtn,
+  body.in-game .weapons button,
+  body.in-game .weapons .orb {
+    width: 21px !important;
+    min-width: 21px !important;
+    max-width: 21px !important;
+    flex: 0 0 21px !important;
+  }
+}
+@media (orientation: portrait) {
+  body.on-title #sec-links.sec-links {
+    left: calc(env(safe-area-inset-left) + 138px) !important;
+    right: calc(env(safe-area-inset-right) + 68px) !important;
+    width: auto !important;
+    transform: none !important;
+  }
+  body.on-title .t26-langbtn { min-width: 0 !important; max-width: 124px !important; padding: 8px 8px !important; }
+  body.on-title #sec-links .slink {
+    min-width: 0 !important;
+    flex: 1 1 0 !important;
+    letter-spacing: .06em !important;
+    font-size: 11px !important;
+    padding: 0 4px !important;
+  }
+  body.in-game .weapons {
+    width: 136px !important;
+    max-width: 136px !important;
+    gap: 3px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+  }
+  body.in-game .weapons .wbtn,
+  body.in-game .weapons button,
+  body.in-game .weapons .orb {
+    width: 24px !important;
+    min-width: 24px !important;
+    max-width: 24px !important;
+    height: 40px !important;
+    flex: 0 0 24px !important;
+    font-size: 6px !important;
+    overflow: hidden !important;
+  }
+  body.in-game .weapons .wbtn em,
+  body.in-game .weapons .orb em,
+  body.in-game .weapons .wbtn .cnt,
+  body.in-game .weapons .orb .cnt {
+    font-size: 6px !important;
+    letter-spacing: 0 !important;
+  }
+  body.in-game .weapons #btn-moab.w-moab,
+  body.in-game .weapons #btn-shield.w-shield {
+    width: 24px !important;
+    min-width: 24px !important;
+    max-width: 24px !important;
+    height: 40px !important;
+    flex: 0 0 24px !important;
+    padding: 2px 1px !important;
+  }
 }
 

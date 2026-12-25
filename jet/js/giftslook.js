@@ -22,18 +22,40 @@ const geo = {};
 function shared(name, build) { return geo[name] || (geo[name] = build()); }
 
 function glassMat(col, opacity) {
-  const m = new THREE.MeshStandardMaterial({
-    color: col,
-    metalness: 0.08,
-    roughness: 0.12,
+  const m = new THREE.ShaderMaterial({
     transparent: true,
-    opacity,
-    emissive: col,
-    emissiveIntensity: 0.38,
-    envMapIntensity: 1.4,
-    fog: false,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    fog: false,
+    side: THREE.FrontSide,
+    toneMapped: true,
+    uniforms: {
+      uColor: { value: new THREE.Color(col) },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vWP;
+      void main(){
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWP = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uOpacity;
+      varying vec3 vN; varying vec3 vWP;
+      void main(){
+        vec3 N = normalize(vN);
+        vec3 V = normalize(cameraPosition - vWP);
+        float ndv = max(dot(N, V), 0.0);
+        float fres = pow(1.0 - ndv, 2.6);
+        vec3 H = normalize(V + normalize(vec3(-0.42, 0.78, 0.38)));
+        float spec = pow(max(dot(N, H), 0.0), 72.0);
+        vec3 tint = uColor * (0.22 + 0.38 * ndv);
+        float rim = smoothstep(0.12, 0.96, fres);
+        vec3 col = mix(tint, uColor * 1.05 + vec3(0.18), rim * 0.78) + vec3(1.0) * spec * 0.95;
+        float alpha = clamp(0.10 + uOpacity * 0.18 + rim * 0.42 + spec * 0.22, 0.10, 0.58);
+        gl_FragColor = vec4(col, alpha);
+      }`,
   });
   m.userData.own = 1;
   m.userData.baseOp = opacity;
@@ -451,20 +473,25 @@ export function createGiftObject(kind, opt = {}) {
   const col = opt.color != null ? opt.color : (COL[k] || 0xfff2c4);
   const g = new THREE.Group();
   g.frustumCulled = false;
-  const opacity = k === "life" ? 0.28 : k === "bomb" || k === "stealth" ? 0.36 : 0.4;
+  const opacity = k === "life" ? 0.36 : k === "bomb" || k === "stealth" ? 0.42 : 0.4;
   const shell = new THREE.Mesh(shared("giftSphere", () => new THREE.SphereGeometry(16.5, 22, 16)), glassMat(col, opacity));
   shell.frustumCulled = false;
   g.add(shell);
-  const inner = new THREE.Mesh(
-    shared("giftInner", () => new THREE.SphereGeometry(15.2, 16, 12)),
-    glassMat(col, 0.12),
-  );
-  inner.frustumCulled = false;
-  g.add(inner);
+  const rimMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.14, side: THREE.BackSide, depthWrite: false, fog: false });
+  rimMat.userData.own = 1;
+  rimMat.userData.baseOp = 0.14;
+  const rim = new THREE.Mesh(shared("giftRim", () => new THREE.SphereGeometry(17.15, 22, 16)), rimMat);
+  rim.frustumCulled = false;
+  g.add(rim);
+  const spec = new THREE.Mesh(shared("giftSpec", () => new THREE.SphereGeometry(2.6, 10, 8)), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false, fog: false }));
+  spec.position.set(-5.2, 6.4, 11.2);
+  spec.userData.noFace = true;
+  g.add(spec);
   const emblem = makeEmblem(k);
-  emblem.scale.setScalar(0.92);
+  emblem.scale.setScalar(1.18);
   g.add(emblem);
   const mark = markSprite(k, col);
+  mark.visible = false;
   g.add(mark);
   if (k === "life") {
     const halo = new THREE.Mesh(shared("lifeHalo", () => new THREE.SphereGeometry(19.8, 18, 14)), glassMat(0xf7fbff, 0.14));
@@ -477,7 +504,7 @@ export function createGiftObject(kind, opt = {}) {
   g.userData.mark = mark;
   g.userData.col = col;
   g.traverse((o) => { o.frustumCulled = false; });
-  g.scale.setScalar(1.42);
+  g.scale.setScalar(1.12);
   return g;
 }
 

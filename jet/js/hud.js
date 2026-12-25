@@ -141,14 +141,29 @@ export function createHud() {
     const cx = W / 2, cy = H / 2, sc = Math.min(W, H) / 420;
     const land = W > H;
 
-    // open center: one razor-thin circle and a tiny dot
+    // open center: one razor-thin circle and a tiny dot; locked target zooms inside the circle
     const rT = 16 * sc;
+    const lockedIn = s.lockTarget && s.lockTarget.alive && (s.lockTime || 0) >= 0.85;
+    const zoom = document.getElementById("lock-zoom");
+    if (lockedIn && zoom && zoom.width > 2) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, rT - 1.1, 0, Math.PI * 2); ctx.clip();
+      ctx.globalAlpha = 0.94;
+      ctx.drawImage(zoom, cx - rT, cy - rT, rT * 2, rT * 2);
+      ctx.restore();
+    }
     ctx.save();
     ctx.globalAlpha = 0.95;
     ctx.strokeStyle = "rgba(0,0,0,0.38)"; ctx.lineWidth = 2.05;
     ctx.beginPath(); ctx.arc(cx, cy, rT, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = "#7dffb4"; ctx.lineWidth = 1.1;
     ctx.beginPath(); ctx.arc(cx, cy, rT, 0, Math.PI * 2); ctx.stroke();
+    if (lockedIn) {
+      const spin = (s.elapsed || 0) * 1.8;
+      ctx.strokeStyle = "rgba(90,255,170,0.9)"; ctx.lineWidth = 1.35;
+      ctx.beginPath(); ctx.arc(cx, cy, rT + 5.5 * sc, spin, spin + Math.PI * 1.35); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, rT + 5.5 * sc, spin + Math.PI, spin + Math.PI * 2.35); ctx.stroke();
+    }
     ctx.fillStyle = "rgba(0,0,0,0.42)";
     ctx.beginPath(); ctx.arc(cx, cy, 2.15, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#e8fff4";
@@ -170,7 +185,7 @@ export function createHud() {
     }
     ctx.fillStyle = HGX;
     ctx.beginPath(); ctx.moveTo(cx, ty + 14 * sc); ctx.lineTo(cx - 5 * sc, ty + 21 * sc); ctx.lineTo(cx + 5 * sc, ty + 21 * sc); ctx.closePath(); ctx.fill();
-    htext("SCORE  " + String(Math.max(0, s.score | 0)).padStart(6, "0").replace(/\B(?=(\d{3})+(?!\d))/g, ","), cx, ty + 34 * sc, HGX, 13 * sc);
+    htext("SCORE  " + String(Math.max(0, s.score | 0)).padStart(6, "0").replace(/\B(?=(\d{3})+(?!\d))/g, ","), cx, ty + (land ? 40 : 34) * sc, HGX, 11 * sc);
 
     const spd = P.speed * 3.6, alt = P.pos.y;
     const yL = cy + (land ? -6 : 8), xL = land ? Math.max(188, W * 0.22) : 16, xR = land ? W - Math.max(248, W * 0.29) : W - xL;
@@ -195,9 +210,8 @@ export function createHud() {
       const fuel = Math.max(0, Math.min(1, s.fuel ?? 1));
       const hh = (land ? 92 : 118) * sc;
       const segs = 8, gap = 2 * sc, barW = (land ? 58 : 52) * sc, barH = 8 * sc;
-      const clear = land ? 228 : 10;
-      const fx = Math.max(8, W - clear - barW);
-      const fy = land ? Math.min(H - 28 * sc, yL + hh + 18 * sc) : Math.min(H - 26 * sc, yL + hh + 46 * sc);
+      const fx = land ? Math.max(8, xR - barW - 78 * sc) : Math.max(8, W * 0.5 - barW * 0.5);
+      const fy = land ? Math.min(H - 268, yL + 54 * sc) : Math.min(H - 368, yL + hh + 18);
       const sw = (barW - gap * (segs - 1)) / segs;
       const lit = Math.round(fuel * segs);
       ctx.save();
@@ -277,8 +291,10 @@ export function createHud() {
           const R = Math.max(16, Math.min(34, 2200 / Math.max(d, 1) * (t.radius / 8) + 10));
           const flash = locked && Math.sin((s.elapsed || 0) * 14) > 0;
           const col = locked ? (flash ? "#d8ffe8" : "#3dff8a") : "#ffc45a";
-          lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
-          if (locked) {
+          const self = project(s.player.pos, cam);
+          const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 168 : 132);
+          if (!overJet) lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
+          if (locked && !overJet) {
             ctx.save();
             ctx.strokeStyle = "rgba(80,255,150,0.95)";
             ctx.lineWidth = 1.6;
@@ -570,9 +586,9 @@ export function createHud() {
     }
     rctx.restore();
     rctx.save(); rctx.translate(c, c);
-    rctx.beginPath(); rctx.moveTo(0, -6.2 * u); rctx.lineTo(3.2 * u, 4.4 * u); rctx.lineTo(0, 2.2 * u); rctx.lineTo(-3.2 * u, 4.4 * u); rctx.closePath();
-    rctx.fillStyle = "#ff3a3a"; rctx.fill();
-    rctx.lineWidth = 0.7 * u; rctx.strokeStyle = "rgba(255,210,210,0.55)"; rctx.stroke();
+    rctx.beginPath(); rctx.moveTo(0, -5.4 * u); rctx.lineTo(1.05 * u, 3.1 * u); rctx.lineTo(0, 1.45 * u); rctx.lineTo(-1.05 * u, 3.1 * u); rctx.closePath();
+    rctx.fillStyle = "#ffffff"; rctx.fill();
+    rctx.lineWidth = 0.7 * u; rctx.strokeStyle = "rgba(255,255,255,0.95)"; rctx.stroke();
     rctx.restore();
     g = rctx.createRadialGradient(c - R * 0.28, c - R * 0.34, 0, c, c, R);
     g.addColorStop(0, "rgba(220,255,236,0.16)"); g.addColorStop(0.45, "rgba(220,255,236,0)");

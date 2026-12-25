@@ -9,7 +9,7 @@
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
-import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=79b";
+import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=79gl14";
 const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
@@ -181,7 +181,7 @@ export function createControls() {
         if (m > 1) { dx /= m; dy /= m; }
         const dist = Math.hypot(x - joy.sx, y - joy.sy), over = dist - C.stickRadiusPx * 1.6;
         if (over > 0) { const k = over / dist; joy.sx += (x - joy.sx) * k; joy.sy += (y - joy.sy) * k; }
-        { const rx = (x - joy.sx) / C.stickRadiusPx, ry = (y - joy.sy) / C.stickRadiusPx; joy.od = Math.abs(rx) > 1.22 && Math.abs(ry) < 0.75 * Math.abs(rx) ? Math.sign(rx) : 0; }   // b64: pushed past the rim sideways = roll now
+        joy.od = 0;   // barrel rolls come only from two fast side flicks
         if (Math.abs(dx) > 0.72 && Math.abs(dy) < 0.45) joy.side = Math.sign(dx);
         joy.x = dx; joy.y = dy; joy.maxd = Math.max(joy.maxd || 0, m);
         joy.maxPx = Math.max(joy.maxPx || 0, Math.hypot(x - joy.px0, y - joy.py0));   // b70: peak finger travel in px
@@ -288,6 +288,7 @@ export function createControls() {
   }
 
   function paintStick() {
+    if (window.__hotasHold) return;
     const t = parseFloat(document.getElementById("thr")?.style.getPropertyValue("--t") || "0.35") || 0.35;
     paintHotas({
       throttle: t,
@@ -347,7 +348,7 @@ export function createControls() {
     consumeRocket() { const v = rocketEdge || mslHeld; rocketEdge = false; return v; },
     consumeBomb() { const v = bombEdge || bombHeld; bombEdge = false; return v; },
     /** b64: -1 / 0 / +1 continuous-roll request (Q/E, stick past its rim, tilt past full). */
-    rollKey() { if (!enabled) return 0; const k = (keys.has("e") ? 1 : 0) - (keys.has("q") ? 1 : 0); return k || (joy.active ? joy.od || 0 : 0) || tiltOd; },
+    rollKey() { return 0; },
     consumeLoop() { const n = rollEdge; rollEdge = 0; return n; },
     consumeFlare() { const v = flareEdge; flareEdge = false; return v; },
     brake: () => brakeHeld || brakeKey,

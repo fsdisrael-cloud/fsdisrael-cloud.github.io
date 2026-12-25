@@ -205,8 +205,8 @@ export function applyJetSkin(root, env) {
     for (const m of mats) {
       if (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) continue;
       if (m.userData.skipSkin) continue;
-      m.metalness = Math.max(m.metalness ?? 0.7, 0.86);
-      m.envMapIntensity = 1.55;
+      m.metalness = Math.min(Math.max(m.metalness ?? 0.55, 0.52), 0.64);
+      m.envMapIntensity = 1.5;
       if (env) m.envMap = env;
       patchTriplanar(m, maps, { scale: 0.22, mix: 0.88, normalScale: 1.25 });
     }

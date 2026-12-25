@@ -69,12 +69,7 @@ export function createPost(renderer, opts = {}) {
         for (int i = 0; i < 4; i++) { float k = (i == 0) ? -0.35 : (i == 1) ? 0.45 : (i == 2) ? 0.8 : 1.35; vec2 g = -ds * k; float d = length(dv - g); float rad = 0.05 + 0.03 * float(i);
           fl += (smoothstep(rad, rad*0.2, d) * 0.12 + smoothstep(rad*1.2, rad, d) * smoothstep(rad*0.8, rad*1.15, d) * 0.1) * mix(vec3(1.0,0.75,0.5), vec3(0.5,0.75,1.0), float(i)/3.0); }
         fl += vec3(1.0,0.85,0.65) * exp(-abs(uv.y - sp.y) * 70.0) * exp(-abs(uv.x - sp.x) * 2.2) * 0.35;
-        col += fl * vis;
-        // b65: volumetric sun shafts - radial march of the bloom buffer toward the sun (clouds and the jet occlude it)
-        { vec2 dl = (sp - uv) * (0.9 / 12.0); vec2 tc = uv; float dec = 1.0; vec3 gr = vec3(0.0);
-          for (int i = 0; i < 12; i++) { tc += dl; gr += texture2D(tB, tc).rgb * dec; dec *= 0.88; }
-          float rr = length((uv - sp) * vec2(uAsp, 1.0));
-          col += gr * 0.018 * uSun.z * vec3(1.0, 0.86, 0.62) * (1.0 - smoothstep(0.2, 1.1, rr)); }
+        col += fl * vis * 0.15;
       }
       col = mix(col, uWhiteCol * (0.85 + 0.15 * hash(floor(uv * 6.0) + floor(uTime * 3.0))), min(uWhite, 0.24));
       // grade: gentle filmic contrast, split toning (cool shadows, warm highlights), saturation
@@ -82,11 +77,11 @@ export function createPost(renderer, opts = {}) {
       // b25: cheap unsharp mask (4 taps) for crisp detail, then a darker, cinematic military grade: more contrast, calmer saturation, olive greens
       { vec2 px = vec2(1.0 / uAsp, 1.0) * 0.0016; vec3 bl4 = (texture2D(tS, uv + vec2(px.x, 0.0)).rgb + texture2D(tS, uv - vec2(px.x, 0.0)).rgb + texture2D(tS, uv + vec2(0.0, px.y)).rgb + texture2D(tS, uv - vec2(0.0, px.y)).rgb) * 0.25; col += clamp(col - bl4, -0.25, 0.25) * 0.45; }
       l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = max((col - 0.17) * 1.16 + 0.15, 0.0);
-      col = mix(vec3(l), col, 0.98);
-      col.g -= max(0.0, col.g - max(col.r, col.b)) * 0.28; col.r *= 1.03;
-      col *= mix(vec3(0.93, 0.99, 1.07), vec3(1.07, 1.0, 0.92), smoothstep(0.05, 0.9, l));
-      col *= 1.0 - uVig * smoothstep(0.18, 0.62, r2) * 1.1;
+      // Scene target is already display-referred in this renderer path.
+      // A second ACES + sRGB pass washed the jet and hid the shield.
+      col = max((col - 0.03) * 1.03 + 0.01, 0.0);
+      col = mix(vec3(l), col, 1.02);
+      col *= 1.0 - uVig * smoothstep(0.22, 0.72, r2) * 0.55;
       col = mix(col, col * vec3(1.6, 0.35, 0.3), uHurt * smoothstep(0.05, 0.4, r2));
       if (uNV > 0.5) {   // b26: night-vision goggles - green phosphor, amplified lows, grain, round tube vignette
         float Ln = dot(col, vec3(0.3, 0.59, 0.11)); Ln = pow(clamp(Ln * 2.4 + 0.04, 0.0, 1.4), 0.72);
@@ -96,9 +91,7 @@ export function createPost(renderer, opts = {}) {
         col += vec3(0.0, 0.03, 0.01);
       }
       gl_FragColor = vec4(col, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-      gl_FragColor.rgb += (hash(vUv * 1000.0 + uTime) - 0.5) / 200.0;
+      gl_FragColor.rgb += (hash(vUv * 1000.0 + uTime) - 0.5) / 220.0;
     }`, { tS: { value: null }, tB: { value: null }, uBloom: { value: 0.5 }, uBlur: { value: 0 }, uTime: { value: 0 }, uVig: { value: 0.5 }, uAsp: { value: 1 }, uCA: { value: 0.012 }, uHurt: { value: 0 }, uNV: { value: 0 }, uHaze: { value: new THREE.Vector3() }, uWhite: { value: 0 }, uWhiteCol: { value: new THREE.Vector3(0.8, 0.82, 0.86) }, uSun: { value: new THREE.Vector3() } });
 
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(qs, qc); };

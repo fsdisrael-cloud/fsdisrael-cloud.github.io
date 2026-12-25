@@ -157,7 +157,7 @@ const flameGeo = (() => { const g = new THREE.ConeGeometry(0.5, 1, 14, 1, true);
 const addMat = (color, op) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 
 const PAL = {
-  player: { lo: 0x3a424c, hi: 0x9aa4b0, wing: 0x5a636e, dark: 0x0f1317, glass: 0xd4a24a, glow: 0x35c8e0, burn: [0xff6a22, 0xffc070, 0x7ec8ff] },
+  player: { lo: 0x5a6572, hi: 0x9aa6b4, wing: 0x6d7886, dark: 0x2c343e, glass: 0x8a6840, glow: 0x35c8e0, burn: [0x5a28ff, 0x3d6dff, 0x9ec8ff] },
   ally: { lo: 0x22302b, hi: 0x93a89c, wing: 0x56695f, dark: 0x0e1613, glass: 0x7acfa0, glow: 0x3dd98b, burn: [0x3dffb0, 0xb8ffe0, 0xeafff6] },
   enemy: { lo: 0x1c1f23, hi: 0x5a5148, wing: 0x3a3836, dark: 0x0d0f11, glass: 0xd8503c, glow: 0xff4030, burn: [0xff3a1a, 0xff9a40, 0xffe0b0] },
 };
@@ -252,15 +252,15 @@ function buildJet(kind, vk = "", variant = null) {
   const root = new THREE.Group();
   const eK = kind === "ally" ? 0.82 : 0.78;
   const hero = kind === "player";
-  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: 0.78, roughness: 0.22, emissive: 0x2a3340, emissiveIntensity: hero ? 0.42 : 0.22, envMapIntensity: eK * 1.55 }, { kind: "panel", s: 0.3, k: 0.72 }, hero ? 0xffc27a : 0xc8d8ff, hero ? 0.55 : 0.3)
+  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: hero ? 0.58 : 0.82, roughness: hero ? 0.34 : 0.28, emissive: hero ? 0x3a4654 : 0x1a222c, emissiveIntensity: hero ? 0.22 : 0.22, envMapIntensity: hero ? 1.45 : eK * 1.55 }, { kind: "panel", s: 0.3, k: 0.72 }, hero ? 0xd8e4f0 : 0xc8d8ff, hero ? 0.42 : 0.3)
     : pbr({ vertexColors: true, metalness: 0.76, roughness: 0.34, emissive: 0x10151c, emissiveIntensity: 0.5, envMapIntensity: eK }, { kind: "panel", s: 0.2, k: 0.5 });
-  const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: 0.76, roughness: 0.2, emissive: 0x243040, emissiveIntensity: hero ? 0.4 : 0.3, envMapIntensity: eK * 1.48 }, { kind: "panel", s: 0.44, k: 0.9 }, 0xffb36a, 0.5)
+  const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: hero ? 0.56 : 0.8, roughness: hero ? 0.32 : 0.26, emissive: hero ? 0x364250 : 0x161c24, emissiveIntensity: hero ? 0.2 : 0.3, envMapIntensity: hero ? 1.4 : eK * 1.48 }, { kind: "panel", s: 0.44, k: 0.9 }, 0xd0dce8, hero ? 0.4 : 0.5)
     : pbr({ color: pal.wing, metalness: 0.72, roughness: 0.36, emissive: 0x10151c, emissiveIntensity: 0.42, envMapIntensity: eK }, { kind: "panel", s: 0.26, k: 0.5 });
   const darkM = pbr({ color: pal.dark, metalness: 0.7, roughness: 0.5 });
   const metalM = pbr({ color: 0x3b4047, metalness: 0.95, roughness: 0.36, flatShading: true, envMapIntensity: 1.1 });
   const glassM = hero ? heroSkin({ color: pal.glass, metalness: 1, roughness: 0.03, envMapIntensity: 2.1, transparent: true, opacity: 0.92, clearcoat: 1, clearcoatRoughness: 0.02 }, null, 0xfff0d8, 0.85) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
   const accentM = new THREE.MeshStandardMaterial({ color: pal.glow, emissive: pal.glow, emissiveIntensity: 0.3, metalness: 0.2, roughness: 0.5 });
-  const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(pal.glow).multiplyScalar(kind === "enemy" ? 0.5 : 1), toneMapped: false, fog: false });   // b66: enemy glow strips no longer bloom over the paint
+  const glowM = new THREE.MeshBasicMaterial({ color: kind === "player" ? 0x6a5cff : new THREE.Color(pal.glow).multiplyScalar(kind === "enemy" ? 0.5 : 1), toneMapped: false, fog: false });   // b66: enemy glow strips no longer bloom over the paint
   const add = (geo, mat, o = {}) => {
     const m = new THREE.Mesh(geo, mat);
     if (o.pos) m.position.set(...o.pos); if (o.rot) m.rotation.set(...o.rot); if (o.scale) m.scale.set(...o.scale);
@@ -299,7 +299,7 @@ function buildJet(kind, vk = "", variant = null) {
     // nozzles
     add(g.shroud, metalM, { pos: [s * 0.9, -0.02, 5.7] });
     const pet = add(g.petals, metalM, { pos: [s * 0.9, -0.02, 6.45] }); petalsL.push(pet);
-    add(new THREE.CircleGeometry(0.46, 14), new THREE.MeshBasicMaterial({ color: 0x2a1006, fog: false }), { pos: [s * 0.9, -0.02, 6.78] });
+    add(new THREE.CircleGeometry(0.46, 14), new THREE.MeshBasicMaterial({ color: kind === "player" ? 0x14082e : 0x2a1006, fog: false }), { pos: [s * 0.9, -0.02, 6.78] });
     add(new THREE.TorusGeometry(0.47, 0.035, 5, 18), glowM, { pos: [s * 0.9, -0.02, 6.8] });
     // pylons + wing-tip rails
     add(G.box, darkM, { pos: [s * 5.7, -0.12, 2.2], scale: [0.16, 0.12, 1.3] });
@@ -344,22 +344,22 @@ function buildJet(kind, vk = "", variant = null) {
   const bc = pal.burn;
   const flame = new THREE.Group(), core = new THREE.Group(), plasma = [];
   for (const s of [-1, 1]) {
-    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff6a14 : bc[0], kind === "player" ? 0.72 : 0.34)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.42, 0.42, 1.15);
-    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xfff0c8 : bc[1], kind === "player" ? 0.55 : 0.4)); m.position.copy(o.position); m.scale.set(0.24, 0.24, 0.82);
-    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x8ad4ff : bc[2], kind === "player" ? 0.7 : 0.55)); c.position.copy(o.position); c.scale.set(0.12, 0.12, 0.58);
+    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x5a28ff : bc[0], kind === "player" ? 0.78 : 0.34)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.38, 0.38, 3.4);
+    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x2f6dff : bc[1], kind === "player" ? 0.62 : 0.4)); m.position.copy(o.position); m.scale.set(0.2, 0.2, 2.5);
+    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x6a8cff : bc[2], kind === "player" ? 0.28 : 0.55)); c.position.copy(o.position); c.scale.set(0.1, 0.1, 1.6);
     // b64: mach diamonds - 4 shock cells, blue-white, shrinking and fading down the plume
-    for (const [z, op] of (kind === "player" ? [[0.12, 0.62], [0.3, 0.5], [0.48, 0.38], [0.66, 0.26], [0.84, 0.14]] : [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0xeaf6ff : 0xdff0ff, op)); dmd.scale.set(1.05 * (1 - z * 0.75), 1.05 * (1 - z * 0.75), 0.045); dmd.position.set(0, 0, z); c.add(dmd); }   // b65: 5 crisp blue-white mach diamonds
+    for (const [z, op] of (kind === "player" ? [[0.12, 0.42], [0.3, 0.32], [0.48, 0.22], [0.66, 0.14], [0.84, 0.08]] : [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0x8eb6ff : 0xdff0ff, op)); dmd.scale.set(0.72 * (1 - z * 0.75), 0.72 * (1 - z * 0.75), 0.04); dmd.position.set(0, 0, z); c.add(dmd); }   // b65: 5 crisp blue-white mach diamonds
     // b64: outer orange-violet plasma sheath (faint, longer) for a layered plume
-    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x4ec8ff : bc[0], kind === "player" ? 0.1 : 0.08)); v.position.copy(o.position); v.scale.set(0.66, 0.66, 1.62); plasma.push(v);
-    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff9a3a : bc[0], 0.16)); vr.position.copy(o.position); vr.scale.set(0.56, 0.56, 1.42); vr.userData.rim = 1; plasma.push(vr);
-    if (kind === "player") { o.material.opacity = 0.58; m.material.opacity = 0.36; }
+    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x4d7cff : bc[0], kind === "player" ? 0.28 : 0.08)); v.position.copy(o.position); v.scale.set(kind === "player" ? 0.34 : 0.82, kind === "player" ? 0.34 : 0.82, 3.2); plasma.push(v);
+    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xb46cff : bc[0], kind === "player" ? 0.32 : 0.5)); vr.position.copy(o.position); vr.scale.set(kind === "player" ? 0.26 : 0.68, kind === "player" ? 0.26 : 0.68, 2.8); vr.userData.rim = 1; plasma.push(vr);
+    if (kind === "player") { o.material.opacity = 0.72; m.material.opacity = 0.55; }
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
   root.add(flame, core);
-  const glow = kind === "player" ? glowSprite(0xff8a32, 0.01, 0) : glowSprite(bc[0], 1.5, 0.22);
-  glow.position.set(0, 0, 7.05); glow.visible = kind !== "player"; root.add(glow);
-  const glowB = kind === "player" ? glowSprite(0x7ec8ff, 0.01, 0) : glowSprite(bc[2] || bc[0], 0.9, 0.12);
-  glowB.position.set(0, 0, 6.95); glowB.visible = kind !== "player"; root.add(glowB);
+  const glow = kind === "player" ? glowSprite(0x5a32ff, 0.72, 0.16) : glowSprite(bc[0], 1.5, 0.22);
+  glow.position.set(0, -0.05, 9.6); glow.visible = true; root.add(glow);
+  const glowB = kind === "player" ? glowSprite(0x3d78ff, 0.48, 0.12) : glowSprite(bc[2] || bc[0], 0.9, 0.12);
+  glowB.position.set(0, -0.02, 8.3); glowB.visible = true; root.add(glowB);
   const navL = new THREE.Object3D(), navR = new THREE.Object3D();
   // b21: wingtip anchors = the real outer tip of the wing mesh (same offset/mirroring as the wing meshes), used by the vapour trails
   { const pa = g.wing.attributes.position; let mx = 0; for (let i = 0; i < pa.count; i++) mx = Math.max(mx, Math.abs(pa.getX(i)));
@@ -513,10 +513,10 @@ function buildJet(kind, vk = "", variant = null) {
   const light = kind !== "player" ? null : new THREE.PointLight(0x7ad8ff, 0, 70);
   if (light) { light.position.set(0, 0, 8); root.add(light); }
   if (kind === "player") {
-    const rim = new THREE.PointLight(0xffe2b8, 2.4, 56);
+    const rim = new THREE.PointLight(0xd8e4f0, 0.85, 42);
     rim.position.set(0, 4.4, 2.2);
     root.add(rim);
-    const noseL = new THREE.PointLight(0xd8ecff, 1.8, 48);
+    const noseL = new THREE.PointLight(0xd8ecff, 0.7, 36);
     noseL.position.set(0, 1.6, -6.5);
     root.add(noseL);
   }
@@ -527,13 +527,14 @@ function buildJet(kind, vk = "", variant = null) {
       const k = Math.min(0.22 + fl * 0.95 + boost * 0.28, 1.55);
       const dim = 1 - 0.62 * ax;
       for (let i = 0; i < burners.length; i += 3) {
-        burners[i].scale.set(0.34 + 0.08 * k, 0.34 + 0.08 * k, 0.55 + 1.55 * k); burners[i + 1].scale.set(0.18 + 0.05 * k, 0.18 + 0.05 * k, 0.38 + 1.15 * k); burners[i + 2].scale.set(0.1 + 0.03 * k, 0.1 + 0.03 * k, 0.28 + 0.95 * k);
+        const pk = kind === "player" ? 1.28 : 1;
+        burners[i].scale.set(0.34 + 0.08 * k, 0.34 + 0.08 * k, (0.55 + 1.55 * k) * pk); burners[i + 1].scale.set(0.18 + 0.05 * k, 0.18 + 0.05 * k, (0.38 + 1.15 * k) * pk); burners[i + 2].scale.set(0.1 + 0.03 * k, 0.1 + 0.03 * k, (0.28 + 0.95 * k) * pk);
         for (const dm of burners[i + 2].children) { const mt = dm.material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * (1 - 0.7 * ax); }
         for (let j = 0; j < 3; j++) { const mt = burners[i + j].material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = Math.min(0.95, mt.userData.op0 * (0.45 + 0.7 * Math.min(1.2, k)) * (j === 2 ? 1 - 0.28 * ax : dim)); }
       }
-      for (const v of plasma) { const r = v.userData.rim ? 0.78 : 0.9; v.scale.set((0.28 + 0.1 * k) * r, (0.28 + 0.1 * k) * r, (0.5 + 1.35 * k) * (v.userData.rim ? 0.86 : 1)); v.material.opacity = (v.userData.rim ? 0.08 + 0.08 * k : 0.05 + 0.06 * k) * dim; }
-      glow.scale.setScalar(kind === "player" ? 0.01 : 0.18 + 0.16 * k); glow.material.opacity = kind === "player" ? 0 : (0.04 + 0.08 * Math.min(1.2, k)) * (1 - 0.5 * ax);
-      if (glowB) { glowB.scale.setScalar(kind === "player" ? 0.01 : 0.12 + 0.1 * k); glowB.material.opacity = kind === "player" ? 0 : (0.03 + 0.06 * Math.min(1.2, k)) * (1 - 0.45 * ax); }
+      for (const v of plasma) { const r = v.userData.rim ? 0.78 : 0.9; const len = kind === "player" ? (0.95 + 2.15 * k) : (0.5 + 1.35 * k); v.scale.set((0.32 + 0.12 * k) * r, (0.32 + 0.12 * k) * r, len * (v.userData.rim ? 0.86 : 1)); const op = kind === "player" ? (v.userData.rim ? 0.3 + 0.22 * k : 0.24 + 0.2 * k) : (v.userData.rim ? 0.08 + 0.08 * k : 0.05 + 0.06 * k); v.material.opacity = op * dim; }
+      glow.scale.setScalar(kind === "player" ? 0.55 + 0.42 * k : 0.18 + 0.16 * k); glow.material.opacity = kind === "player" ? (0.18 + 0.16 * Math.min(1.2, k)) * (1 - 0.35 * ax) : (0.04 + 0.08 * Math.min(1.2, k)) * (1 - 0.5 * ax);
+      if (glowB) { glowB.scale.setScalar(kind === "player" ? 0.38 + 0.28 * k : 0.12 + 0.1 * k); glowB.material.opacity = kind === "player" ? (0.14 + 0.12 * Math.min(1.2, k)) * (1 - 0.3 * ax) : (0.03 + 0.06 * Math.min(1.2, k)) * (1 - 0.45 * ax); }
       if (light) light.intensity = 0.45 + k * 0.9;
     },
     bodyMeshes: body0, setGear, gearK: () => gearK, gearLen: 2.15,
