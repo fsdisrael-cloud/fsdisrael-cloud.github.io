@@ -274,7 +274,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
     const N = SEG + 1;
     let waterN = 0;
     for (let i = 0; i < rawGrid.length; i++) if (rawGrid[i] < 0.15) waterN++;
-    if (waterN < rawGrid.length * 0.14) {
+    if (waterN < rawGrid.length * 0.22) {
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         const k = j * N + i;
         const x = pos.getX(k), z = pos.getZ(k);

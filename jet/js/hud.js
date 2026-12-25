@@ -125,58 +125,42 @@ export function createHud() {
     ctx.beginPath(); ctx.arc(cx, cy, 1.15, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // heading compass tape — top periphery, clear of radar and missile-cam
+    // delicate emerald compass + SCORE
     const hdg = (((-P.yaw * 180 / Math.PI) % 360) + 360) % 360;
-    const ty = (land ? 22 : 28) * sc, tw = Math.min(W * (land ? 0.28 : 0.42), 260 * sc);
-    hline(cx - tw / 2, ty + 11 * sc, cx + tw / 2, ty + 11 * sc, HGX, 1.15);
-    for (let d = Math.floor((hdg - 36) / 5) * 5; d <= hdg + 36; d += 5) {
-      const x = cx + (d - hdg) / 36 * tw / 2, dd = ((d % 360) + 360) % 360, major = dd % 10 === 0;
+    const ty = (land ? 16 : 22) * sc, tw = Math.min(W * (land ? 0.26 : 0.38), 220 * sc);
+    hline(cx - tw / 2, ty + 12 * sc, cx + tw / 2, ty + 12 * sc, HGX, 1.05);
+    for (let d = Math.floor((hdg - 40) / 5) * 5; d <= hdg + 40; d += 5) {
+      const x = cx + (d - hdg) / 40 * tw / 2, dd = ((d % 360) + 360) % 360, major = dd % 15 === 0;
       if (x < cx - tw / 2 - 2 || x > cx + tw / 2 + 2) continue;
-      hline(x, ty + 11 * sc, x, ty + (major ? 3 : 7) * sc, HGX, 1.15);
-      if (dd % 30 === 0) htext(dd === 0 ? "N" : dd === 90 ? "E" : dd === 180 ? "S" : dd === 270 ? "W" : String(dd).padStart(3, "0"), x, ty - 5 * sc, HGX, 10 * sc);
+      hline(x, ty + 12 * sc, x, ty + (major ? 3 : 7) * sc, HGX, 1.05);
+      if (dd % 15 === 0) {
+        const lab = dd === 0 ? "N" : dd === 45 ? "NE" : dd === 90 ? "E" : dd === 135 ? "SE" : dd === 180 ? "S" : dd === 225 ? "SW" : dd === 270 ? "W" : dd === 315 ? "NW" : String(dd);
+        htext(lab, x, ty - 4 * sc, HGX, 9 * sc);
+      }
     }
-    hline(cx, ty + 13 * sc, cx - 6 * sc, ty + 21 * sc, HAX, 1.5); hline(cx, ty + 13 * sc, cx + 6 * sc, ty + 21 * sc, HAX, 1.5);
-    htext(String(Math.round(hdg) % 360).padStart(3, "0"), cx, ty + 28 * sc, HGX, 13 * sc);
+    ctx.fillStyle = HGX;
+    ctx.beginPath(); ctx.moveTo(cx, ty + 14 * sc); ctx.lineTo(cx - 5 * sc, ty + 21 * sc); ctx.lineTo(cx + 5 * sc, ty + 21 * sc); ctx.closePath(); ctx.fill();
+    htext("SCORE  " + String(Math.max(0, s.score | 0)).padStart(6, "0").replace(/\B(?=(\d{3})+(?!\d))/g, ","), cx, ty + 34 * sc, HGX, 13 * sc);
 
-    // scrolling airspeed / Mach tape (left) and altitude tape (right)
-    const kts = P.speed * 1.94384, mach = P.speed / 340.3, alt = P.pos.y;
-    const yL = cy, xL = land ? Math.max(36, W * 0.07) : Math.max(22, W * 0.055), xR = W - xL;
+    const spd = P.speed * 3.6, alt = P.pos.y;
+    const yL = cy + (land ? 0 : 8), xL = land ? 28 : 16, xR = W - xL;
     const tape = (x, val, step, side, label, fmt, digit) => {
-      const hh = (land ? 70 : 84) * sc, px = 16 * sc;
-      ctx.save(); ctx.beginPath(); ctx.rect(side < 0 ? x - 58 * sc : x - 4 * sc, yL - hh - 4, 62 * sc, hh * 2 + 8); ctx.clip();
-      for (let k = -8; k <= 8; k++) {
+      const hh = (land ? 92 : 118) * sc, px = 14 * sc;
+      ctx.save(); ctx.beginPath(); ctx.rect(side < 0 ? x - 8 * sc : x - 46 * sc, yL - hh - 4, 54 * sc, hh * 2 + 8); ctx.clip();
+      for (let k = -10; k <= 10; k++) {
         const v0 = Math.round(val / step) * step + k * step, y = yL - (v0 - val) / step * px;
         if (Math.abs(y - yL) > hh + 8) continue;
-        const major = Math.abs(v0 / step) % 2 < 0.01 || Math.abs((v0 / step) % 2) > 1.99;
-        hline(x, y, x + side * (major ? 9 : 5) * sc, y, HGX, 1.15);
-        if (major && Math.abs(y - yL) > 13 * sc) htext(fmt(v0), x + side * 26 * sc, y, digit, 10 * sc);
+        const major = Math.abs((v0 / step) % 2) < 0.01 || Math.abs((v0 / step) % 2) > 1.99;
+        hline(x, y, x + side * (major ? 8 : 4) * sc, y, HGX, 1.05);
+        if (major && Math.abs(y - yL) > 16 * sc) htext(fmt(v0), x + side * 22 * sc, y, HGX, 9 * sc);
       }
       ctx.restore();
-      hline(x, yL - hh, x, yL + hh, HGX, 1.15);
-      const bw = 50 * sc, bh = 20 * sc, bx = side > 0 ? x + 6 * sc : x - 6 * sc - bw;
-      caretBox(bx, yL, bw, bh, HGX);
-      const caretX = side > 0 ? x + 2 * sc : x - 2 * sc;
-      ctx.beginPath(); ctx.moveTo(caretX, yL); ctx.lineTo(caretX + side * 7 * sc, yL - 6 * sc); ctx.lineTo(caretX + side * 7 * sc, yL + 6 * sc); ctx.closePath();
-      ctx.fillStyle = digit; ctx.fill();
-      htext(fmt(val), bx + bw / 2, yL, digit, 13 * sc);
-      htext(label, x + side * 16 * sc, yL - hh - 12 * sc, HGX, 9 * sc);
+      hline(x, yL - hh, x, yL + hh, HGX, 1.05);
+      htext(label, x + side * 18 * sc, yL + 22 * sc, HGX, 9 * sc);
+      htext(fmt(val), x + side * 18 * sc, yL + 38 * sc, digit, 16 * sc);
     };
-    tape(xL, kts, 20, -1, "KTS", (v) => String(Math.max(0, Math.round(v))), SPD);
-    tape(xR, alt, 50, 1, "ALT M", (v) => String(Math.max(0, Math.round(v))), ALT);
-    if (mach >= 0.85 || (s.throttle || 0) > 0.92) htext("M " + mach.toFixed(2), xL + 8 * sc, yL + 22 * sc, mach >= 1 ? SPD : HGX, 11 * sc, "left");
-    const vs = P.vel ? P.vel.y : 0, vsH = Math.max(-36, Math.min(36, vs * 0.35)) * sc;
-    hline(xR - 10 * sc, yL, xR - 10 * sc, yL - vsH, vs >= 0 ? HGX : HAX, 1.6);
-    hline(xR - 14 * sc, yL - vsH, xR - 6 * sc, yL - vsH, vs >= 0 ? HGX : HAX, 1.4);
-
-    const hull = Math.round(Math.max(0, Math.min(100, s.hull ?? 100)));
-    const rk = s.rockets ?? s.player.rockets ?? 0, rack = s.rack || 10;
-    const fuelK = Math.max(0, Math.min(1, s.fuel ?? 1));
-    const fuelCol = fuelK < 0.2 ? HR : fuelK < 0.4 ? ALT : "#b6ff4a";
-    const hullY = land ? 96 : 198;
-    const fuelY = land ? 128 : 88;
-    htext("HULL  " + hull + "%", land ? 98 : 14 * sc, hullY, hull < 30 ? HR : HGX, 11 * sc, "left");
-    htext("MSL  " + rk + "/" + rack, land ? W - 118 : W - 14 * sc, hullY, rk <= 2 ? HAX : HGX, 11 * sc, "right");
-    htext("FUEL  " + Math.round(fuelK * 100), cx, fuelY, fuelCol, 11 * sc);
+    tape(xL, spd, 50, 1, "SPEED", (v) => String(Math.max(0, Math.round(v))), SPD);
+    tape(xR, alt, 250, -1, "ALT", (v) => String(Math.max(0, Math.round(v))) + "M", ALT);
     ctx.restore();
   }
   function paintNV(on) {
@@ -236,7 +220,7 @@ export function createHud() {
           ctx.lineWidth = 1.05; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * 0.62, 0, Math.PI * 2); ctx.stroke();
           ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * 0.28, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
-          label(pr.x, pr.y + R + 14, (k >= 1 ? "LOCK  " : "ACQ  ") + (d < 1000 ? Math.round(d) + " m" : (d / 1000).toFixed(1) + " km"), col, 10);
+          if (k >= 1) label(pr.x, pr.y + R + 14, "LOCK", col, 10);
         }
         if (t.kind === "bossweapon" && t.maxHp && d < 6500) {   // b68: each boss weapon shows its own health bar + name
           const w = 34, y = pr.y - Math.max(18, Math.min(40, 2600 / Math.max(d, 1) * 3)), f = Math.max(0, t.hp / t.maxHp);
@@ -308,10 +292,7 @@ export function createHud() {
       else arrows.push({ t: { kind: "ring", pos: r.pos }, d: r.pos.distanceTo(s.player.pos), pr });
     }
     arrows.sort((a, b) => a.d - b.d);
-    arrows.slice(0, 4).forEach((a, i) => {
-      const lbl = i === 0 ? (a.d > 1000 ? (a.d / 1000).toFixed(1) + "k" : Math.round(a.d) + "m") : null;
-      edgeArrow(a.t.pos, cam, a.t.kind === "jet" ? "#ff2a2a" : (COL[a.t.kind] || "#fff"), false, lbl, i === 0 ? 2.0 : 1.35);
-    });   // b72: larger nearest-target edge arrows with distance
+    // b77: keep the center clean — no floating edge arrows
     /* b21: horizon cue line removed (read as stray streaks across the sky) */
     const boss=s.targets.find(t=>t.alive&&t.kind==="boss");
     if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));const by=Math.max(H*.11,58);ctx.save();ctx.strokeStyle="rgba(255,180,110,.55)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.66,by);ctx.stroke();ctx.strokeStyle="#ffb060";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.34+(W*.32)*Math.max(0,hp),by);ctx.stroke();htext(`${boss.name}   ${pods} WPNS`, W*.5, by-12, "#ffd2a8", 10);ctx.restore();}
@@ -545,9 +526,10 @@ export function createHud() {
     }
     rctx.restore();
     rctx.save(); rctx.translate(c, c);
-    rctx.beginPath(); rctx.moveTo(0, -11.2 * u); rctx.lineTo(6.6 * u, 7.4 * u); rctx.lineTo(0, 3.5 * u); rctx.lineTo(-6.6 * u, 7.4 * u); rctx.closePath();
-    rctx.fillStyle = "#f4fff8"; rctx.fill();
-    rctx.lineWidth = 1.35 * u; rctx.strokeStyle = "#03140c"; rctx.stroke();
+    rctx.beginPath(); rctx.moveTo(0, -8.4 * u); rctx.lineTo(4.6 * u, 6.2 * u); rctx.lineTo(0, 3.1 * u); rctx.lineTo(-4.6 * u, 6.2 * u); rctx.closePath();
+    rctx.fillStyle = "#ff2a2a"; rctx.fill();
+    rctx.lineWidth = 1.2 * u; rctx.strokeStyle = "#4a0808"; rctx.stroke();
+    rctx.beginPath(); rctx.moveTo(0, -8.4 * u); rctx.lineTo(0, 5.4 * u); rctx.strokeStyle = "rgba(255,220,220,0.85)"; rctx.lineWidth = 0.8 * u; rctx.stroke();
     rctx.restore();
     g = rctx.createRadialGradient(c - R * 0.28, c - R * 0.34, 0, c, c, R);
     g.addColorStop(0, "rgba(220,255,236,0.16)"); g.addColorStop(0.45, "rgba(220,255,236,0)");
@@ -559,7 +541,7 @@ export function createHud() {
     if (dom.tlabel) dom.tlabel.textContent = s.endless ? "ENDLESS" : "TIME LEFT";
     dom.timer.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
     dom.timer.classList.toggle("urgent", !s.endless && t <= 20);
-    dom.score.textContent = s.score;
+    dom.score.textContent = String(Math.max(0, s.score | 0)).padStart(6, "0");
     {   // b24: target counter = what is still alive in the air / on the ground / at sea, plus mission progress
       const cn = s.counts || { air: 0, gnd: 0, sea: 0 };
       const need = s.objectives.reduce((a, o) => a + (o.kind === "land" ? 0 : o.need), 0), got = s.objectives.reduce((a, o) => a + (o.kind === "land" ? 0 : Math.min(o.need, s.progress[o.kind] || 0)), 0);
@@ -577,6 +559,7 @@ export function createHud() {
       const fv = Math.max(0, Math.min(1, s.fuel ?? 1)), nd = $n("fuel-needle"), fd = $n("fuel-dial");
       if (nd) nd.style.transform = `rotate(${(-120 + fv * 240).toFixed(1)}deg)`;
       if (fd) fd.classList.toggle("low", fv < 0.22);
+      const fb = $n("hud-fuelbar-fill"); if (fb) fb.style.width = (fv * 100).toFixed(0) + "%";
       const op = $n("ops-panel"), mode = s.ops;
       if (op) {
         const show = mode === "load" || mode === "reload" || mode === "ready";
@@ -607,10 +590,10 @@ export function createHud() {
       const c = b.querySelector(".cnt"); if (c && c.textContent !== cnt) c.textContent = cnt;
     };
     const R_ = s.player.rockets, B_ = s.player.bombs;
-    ringSet(dom.bMsl, (R_ + (s.rocketRefill || 0)) / rack, R_ <= 0 ? "empty" : R_ <= 3 ? "low" : "", `${R_}/${rack}`);
-    ringSet(dom.bBomb, (B_ + (s.bombRefill || 0)) / rack, B_ <= 0 ? "empty" : B_ <= 3 ? "low" : "", `${B_}/${rack}`);
+    ringSet(dom.bMsl, (R_ + (s.rocketRefill || 0)) / rack, R_ <= 0 ? "empty" : R_ <= 3 ? "low" : "", String(R_));
+    ringSet(dom.bBomb, (B_ + (s.bombRefill || 0)) / rack, B_ <= 0 ? "empty" : B_ <= 3 ? "low" : "", String(B_));
     const heat = Math.max(0, Math.min(1, s.heat || 0));
-    ringSet(dom.bGun, 1 - heat, s.overheated ? "hot" : heat > 0.7 ? "low" : "", s.overheated ? "COOLING" : heat > 0.02 ? `${Math.round((1 - heat) * 100)}%` : "READY");
+    ringSet(dom.bGun, 1 - heat, s.overheated ? "hot" : heat > 0.7 ? "low" : "", s.overheated ? "COOL" : "");
     if (dom.heat) { dom.heat.style.width = Math.round(heat * 100) + "%"; dom.heat.style.background = s.overheated ? "#ff3b3b" : heat > 0.7 ? "#ffb02e" : "#38e8ff"; }
     dom.heatRow?.classList.toggle("hot", !!s.overheated);
     const lo = !!s.lowAlt && !s.crashing;
