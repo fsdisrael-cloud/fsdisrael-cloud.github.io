@@ -9,8 +9,13 @@ const COL = {
   life: 0xf4f8fc,
   cash: 0xffd24a,
   missile: 0xb44cff,
-  bomb: 0xf4f8fc,
+  bomb: 0x4a5058,
   moab: 0xff8a18,
+  overdrive: 0x3ce8ff,
+  stealth: 0x2a2468,
+  wingman: 0x7dffc8,
+  rapid: 0xd41838,
+  emp: 0x1ad4c8,
 };
 
 const geo = {};
@@ -151,8 +156,8 @@ function emblemCash() {
 
 function emblemMissile() {
   const g = new THREE.Group();
-  const body = solid(0x7a68ff, { metalness: 0.45, roughness: 0.22, emissive: 0x4a38c8, emissiveIntensity: 0.28 });
-  const nose = solid(0xc8d4ff, { metalness: 0.5, roughness: 0.18 });
+  const body = solid(0xe8eef6, { metalness: 0.72, roughness: 0.16, emissive: 0xb8c8dc, emissiveIntensity: 0.22 });
+  const nose = solid(0xf4f8fc, { metalness: 0.8, roughness: 0.12, emissive: 0xd8e4f0, emissiveIntensity: 0.18 });
   const tube = new THREE.Mesh(shared("mslTube", () => new THREE.CylinderGeometry(2.1, 2.3, 14, 10)), body);
   tube.rotation.z = Math.PI / 2;
   const tip = new THREE.Mesh(shared("mslTip", () => new THREE.ConeGeometry(2.1, 5.2, 10)), nose);
@@ -161,6 +166,67 @@ function emblemMissile() {
   const fin = new THREE.Mesh(shared("mslFin", () => new THREE.BoxGeometry(3.4, 0.4, 5.2)), body);
   fin.position.x = -6.2;
   g.add(tube, tip, fin);
+  return g;
+}
+
+function emblemOverdrive() {
+  const g = new THREE.Group();
+  const m = solid(0xf4ffff, { metalness: 0.2, roughness: 0.18, emissive: 0x7af0ff, emissiveIntensity: 0.7 });
+  const bolt = new THREE.Mesh(shared("odBolt", () => new THREE.ConeGeometry(3.2, 16, 3)), m);
+  bolt.rotation.z = 0.35;
+  const bolt2 = new THREE.Mesh(shared("odBolt2", () => new THREE.ConeGeometry(2.4, 12, 3)), m);
+  bolt2.rotation.z = Math.PI + 0.35;
+  bolt2.position.y = -1.2;
+  g.add(bolt, bolt2);
+  return g;
+}
+
+function emblemStealth() {
+  const g = new THREE.Group();
+  const ring = solid(0x8aa0ff, { metalness: 0.35, roughness: 0.22, emissive: 0x4050c8, emissiveIntensity: 0.4 });
+  const slash = solid(0xf0f4ff, { metalness: 0.2, roughness: 0.2, emissive: 0xc8d4ff, emissiveIntensity: 0.45 });
+  const dish = new THREE.Mesh(shared("stDish", () => new THREE.TorusGeometry(7.2, 0.7, 8, 20)), ring);
+  const bar = new THREE.Mesh(shared("stSlash", () => new THREE.BoxGeometry(18, 1.5, 1.2)), slash);
+  bar.rotation.z = -0.7;
+  g.add(dish, bar);
+  return g;
+}
+
+function emblemWingman() {
+  const g = new THREE.Group();
+  const m = solid(0xd8ffe8, { metalness: 0.7, roughness: 0.2, emissive: 0x3dff9a, emissiveIntensity: 0.22 });
+  const jet = (x) => {
+    const j = new THREE.Group();
+    const fus = new THREE.Mesh(shared("wmFus", () => new THREE.CapsuleGeometry(1.3, 8, 3, 8)), m);
+    fus.rotation.z = Math.PI / 2;
+    const wing = new THREE.Mesh(shared("wmWing", () => new THREE.BoxGeometry(11, 0.45, 2.6)), m);
+    j.add(fus, wing);
+    j.position.x = x;
+    return j;
+  };
+  g.add(jet(-4.2), jet(4.2));
+  return g;
+}
+
+function emblemRapid() {
+  const g = new THREE.Group();
+  const m = solid(0xffe08a, { metalness: 0.55, roughness: 0.18, emissive: 0xffb020, emissiveIntensity: 0.4 });
+  for (let i = -1; i <= 1; i++) {
+    const b = new THREE.Mesh(shared("rfBullet", () => new THREE.CapsuleGeometry(1.15, 8.5, 3, 8)), m);
+    b.rotation.z = Math.PI / 2;
+    b.position.set(0, i * 4.2, 0);
+    g.add(b);
+  }
+  return g;
+}
+
+function emblemEmp() {
+  const g = new THREE.Group();
+  const m = solid(0xd8fffa, { metalness: 0.25, roughness: 0.18, emissive: 0x3dfff0, emissiveIntensity: 0.55 });
+  for (const r of [3.2, 6.2, 9.2]) {
+    const ring = new THREE.Mesh(shared("empR" + r, () => new THREE.TorusGeometry(r, 0.45, 8, 22)), m);
+    g.add(ring);
+  }
   return g;
 }
 
@@ -201,6 +267,11 @@ function makeEmblem(kind) {
   if (kind === "missile") return emblemMissile();
   if (kind === "bomb" || kind === "bombs") return emblemBomb();
   if (kind === "moab") return emblemMoab();
+  if (kind === "overdrive") return emblemOverdrive();
+  if (kind === "stealth") return emblemStealth();
+  if (kind === "wingman") return emblemWingman();
+  if (kind === "rapid") return emblemRapid();
+  if (kind === "emp") return emblemEmp();
   return emblemHealth();
 }
 
@@ -276,7 +347,7 @@ function markSprite(kind, col) {
     x.textBaseline = "middle";
     x.fillText("$", 0, 10);
   } else if (kind === "missile") {
-    x.fillStyle = "#c8b8ff";
+    x.fillStyle = "#e8eef6";
     x.beginPath();
     x.moveTo(0, -90);
     x.lineTo(28, -28);
@@ -310,6 +381,57 @@ function markSprite(kind, col) {
       x.closePath();
       x.fill();
     }
+  } else if (kind === "overdrive") {
+    x.fillStyle = "#f4ffff";
+    x.beginPath();
+    x.moveTo(8, -78);
+    x.lineTo(-28, 4);
+    x.lineTo(2, 4);
+    x.lineTo(-10, 78);
+    x.lineTo(30, -6);
+    x.lineTo(0, -6);
+    x.closePath();
+    x.fill();
+  } else if (kind === "stealth") {
+    x.strokeStyle = "#c8d4ff";
+    x.lineWidth = 10;
+    x.beginPath();
+    x.arc(0, 0, 52, 0.2, Math.PI * 1.7);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(-62, 48);
+    x.lineTo(62, -48);
+    x.stroke();
+  } else if (kind === "wingman") {
+    x.fillStyle = "#e8fff4";
+    for (const ox of [-36, 36]) {
+      x.beginPath();
+      x.moveTo(ox, -28);
+      x.lineTo(ox + 10, 4);
+      x.lineTo(ox + 34, 10);
+      x.lineTo(ox + 10, 16);
+      x.lineTo(ox, 36);
+      x.lineTo(ox - 10, 16);
+      x.lineTo(ox - 34, 10);
+      x.lineTo(ox - 10, 4);
+      x.closePath();
+      x.fill();
+    }
+  } else if (kind === "rapid") {
+    x.fillStyle = "#ffe08a";
+    for (const oy of [-36, 0, 36]) {
+      x.beginPath();
+      x.ellipse(0, oy, 54, 12, 0, 0, Math.PI * 2);
+      x.fill();
+    }
+  } else if (kind === "emp") {
+    x.strokeStyle = "#d8fffa";
+    x.lineWidth = 8;
+    for (const r of [22, 42, 64]) {
+      x.beginPath();
+      x.arc(0, 0, r, 0, Math.PI * 2);
+      x.stroke();
+    }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -329,7 +451,7 @@ export function createGiftObject(kind, opt = {}) {
   const col = opt.color != null ? opt.color : (COL[k] || 0xfff2c4);
   const g = new THREE.Group();
   g.frustumCulled = false;
-  const opacity = k === "life" || k === "bomb" ? 0.34 : 0.42;
+  const opacity = k === "life" ? 0.28 : k === "bomb" || k === "stealth" ? 0.36 : 0.4;
   const shell = new THREE.Mesh(shared("giftSphere", () => new THREE.SphereGeometry(16.5, 22, 16)), glassMat(col, opacity));
   shell.frustumCulled = false;
   g.add(shell);
@@ -344,6 +466,12 @@ export function createGiftObject(kind, opt = {}) {
   g.add(emblem);
   const mark = markSprite(k, col);
   g.add(mark);
+  if (k === "life") {
+    const halo = new THREE.Mesh(shared("lifeHalo", () => new THREE.SphereGeometry(19.8, 18, 14)), glassMat(0xf7fbff, 0.14));
+    halo.frustumCulled = false;
+    g.add(halo);
+    g.userData.halo = halo;
+  }
   g.userData.shell = shell;
   g.userData.emblem = emblem;
   g.userData.mark = mark;
@@ -359,5 +487,5 @@ export function faceGiftCamera(mesh, camera) {
   if (e) e.lookAt(camera.position);
 }
 
-export const GIFT_PREVIEW = ["health", "fuel", "flares", "shield", "life", "cash", "missile", "bomb", "moab"];
+export const GIFT_PREVIEW = ["health", "fuel", "flares", "shield", "life", "cash", "missile", "bomb", "moab", "overdrive", "stealth", "wingman", "rapid", "emp"];
 export const GIFT_LOOK_COL = COL;

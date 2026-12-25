@@ -173,7 +173,7 @@ export function createHud() {
     htext("SCORE  " + String(Math.max(0, s.score | 0)).padStart(6, "0").replace(/\B(?=(\d{3})+(?!\d))/g, ","), cx, ty + 34 * sc, HGX, 13 * sc);
 
     const spd = P.speed * 3.6, alt = P.pos.y;
-    const yL = cy + (land ? 0 : 8), xL = land ? 28 : 16, xR = W - xL;
+    const yL = cy + (land ? -6 : 8), xL = land ? Math.max(188, W * 0.22) : 16, xR = land ? W - Math.max(248, W * 0.29) : W - xL;
     const tape = (x, val, step, side, label, fmt, digit) => {
       const hh = (land ? 92 : 118) * sc, px = 14 * sc;
       ctx.save(); ctx.beginPath(); ctx.rect(side < 0 ? x - 8 * sc : x - 46 * sc, yL - hh - 4, 54 * sc, hh * 2 + 8); ctx.clip();
@@ -195,9 +195,9 @@ export function createHud() {
       const fuel = Math.max(0, Math.min(1, s.fuel ?? 1));
       const hh = (land ? 92 : 118) * sc;
       const segs = 8, gap = 2 * sc, barW = (land ? 58 : 52) * sc, barH = 8 * sc;
-      const clear = land ? 186 : 10;
+      const clear = land ? 228 : 10;
       const fx = Math.max(8, W - clear - barW);
-      const fy = Math.min(H - 26 * sc, yL + hh + 46 * sc);
+      const fy = land ? Math.min(H - 28 * sc, yL + hh + 18 * sc) : Math.min(H - 26 * sc, yL + hh + 46 * sc);
       const sw = (barW - gap * (segs - 1)) / segs;
       const lit = Math.round(fuel * segs);
       ctx.save();
