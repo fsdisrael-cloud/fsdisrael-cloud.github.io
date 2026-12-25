@@ -1126,6 +1126,22 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; for (const r of [0, 800, 1800]) maxH = Math.max(maxH, groundAt(sp.x + Math.cos(a) * r, sp.z + Math.sin(a) * r)); }
     sp.y = Math.max(groundAt(sp.x, sp.z) + 168, Math.min(maxH + 90, 260), 188);
     player = { pos: sp, vel: V(), q: new THREE.Quaternion(), yaw: 0, pitch: 0, bank: 0, inverted: false, speed: 125, hp: 100, rockets: RACK, bombs: RACK, boost: 0, flares: 12 };
+    {
+      let best = null, bd = 1e9;
+      for (let r = 280; r <= 3600; r += 220) {
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          const lx = sp.x + Math.cos(a) * r, lz = sp.z + Math.sin(a) * r;
+          if (terrain.isWater(lx, lz)) continue;
+          const h = groundAt(lx, lz);
+          if (h < 10) continue;
+          const d = r - h * 2;
+          if (d < bd) { bd = d; best = { x: lx, z: lz }; }
+        }
+        if (best) break;
+      }
+      if (best) player.yaw = Math.atan2(-(best.x - sp.x), -(best.z - sp.z));
+    }
     rocketCd = bombCd = moabCd = 0; rocketRegen = bombRegen = 0; maneuver = null; crashing = null; wrecks.length = 0; lives = LIVES_MAX; moabs = 1; shields = 1; shieldT = 0; laserT = 0; overdriveT = 0; stealthT = 0; wingmanT = 0; rapidT = 0; stealthOn = false; stealthFx = null; wingAlly = null; ejClean(); invulnUntil = 0; heat = 0; overheated = false; lowAlt = false; voiceT = 0;
     landing = null; landingOpen = false; pad = null; baseCenters.length = 0;
     plane.visible = true;
@@ -2275,7 +2291,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 17.4 : 14.2) : craft === "chopper" ? (portrait ? 30 : 26) : (portrait ? 17.8 : 15.4)) + (camSurge - 0.35) * 4.2 + gload * 1.0 + boostK * 1.6;
       const camLag = (maneuver && maneuver.kind === "roll") || Math.abs(controls.stick.roll) > 0.35 ? 14 : Math.max(2.6, (assist ? 3.8 : 4.6) - gload * 1.2);
       camQ.slerp(player.q, snap ? 1 : 1 - Math.exp(-dt * camLag));
-      let el = (craft === "chopper" ? 0.46 : 0.14) - look.pitch, az = look.yaw;
+      let el = (craft === "chopper" ? 0.28 : 0.14) - look.pitch, az = look.yaw;
       if (maneuver && maneuver.kind === "roll") { az += maneuver.dir * Math.min(1.2, maneuver.t * 1.6); el += 0.08; }
       if (killCamT > 0) { killCamT -= dt; az += 0.55; el += 0.12; }
       const ce = Math.cos(el);
@@ -2296,7 +2312,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tC.copy(player.pos).addScaledVector(tB, lookAhead);
       tC.x -= Math.sin(bank) * 4.6;
       tC.x += portrait ? 1.1 : 1.6;
-      tC.y += pitch * 2.2 + (craft === "chopper" ? (portrait ? -22 : -18) : (portrait ? 14.2 : 12.4));
+      tC.y += pitch * 2.2 + (craft === "chopper" ? (portrait ? -8 : -6) : (portrait ? 14.2 : 12.4));
       camera.up.set(0, 1, 0).applyQuaternion(camQ);
       camera.up.x += Math.sin(bank) * 0.28;
       camera.lookAt(tC);

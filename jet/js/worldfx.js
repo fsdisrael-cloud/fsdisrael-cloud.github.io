@@ -247,7 +247,7 @@ export function createWorldFx(scene) {
       const wet = isWater(x, z) || h < 3;
       if (!wet && h > 18) continue;
       const rad = 26 + rnd() * 54;
-      const ht = 28 + rnd() * 62;
+      const ht = 42 + rnd() * 78;
       const rock = new THREE.Mesh(cliffMesh(rad, ht, 90 + i * 17), rockMat);
       rock.position.set(x, Math.max(1.2, h) + ht * 0.42, z);
       rock.rotation.y = rnd() * 6.2;

@@ -285,7 +285,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
       const t = h / peak;
       const rdg = ridgeN(i * 0.092, j * 0.092);
       const cliff = Math.pow(Math.max(0, rdg - 0.22), 1.18);
-      grid[k] = h + Math.pow(t, 1.22) * 38 + cliff * (22 + h * 0.48) + Math.pow(rdg, 2.6) * 18;
+      grid[k] = h + Math.pow(t, 1.12) * 52 + cliff * (34 + h * 0.62) + Math.pow(rdg, 2.4) * 28;
     }
     for (let i = 0; i < pos.count; i++) pos.setY(i, grid[i]);
   }
