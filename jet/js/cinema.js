@@ -60,10 +60,10 @@ export function createCinema(scene) {
     if (!plane) { group.visible = false; streakEl.style.opacity = "0"; return { mach: false, fov: 0 }; }
     attach(plane);
     const mach = speed >= 340;
-    const coneK = THREE.MathUtils.clamp((speed - 320) / 50, 0, 1);
-    cone.visible = coneK > 0.04;
-    coneMat.opacity = coneK * 0.42;
-    cone.scale.setScalar(0.85 + coneK * 0.35);
+    const coneK = THREE.MathUtils.clamp((speed - 380) / 80, 0, 1);
+    cone.visible = false;
+    coneMat.opacity = 0;
+    cone.scale.setScalar(0.4);
     if (mach && !machOn && elapsed - boomAt > 2.4) {
       boomAt = elapsed;
       audio?.sonicBoom?.();

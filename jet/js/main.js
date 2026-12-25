@@ -1,8 +1,8 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=78ad";
-import { createHud } from "./hud.js?v=78ad";
-import { createControls } from "./controls.js?v=78h";
+import { createGame } from "./game.js?v=79gl14";
+import { createHud } from "./hud.js?v=79gl14";
+import { createControls } from "./controls.js?v=79gl14";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=75";
 import { createHaptics } from "./haptics.js?v=48";
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 78;
+const BUILD = 79;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -304,7 +304,7 @@ async function launch(n, fromTap, sv) {
   const nightOn = L.time === "night";
   document.body.classList.toggle("nv-on", nightOn);
   $("hud-world").textContent = runLabel(L.run);
-  document.body.classList.remove("on-title"); document.body.classList.add("in-game");
+  document.body.classList.remove("on-title"); document.body.classList.add("in-game", "gl-ready");
   try { hud.resize(); } catch { /* ignore */ }
   $("screen-title").classList.add("hidden");
   audio.playTrack("techno", { seed: L.run?.seed });
@@ -321,7 +321,8 @@ async function launch(n, fromTap, sv) {
   game.start(); try { controls.calibrate(); } catch { /* ignore */ }   // b35: tilt neutral = how the phone is held at launch
   { const b = $("lvl-banner"), lv = game.level?.() || {}, ob = (lv.objectives || []).map((o) => o.label).filter(Boolean)[0] || "Destroy the enemy";   // b34: clear level goal
     $("lvl-b1").textContent = `LEVEL ${n}`; $("lvl-b2").textContent = ob.toUpperCase() + ((n % 5 === 0) ? " · BOSS!" : "");
-    b.classList.remove("hidden", "go"); void b.offsetWidth; b.classList.add("go"); clearTimeout(window.__lvlB); window.__lvlB = setTimeout(() => b.classList.add("hidden"), 4200); }
+    b.classList.add("hidden"); }
+
   { const lt = $("lvl-title"); lt.querySelector("b").textContent = `LEVEL ${n}`; lt.querySelector("em").textContent = (game.level().title || "").replace(/^\d+\.\s*/, "").toUpperCase(); lt.classList.remove("show"); void lt.offsetWidth; lt.classList.add("show"); }
   state = "playing";
   liveLoad = false; $("loading").classList.remove("live");
@@ -537,8 +538,10 @@ function frame(now) {
       else slowT = 0;
     }
   } else if (state === "title") {
-    if (previewOn || preloadReady) game.titleFrame(dt);
-    else { try { game.render(); } catch (e) { /* boot canvas stays #070d14 until the first GL frame */ } }
+    if (previewOn || preloadReady) {
+      game.titleFrame(dt);
+      if (!document.body.classList.contains("gl-ready")) document.body.classList.add("gl-ready");
+    }
   } else if (state === "loading" && liveLoad) {
     game.render();
   } else if (state === "paused" || state === "results") {
@@ -602,6 +605,7 @@ requestAnimationFrame(frame);
     if (state !== "title") return;
     try { $("hud-timer").textContent = timeSec ? `${Math.floor(timeSec / 60)}:00` : "0:00"; } catch { /* ignore */ }
     setLabel(); previewOn = ok; body.classList.toggle("preview", !!ok); body.classList.add("gl-live");
+    if (ok) { try { game.titleFrame(0.016); } catch { /* first live frame */ } body.classList.add("gl-ready"); }
     if (ok) { sceneHist = [preload.level.run]; sceneIdx = 0; saveScene(preload.level.run); }
     body.classList.remove("tp-a", "tp-b", "tp-c");
     body.classList.add("title-ready");
@@ -658,6 +662,7 @@ bindTap("btn-autoland", () => game.autoLand());
 window.addEventListener("keydown", (e) => { if (e.code === "Enter" && !e.repeat) game.takeoff(); if (e.code === "KeyL" && !e.repeat) game.autoLand(); });
 window.__ubu = { goBackground, readSave, writeSave, game, controls, audio, hud, loading, state: () => state, play, launch, levelNo: () => levelNo };
 // b32: version on title (V 1.<build>)
+{ const e = document.getElementById("t32-ver"); if (e) e.textContent = "V 1." + BUILD; }
 fetch("version.json?t=" + Date.now()).then(r => r.json()).then(j => { const e = document.getElementById("t32-ver"); if (e && j && j.build) e.textContent = "V 1." + j.build; }).catch(() => {});
 // b32: SCENERY button = new scene + new jet; localized label
 { const L = { en:"SCENE & JET", he:"נוף ומטוס", es:"ESCENA Y AVIÓN", fr:"DÉCOR ET AVION", de:"SZENE & JET", ar:"المشهد والطائرة", ru:"СЦЕНА И САМОЛЁТ", pt:"CENÁRIO E AVIÃO", it:"SCENA E JET" };

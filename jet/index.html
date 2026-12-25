@@ -15,7 +15,7 @@ try{
   }
 }catch(x){}
 </script>
-  <meta name="ubu-build" content="78" />
+  <meta name="ubu-build" content="79" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -23,7 +23,17 @@ try{
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="X-JET" />
   <meta name="theme-color" content="#070d14" />
-  <style>html,body{background:#070d14!important;margin:0;color:#d8ffe8}#screen-title{background:transparent!important}#loading{display:none!important}</style>
+  <style>
+    html,body{background:#4a86b8!important;margin:0;color:#d8ffe8}
+    #screen-title{background:transparent!important}
+    #loading{display:none!important}
+    body:not(.gl-ready) #game-canvas,
+    body:not(.gl-ready) #screen-title,
+    body:not(.gl-ready) #t32-ver,
+    body:not(.gl-ready) .t26-by { visibility:hidden !important; }
+    body.gl-ready #game-canvas,
+    body.gl-ready #screen-title { visibility:visible !important; }
+  </style>
   <meta name="format-detection" content="telephone=no" />
   <title>X-JET</title>
   <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
@@ -32,7 +42,7 @@ try{
   <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="img/icon-180.png" />
   <link rel="preload" href="fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="css/jet.css?v=78ad" />
+  <link rel="stylesheet" href="css/jet.css?v=79gl14" />
   <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
 <script>window.__titleArt=0;</script>
 </head>
@@ -113,7 +123,7 @@ try{
         <button type="button" id="tap-fly" class="t26-tap"><span class="t26-tapt">TAP TO FLY</span></button>
         <div class="t26-by"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M5 6h38L24 44z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 12h18v5h-6.5v14h-5V17H15z" fill="currentColor"/></svg><span>by TESSIE</span></div>
       </div>
-      <div class="t32-ver" id="t32-ver">V 1.55</div>
+      <div class="t32-ver" id="t32-ver">V 1.79</div>
       <div class="tap-prompt" id="tap-prompt" style="display:none"></div>
     </div>
     <div id="panel" class="panel hidden" role="dialog">
@@ -144,6 +154,7 @@ try{
     </div>
     <div class="wcam live" id="wcam" aria-label="Missile camera"><canvas id="wcam-c" width="160" height="160"></canvas><i class="wcam-ring"></i><b class="wcam-lbl">MSL CAM</b></div>
     <div id="hud-fuelbar" class="hud-fuelbar" aria-label="Fuel" hidden><i id="hud-fuelbar-fill"></i><b>FUEL</b></div>
+    <canvas id="lock-zoom" width="96" height="96" hidden aria-hidden="true"></canvas>
     <canvas id="rain-canopy"></canvas>
     <div id="splash" class="splash"></div>
     <div id="hint" class="hint"></div>
@@ -192,8 +203,6 @@ try{
       <div class="tgt" aria-label="Target select"><button type="button" class="tgt-b" data-w="tgt-up" aria-label="Previous target"><svg viewBox="0 0 24 24"><path d="M5 16l7-8 7 8" stroke="currentColor" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><small>TGT</small><button type="button" class="tgt-b" data-w="tgt-dn" aria-label="Next target"><svg viewBox="0 0 24 24"><path d="M5 8l7 8 7-8" stroke="currentColor" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     </div>
     <div class="thr hotas-thr" id="thr" aria-label="Throttle">
-      <img class="hotas-img" src="assets/hotas_throttle_hand.png?v=77a" alt="" draggable="false">
-      <i class="hotas-led"></i>
       <div class="thr-track" id="thr-track"><i class="thr-ticks"></i><i class="thr-fill"></i><b class="thr-knob" id="thr-knob"></b></div>
       <div class="thr-info"><small>THR</small><b id="thr-spd">0</b><small>km/h</small></div>
     </div>
@@ -263,6 +272,6 @@ try{
     </div>
   </section>
   <div id="build-tag" class="build-tag"></div>
-  <script type="module" src="js/main.js?v=78ad"></script>
+  <script type="module" src="js/main.js?v=79gl14"></script>
 </body>
 </html>
