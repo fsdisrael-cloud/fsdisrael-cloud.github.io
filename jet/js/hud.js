@@ -282,7 +282,7 @@ export function createHud() {
           const R = Math.max(16, Math.min(34, 2200 / Math.max(d, 1) * (t.radius / 8) + 10));
           const col = lockKindColor(t);
           const self = project(s.player.pos, cam);
-          const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 168 : 132);
+          const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 54 : 46);
           if (!overJet) lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
           if (!overJet && (locked || k > 0.35) && ch.on) {
             ctx.save();
@@ -312,11 +312,14 @@ export function createHud() {
         if (t === s.lockTarget) {
           // lock reticle already drawn above
         } else {
-          // tiny subtle tick above the model (never covers it): chevron for air, dot for ground
-          const ty = pr.y - Math.max(12, Math.min(30, 1800 / Math.max(d, 1) * (t.radius / 8) + 8));
-          ctx.save(); ctx.fillStyle = air ? "rgba(255,70,60,0.22)" : "rgba(255,160,70,0.2)"; ctx.strokeStyle = "rgba(0,0,0,0.12)"; ctx.lineWidth = 1; ctx.beginPath();
-          if (air) { ctx.moveTo(pr.x - 4.5, ty - 4); ctx.lineTo(pr.x + 4.5, ty - 4); ctx.lineTo(pr.x, ty + 3); ctx.closePath(); } else ctx.rect(pr.x - 2.5, ty - 2.5, 5, 5);
-          ctx.stroke(); ctx.fill(); ctx.restore();
+          const col = lockKindColor(t);
+          const r = Math.max(13, Math.min(30, 1700 / Math.max(d, 1) * ((t.radius || 8) / 8) + 11));
+          ctx.save();
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 9;
+          ctx.globalAlpha = 0.88;
+          hbracket(pr.x, pr.y, r, col, 1.35);
+          ctx.restore();
         }
       } else if (t.kind === "jet") arrows.push({ t, d: d * 0.6, dist: d, pr });
       else if (t.objective) arrows.push({ t, d, pr });

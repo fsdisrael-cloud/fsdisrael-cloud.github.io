@@ -1,7 +1,7 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=83c";
-import { createHud } from "./hud.js?v=83c";
+import { createGame } from "./game.js?v=83d";
+import { createHud } from "./hud.js?v=83e";
 import { createControls } from "./controls.js?v=82gl";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=83c";
@@ -57,7 +57,7 @@ setSurreal(false); // fixed illustrated-realistic look (the psychedelic signatur
 const canvas = $("game-canvas");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: "high-performance" });
 // b25: phones render at <=1.5x (sharp, but ~45% fewer pixels than 2x) and the adaptive check below still steps down if fps dips
-const IS_TOUCH = matchMedia("(pointer: coarse)").matches;
+const IS_TOUCH = matchMedia("(pointer: coarse)").matches || /iPhone|iPad|iPod/.test(navigator.userAgent || "");
 window.__touchDev = IS_TOUCH;
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
 renderer.setPixelRatio(pixelRatio);

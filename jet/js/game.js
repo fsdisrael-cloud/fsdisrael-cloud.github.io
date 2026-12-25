@@ -3,10 +3,10 @@ import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=83gl";
 import { createSky } from "./sky.js?v=83gl";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=81fix";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=83gl";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=82gl";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=83gl";
-import { createCinema } from "./cinema.js?v=83gl";
+import { createCinema } from "./cinema.js?v=83d";
 import { createWorldFx } from "./worldfx.js?v=83gl";
 import { fogForMission, fogColorFor } from "./glworld.js?v=83c";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
@@ -74,8 +74,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     jetFill.intensity = night ? 1.15 : 1.38;
     jetRim.intensity = night ? 1.35 : 1.62;
     jetBack.intensity = night ? 1.15 : 1.32;
-    jetNose.intensity = night ? 0.95 : 1.12;
-    jetCabin.intensity = night ? 0.78 : 0.92;
+    jetNose.intensity = window.__touchDev ? 0 : (night ? 0.95 : 1.12);
+    jetCabin.intensity = window.__touchDev ? 0 : (night ? 0.78 : 0.92);
+    if (window.__touchDev) { jetFill.intensity *= 0.72; jetBack.intensity *= 0.7; }
     // Camera fill keeps the rear three-quarter jet readable on the title and in chase view.
     camFill.position.copy(camera.position);
     camFill.intensity = TS.on ? 6.2 : 4.4;
@@ -1567,7 +1568,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     syncAngles();
     // speed
     const boost = (controls.boost() || throttle > 0.94 || overdriveT > 0) ? 1 : 0;
-    let target = (72 + throttle * 208) * (assist ? 1 - 0.12 * ezv() : 1) + boost * (craft === "roadster" ? 120 : 100) - Math.sin(player.pitch) * 55;
+    let target = ((window.__touchDev ? 92 : 78) + throttle * (window.__touchDev ? 236 : 214)) * (assist ? 1 - 0.12 * ezv() : 1) + boost * (craft === "roadster" ? 128 : 112) - Math.sin(player.pitch) * 55;
     // b32 ARCADE CHASE: an enemy close ahead -> auto match its speed (sit ~250 m behind) and softly slide in behind it (height + line)
     { const ct = (lockTarget && lockTarget.alive && (lockTarget.kind === "jet" || lockTarget.heli)) ? lockTarget : null; if (ct && !boost && !stickOn) { const d = ct.pos.distanceTo(player.pos), want = ct.speed + THREE.MathUtils.clamp((d - 280) * 0.1, -20, 30); target += (want - target) * 0.35;
       player.pos.y += THREE.MathUtils.clamp(ct.pos.y - player.pos.y, -40, 40) * 0.35 * dt;
@@ -3222,8 +3223,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const aglGear = player.pos.y - groundAt(player.pos.x, player.pos.z);
       const gearDown = !!(landing || (ops && ["app", "final", "rollout", "load", "reload", "ready"].includes(ops.mode)) || (ops && ops.mode === "roll" && !(ops.air > 0.9)));
       if (gearDown) gearSet(1);
-      else if (aglGear > 30) { gearSet(0); if (gearAnim > 0.02) { gearAnim = 0; plane.userData.setGear?.(0); } }
+      else if (aglGear > 12 || !ops) {
+        gearSet(0);
+        gearAnim = 0;
+        plane.userData.setGear?.(0);
+      }
     }
+    for (const t of targets) if (t.obj?.userData?.setGear && (t.kind === "jet" || t.kind === "bossweapon")) t.obj.userData.setGear(0);
+    for (const a of allies) if (a.obj?.userData?.setGear) a.obj.userData.setGear(0);
     if (ops) {
       // b70: weapons enabled the moment the jet lifts off on takeoff (roll + airborne), no climb/altitude wait
       const fight = ops.mode === "app" || ops.mode === "final" || ops.mode === "roll";   // b71: weapons live from the takeoff roll / the instant the wheels leave the ground
@@ -4648,7 +4655,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const hs = [[-26, 14, -6, false], [28, 16, 4, false], [-32, 10, 12, false], [30, 8, 16, true]];
     hs.forEach(([x, y, z, al], i) => tsAdd("heli", createHeli(al), { ally: al, off: new THREE.Vector3(x, y, z), ph: i * 1.7 }));
     for (let i = 0; i < 2; i++) tsAdd("jet", createEnemyJet(foe, FOE_TYPES[foe]), { off: new THREE.Vector3(i ? 24 : -22, 12 + i * 4, -16), ph: i * 3.1 });
-    for (const a of TS.A) { a.hp0 = 1; if (a.kind === "jet" || a.kind === "ally") a.obj.userData.burn?.(1.2, 0.4); }
+    for (const a of TS.A) { a.hp0 = 1; if (a.kind === "jet" || a.kind === "ally") { a.obj.userData.burn?.(1.2, 0.4); a.obj.userData.setGear?.(0); } }
     // hero
     TS.ang = rng() * 6.28; TS.t = 0; TS.nextShot = 1.5; TS.nextBlast = 0.5; TS.shotIdx = 0;
     TS.rb = [null, null];
