@@ -82,7 +82,9 @@ export function patchTerrain(mat) {
           #endif
           float lakeM = 0.0;
           if (uLakeOn > 0.5) { vec2 lu = (vWP.xz - uLakeB.xy) / uLakeB.z; if (lu.x > 0.0 && lu.y > 0.0 && lu.x < 1.0 && lu.y < 1.0) lakeM = texture2D(uLake, lu).r; }
-          bool wat = (vWP.y < 0.12 || lakeM > 0.5) && uSur < 0.5;
+          vec3 base = diffuseColor.rgb;
+          float seaHint = smoothstep(0.08, 0.28, base.b - max(base.r, base.g * 0.92));
+          bool wat = (vWP.y < 0.35 || lakeM > 0.5 || (seaHint > 0.55 && vWP.y < 6.0)) && uSur < 0.5;
           float pg = 0.0, pr = 0.0;
           #ifdef UBU_HI
           {
@@ -95,21 +97,19 @@ export function patchTerrain(mat) {
           }
           #endif
           float slope = 1.0 - clamp(normalize(vWN).y, 0.0, 1.0);
-          float rock = smoothstep(0.16, 0.46, slope) * (wat ? 0.0 : 1.0);
-          vec3 base = diffuseColor.rgb;
+          float rock = smoothstep(0.18, 0.48, slope) * (wat ? 0.0 : 1.0);
           float lum = dot(base, vec3(0.3, 0.59, 0.11));
-          vec3 rockC = mix(vec3(0.42, 0.36, 0.30), vec3(0.62, 0.54, 0.44), lum);
-          diffuseColor.rgb = mix(base, rockC, rock * 0.62);
-          float beach = (!wat && vWP.y < 18.0) ? (1.0 - smoothstep(2.0, 18.0, vWP.y)) * (1.0 - rock) : 0.0;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.68, 0.48), beach * 0.55);
-          float phd = wat ? 0.0 : mix(pg, pr, clamp(rock * 1.8, 0.0, 1.0));
-          ubuH = phd + rock * 0.35;
-          diffuseColor.rgb *= 1.0 + (wat ? (n1.r - 0.5) * 0.1 : det * 0.52 * (1.0 + rock * 0.8) + phd * 1.05);
-          if (!wat) {
-            float forest = (1.0 - rock) * (1.0 - beach) * smoothstep(0.12, 0.38, diffuseColor.g - diffuseColor.r * 0.28);
-            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.92, 0.62) + vec3(0.03, 0.04, 0.01), forest * 0.28);
-            diffuseColor.rgb *= 1.04;
-          }
+          float elevK = smoothstep(8.0, 220.0, vWP.y);
+          vec3 volcanic = mix(vec3(0.16, 0.12, 0.10), vec3(0.38, 0.26, 0.18), n1.g);
+          vec3 jungle = mix(vec3(0.08, 0.26, 0.10), vec3(0.18, 0.48, 0.14), n2.r);
+          vec3 beach = vec3(0.78, 0.66, 0.42);
+          float shore = (1.0 - smoothstep(0.3, 10.0, vWP.y)) * (wat ? 0.0 : 1.0);
+          diffuseColor.rgb = mix(base, mix(jungle, volcanic, clamp(rock * 1.25 + elevK * 0.42, 0.0, 1.0)), 0.78);
+          diffuseColor.rgb = mix(diffuseColor.rgb, beach, shore * 0.72);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(1.05, 0.92, 0.78) * 0.95, rock * 0.28);
+          float phd = wat ? 0.0 : mix(pg, pr, clamp(rock * 1.6, 0.0, 1.0));
+          ubuH = phd;
+          diffuseColor.rgb *= 1.0 + (wat ? (n1.r - 0.5) * 0.08 : det * 0.40 * (1.0 + rock * 0.6) + phd * 0.82);
           if (!wat) {   // b66: sun-glancing specular on canyon rock and sand (micro-detail catches the light)
             vec3 Vt = normalize(cameraPosition - vWP); vec3 Ht = normalize(normalize(uSunD) + Vt);
             vec3 nt = normalize(normalize(vWN) + vec3(pr, 0.0, pg) * 0.9);
@@ -144,12 +144,13 @@ export function patchTerrain(mat) {
             float depth = lakeM > 0.5 ? 0.6 : clamp(-vWP.y / 35.0, 0.0, 1.0);
             float lumM = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
             depth = max(depth, clamp(1.0 - lumM * 3.2, 0.0, 1.0) * 0.7);   // imagery brightness only as a soft depth hint, never as pixels
-            vec3 deepC = vec3(0.02, 0.12, 0.28), shallowC = vec3(0.08, 0.48, 0.52);
+            vec3 deepC = vec3(0.015, 0.09, 0.18), shallowC = vec3(0.08, 0.46, 0.48);
             diffuseColor.rgb = mix(shallowC, deepC, smoothstep(0.0, 0.85, depth));
-            float foam = (1.0 - smoothstep(0.0, 0.16, depth)) * smoothstep(0.4, 0.72, w2.g * 0.6 + w3.r * 0.4 + 0.18 * sin(uT2 * 1.5 + vWP.x * 0.024));
-            float whitecap = smoothstep(0.78, 0.96, w1.g * 0.5 + w2.r * 0.5) * (1.0 - smoothstep(200.0, 2800.0, dd));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.93, 0.95), (foam * 0.78 + whitecap * 0.35) * (1.0 - smoothstep(400.0, 3200.0, dd)));
-            sp += pow(max(dot(wn, H), 0.0), 7.0) * 0.07 * (1.0 - smoothstep(0.1, 0.5, normalize(uSunD).y));   // b65: wide golden sun path at low sun
+            float foam = (1.0 - smoothstep(0.0, 0.14, depth)) * smoothstep(0.42, 0.74, w2.g * 0.6 + w3.r * 0.4 + 0.18 * sin(uT2 * 1.3 + vWP.x * 0.02 + vWP.z * 0.015));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.93, 0.94), foam * 0.78 * (1.0 - smoothstep(400.0, 3000.0, dd)));
+            float spark = pow(max(dot(wn, H), 0.0), 380.0) * 7.2 * mix(0.35, 1.0, wFar);
+            sp += pow(max(dot(wn, H), 0.0), 6.0) * 0.16 * (1.0 - smoothstep(0.08, 0.55, normalize(uSunD).y));
+            sp += spark;
             ubuGlint = uSunC * sp + vec3(0.0);
             #ifdef USE_FOG
               vec3 skyR = fogColor * 1.08;

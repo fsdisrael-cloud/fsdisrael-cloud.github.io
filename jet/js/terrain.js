@@ -227,7 +227,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const bump = bumpFrom(detailCanvas);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, bumpMap: bump, bumpScale: 14, roughness: 0.78, metalness: 0.06 });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, bumpMap: bump, bumpScale: 14, roughness: 0.78, metalness: 0.06, envMapIntensity: 0.35 });
   const detail = new THREE.Mesh(geo, mat);
   detail.position.set(cx, 0, cz);
 
@@ -250,7 +250,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
   const fCanvas = img.ok && imgF.ok >= imgF.total * 0.7 ? gradeCrop(imgF, fA, fB, fBot, fTop, 1024) : proceduralCanvas(512, 3);
   const ftex = new THREE.CanvasTexture(fCanvas);
   ftex.colorSpace = THREE.SRGBColorSpace;
-  const fmat = new THREE.MeshStandardMaterial({ map: ftex, bumpMap: bumpFrom(fCanvas), bumpScale: 8, roughness: 0.84, metalness: 0.04 });
+  const fmat = new THREE.MeshStandardMaterial({ map: ftex, bumpMap: bumpFrom(fCanvas), bumpScale: 8, roughness: 0.84, metalness: 0.04, envMapIntensity: 0.22 });
   const far = new THREE.Mesh(fgeo, fmat);
   far.position.set(fcx, 0, fcz);
 

@@ -29,27 +29,33 @@ let ENV = null;
 export function initEnv(renderer) {
   if (ENV) return ENV;
   const s = new THREE.Scene();
-  const geo = new THREE.SphereGeometry(50, 24, 16);
+  const geo = new THREE.SphereGeometry(50, 32, 20);
   const col = [];
   const p = geo.attributes.position;
-  const top = new THREE.Color(0x4f8dff), hor = new THREE.Color(0xe6d6c2), bot = new THREE.Color(0x14161c), mid = new THREE.Color();
+  const top = new THREE.Color(0x3a78d8), hor = new THREE.Color(0xffc48a), bot = new THREE.Color(0x0a3a52), mid = new THREE.Color();
+  const sunDir = new THREE.Vector3(0.55, 0.28, -0.78).normalize();
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i) / 50;
-    if (y > 0) mid.copy(hor).lerp(top, Math.pow(y, 0.7)); else mid.copy(hor).lerp(bot, Math.min(1, -y * 2.2));
-    // prismatic band so metal picks up a hint of colour
-    const hue = (Math.atan2(p.getZ(i), p.getX(i)) / (2 * PI) + 1) % 1;
-    
+    if (y > 0) mid.copy(hor).lerp(top, Math.pow(y, 0.62)); else mid.copy(hor).lerp(bot, Math.min(1, -y * 1.8));
+    const nd = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+    const sunK = Math.pow(Math.max(0, nd.dot(sunDir)), 18);
+    mid.r += sunK * 2.4; mid.g += sunK * 1.6; mid.b += sunK * 0.7;
     col.push(mid.r, mid.g, mid.b);
   }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 13, 11) }));
-  sun.position.set(20, 34, -14); s.add(sun);
-  // b25: studio soft-boxes: long bright strips give the airframe crisp, glossy highlight lines along fuselage and wings
-  const sb = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5.2, 5.6), side: THREE.DoubleSide });
-  for (const [x, y, z, w, h, ry] of [[-30, 22, 10, 40, 4, 1.2], [32, 14, 22, 36, 3, -1.1], [0, 40, 0, 6, 34, 0], [-10, 6, -38, 30, 2.5, 0.2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), sb); m.position.set(x, y, z); m.lookAt(0, 0, 0); m.rotateZ(ry); s.add(m); }
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(18, 14, 8) }));
+  sun.position.copy(sunDir).multiplyScalar(42); s.add(sun);
+  const ocean = new THREE.Mesh(new THREE.CircleGeometry(48, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.08, 0.28, 0.38), side: THREE.DoubleSide }));
+  ocean.rotation.x = -PI / 2; ocean.position.y = -6; s.add(ocean);
+  const cloudM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.15, 0.9), transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  for (const [x, y, z, w, h] of [[-18, 16, -22, 22, 7], [24, 12, 10, 18, 6], [6, 20, 26, 16, 5], [-28, 10, 8, 14, 5]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cloudM); m.position.set(x, y, z); m.lookAt(0, y, 0); s.add(m);
+  }
+  const sb = new THREE.MeshBasicMaterial({ color: new THREE.Color(6.2, 5.4, 4.2), side: THREE.DoubleSide });
+  for (const [x, y, z, w, h, ry] of [[-30, 22, 10, 40, 4, 1.2], [32, 14, 22, 36, 3, -1.1], [0, 40, 0, 6, 34, 0]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), sb); m.position.set(x, y, z); m.lookAt(0, 0, 0); m.rotateZ(ry); s.add(m); }
   const pm = new THREE.PMREMGenerator(renderer);
-  ENV = pm.fromScene(s, 0.02).texture;
+  ENV = pm.fromScene(s, 0.018).texture;
   pm.dispose();
   return ENV;
 }
@@ -144,7 +150,7 @@ const flameGeo = (() => { const g = new THREE.ConeGeometry(0.5, 1, 14, 1, true);
 const addMat = (color, op) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 
 const PAL = {
-  player: { lo: 0x2b323b, hi: 0x79838f, wing: 0x4b535d, dark: 0x0f1317, glass: 0xc99a46, glow: 0x35c8e0, burn: [0xff7a2e, 0xffd27a, 0xcfeaff] },
+  player: { lo: 0x3a424c, hi: 0x9aa4b0, wing: 0x5a636e, dark: 0x0f1317, glass: 0xd4a24a, glow: 0x35c8e0, burn: [0xff6a22, 0xffc070, 0x7ec8ff] },
   ally: { lo: 0x22302b, hi: 0x93a89c, wing: 0x56695f, dark: 0x0e1613, glass: 0x7acfa0, glow: 0x3dd98b, burn: [0x3dffb0, 0xb8ffe0, 0xeafff6] },
   enemy: { lo: 0x1c1f23, hi: 0x5a5148, wing: 0x3a3836, dark: 0x0d0f11, glass: 0xd8503c, glow: 0xff4030, burn: [0xff3a1a, 0xff9a40, 0xffe0b0] },
 };
@@ -180,17 +186,18 @@ function surfGeo(x0, le0, te0, x1, le1, te1, t0, t1, drop = 0, NS = 5, NC = 8) {
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-function wingFor(sh) { const w = WING_SHAPES[sh] || WING_SHAPES[0]; return surfGeo(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8]); }
+function wingFor(sh) { const w = WING_SHAPES[sh] || WING_SHAPES[0]; return surfGeo(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], 8, 12); }
 function jetGeometry(kind, vk, pal) {
   const ck = kind + ":" + vk;
   if (jetGeo[ck]) return jetGeo[ck];
   const G2 = {};
   // main fuselage: long pointed radome, shouldered cockpit, flat blended centre-body, tapering to the engine bay
   G2.fus = loft([
-    [-8.6, 0.02, 0.02, 0.02, 0.0], [-8.0, 0.14, 0.15, 0.13, 0.0], [-7.2, 0.34, 0.3, 0.26, 0.0], [-6.2, 0.58, 0.46, 0.38, 0.02],
-    [-5.0, 0.84, 0.62, 0.46, 0.05], [-3.8, 1.06, 0.78, 0.52, 0.1], [-2.4, 1.38, 0.74, 0.56, 0.06], [-0.6, 1.74, 0.66, 0.56, 0.0],
-    [1.4, 1.9, 0.6, 0.55, -0.02], [3.2, 1.86, 0.56, 0.52, -0.02], [4.6, 1.74, 0.5, 0.48, -0.02], [5.5, 1.64, 0.46, 0.45, -0.02],
-  ], 26, 3.1, pal.lo, pal.hi);
+    [-8.8, 0.015, 0.015, 0.015, 0.0], [-8.2, 0.12, 0.13, 0.11, 0.0], [-7.4, 0.32, 0.28, 0.24, 0.0], [-6.4, 0.56, 0.44, 0.36, 0.02],
+    [-5.2, 0.82, 0.60, 0.44, 0.05], [-4.0, 1.08, 0.80, 0.50, 0.1], [-2.6, 1.42, 0.76, 0.54, 0.06], [-1.0, 1.78, 0.68, 0.54, 0.0],
+    [0.8, 1.94, 0.62, 0.54, -0.02], [2.6, 1.90, 0.58, 0.52, -0.02], [4.2, 1.78, 0.52, 0.48, -0.02], [5.4, 1.62, 0.46, 0.44, -0.02],
+    [6.1, 1.48, 0.40, 0.40, -0.02],
+  ], 36, 3.2, pal.lo, pal.hi);
   // intake trunks (caret scoops) on each side, swept body-side
   G2.intake = loft([
     [-3.5, 0.46, 0.5, 0.5, -0.12], [-2.8, 0.52, 0.56, 0.52, -0.14], [-1.4, 0.56, 0.56, 0.5, -0.1], [0.6, 0.54, 0.5, 0.46, -0.06],
@@ -238,13 +245,13 @@ function buildJet(kind, vk = "", variant = null) {
   const root = new THREE.Group();
   const eK = kind === "ally" ? 0.82 : 0.78;
   const hero = kind === "player";
-  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: 0.97, roughness: 0.14, emissive: 0x10141a, emissiveIntensity: hero ? 0.12 : 0.22, envMapIntensity: eK * 1.7 }, { kind: "panel", s: 0.7, k: 1.35 }, hero ? 0xffd09a : 0xc8d8ff, hero ? 0.82 : 0.28)
+  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: 0.86, roughness: 0.28, emissive: 0x10151c, emissiveIntensity: 0.22, envMapIntensity: eK * 1.25 }, { kind: "panel", s: 0.3, k: 0.72 }, hero ? 0xffc27a : 0xc8d8ff, hero ? 0.42 : 0.3)
     : pbr({ vertexColors: true, metalness: 0.76, roughness: 0.34, emissive: 0x10151c, emissiveIntensity: 0.5, envMapIntensity: eK }, { kind: "panel", s: 0.2, k: 0.5 });
   const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: 0.84, roughness: 0.26, emissive: 0x10151c, emissiveIntensity: hero ? 0.26 : 0.3, envMapIntensity: eK * 1.22 }, { kind: "panel", s: 0.44, k: 0.9 }, 0xffb36a, 0.5)
     : pbr({ color: pal.wing, metalness: 0.72, roughness: 0.36, emissive: 0x10151c, emissiveIntensity: 0.42, envMapIntensity: eK }, { kind: "panel", s: 0.26, k: 0.5 });
   const darkM = pbr({ color: pal.dark, metalness: 0.7, roughness: 0.5 });
   const metalM = pbr({ color: 0x3b4047, metalness: 0.95, roughness: 0.36, flatShading: true, envMapIntensity: 1.1 });
-  const glassM = hero ? heroSkin({ color: 0x0c141c, metalness: 1, roughness: 0.03, envMapIntensity: 2.4, transparent: true, opacity: 0.78, clearcoat: 1, clearcoatRoughness: 0.02 }, null, 0x9ad4ff, 0.42) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
+  const glassM = hero ? heroSkin({ color: pal.glass, metalness: 1, roughness: 0.03, envMapIntensity: 2.1, transparent: true, opacity: 0.92, clearcoat: 1, clearcoatRoughness: 0.02 }, null, 0xfff0d8, 0.85) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
   const accentM = new THREE.MeshStandardMaterial({ color: pal.glow, emissive: pal.glow, emissiveIntensity: 0.3, metalness: 0.2, roughness: 0.5 });
   const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(pal.glow).multiplyScalar(kind === "enemy" ? 0.5 : 1), toneMapped: false, fog: false });   // b66: enemy glow strips no longer bloom over the paint
   const add = (geo, mat, o = {}) => {
@@ -330,20 +337,21 @@ function buildJet(kind, vk = "", variant = null) {
   const bc = pal.burn;
   const flame = new THREE.Group(), core = new THREE.Group(), plasma = [];
   for (const s of [-1, 1]) {
-    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff5a10 : bc[0], kind === "player" ? 0.58 : 0.38)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(1.05, 1.05, 6.6);
-    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff9a32 : bc[1], kind === "player" ? 0.52 : 0.46)); m.position.copy(o.position); m.scale.set(0.7, 0.7, 4.4);
-    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x4aa8ff : bc[2], kind === "player" ? 0.62 : 0.6)); c.position.copy(o.position); c.scale.set(0.28, 0.28, 3.1);
+    const o = new THREE.Mesh(flameGeo, addMat(bc[0], kind === "player" ? 0.42 : 0.38)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.82, 0.82, 4.2);
+    const m = new THREE.Mesh(flameGeo, addMat(bc[1], kind === "player" ? 0.48 : 0.46)); m.position.copy(o.position); m.scale.set(0.58, 0.58, 2.8);
+    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x6ec4ff : bc[2], kind === "player" ? 0.78 : 0.6)); c.position.copy(o.position); c.scale.set(0.28, 0.28, 2.1);
     // b64: mach diamonds - 4 shock cells, blue-white, shrinking and fading down the plume
     for (const [z, op] of (kind === "player" ? [[0.12, 0.62], [0.3, 0.5], [0.48, 0.38], [0.66, 0.26], [0.84, 0.14]] : [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0xeaf6ff : 0xdff0ff, op)); dmd.scale.set(1.05 * (1 - z * 0.75), 1.05 * (1 - z * 0.75), 0.045); dmd.position.set(0, 0, z); c.add(dmd); }   // b65: 5 crisp blue-white mach diamonds
     // b64: outer orange-violet plasma sheath (faint, longer) for a layered plume
-    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff4a18 : bc[0], kind === "player" ? 0.28 : 0.1)); v.position.copy(o.position); v.scale.set(1.38, 1.38, 8.1); plasma.push(v);
-    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff8a3a : bc[0], 0.18)); vr.position.copy(o.position); vr.scale.set(1.22, 1.22, 7.2); vr.userData.rim = 1; plasma.push(vr);
-    if (kind === "player") { o.material.opacity = 0.72; m.material.opacity = 0.68; }
+    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x7a4cff : bc[0], kind === "player" ? 0.16 : 0.1)); v.position.copy(o.position); v.scale.set(1.05, 1.05, 5.2); plasma.push(v);
+    // b65: thin orange plasma rim just inside the violet sheath (violet-orange outer edge)
+    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff8a3a : bc[0], 0.18)); vr.position.copy(o.position); vr.scale.set(0.92, 0.92, 4.6); vr.userData.rim = 1; plasma.push(vr);
+    if (kind === "player") { o.material.opacity = 0.36; m.material.opacity = 0.42; }
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
   root.add(flame, core);
-  const glow = kind === "player" ? glowSprite(0xff6a20, 3.8, 0.38) : glowSprite(bc[0], 4.0, 0.32); glow.position.set(0, 0, 8.2); root.add(glow);
-  const glowB = kind === "player" ? glowSprite(0x4aa8ff, 2.2, 0.28) : null; if (glowB) { glowB.position.set(0, 0, 7.4); root.add(glowB); }
+  const glow = kind === "player" ? glowSprite(bc[0], 4.6, 0.55) : glowSprite(bc[0], 4.2, 0.4);   // b66: calmer nozzle glow on AI jets, the airframe reads
+  glow.position.set(0, 0, 7.4); root.add(glow);
   const navL = new THREE.Object3D(), navR = new THREE.Object3D();
   // b21: wingtip anchors = the real outer tip of the wing mesh (same offset/mirroring as the wing meshes), used by the vapour trails
   { const pa = g.wing.attributes.position; let mx = 0; for (let i = 0; i < pa.count; i++) mx = Math.max(mx, Math.abs(pa.getX(i)));
@@ -351,27 +359,29 @@ function buildJet(kind, vk = "", variant = null) {
     const tx = n ? sx / n : 5, ty = n ? sy / n : 0, tz = n ? sz / n : 1;
     navL.position.set(-tx, ty - 0.2, tz); navR.position.set(tx, ty - 0.2, tz); }
   root.add(navL, navR);
-  // cockpit (first-person) extras
+  // cockpit (first-person) extras — camera eye is at (0, 1.0, -2.4) looking -Z, so interior sits in front of the lens
   const cockpit = new THREE.Group();
-  const frameM = pbr({ color: 0x15181d, metalness: 0.7, roughness: 0.5 });
+  const frameM = pbr({ color: 0x12151a, metalness: 0.72, roughness: 0.42, envMapIntensity: 0.9 });
   const cbar = (px, py, pz, sx, sy, sz, rz = 0) => { const m = new THREE.Mesh(G.box, frameM); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); m.rotation.z = rz; cockpit.add(m); };
-  // b30: centre glareshield block removed (it sat in the middle of the cockpit view)
-  // b32: canopy side rails removed (the "iron bars")
+    cbar(-0.58, 0.98, -2.95, 0.04, 0.04, 1.05, 0.16);
+  cbar(0.58, 0.98, -2.95, 0.04, 0.04, 1.05, -0.16);
+  cbar(0, 1.22, -3.28, 1.05, 0.035, 0.035);
+    cbar(0, 0.50, -3.12, 0.95, 0.06, 0.18);
+    cbar(0, 0.34, -3.02, 1.15, 0.16, 0.42);
   cockpit.visible = false; root.add(cockpit);
 
-  // b26: gloved pilot hands (cockpit view): right on the stick, left on the throttle, eject handle between the knees
+  // b74: khaki flight-suit arms, glossy gloves on the stick/throttle, legs working the rudder pedals
   const hands = (() => {
     const gHold = new THREE.Group(); gHold.position.set(0, 0, 0); cockpit.add(gHold);
-    const cloth = pbr({ color: 0x4b5338, metalness: 0.0, roughness: 0.9 }), leather = pbr({ color: 0x1c1d1a, metalness: 0.0, roughness: 0.7 });
-    const pad = pbr({ color: 0x2a2d25, metalness: 0.0, roughness: 0.6 }), metal = pbr({ color: 0x23272c, metalness: 0.85, roughness: 0.35 });
+    const cloth = pbr({ color: 0x8a7a52, metalness: 0.02, roughness: 0.78, envMapIntensity: 0.35 }), leather = pbr({ color: 0x1a1612, metalness: 0.08, roughness: 0.42, envMapIntensity: 0.7 });
+    const pad = pbr({ color: 0x2a241c, metalness: 0.05, roughness: 0.5 }), metal = pbr({ color: 0x2a3038, metalness: 0.88, roughness: 0.28, envMapIntensity: 1.1 });
     const strap = pbr({ color: 0x8b8f7a, metalness: 0.0, roughness: 0.85 });
+    const bootM = pbr({ color: 0x1a1610, metalness: 0.12, roughness: 0.48, envMapIntensity: 0.6 });
     cloth.side = leather.side = pad.side = strap.side = THREE.DoubleSide;
-    const capG = (r, l) => new THREE.CapsuleGeometry(r, l, 3, 8);
-    const gl = {};
-    // one hand: back of hand + 4 fingers (3 joints) + thumb + cuff + forearm sleeve; fingers wrap towards -z around a vertical grip
+    const capG = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
     const makeHand = (mirror) => {
       const g = new THREE.Group(); if (mirror) g.scale.x = -1;
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.15, 0.04), cloth); back.position.set(0, 0, 0.075); g.add(back);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.15, 0.04), leather); back.position.set(0, 0, 0.075); g.add(back);
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.045, 0.012), pad); plate.position.set(-0.012, 0.0, 0.098); g.add(plate);
       const fing = [];
       const lens = [0.052, 0.058, 0.05, 0.044];
@@ -382,7 +392,7 @@ function buildJet(kind, vk = "", variant = null) {
         const L = lens[i];
         for (let j = 0; j < 3; j++) {
           const sg = new THREE.Group(); par.add(sg);
-          const cap = new THREE.Mesh(capG(0.0155 - j * 0.0012, L * (1 - j * 0.12)), j === 2 ? leather : cloth);
+          const cap = new THREE.Mesh(capG(0.0155 - j * 0.0012, L * (1 - j * 0.12)), leather);
           cap.rotation.z = Math.PI / 2; cap.position.x = -L * (1 - j * 0.12) * 0.5 - 0.012; sg.add(cap);
           const nx = new THREE.Group(); nx.position.x = -L * (1 - j * 0.12) - 0.018; sg.add(nx);
           segs.push(sg); par = nx;
@@ -392,29 +402,33 @@ function buildJet(kind, vk = "", variant = null) {
       const th = new THREE.Group(); th.position.set(0.045, 0.06, 0.085); g.add(th);
       const thSegs = [];
       let tp = th;
-      for (let j = 0; j < 2; j++) { const sg = new THREE.Group(); tp.add(sg); const cap = new THREE.Mesh(capG(0.0185 - j * 0.002, 0.04), j ? leather : cloth); cap.rotation.x = Math.PI / 2; cap.position.z = -0.03; sg.add(cap); const nx = new THREE.Group(); nx.position.z = -0.062; sg.add(nx); thSegs.push(sg); tp = nx; }
+      for (let j = 0; j < 2; j++) { const sg = new THREE.Group(); tp.add(sg); const cap = new THREE.Mesh(capG(0.0185 - j * 0.002, 0.04), leather); cap.rotation.x = Math.PI / 2; cap.position.z = -0.03; sg.add(cap); const nx = new THREE.Group(); nx.position.z = -0.062; sg.add(nx); thSegs.push(sg); tp = nx; }
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.064, 0.07, 14), leather); cuff.rotation.x = Math.PI / 2 - 0.35; cuff.position.set(0.0, -0.075, 0.125); g.add(cuff);
       const sb = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.018, 0.02), strap); sb.position.set(0, -0.082, 0.122); sb.rotation.x = -0.35; g.add(sb);
-      const arm = new THREE.Mesh(capG(0.07, 0.5), cloth); arm.rotation.x = Math.PI / 2 - 0.5; arm.position.set(0.0, -0.22, 0.38); g.add(arm);
+      const arm = new THREE.Mesh(capG(0.07, 0.55), cloth); arm.rotation.x = Math.PI / 2 - 0.35; arm.position.set(0.0, -0.18, 0.42); g.add(arm);
       return { g, fing, thSegs };
     };
-    // stick (right hand)
-    const stick = new THREE.Group(); stick.position.set(0.04, 0.25, 0.8); stick.scale.setScalar(1.4); cockpit.add(stick);
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.34, 10), metal); bar.position.y = 0.17; stick.add(bar);
+    const stick = new THREE.Group(); stick.position.set(0.18, 0.70, -2.94); stick.scale.setScalar(1.85); cockpit.add(stick);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.34, 12), metal); bar.position.y = 0.17; stick.add(bar);
     const grip = new THREE.Mesh(capG(0.03, 0.12), leather); grip.position.y = 0.36; stick.add(grip);
     const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 0.07, 12), leather); boot.position.y = 0.03; stick.add(boot);
-    const rh = makeHand(false); rh.g.position.set(0.0, 0.36, 0.0); rh.g.rotation.y = 0.0; stick.add(rh.g);
-    // throttle (left hand)
-    const thr = new THREE.Group(); thr.position.set(-0.66, 0.25, 0.8); thr.scale.setScalar(1.4); cockpit.add(thr);
-    const tbar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.026, 0.3, 10), metal); tbar.position.y = 0.15; thr.add(tbar);
+    const rh = makeHand(false); rh.g.position.set(0.0, 0.36, 0.0); rh.g.scale.setScalar(1.35); stick.add(rh.g);
+    const thr = new THREE.Group(); thr.position.set(-0.42, 0.68, -2.92); thr.scale.setScalar(1.75); cockpit.add(thr);
+    const tbar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.026, 0.3, 12), metal); tbar.position.y = 0.15; thr.add(tbar);
     const tgrip = new THREE.Mesh(capG(0.034, 0.1), leather); tgrip.position.y = 0.33; thr.add(tgrip);
-    const quad = new THREE.Mesh(G.box, metal); quad.position.set(0, 0.0, 0); quad.scale.set(0.12, 0.04, 0.5); cockpit.add(quad); quad.position.set(-0.66, 0.2, 0.8);
-    const lh = makeHand(true); lh.g.position.set(0, 0.33, 0); thr.add(lh.g);
-    // eject handle (black/yellow hazard ring)
-    const ej = new THREE.Group(); ej.position.set(0.0, 0.3, 0.95); cockpit.add(ej);
-    const hz = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 8, 18), pbr({ color: 0xffc400, metalness: 0.2, roughness: 0.5 })); hz.rotation.x = Math.PI / 2 - 0.6; hz.scale.setScalar(2.2); ej.add(hz);
-    const hz2 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.16, 8), pbr({ color: 0x111111, metalness: 0.2, roughness: 0.6 })); hz2.rotation.z = Math.PI / 2; hz2.position.set(0, 0.0, 0.03); ej.add(hz2);
-    stick.visible = thr.visible = quad.visible = ej.visible = gHold.visible = false;   // b35: nothing mechanical over the sky in cockpit view
+    const quad = new THREE.Mesh(G.box, metal); quad.scale.set(0.12, 0.04, 0.5); cockpit.add(quad); quad.position.set(-0.36, 0.66, -2.94);
+    const lh = makeHand(true); lh.g.position.set(0, 0.33, 0); lh.g.scale.setScalar(1.35); thr.add(lh.g);
+    const ej = new THREE.Group(); ej.position.set(0.0, 0.68, -2.82); cockpit.add(ej);
+    const hz = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 8, 18), pbr({ color: 0xffc400, metalness: 0.2, roughness: 0.5 })); hz.rotation.x = Math.PI / 2 - 0.6; hz.scale.setScalar(1.6); ej.add(hz);
+    const legs = [];
+    for (const s of [-1, 1]) {
+      const hip = new THREE.Group(); hip.position.set(s * 0.20, 0.50, -2.62); cockpit.add(hip);
+      const thigh = new THREE.Mesh(capG(0.09, 0.34), cloth); thigh.rotation.x = Math.PI / 2 - 0.18; thigh.position.set(0, 0.02, -0.20); hip.add(thigh);
+      const shin = new THREE.Mesh(capG(0.07, 0.30), cloth); shin.rotation.x = Math.PI / 2 + 0.08; shin.position.set(0, -0.02, -0.50); hip.add(shin);
+      const ft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.26), bootM); ft.position.set(0, 0.00, -0.70); hip.add(ft);
+      const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.20), metal); pedal.position.set(s * 0.20, 0.46, -3.28); cockpit.add(pedal);
+      legs.push({ hip, pedal, s });
+    }
     const curl = (h, c, trig, k) => {
       for (let i = 0; i < 4; i++) { const base = c + (i === 0 ? trig * 0.35 : 0) + Math.sin(k * 1.7 + i) * 0.02; h.fing[i][0].rotation.y = -(0.62 + base * 0.5); h.fing[i][1].rotation.y = -(0.95 + base * 0.45); h.fing[i][2].rotation.y = -(0.8 + base * 0.35); }
       h.thSegs[0].rotation.set(0.1, 0.5 - c * 0.2, 0.0); h.thSegs[1].rotation.x = 0.35;
@@ -422,7 +436,6 @@ function buildJet(kind, vk = "", variant = null) {
     let tk = 0;
     return {
       stick, thr, rh, cockpit,
-      /** st = {pitch, roll} in -1..1, thr 0..1, fire 0/1, eject 0..1 (0 = hand on stick, 1 = pulled the handle) */
       update(dt, st, thrK, fire, eject) {
         tk += dt;
         const e = eject * eject * (3 - 2 * eject);
@@ -430,14 +443,18 @@ function buildJet(kind, vk = "", variant = null) {
         stick.rotation.set(sx, 0, sz);
         thr.rotation.x = (0.5 - thrK) * 0.9 + 0.1 + Math.sin(tk * 1.1) * 0.01;
         curl(rh, 0.0, fire, tk); curl(lh, 0.05, 0, tk + 2);
-        // eject: the right hand leaves the stick, drops to the handle between the knees and pulls up/back
+        for (const lg of legs) {
+          lg.hip.rotation.x = -st.pitch * 0.12 + Math.sin(tk * 1.05 + lg.s) * 0.02;
+          lg.hip.rotation.z = lg.s * st.roll * 0.18;
+          lg.pedal.rotation.x = lg.s * st.roll * 0.35 + st.pitch * 0.08;
+        }
         if (eject > 0.001) {
           stick.remove(rh.g); cockpit.add(rh.g);
           const pull = Math.max(0, (eject - 0.55) / 0.45);
-          rh.g.scale.setScalar(1.4); rh.g.position.set(0.04 * (1 - e), 0.75 - e * 0.36 + pull * 0.12, 0.8 + e * 0.14 + pull * 0.16);
+          rh.g.scale.setScalar(1.05); rh.g.position.set(0.04 * (1 - e), 0.78 - e * 0.22 + pull * 0.1, -2.82);
           rh.g.rotation.set(-0.5 * e, 0, 0);
-          ej.position.set(0, 0.3 + pull * 0.12, 0.95 + pull * 0.16);
-        } else { if (rh.g.parent !== stick) { cockpit.remove(rh.g); stick.add(rh.g); rh.g.position.set(0, 0.36, 0); rh.g.rotation.set(0, 0, 0); rh.g.scale.setScalar(1); } ej.position.set(0, 0.3, 0.95); }
+          ej.position.set(0, 0.68 + pull * 0.12, -2.82);
+        } else { if (rh.g.parent !== stick) { cockpit.remove(rh.g); stick.add(rh.g); rh.g.position.set(0, 0.36, 0); rh.g.rotation.set(0, 0, 0); rh.g.scale.setScalar(1); } ej.position.set(0, 0.68, -2.82); }
       },
     };
   })();

@@ -2,16 +2,16 @@
 import { FX } from "./tex.js?v=68";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
-import { style, skyHueChunk } from "./surreal.js?v=68";
+import { style, skyHueChunk } from "./surreal.js?v=74c";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
 
 const TOD = {
-  day: { elev: 42, az: 152, top: 0x0d5fbf, hor: 0xb9e4ff, bot: 0xffe2b0, sun: 0xfff4d8, sunI: 2.85, hs: 0xc8e8ff, hg: 0x6d7a52, hI: 1.28, fog: 0xcfe6f6, tint: 0xffffff, cloud: 0xfffaf2, exp: 1.12, stars: 0 },
-  dawn: { elev: 7, az: 78, top: 0x24529c, hor: 0xffb46a, bot: 0xffd2a4, sun: 0xffb878, sunI: 2.05, hs: 0xffe0c8, hg: 0x5a4a48, hI: 1.02, fog: 0xf2c4a4, tint: 0xffe6d0, cloud: 0xffd8c0, exp: 1.08, stars: 0 },
-  dusk: { elev: 18, az: 248, top: 0x0d58b4, hor: 0xffa24a, bot: 0xffcc90, sun: 0xffd0a0, sunI: 3.15, hs: 0xe0f0ff, hg: 0x6a5a40, hI: 2.05, fog: 0xf4d0a4, tint: 0xfff4e4, cloud: 0xffe4c4, exp: 1.18, stars: 0 },
-  night: { elev: 28, az: 200, top: 0x06101f, hor: 0x163056, bot: 0x0a1624, sun: 0xd0ecff, sunI: 1.2, hs: 0x8aa4c4, hg: 0x1a2430, hI: 0.9, fog: 0x142033, tint: 0xb7c4d4, cloud: 0x8a9bb0, exp: 1.05, stars: 0.9 },
+  day: { elev: 55, az: 140, top: 0x2f7fd8, hor: 0xbfe3ff, bot: 0xd9efff, sun: 0xfff4dc, sunI: 2.3, hs: 0xcfe8ff, hg: 0x7a6a50, hI: 1.0, fog: 0xc4dcf0, tint: 0xffffff, cloud: 0xffffff, exp: 1.0, stars: 0 },
+  dawn: { elev: 9, az: 85, top: 0x4060a8, hor: 0xffb27a, bot: 0xffd2a8, sun: 0xffb070, sunI: 1.7, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.8, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.0, stars: 0.15 },
+  dusk: { elev: 12, az: 248, top: 0x24508f, hor: 0xffb056, bot: 0xffd090, sun: 0xffc070, sunI: 2.35, hs: 0xffd8a8, hg: 0x8a6840, hI: 1.85, fog: 0xf0b878, tint: 0xffe0b4, cloud: 0xffd4a0, exp: 1.05, stars: 0.12 },
+  night: { elev: 28, az: 200, top: 0x10243f, hor: 0x3d8f62, bot: 0x1c3a32, sun: 0xd0ecff, sunI: 1.45, hs: 0x7aab86, hg: 0x2a3830, hI: 1.25, fog: 0x243e36, tint: 0xb7c8b4, cloud: 0x9eb4a4, exp: 1.28, stars: 0.8 },
 };
 const WX = {
   clear: { over: 0.0, near: 9000, far: 42000, clouds: 26, sunK: 1, rain: 0, snow: 0, lightning: false },
