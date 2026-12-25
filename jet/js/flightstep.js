@@ -89,24 +89,14 @@ export function rotate(q, x, y, z) {
   ];
 }
 
-/** If a jet that just passed is in the player's face and flying the other way, park it ahead on the same heading. Otherwise leave its real path alone. */
+/** Head-on merge: keep the enemy physically continuous so it can break-turn instead of teleporting. */
 export function chaseSlot(player, enemy) {
   const fx = player.fx, fy = player.fy, fz = player.fz;
   const dx = enemy.x - player.x, dy = enemy.y - player.y, dz = enemy.z - player.z;
   const d = Math.hypot(dx, dy, dz) || 1;
   const same = enemy.fx * fx + enemy.fy * fy + enemy.fz * fz;
   const ahead = (dx * fx + dy * fy + dz * fz) / d;
-  if (d < 480 && same < 0.25) {
-    const dist = 920;
-    return {
-      x: player.x + fx * dist,
-      y: player.y + 40,
-      z: player.z + fz * dist,
-      yaw: player.yaw,
-      moved: true
-    };
-  }
-  return { moved: false, ahead, same, d };
+  return { moved: false, ahead, same, d, merge: d < 480 && same < 0.25 };
 }
 
 /** Enemy shots only start in front of the player, aimed at him, slow enough to see. */

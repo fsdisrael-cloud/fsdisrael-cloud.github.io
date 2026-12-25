@@ -1,14 +1,14 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
-import { createPost } from "./post.js?v=80gl";
+import { createPost } from "./post.js?v=82gl";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=81fix";
-import { createSky } from "./sky.js?v=80gl";
+import { buildTerrain } from "./terrain.js?v=82gl";
+import { createSky } from "./sky.js?v=82gl";
 import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=81fix";
-import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=79gl14";
+import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=82gl";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=80gl";
-import { createCinema } from "./cinema.js?v=79gl14";
-import { createWorldFx } from "./worldfx.js?v=81gl";
-import { fogForMission, fogColorFor } from "./glworld.js?v=78v";
+import { createCinema } from "./cinema.js?v=82gl";
+import { createWorldFx } from "./worldfx.js?v=82gl";
+import { fogForMission, fogColorFor } from "./glworld.js?v=82c";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
@@ -17,10 +17,10 @@ import { setQuality, FX as FXQ } from "./tex.js?v=68";
 import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=80fix";
 import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=79gl14";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
-import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=80gl";
+import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
 import { biomeForLevel } from "./biomes.js?v=80gl";
 import { createJetFx } from "./jetfx.js?v=80gl";
-import { createPlayerChopper, stepChopper } from "./chopper.js?v=81fix";
+import { createPlayerChopper, stepChopper } from "./chopper.js?v=82gl";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
 import { createBossMesh, createBossTurret } from "./bosslook.js?v=75";
@@ -28,6 +28,7 @@ import { createBossMesh, createBossTurret } from "./bosslook.js?v=75";
 const V = () => new THREE.Vector3();
 const tA = V(), tB = V(), tC = V(), tD = V(), tE = V();
 const UP = new THREE.Vector3(0, 1, 0);
+const _camR = V(), _camU = V(), _camF = V();
   const HP = { tank: 6, sam: 6, ship: 14, jet: 4, drone: 2, target: 2, balloon: 1, flak: 4, base: 8, infantry: 2 };
 const GRAV = 22;
 
@@ -107,7 +108,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   let timeLeft = 180, elapsed = 0, score = 0;
   const progress = {};
   const stats = { shots: 0, hits: 0, rockets: 0, bombs: 0, kills: {}, rings: 0, damage: 0, crashes: 0, loops: 0 };
-  let sixT = 0, throttle = 0.35, combo = 0, lastKillT = -99, waveT = 0; const fires = [];
+  let sixT = 0, throttle = 0.58, combo = 0, lastKillT = -99, waveT = 0; const fires = [];
   function showThr(v) { throttle = Math.max(0, Math.min(1, v)); const el = document.getElementById("thr"); if (el) el.style.setProperty("--t", throttle.toFixed(3)); }
   let lockBeepT = 0, serviceAt = 0, criticalUntil = 0, bossSpawned = false;
   let slowT = 0, lastDamage = -10, shake = 0, lockTarget = null, lockTime = 0, lockCand = null;
@@ -152,7 +153,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const eTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xff5a40, 3.0), MAXB);
   const aTracers = new THREE.InstancedMesh(tracerGeo, trMat(0x7affa8, 3.0), MAXB);
   const haloGeo = new THREE.CapsuleGeometry(1.5, 13, 2, 6).rotateX(Math.PI / 2).translate(0, 0, -8);   // b66: amber smear halo
-  const trHalo = [[pTracers, 0xffa030, 0.18], [eTracers, 0xff3020, 0.22], [aTracers, 0x30ff80, 0.22]].map(([core, hex, op]) => { const h = new THREE.InstancedMesh(haloGeo, new THREE.MeshBasicMaterial({ color: hex, blending: THREE.AdditiveBlending, transparent: true, opacity: op, depthWrite: false }), MAXB); h.instanceMatrix = core.instanceMatrix; h.count = 0; h.frustumCulled = false; h.userData.core = core; scene.add(h); return h; });
+  const trHalo = [[pTracers, 0xffa030, 0.22], [eTracers, 0xff3020, 0.42], [aTracers, 0x30ff80, 0.28]].map(([core, hex, op]) => { const h = new THREE.InstancedMesh(haloGeo, new THREE.MeshBasicMaterial({ color: hex, blending: THREE.AdditiveBlending, transparent: true, opacity: op, depthWrite: false }), MAXB); h.instanceMatrix = core.instanceMatrix; h.count = 0; h.frustumCulled = false; h.userData.core = core; scene.add(h); return h; });
   for (const m of [pTracers, eTracers, aTracers]) { m.count = 0; m.frustumCulled = false; scene.add(m); }
   const bullets = []; // {p, v, life, enemy}
 
@@ -239,18 +240,17 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   const explosions = [];
   for (let i = 0; i < 14; i++) {
-    const mat = new THREE.MeshToonMaterial({ color: 0xffc040, emissive: 0xff7a20, emissiveIntensity: 0.6, gradientMap: toonMaterial().gradientMap });
-    const geo = new PartBuilder().add(G.sphere, 0xffffff).build();
-    const g = toonModel(geo, { material: mat, outlineScale: 1.1 });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    const g = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mat);
     g.visible = false; scene.add(g);
     explosions.push({ g, mat, t: 0, life: 1, size: 10, active: false });
   }
   const debris = [];
   {
-    const parts = [[G.box, 0x6d7480], [G.sphereLo, 0x3b3f46], [G.box, 0x9aa3ad], [G.cone, 0xf2c94c]];
+    const geos = [new THREE.BoxGeometry(1, 1, 1), new THREE.SphereGeometry(0.55, 8, 6), new THREE.BoxGeometry(1.2, 0.4, 0.7), new THREE.ConeGeometry(0.4, 1.1, 6)];
+    const cols = [0x6d7480, 0x3b3f46, 0x9aa3ad, 0xf2c94c];
     for (let i = 0; i < 40; i++) {
-      const [geo, col] = parts[i % parts.length];
-      const g = toonModel(new PartBuilder().add(geo, col).build(), { outlineScale: 1.15 });
+      const g = new THREE.Mesh(geos[i % geos.length], new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.55, metalness: 0.28 }));
       g.visible = false; scene.add(g);
       debris.push({ g, p: V(), v: V(), spin: V(), life: 0, active: false });
     }
@@ -278,7 +278,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     pTracers.material.color.setHex(WS.kind === "std" ? 0xffc45c : WS.fx).multiplyScalar(2.2);
     for (const r of rockets) { r.model.visible = WS.kind === "std"; r.glow.visible = WS.kind !== "std"; r.glow.material.color.setHex(WS.fx); }
     for (const b of bombs) { b.model.visible = WS.kind === "std"; b.glow.visible = b.core.visible = WS.kind !== "std"; b.glow.material.color.setHex(WS.fx); b.core.material.color.setHex(0xffffff); }
-    for (const e of explosions) { if (WS.kind === "std") { e.mat.color.setHex(0xffc040); e.mat.emissive.setHex(0xff7a20); } else { e.mat.color.setHex(WS.fx); e.mat.emissive.setHex(WS.fx); } }
+    for (const e of explosions) { e.mat.color.setHex(WS.kind === "std" ? 0xffc040 : WS.fx); }
   }
   const muzzle = new THREE.Mesh(G.sphereLo, new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
   muzzle.visible = false;
@@ -824,14 +824,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, fx: f.x, fy: f.y, fz: f.z },
       { x: t.pos.x, y: t.pos.y, z: t.pos.z, fx: e.x, fy: e.y, fz: e.z }
     );
-    if (!slot.moved) return;
-    t.pos.set(slot.x, Math.max(slot.y, groundAt(slot.x, slot.z) + 280), slot.z);
-    t.yaw = t.baseYaw = slot.yaw;
+    if (!slot.merge) return;
     t.mode = "flee";
     t.jink = 1;
-    t.speed = Math.max(90, player.speed * 0.9);
-    t.holdY = t.pos.y;
-    t.engageAt = 1e9;
+    t.breakT = Math.max(t.breakT || 0, 1.9);
+    t.breakDir = t.breakDir || (Math.random() < 0.5 ? -1 : 1);
+    t.pull = Math.random() < 0.45 ? -1 : 1;
+    t.speed = Math.max(t.speed, player.speed * 0.92);
+    t.holdY = Math.max(t.pos.y + 40, groundAt(t.pos.x, t.pos.z) + 420);
+    t.engageAt = Math.min(t.engageAt || 8, t.life + 2.4);
   }
   function updateEvader(t, dt) {
     settleChase(t);
@@ -850,7 +851,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     jetThreat(t, dt);
     const dist = t.pos.distanceTo(player.pos);   // b30: was undefined (crashed every chase / flee jet)
     t.life += dt; dogfightCues(t, dist);
-    if (t.mode === "flee") { const dd = t.pos.distanceTo(player.pos), keep = dd < 320 ? player.speed + 30 + (320 - dd) * 0.4 : dd < 520 ? player.speed * 1.0 : THREE.MathUtils.clamp(player.speed * (0.8 - 0.12 * ezv()), 40, 150); t.speed += (keep - t.speed) * Math.min(1, dt * (dd < 320 ? 2.2 : 0.5)); }   /* b38: keep distance */
+    if (t.mode === "flee") { const dd = t.pos.distanceTo(player.pos), keep = dd < 320 ? player.speed + 30 + (320 - dd) * 0.4 : dd < 520 ? player.speed * 1.0 : THREE.MathUtils.clamp(player.speed * (0.8 - 0.12 * ezv()), 80, 260); t.speed += (keep - t.speed) * Math.min(1, dt * (dd < 320 ? 2.2 : 0.5)); }
     const edge = half - 1100;
     if (Math.abs(t.pos.x - center.x) > edge || Math.abs(t.pos.z - center.z) > edge) t.baseYaw = Math.atan2(-(center.x - t.pos.x), -(center.z - t.pos.z));
     const wantYaw = t.baseYaw + (t.mode === "flee" ? (t.jink ? Math.sin(t.t * 1.25 + t.ph) * 2.1 + Math.sin(t.t * 2.6 + t.ph * 2) * 0.5 : Math.sin(t.t * 0.6 + t.ph) * 0.9) : Math.sin(t.t * 0.8 + t.ph) * 0.12);   // b30: chase target slaloms left-right
@@ -1096,7 +1097,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     terrain = await buildTerrain(level.place.lat, level.place.lon, { quality: opts.quality, onProgress: (f) => events.onLoading?.(null, 0.05 + 0.75 * f) });
     events.onLoading?.("Deploying forces…", 0.85);
     scene.add(terrain.detail, terrain.far);
-    try { if (photoEnv) applyTerrainSkin(terrain.materials, photoEnv); } catch (e) { console.warn(e); }
+    try { /* Build 82: keep procedural terrain; no pasted photo wallpaper. */ } catch (e) { console.warn(e); }
     half = terrain.half; center.copy(terrain.center);
     style.uCenter.value.set(center.x, center.z);
     setQuality(opts.quality); for (const m of terrain.materials) patchTerrain(m); setLake(terrain.lake);
@@ -1472,9 +1473,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     // b71: TRUE continuous body-axis roll rate from the stick. No bank-angle target, no angle cap anywhere:
     // small nudges = slow silky fine roll, hard push = fast free roll through 90/180/360 for as long as it is held.
     const rollMag = Math.abs(st.roll);
-    const rollCmd = rollWant || (rollMag > 0.015 ? Math.sign(st.roll) * Math.min(1, (rollMag - 0.015) / 0.985) ** 1.15 : 0);
+    const rollCmd = rollWant || (rollMag > 0.015 ? Math.sign(st.roll) * Math.pow(Math.min(1, (rollMag - 0.015) / 0.985), 1.8) : 0);
     if (rollCmd) rollRate += (rollCmd * ROLL_MAX - rollRate) * (1 - Math.exp(-dt * (Math.sign(rollRate) === Math.sign(rollCmd) || !rollRate ? 11.5 : 14)));
-    else rollRate *= Math.exp(-dt * 8.5);   // release: roll rate damps out smoothly, the bank stays exactly where it is
+    else rollRate *= Math.exp(-dt * 8.5);
+    const BANK_MAX = 72 * Math.PI / 180;
+    if (!rollWant && Math.abs(player.bank) > BANK_MAX && Math.sign(rollRate || player.bank) === Math.sign(player.bank)) {
+      rollRate = -Math.sign(player.bank) * Math.min(2.4, (Math.abs(player.bank) - BANK_MAX) * 8);
+    } else if (!rollWant && !rollCmd && Math.abs(player.bank) > 0.08) {
+      rollRate += -player.bank * 1.35 * dt * 18;
+    }
     const rolling = Math.abs(rollRate) > 0.3;
     // b72: removed abrupt one-shot whoosh on roll; continuous turn-wind rush now runs smoothly inside audio.updateEngine
     wasRolling = rolling;
@@ -1560,7 +1567,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     syncAngles();
     // speed
     const boost = (controls.boost() || throttle > 0.94 || overdriveT > 0) ? 1 : 0;
-    let target = (52 + throttle * 190) * (assist ? 1 - 0.2 * ezv() : 1) + boost * (craft === "roadster" ? 92 : 55) - Math.sin(player.pitch) * 55;   // throttle lever: 120 (slow) .. 320 (fast)
+    let target = (72 + throttle * 208) * (assist ? 1 - 0.12 * ezv() : 1) + boost * (craft === "roadster" ? 120 : 100) - Math.sin(player.pitch) * 55;
     // b32 ARCADE CHASE: an enemy close ahead -> auto match its speed (sit ~250 m behind) and softly slide in behind it (height + line)
     { const ct = (lockTarget && lockTarget.alive && (lockTarget.kind === "jet" || lockTarget.heli)) ? lockTarget : null; if (ct && !boost && !stickOn) { const d = ct.pos.distanceTo(player.pos), want = ct.speed + THREE.MathUtils.clamp((d - 280) * 0.1, -20, 30); target += (want - target) * 0.35;
       player.pos.y += THREE.MathUtils.clamp(ct.pos.y - player.pos.y, -40, 40) * 0.35 * dt;
@@ -1854,7 +1861,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       }
       player.vel.set(0, 0, -1).applyQuaternion(player.q).multiplyScalar(player.speed);
     } else {
-      player.speed = THREE.MathUtils.clamp(player.speed, 0, 320);
+      player.speed = THREE.MathUtils.clamp(player.speed, 0, 400);
       if (!lastGood) lastGood = { p: new THREE.Vector3(), q: new THREE.Quaternion(), sp: player.speed, yaw: player.yaw };
       lastGood.p.copy(player.pos); lastGood.q.copy(player.q); lastGood.sp = player.speed; lastGood.yaw = player.yaw;
     }
@@ -2297,9 +2304,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       camSurge += (throttle - camSurge) * (1 - Math.exp(-dt * 1.6));
       const boostK = (controls.boost() || throttle > 0.94) ? 1 : 0;
       const cine = cinema.update({ plane, speed: player.speed, boost: boostK, rolling: !!(maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2, craft, elapsed, audio, inCloud });
-      camera.fov = (portrait ? 74 : 56) + Math.max(0, player.speed - 140) * 0.10 + (camSurge - 0.35) * 10 + gload * 2.6 + (cine.fov || 0) + (Math.max(0, controls.stick.pitch) > 0.55 ? 6 : 0) + ((controls.boost() || throttle > 0.94) ? 8 : 0);
+      const spdK = THREE.MathUtils.clamp((player.speed - 140) / 240, 0, 1);
+      camera.fov = (portrait ? 62 : 54) + spdK * 20 + boostK * 6 + gload * 1.4 + (cine.fov || 0) * 0.28 + (Math.max(0, controls.stick.pitch) > 0.55 ? 4 : 0);
       const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 17.4 : 14.2) : craft === "chopper" ? (portrait ? 30 : 26) : (portrait ? 17.8 : 15.4)) + (camSurge - 0.35) * 4.2 + gload * 1.0 + boostK * 1.6;
-      const camLag = (maneuver && maneuver.kind === "roll") || Math.abs(controls.stick.roll) > 0.35 ? 14 : Math.max(2.6, (assist ? 3.8 : 4.6) - gload * 1.2);
+      const rollingNow = (maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2;
+      const camLag = rollingNow ? 4.2 : Math.max(3.2, (assist ? 3.8 : 4.2) - gload * 0.5);
       camQ.slerp(player.q, snap ? 1 : 1 - Math.exp(-dt * camLag));
       let el = (craft === "chopper" ? 0.28 : 0.14) - look.pitch, az = look.yaw;
       if (maneuver && maneuver.kind === "roll") { az += maneuver.dir * Math.min(1.2, maneuver.t * 1.6); el += 0.08; }
@@ -2307,9 +2316,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const ce = Math.cos(el);
       tA.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce).multiplyScalar(dist).applyQuaternion(camQ);
       const bank = player.bank || 0, pitch = player.pitch || 0;
-      tA.x += Math.sin(bank) * dist * 0.28;
-      tA.y += pitch * dist * 0.08 - dist * (portrait ? 0.02 : 0.01);
-      tA.x += portrait ? 1.4 : 1.8;
+      _camR.set(1, 0, 0).applyQuaternion(camQ);
+      _camU.set(0, 1, 0).applyQuaternion(camQ);
+      tA.addScaledVector(_camR, Math.sin(bank) * dist * 0.34 + (portrait ? 0.35 : 0.55));
+      tA.addScaledVector(_camU, pitch * dist * 0.08 - dist * (portrait ? 0.02 : 0.01));
       const want = tB.copy(player.pos).add(tA);
       const stiff = snap ? 1 : 1 - Math.exp(-dt * 6.4);
       camera.position.lerp(want, stiff);
@@ -2318,13 +2328,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const gy = groundAt(camera.position.x, camera.position.z) + 4;
       if (camera.position.y < gy) camera.position.y = gy;
       const lookAhead = 11 * Math.max(0, 1 - Math.abs(look.yaw));
-      tB.set(0, 0, -1).applyQuaternion(camQ);
-      tC.copy(player.pos).addScaledVector(tB, lookAhead);
-      tC.x -= Math.sin(bank) * 4.6;
-      tC.x += portrait ? 1.1 : 1.6;
-      tC.y += pitch * 2.2 + (craft === "chopper" ? (portrait ? -8 : -6) : (portrait ? 14.2 : 12.4));
-      camera.up.set(0, 1, 0).applyQuaternion(camQ);
-      camera.up.x += Math.sin(bank) * 0.28;
+      _camF.set(0, 0, -1).applyQuaternion(camQ);
+      tC.copy(player.pos).addScaledVector(_camF, lookAhead);
+      tC.addScaledVector(_camR, -Math.sin(bank) * 5.2 + (portrait ? 0.25 : 0.4));
+      tC.addScaledVector(_camU, pitch * 2.2 + (craft === "chopper" ? (portrait ? -8 : -6) : (portrait ? 14.2 : 12.4)));
+      camera.up.copy(_camU).addScaledVector(_camR, Math.sin(bank) * 0.22);
       camera.lookAt(tC);
     }
     if (shake > 0) {
@@ -2540,7 +2548,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const v = dir.multiplyScalar(950).add(player.vel);
     bullets.push({ p: origin, v, life: laserT > 0 ? 1.1 : 1.6, enemy: false, laser: laserT > 0 });
     stats.shots++;
-    audio.gun();
+    audio.gun(craft);
     muzzle.visible = true; muzzle.position.set(0, craft === "chopper" ? -0.88 : -0.28 / 1.15, craft === "chopper" ? -4.05 : -8.6 / 1.15); muzzle.scale.setScalar((craft === "chopper" ? 1.15 : 0.7) + Math.random() * 0.5);
     if (craft === "chopper") plane.userData.flashGun?.(true);
     if (viewMode === "chase") fx(origin, player.vel, craft === "chopper" ? 2.1 : 1.3 + Math.random() * 0.5, 0.4, 0.04, 0xffc864, 0, 0);   // b72: subtle realistic muzzle flash
@@ -3117,7 +3125,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (locking) setAlert("RWR LOCK", 0.35);
     if (dm > 2600 || crashing) { rwrT = 0; return; }
     rwrT -= dt;
-    if (rwrT <= 0) { const k = THREE.MathUtils.clamp(dm / 2600, 0, 1); rwrT = 0.22 + k * 0.8; audio.rwr?.(0.03 + (1 - k) * 0.05, 760 + (1 - k) * 900); }
+    if (rwrT <= 0) { const k = THREE.MathUtils.clamp(dm / 2600, 0, 1); rwrT = 0.08 + k * 0.42; audio.rwr?.(0.08 + (1 - k) * 0.12, 1850 + (1 - k) * 600); }
   }
   function threatAhead(pos) {
     if (!player || !pos) return false;
@@ -3334,7 +3342,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     dream.update(dt, player.pos);
     const stMagNow = Math.hypot(controls.stick.pitch, controls.stick.roll);
     const turnLoad = Math.min(1, (Math.abs(smYawR) * 0.45 + Math.abs(rollRate) * 0.18 + Math.abs(smPR) * 0.4) * (stMagNow > 0.05 ? 1 : 0.25));
-    audio.updateEngine(Math.min(1, 0.5 * throttle + 0.5 * Math.max(0, (player.speed - 90) / 230) + (controls.boost() ? 0.25 : 0)), viewMode === "cockpit", player.speed, gload, 1, turnLoad);
+    audio.updateEngine(Math.min(1, 0.5 * throttle + 0.5 * Math.max(0, (player.speed - 90) / 230) + (controls.boost() ? 0.25 : 0)), viewMode === "cockpit", player.speed, gload, 1, turnLoad, craft);
     {   // b24: fight intensity drives the music; wingman callouts for new bandits
       let near = 1e9; _qI.copy(player.q).invert();
       for (const t of targets) {
@@ -3905,16 +3913,26 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const css = WC.canvas.clientWidth || 120, want = Math.max(220, Math.min(440, Math.round(css * Math.min(3, window.devicePixelRatio || 1))));
     if (!force && want === WCS) return;
     WCS = want; WC.canvas.width = WC.canvas.height = WCS;
-    if (WC.rt) WC.rt.dispose();
-    WC.rt = new THREE.WebGLRenderTarget(WCS, WCS, { depthBuffer: true, samples: 4 });
-    WC.buf = new Uint8Array(WCS * WCS * 4); WC.img = WC.ctx.createImageData(WCS, WCS); WC.b32 = new Uint32Array(WC.buf.buffer); WC.d32 = new Uint32Array(WC.img.data.buffer);
+  }
+  function renderInset(cam, cssX, cssY, cssW, cssH) {
+    const canvas = renderer.domElement;
+    const cssHgt = canvas.clientHeight || innerHeight;
+    const y = cssHgt - cssY - cssH;
+    renderer.setRenderTarget(null);
+    renderer.setScissorTest(true);
+    renderer.setViewport(cssX, y, cssW, cssH);
+    renderer.setScissor(cssX, y, cssW, cssH);
+    renderer.clear();
+    renderer.render(scene, cam);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, canvas.clientWidth || innerWidth, cssHgt);
   }
   function wcStandby() {
     const c = WC.ctx; if (!c) return;
     c.fillStyle = "#071018"; c.fillRect(0, 0, WCS, WCS);
     c.fillStyle = "rgba(220,236,230,0.88)"; c.font = "bold 11px monospace"; c.textAlign = "center";
     c.fillText("MSL CAM", WCS / 2, WCS / 2 - 4); c.fillText("STANDBY", WCS / 2, WCS / 2 + 14);
-    if (WC.canvas) { WC.canvas.style.opacity = 1; WC.canvas.dataset.live = "0"; WC.canvas.parentElement?.classList.add("live"); }
+    if (WC.canvas) { WC.canvas.style.opacity = 1; WC.canvas.dataset.live = "0"; WC.canvas.style.background = "#04140c"; if (WC.canvas.parentElement) { WC.canvas.parentElement.classList.add("live"); WC.canvas.parentElement.style.background = "#04140c"; } }
   }
   const wcQ = [];
   function weaponGap(o) {
@@ -4017,49 +4035,38 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     else if (WC.state === "fade") { if (WC.t > 0.9) { if (!wcNext()) { WC.state = "idle"; wcStandby(); } } }
   }
-  const LZ = { canvas: null, ctx: null, rt: null, buf: null, img: null, cam: null, last: 0 };
+  const LZ = { canvas: null, ctx: null, cam: null, last: 0 };
   function renderLockZoom() {
     const locked = lockTarget && lockTarget.alive && lockTime >= 0.85;
     const canvas = LZ.canvas || (LZ.canvas = document.getElementById("lock-zoom"));
     if (!canvas) return;
-    if (!locked) { canvas.width = 2; return; }
+    if (!locked) { canvas.dataset.live = "0"; return; }
     if (!LZ.cam) {
       LZ.cam = new THREE.PerspectiveCamera(22, 1, 0.8, 20000);
-      LZ.rt = new THREE.WebGLRenderTarget(96, 96, { depthBuffer: true });
-      LZ.buf = new Uint8Array(96 * 96 * 4);
       LZ.ctx = canvas.getContext("2d");
-      LZ.img = LZ.ctx.createImageData(96, 96);
+      if (canvas.width !== 96) { canvas.width = 96; canvas.height = 96; }
     }
     const now = performance.now();
     if (now - LZ.last < 50) return;
     LZ.last = now;
-    canvas.width = 96; canvas.height = 96;
     const tg = lockTarget;
-      const dist = Math.max(62, Math.min(86, tg.pos.distanceTo(player.pos) * 0.14));
+    const dist = Math.max(62, Math.min(86, tg.pos.distanceTo(player.pos) * 0.14));
     tA.subVectors(camera.position, tg.pos); if (tA.lengthSq() < 1e-4) tA.set(0, 2, 8); tA.normalize();
     LZ.cam.position.copy(tg.pos).addScaledVector(tA, dist);
     LZ.cam.position.y += 2.2;
     LZ.cam.lookAt(tg.pos);
     LZ.cam.up.set(0, 1, 0);
-    const rtPrev = renderer.getRenderTarget();
     const planeWas = plane ? plane.visible : false; if (plane) plane.visible = false;
     camFill.position.copy(LZ.cam.position); camFill.intensity = 6.4;
-    renderer.setRenderTarget(LZ.rt); renderer.render(scene, LZ.cam); renderer.readRenderTargetPixels(LZ.rt, 0, 0, 96, 96, LZ.buf);
+    const land = innerWidth > innerHeight;
+    const sc = Math.min(innerWidth, innerHeight) / 420;
+    const rT = 16 * sc;
+    const side = Math.max(18, rT * Math.SQRT2);
+    const cx = innerWidth / 2, cy = land ? innerHeight / 2 : innerHeight / 2 - innerHeight * 0.035;
+    renderInset(LZ.cam, cx - side / 2, cy - side / 2, side, side);
     camFill.intensity = 0;
-    renderer.setRenderTarget(rtPrev);
     if (plane) plane.visible = planeWas;
-    const src = LZ.buf, dst = LZ.img.data;
-    for (let y = 0; y < 96; y++) {
-      const sy = 95 - y;
-      for (let x = 0; x < 96; x++) {
-        const i = (sy * 96 + x) * 4, o = (y * 96 + x) * 4;
-        dst[o] = Math.min(255, Math.round(src[i] * 1.48 + 28));
-        dst[o + 1] = Math.min(255, Math.round(src[i + 1] * 1.48 + 28));
-        dst[o + 2] = Math.min(255, Math.round(src[i + 2] * 1.48 + 28));
-        dst[o + 3] = 255;
-      }
-    }
-    LZ.ctx.putImageData(LZ.img, 0, 0);
+    canvas.dataset.live = "1";
   }
   function renderWeaponCam() {
     if (!WC.canvas) return;
@@ -4071,7 +4078,6 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     cam.position.copy(WC.camP);
     let fov = 50;
     if (pre) {
-      // slow orbit around the target so its shape is easy to recognise from far away
       const tg = WC.tgt; if (!tg || !tg.alive) { WC.state = "idle"; wcStandby(); return; }
       const jetLike = tg.kind === "jet" || tg.heli;
       const R = jetLike ? Math.max(78, (tg.radius || 16) * 3.4) : Math.min(52, Math.max(22, (tg.radius || 12) * 0.9)), a = elapsed * 0.42;
@@ -4096,8 +4102,6 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     cam.fov = fov; cam.near = 0.35; cam.updateProjectionMatrix();
     cam.up.set(0, 1, 0);
-    const rtPrev = renderer.getRenderTarget(), pr = outlineUniforms.uRes.value.clone();
-    outlineUniforms.uRes.value.set(WCS * 2.2, WCS * 2.2);
     const wasMuz = muzzle.visible; muzzle.visible = false;
     const hid = []; for (const rb of rbLive) if (rb.mesh.visible) { rb.mesh.visible = false; hid.push(rb); }
     const mslMesh = WC.obj && WC.obj.o; const mslWas = mslMesh ? mslMesh.visible : false; if (mslMesh) mslMesh.visible = false;
@@ -4111,9 +4115,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const fxWas = fxMesh.visible, puffWas = puffMesh.visible;
     if (followClean) { fxMesh.visible = false; puffMesh.visible = false; }
     camFill.position.copy(cam.position); camFill.intensity = 6.8;
-    renderer.setRenderTarget(WC.rt); renderer.render(scene, cam); renderer.readRenderTargetPixels(WC.rt, 0, 0, WCS, WCS, WC.buf);
+    const host = WC.canvas.parentElement || WC.canvas;
+    const rect = host.getBoundingClientRect();
+    renderInset(cam, rect.left, rect.top, rect.width, rect.height);
     camFill.intensity = 0;
-    renderer.setRenderTarget(rtPrev); outlineUniforms.uRes.value.copy(pr); muzzle.visible = wasMuz;
+    muzzle.visible = wasMuz;
     if (mslMesh) mslMesh.visible = mslWas;
     if (plane) plane.visible = planeWas;
     if (blobSh) blobSh.visible = blobWas;
@@ -4122,29 +4128,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const m of hidM) m.visible = true;
     for (const rb of hid) rb.mesh.visible = true;
     fxMesh.visible = fxWas; puffMesh.visible = puffWas;
-    {
-      // green-tinted scene; the target itself stays full colour, brighter and high-contrast inside a focus circle (plus brackets drawn below)
-      const bf = WC.buf, dt8 = WC.img.data, n = WCS; let fx = -1, fy = -1, fr = 0;
-      if ((WC.state === "follow" || pre) && WC.tgt && WC.tgt.alive) {
-        tC.copy(WC.tgt.pos).project(cam);
-        if (tC.z < 1 && tC.z > -1) { fx = (tC.x * 0.5 + 0.5) * n; fy = (0.5 - tC.y * 0.5) * n; const dd = Math.max(5, WC.tgt.pos.distanceTo(WC.camP)); fr = Math.max(n * 0.1, (Math.max(5, WC.tgt.radius) * 1.15 / dd) * (n / 2) / Math.tan(cam.fov * Math.PI / 360)); fr = Math.min(fr, n * 0.46); }
-      }
-      WC.fx = fx; WC.fy = fy; WC.fr = fr;
-      const lift = (L && L.time === "night" ? 1.12 : 1.02) * (WC.state === "boom" ? 0.92 : 1);
-      const k = WC.state === "boom" ? 1.04 : 1.06;
-      for (let y = 0; y < n; y++) {
-        const sy = n - 1 - y;
-        for (let x = 0; x < n; x++) {
-          const i4 = (sy * n + x) * 4, o4 = (y * n + x) * 4;
-          const r = bf[i4], g = bf[i4 + 1], bl = bf[i4 + 2];
-          dt8[o4] = Math.max(0, Math.min(255, (r * lift - 124) * k + 130));
-          dt8[o4 + 1] = Math.max(0, Math.min(255, (g * lift - 124) * k + 130));
-          dt8[o4 + 2] = Math.max(0, Math.min(255, (bl * lift - 124) * k + 130));
-          dt8[o4 + 3] = 255;
-        }
-      }
-    }
-    const c = WC.ctx; c.putImageData(WC.img, 0, 0);
+    const c = WC.ctx;
+    c.clearRect(0, 0, WCS, WCS);
     const K = WCS / 160;
     c.shadowColor = "rgba(0,0,0,.9)"; c.shadowBlur = 3 * K;
     c.fillStyle = "rgba(232,244,240,0.96)"; c.font = "bold " + Math.round(9 * K) + "px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -4158,7 +4143,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     c.fillText(WC.state === "follow" ? (distM > 0 ? Math.round(distM) + " M" : "TRACKING") : WC.state === "boom" ? "IMPACT" : "LOST", WCS / 2, WCS - 12 * K);
     c.shadowBlur = 0;
     WC.canvas.dataset.live = "1";
-    if (WC.canvas.parentElement) { WC.canvas.parentElement.style.visibility = ""; WC.canvas.parentElement.classList.add("live"); }
+    WC.canvas.style.background = "transparent";
+    if (WC.canvas.parentElement) { WC.canvas.parentElement.style.visibility = ""; WC.canvas.parentElement.classList.add("live"); WC.canvas.parentElement.style.background = "transparent"; }
     WC.canvas.style.opacity = WC.state === "fade" ? Math.max(0, 1 - WC.t / 0.9).toFixed(2) : 1;
   }
 
@@ -4475,7 +4461,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const s = e.size * (k < 0.25 ? k / 0.25 : 1 - (k - 0.25) * 0.9);
       e.g.scale.setScalar(Math.max(0.01, s));
       e.mat.color.setHex(k < 0.3 ? 0xfff1a0 : k < 0.6 ? 0xffa030 : 0xff6020);
-      e.mat.emissive.setHex(k < 0.4 ? 0xff9a30 : 0xa03010);
+      e.mat.opacity = Math.max(0, 0.95 * (1 - k));
     }
   }
 
@@ -4762,7 +4748,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   let post = null, postTried = false; const _hz = new THREE.Vector3(), _pp = new THREE.Vector3();
   function render() {
     outlineUniforms.uRes.value.set(innerWidth, innerHeight);
-    if (!postTried) { postTried = true; try { post = /[?&]nopost/.test(location.search) ? null : createPost(renderer, { hi: FXQ.hi && !window.__touchDev }); } catch (e) { post = null; } }
+    if (!postTried) { postTried = true; try { post = (/[?&]nopost/.test(location.search) || window.__touchDev) ? null : createPost(renderer, { hi: FXQ.hi && !window.__touchDev }); } catch (e) { post = null; } }
     { const gl = renderer.getContext(); if (gl && gl.isContextLost && gl.isContextLost()) return; }   // b65: context-loss guard
     try { if (post) {
       const p = { time: elapsed, sunDir: FXQ.sunDir.value, bloom: (L && L.run && L.run.season === "winter" ? 0.10 : 0.18), vig: 0.22, thr: 0.86 };
@@ -4780,9 +4766,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (shieldT > 0) p.bloom = Math.min(p.bloom, 0.06);
       if (renderer.toneMapping === THREE.NoToneMapping) renderer.toneMapping = THREE.ACESFilmicToneMapping;
       post.render(scene, camera, p);
-    } else renderer.render(scene, camera); } catch (e) { console.warn("b65 render fallback", e); post = null; try { renderer.setRenderTarget(null); renderer.render(scene, camera); } catch (e2) { /* next frame */ } }
+    } else {
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+    } } catch (e) { console.warn("b65 render fallback", e); post = null; try { renderer.setRenderTarget(null); renderer.render(scene, camera); } catch (e2) { /* next frame */ } }
+    try { renderLockZoom(); } catch (e) { console.warn("lock zoom", e); }
     renderWeaponCam();
-    renderLockZoom();
   }
 
   return {

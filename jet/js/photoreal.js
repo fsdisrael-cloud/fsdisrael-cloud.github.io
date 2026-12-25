@@ -103,20 +103,10 @@ function albedoTex(img, repeat = false) {
 export async function loadPhotoreal() {
   if (cache.ready) return cache.ready;
   cache.ready = (async () => {
-    const [jet, boss] = await Promise.all([
-      loadImage(TEX.jet, TEX.jetJpg),
-      loadImage(TEX.boss, TEX.bossJpg),
-    ]);
     cache.skyTex = null;
     cache.maps.terrain = null;
-    cache.maps.jet = { map: albedoTex(jet, true), normalMap: sobelNormalFrom(jet, 2.6), roughnessMap: roughnessFrom(jet, 0.28, 0.38) };
-    cache.maps.boss = { map: albedoTex(boss, true), normalMap: sobelNormalFrom(boss, 3.4), roughnessMap: roughnessFrom(boss, 0.42, 0.4) };
-    cache.maps.jet.map.repeat.set(2.4, 2.4);
-    cache.maps.jet.normalMap.repeat.set(2.4, 2.4);
-    cache.maps.jet.roughnessMap.repeat.set(2.4, 2.4);
-    cache.maps.boss.map.repeat.set(3.2, 3.2);
-    cache.maps.boss.normalMap.repeat.set(3.2, 3.2);
-    cache.maps.boss.roughnessMap.repeat.set(3.2, 3.2);
+    cache.maps.jet = null;
+    cache.maps.boss = null;
     return cache;
   })();
   return cache.ready;
@@ -197,18 +187,16 @@ export function patchTriplanar(mat, maps, opts = {}) {
 }
 
 export function applyJetSkin(root, env) {
-  const maps = cache.maps.jet;
-  if (!root || !maps) return;
+  if (!root) return;
   root.traverse((o) => {
     if (!o.isMesh || !o.material || o.material.transparent) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) continue;
       if (m.userData.skipSkin) continue;
-      m.metalness = Math.min(Math.max(m.metalness ?? 0.55, 0.52), 0.64);
-      m.envMapIntensity = 1.5;
+      m.metalness = Math.min(Math.max(m.metalness ?? 0.55, 0.48), 0.62);
+      m.envMapIntensity = 1.35;
       if (env) m.envMap = env;
-      patchTriplanar(m, maps, { scale: 0.22, mix: 0.88, normalScale: 1.25 });
     }
   });
 }

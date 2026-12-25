@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=81fix";
-import { createHud } from "./hud.js?v=81gl";
-import { createControls } from "./controls.js?v=80gl";
+import { createGame } from "./game.js?v=82c";
+import { createHud } from "./hud.js?v=82b";
+import { createControls } from "./controls.js?v=82gl";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=75";
+import { createAudio, trackFor } from "./audio.js?v=82gl";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=48";
 import { createLoading } from "./loading.js?v=48";
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 81;
+const BUILD = 82;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -111,7 +111,7 @@ let preload = null; // { n, promise }
 function startPreload(n, run0) {
   lastProg = 0; lastText = "Loading…";
   const level = buildLevel(n, run0);
-  preload = { n, level, promise: game.load(level, { seconds: level.seconds }).then(() => true).catch((e) => { console.error(e); return false; }) };
+  preload = { n, level, promise: game.load(level, { seconds: level.seconds, quality: window.__touchDev ? "low" : "high" }).then(() => true).catch((e) => { console.error(e); return false; }) };
   return preload;
 }
 
@@ -318,7 +318,7 @@ async function launch(n, fromTap, sv) {
     else if (sess) game.setCraft?.(sess);
     else game.deployLevelCraft?.();
   } catch (e) { console.warn(e); }
-  window.__applyThrottle?.(parseFloat(document.getElementById('thr').style.getPropertyValue('--t')) || 0.35);
+  window.__applyThrottle?.(parseFloat(document.getElementById('thr').style.getPropertyValue('--t')) || 0.58);
   game.setTime(0);   // b26: no time limit - the run ends when the lives are gone
   game.setScore(sv ? sv.score : carryScore);
   game.dbg.setLives(carryLives);
@@ -479,7 +479,7 @@ function showHighScores(score, done, lv = 1) {
 
 // ---------- throttle lever (under the view toggle): drag up = faster ----------
 {
-  const track = $("thr-track"); let thr = 0.35;
+  const track = $("thr-track"); let thr = 0.58;
   try { const v = parseFloat(localStorage.getItem("jet-throttle")); if (v >= 0 && v <= 1) thr = v; } catch { /* ignore */ }
   const apply = (v, save) => { thr = Math.max(0, Math.min(1, v)); game.setThrottle(thr); $("thr").style.setProperty("--t", thr.toFixed(3)); if (save) { try { localStorage.setItem("jet-throttle", thr.toFixed(2)); } catch { /* ignore */ } } };
   const fromEvent = (e) => { const r = (track && track.getBoundingClientRect().height > 8 ? track : $("thr")).getBoundingClientRect(); return 1 - (e.clientY - r.top) / Math.max(1, r.height); };
@@ -546,6 +546,7 @@ function frame(now) {
     fpsAcc += dt; fpsN++;
     if (fpsAcc > 2) {
       const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+      window.__b82fps = fps;
       if (fps < 46 && pixelRatio > 1) { if (++slowT >= 2) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight, false); slowT = 0; } }
       else slowT = 0;
     }

@@ -158,53 +158,112 @@ export function createVolumetricClouds(scene) {
   const dayTex = makeCloudPuffTex(false);
   const stormTex = makeCloudPuffTex(true);
   const group = new THREE.Group();
-  group.frustumCulled = false;
+  group.frustumCulled = true;
   scene.add(group);
   const MAX = 36;
+  const PUFF_MAX = 220;
   let banks = [];
   let stormOn = false;
+  const dummy = new THREE.Object3D();
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const rotArr = new Float32Array(PUFF_MAX);
+  geo.setAttribute("aRot", new THREE.InstancedBufferAttribute(rotArr, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: true, fog: true,
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      { map: { value: dayTex }, uStorm: { value: 0 }, uOpacity: { value: 0.82 } },
+    ]),
+    vertexShader: `
+      attribute float aRot;
+      varying vec2 vUv;
+      #include <fog_pars_vertex>
+      void main() {
+        vUv = uv;
+        float c = cos(aRot), s = sin(aRot);
+        vec2 p = vec2(position.x * c - position.y * s, position.x * s + position.y * c);
+        float sx = length(instanceMatrix[0].xyz);
+        float sy = length(instanceMatrix[1].xyz);
+        vec3 center = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vec3 camR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec3 world = center + camR * p.x * sx + camU * p.y * sy;
+        vec4 mvPosition = viewMatrix * vec4(world, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      uniform sampler2D map;
+      uniform float uStorm, uOpacity;
+      varying vec2 vUv;
+      #include <fog_pars_fragment>
+      void main() {
+        vec4 t = texture2D(map, vUv);
+        if (t.a < 0.035) discard;
+        vec3 lit = mix(vec3(0.70, 0.80, 0.92), vec3(1.0, 0.99, 0.96), vUv.y);
+        vec3 stormC = mix(vec3(0.28, 0.32, 0.38), vec3(0.72, 0.70, 0.66), vUv.y);
+        vec3 col = mix(t.rgb * lit, t.rgb * stormC, uStorm);
+        gl_FragColor = vec4(col, t.a * uOpacity);
+        #include <fog_fragment>
+      }`,
+  });
+  const mesh = new THREE.InstancedMesh(geo, mat, PUFF_MAX);
+  mesh.frustumCulled = true;
+  mesh.renderOrder = 3;
+  mesh.count = 0;
+  group.add(mesh);
+  const puffs = [];
 
   function clear() {
-    while (group.children.length) group.remove(group.children[0]);
     banks = [];
+    puffs.length = 0;
+    mesh.count = 0;
   }
 
   function addBank(b) {
-    const bank = new THREE.Group();
-    bank.position.set(b.cx, b.cy, b.cz);
-    bank.frustumCulled = false;
-    const puffs = 5 + Math.floor((b.ph * 10) % 5);
-    const mat = new THREE.SpriteMaterial({
-      map: stormOn ? stormTex : dayTex,
-      transparent: true,
-      depthWrite: false,
-      depthTest: true,
-      fog: false,
-        opacity: stormOn ? 0.98 : 0.92,
-    });
-    b.mat = mat;
-    b.sprites = [];
-    for (let i = 0; i < puffs; i++) {
-      const sp = new THREE.Sprite(mat);
+    const puffN = 5 + Math.floor((b.ph * 10) % 4);
+    b.puffs = [];
+    for (let i = 0; i < puffN && puffs.length < PUFF_MAX; i++) {
       const ang = b.ph + i * 2.15;
       const rad = (i === 0 ? 0.04 : 0.28 + (i % 3) * 0.12) * b.sx;
-      sp.position.set(Math.cos(ang) * rad, ((i % 3) - 1) * b.sy * 0.16, Math.sin(ang * 1.3) * rad * 0.72);
       const sc = (i === 0 ? 1.05 : 0.62 + (i % 4) * 0.1) * Math.max(b.sx, b.sz) * 0.92;
-      sp.scale.set(sc * (1.05 + (i % 2) * 0.12), sc * (0.62 + (i % 3) * 0.06), 1);
-      sp.material.rotation = b.ph + i * 0.7;
-      sp.renderOrder = 3;
-      sp.frustumCulled = false;
-      bank.add(sp);
-      b.sprites.push(sp);
+      const puff = {
+        ox: Math.cos(ang) * rad,
+        oy: ((i % 3) - 1) * b.sy * 0.16,
+        oz: Math.sin(ang * 1.3) * rad * 0.72,
+        sx: sc * (1.05 + (i % 2) * 0.12),
+        sy: sc * (0.62 + (i % 3) * 0.06),
+        rot: b.ph + i * 0.7,
+      };
+      b.puffs.push(puff);
+      puffs.push({ bank: b, puff });
     }
-    group.add(bank);
-    b.mesh = bank;
     banks.push(b);
+  }
+
+  function writeInstances() {
+    const n = Math.min(puffs.length, PUFF_MAX);
+    mesh.count = n;
+    const rot = mesh.geometry.getAttribute("aRot");
+    for (let i = 0; i < n; i++) {
+      const { bank, puff } = puffs[i];
+      dummy.position.set(bank.cx + puff.ox, bank.cy + puff.oy, bank.cz + puff.oz);
+      dummy.scale.set(puff.sx, puff.sy, 1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      rot.setX(i, puff.rot);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    rot.needsUpdate = true;
+    mesh.computeBoundingSphere();
   }
 
   function build(count, center, half, storm, seed) {
     clear();
     stormOn = !!storm;
+    mat.uniforms.map.value = stormOn ? stormTex : dayTex;
+    mat.uniforms.uStorm.value = stormOn ? 1 : 0;
     let s = seed || 78;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const n = Math.min(MAX - 8, Math.max(20, count));
@@ -212,29 +271,30 @@ export function createVolumetricClouds(scene) {
       addBank({
         cx: center.x + (rnd() * 2 - 1) * half * 1.05,
         cz: center.z + (rnd() * 2 - 1) * half * 1.05,
-        cy: (storm ? 250 : 360) + rnd() * 240,
+        cy: 150 + rnd() * 170,
         sx: 240 + rnd() * 220, sy: 140 + rnd() * 120, sz: 210 + rnd() * 200,
         ph: rnd() * 6.28,
       });
     }
-    const lowN = storm ? 8 : 6;
+    const lowN = storm ? 10 : 8;
     for (let i = 0; i < lowN && banks.length < MAX; i++) {
       addBank({
         cx: center.x + (rnd() * 2 - 1) * half * 0.8,
         cz: center.z + (rnd() * 2 - 1) * half * 0.8,
-        cy: 230 + rnd() * 180,
+        cy: 120 + rnd() * 140,
         sx: 220 + rnd() * 140, sy: 90 + rnd() * 50, sz: 180 + rnd() * 120,
         ph: rnd() * 6.28,
       });
     }
+    writeInstances();
   }
 
   function densityAt(p) {
     let m = 0;
     for (const b of banks) {
-      const dx = (p.x - b.mesh.position.x - group.position.x) / b.sx;
-      const dy = (p.y - b.mesh.position.y) / b.sy;
-      const dz = (p.z - b.mesh.position.z - group.position.z) / b.sz;
+      const dx = (p.x - b.cx - group.position.x) / b.sx;
+      const dy = (p.y - b.cy) / b.sy;
+      const dz = (p.z - b.cz - group.position.z) / b.sz;
       const q = dx * dx + dy * dy + dz * dz;
       if (q < 1) m = Math.max(m, 1 - q);
     }
@@ -253,15 +313,23 @@ export function createVolumetricClouds(scene) {
       else if (cam.x - wx > span) b.cx += span * 2;
       if (wz - cam.z > span) b.cz -= span * 2;
       else if (cam.z - wz > span) b.cz += span * 2;
-      b.mesh.position.x = b.cx;
-      b.mesh.position.z = b.cz;
-      b.mesh.position.y = b.cy + Math.sin(t * 0.18 + b.ph) * 8.5;
-      const k = 1 + Math.sin(t * 0.11 + b.ph) * 0.04;
-      b.mesh.scale.set(k, 1 + (k - 1) * 0.5, k);
-      const dist = Math.hypot(wx - cam.x, b.mesh.position.y - cam.y, wz - cam.z);
-      const fade = Math.max(0, Math.min(1, (dist - 40) / 160)) * (1 - Math.max(0, Math.min(1, (dist - 14000) / 4000)));
-      if (b.mat) b.mat.opacity = (stormOn ? 0.96 : 0.86) * fade;
+      b.cyLive = b.cy + Math.sin(t * 0.18 + b.ph) * 8.5;
     }
+    const n = Math.min(puffs.length, PUFF_MAX);
+    mesh.count = n;
+    const rot = mesh.geometry.getAttribute("aRot");
+    for (let i = 0; i < n; i++) {
+      const { bank, puff } = puffs[i];
+      dummy.position.set(bank.cx + puff.ox, (bank.cyLive ?? bank.cy) + puff.oy, bank.cz + puff.oz);
+      dummy.scale.set(puff.sx, puff.sy, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      rot.setX(i, puff.rot);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    rot.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    mat.uniforms.uOpacity.value = stormOn ? 0.88 : 0.78;
   }
 
   return {
@@ -270,8 +338,8 @@ export function createVolumetricClouds(scene) {
       const next = !!v;
       if (next === stormOn) return;
       stormOn = next;
-      const map = stormOn ? stormTex : dayTex;
-      for (const b of banks) if (b.mat) { b.mat.map = map; b.mat.needsUpdate = true; }
+      mat.uniforms.map.value = stormOn ? stormTex : dayTex;
+      mat.uniforms.uStorm.value = stormOn ? 1 : 0;
     },
   };
 }

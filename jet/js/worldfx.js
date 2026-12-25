@@ -94,7 +94,7 @@ export function createWorldFx(scene) {
         col = mix(col, deep, depth * 0.78);
         col += (rip2 - 0.5) * 0.05 * close;
         vec3 sunC = mix(uSunC, vec3(1.0, 0.58, 0.22), uStorm * 0.62);
-        col += sunC * (spec * mix(4.1, 1.9, uStorm) + spark * 6.1 + path * mix(1.25, 0.72, uStorm) + glitter * 1.9);
+        col += sunC * (spec * mix(5.4, 2.2, uStorm) + spark * 7.4 + path * mix(1.55, 0.82, uStorm) + glitter * 2.4);
         vec3 skyR = mix(vec3(0.28, 0.52, 0.82), vec3(0.55, 0.32, 0.16), uStorm);
         vec3 horR = mix(vec3(0.62, 0.78, 0.92), vec3(0.95, 0.52, 0.22), uStorm);
         col = mix(col, mix(skyR, horR, pow(1.0 - ndv, 1.4)), fres * mix(0.28, 0.32, uStorm));
@@ -111,7 +111,8 @@ export function createWorldFx(scene) {
         gl_FragColor = vec4(col, fade);
       }`,
   });
-  const oceanGeo = new THREE.PlaneGeometry(12000, 12000, 180, 180);
+  const oceanSeg = window.__touchDev ? 96 : 128;
+  const oceanGeo = new THREE.PlaneGeometry(12000, 12000, oceanSeg, oceanSeg);
   oceanGeo.rotateX(-Math.PI / 2);
   const ocean = new THREE.Mesh(oceanGeo, oceanMat);
   ocean.position.y = 0.42;

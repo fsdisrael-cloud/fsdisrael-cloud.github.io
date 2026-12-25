@@ -491,7 +491,7 @@ export function createAudio() {
       nf.Q.value = 0.35;
       } catch { engine = null; }
     },
-    updateEngine(throttle, cockpit, speed = 150, load = 0, gainK = 1, turnLoad = 0) {
+    updateEngine(throttle, cockpit, speed = 150, load = 0, gainK = 1, turnLoad = 0, craft = "jet") {
       if (!engine || !ctx) return;
       const t = ctx.currentTime;
       if (t - lastEngineT < 0.1) return; // 10 Hz is plenty; avoids piling up AudioParam events (WebKit)
@@ -499,20 +499,59 @@ export function createAudio() {
       try {
         const set = (p, v, tc) => { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, tc); };
         const gK = Math.max(0, gainK);
-        // b25: pitch and body swing clearly with the throttle: idle growl -> screaming turbine
-        // b69: richer turbine spool + deep afterburner roar at high throttle / G-load
         const thr = Math.max(0, Math.min(1, throttle));
         const abK = Math.max(0, (thr - 0.72) / 0.28);
+        const sk = Math.max(0, Math.min(1, (speed - 100) / 260)), ld = Math.max(0, Math.min(1, load));
+        if (craft === "chopper") {
+          set(engine.o.frequency, 18 + thr * 10, 0.12);
+          set(engine.o2.frequency, 36 + thr * 14, 0.12);
+          set(engine.nf.frequency, 90 + thr * 80, 0.14);
+          set(engine.of.frequency, 70 + thr * 40, 0.16);
+          set(engine.g.gain, (0.05 + thr * 0.08) * gK, 0.12);
+          set(engine.nf.Q, 0.8, 0.18);
+          set(engine.wh.frequency, 210 + thr * 90, 0.12);
+          if (engine.wh2) set(engine.wh2.frequency, 420 + thr * 80, 0.12);
+          set(engine.whg.gain, (0.008 + thr * 0.01) * gK, 0.14);
+          set(engine.wf.frequency, 140 + sk * 80, 0.15);
+          set(engine.wg.gain, (0.02 + sk * 0.04) * gK, 0.15);
+          set(engine.bg.gain, (0.08 + thr * 0.1 + ld * 0.06) * gK, 0.12);
+          set(engine.lg.gain, 0.22 + thr * 0.18, 0.1);
+          set(engine.lfo.frequency, 16 + thr * 6, 0.12);
+          if (engine.twg) set(engine.twg.gain, 0.02 * gK, 0.2);
+          return;
+        }
+        if (craft === "roadster") {
+          set(engine.o.frequency, 90 + thr * 220 + sk * 80, 0.12);
+          set(engine.o2.frequency, 180 + thr * 260, 0.12);
+          set(engine.nf.frequency, 1400 + thr * 1800, 0.12);
+          set(engine.of.frequency, 900 + thr * 700, 0.14);
+          set(engine.g.gain, (0.018 + thr * 0.04) * gK, 0.12);
+          set(engine.nf.Q, 1.4, 0.16);
+          set(engine.wh.frequency, 640 + thr * 520, 0.1);
+          if (engine.wh2) set(engine.wh2.frequency, 1280 + thr * 700, 0.1);
+          set(engine.whg.gain, (0.012 + thr * 0.02) * gK, 0.12);
+          set(engine.wf.frequency, 1800 + sk * 900, 0.12);
+          set(engine.wg.gain, (0.03 + sk * 0.08 + (turnLoad || 0) * 0.06) * gK, 0.12);
+          set(engine.bg.gain, 0.01 * gK, 0.15);
+          set(engine.lg.gain, 0.02, 0.15);
+          set(engine.lfo.frequency, 22, 0.2);
+          if (engine.twg) {
+            const tl = Math.max(0, Math.min(1, turnLoad));
+            set(engine.twf.frequency, 2200 + tl * 800, 0.16);
+            set(engine.twg.gain, (0.04 + tl * 0.1) * gK, 0.16);
+          }
+          return;
+        }
+        // jet turbine + afterburner
         set(engine.o.frequency, 38 + thr * 76 + thr * thr * 105 + abK * 24, 0.15);
         set(engine.o2.frequency, 24 + thr * 40 + abK * 14, 0.15);
         set(engine.nf.frequency, 180 + thr * 520 + thr * thr * 620 + abK * 260, 0.14);
         set(engine.of.frequency, (cockpit ? 130 : 190) + thr * 300 + thr * thr * 240 + abK * 140, 0.16);
         set(engine.g.gain, ((cockpit ? 0.045 : 0.068) + thr * 0.09 + thr * thr * 0.12 + abK * 0.07) * gK * 0.7, 0.12);
         set(engine.nf.Q, 0.32 + thr * 0.62 + abK * 0.35, 0.18);
-        set(engine.wh.frequency, 170 + thr * 300 + thr * thr * 260, 0.12);   // b71: lower whine pitch
+        set(engine.wh.frequency, 170 + thr * 300 + thr * thr * 260, 0.12);
         if (engine.wh2) set(engine.wh2.frequency, (240 + thr * 420 + thr * thr * 380) * 1.5, 0.12);
-        set(engine.whg.gain, ((cockpit ? 0.002 : 0.004) + thr * thr * 0.014) * gK * 0.25, 0.14);   // b71: whine much softer
-        const sk = Math.max(0, Math.min(1, (speed - 100) / 260)), ld = Math.max(0, Math.min(1, load));
+        set(engine.whg.gain, ((cockpit ? 0.002 : 0.004) + thr * thr * 0.014) * gK * 0.25, 0.14);
         set(engine.wf.frequency, 300 + sk * sk * 900 + ld * 300, 0.15);
         set(engine.wg.gain, ((cockpit ? 0.025 : 0.04) + sk * sk * 0.16 + ld * 0.07) * gK * 0.7 * 0.35, 0.15);
         if (engine.twg) {
@@ -532,11 +571,12 @@ export function createAudio() {
       try { e.g.gain.cancelScheduledValues(ctx.currentTime); e.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1); } catch { /* ignore */ }
       setTimeout(() => { try { e.o.stop(); e.o2 && e.o2.stop(); e.wh && e.wh.stop(); e.wh2 && e.wh2.stop(); e.n.stop(); e.w.stop(); e.tw && e.tw.stop(); e.b.stop(); e.lfo.stop(); e.g.disconnect(); e.wg.disconnect(); e.twg && e.twg.disconnect(); e.bg.disconnect(); if (e.ab) { e.ab.n.stop(); e.ab.g.disconnect(); } } catch { /* ignore */ } }, 400);
     },
-    gun() {
+    gun(craft) {
       if (!ctx || !sfxOn || ctx.state !== "running") return; const now = ctx.currentTime; gunT = now;
       if (!gunV) {
-        gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: 8800 });
-        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(0.62, now + 0.01); }
+        const chop = craft === "chopper";
+        gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: chop ? 2400 : 8800, rate: chop ? 0.62 : 1 });
+        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.78 : 0.62, now + 0.01); }
       }
       if (!gunTimer) { const chk = () => { if (!ctx || ctx.currentTime - gunT > 0.14) gunStop(); else gunTimer = setTimeout(chk, 50); }; gunTimer = setTimeout(chk, 90); }
     },
@@ -557,7 +597,7 @@ export function createAudio() {
     },
     /** enemy rounds striking you: quieter, more distant, rate-limited */
     hitFar() { if (!gate("hitfar", 380)) return; play("hit", { gain: 0.1, rate: 0.7 + Math.random() * 0.2, lp: 2200, prio: 0 }); },
-    hit() { if (!gate("hit", 140)) return; play("hit", { gain: 0.3, rate: 0.85 + Math.random() * 0.4, prio: 0 }); },
+    hit() { if (!gate("hit", 140)) return; play("hit", { gain: 0.38, rate: 0.95 + Math.random() * 0.3, prio: 0 }); tone({ f0: 1860, f1: 920, dur: 0.045, peak: 0.16, type: "triangle", a: 0.002, prio: 2 }); },
     hurt() { if (!gate("hurt", 450)) return; noise({ dur: 0.28, peak: 0.28, type: "lowpass", f0: 600, f1: 250, a: 0.012 }); tone({ f0: 120, f1: 70, dur: 0.22, peak: 0.12, a: 0.015 }); },
     acquire() { tone({ f0: 1180, dur: 0.038, peak: 0.028, a: 0.006 }); },
     seeker(on) {
@@ -566,19 +606,35 @@ export function createAudio() {
       seekerNode.g.gain.setTargetAtTime(on && sfxOn ? 0.025 : 0, ctx.currentTime, 0.035);
     },
     lock() { if (!gate("lock", 900)) return; tone({ f0: 920, dur: 0.07, peak: 0.08, type: "triangle", a: 0.005 }); tone({ f0: 1540, dur: 0.16, peak: 0.09, type: "triangle", a: 0.007, delay: 0.07 }); },
-    rwr(v = 0.05, f = 900) { tone({ f0: f, dur: 0.07, peak: Math.min(0.1, v * 0.9), type: "square", a: 0.004, prio: 2 }); },
+    rwr(v = 0.05, f = 900) {
+      if (!ctx || !sfxOn || held || ctx.state !== "running") return;
+      const peak = Math.min(0.55, Math.max(0.32, (v || 0.05) * 6.5));
+      try {
+        const chirp = (f0, f1, delay, dur, pk) => {
+          const t = ctx.currentTime + delay;
+          const o = ctx.createOscillator(); o.type = "square"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + dur + 0.02);
+        };
+        chirp(1850, 2450, 0, 0.055, peak);
+        chirp(2450, 1850, 0.05, 0.04, peak * 0.72);
+        if (musicGain && musicOn) { const t = ctx.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setTargetAtTime(0.32, t, 0.04); musicGain.gain.setTargetAtTime(0.5 + 0.2 * intensity, t + 0.18, 0.12); }
+      } catch { /* ignore */ }
+    },
     /** b24: steady radar-lock growl (enemy radar has you); off when nothing locks you */
     rwrLock(on) {
       if (!ctx || held || ctx.state !== "running") return;
       try {
         if (!rwrN) {
-          const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = 520;
-          const lf = ctx.createOscillator(); lf.frequency.value = 34; const lg = ctx.createGain(); lg.gain.value = 0.5;
-          const g = ctx.createGain(); g.gain.value = 0; const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 900; f.Q.value = 1.4;
+          const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = 1850;
+          const lf = ctx.createOscillator(); lf.frequency.value = 18; const lg = ctx.createGain(); lg.gain.value = 0.5;
+          const g = ctx.createGain(); g.gain.value = 0; const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2100; f.Q.value = 1.6;
           const am = ctx.createGain(); am.gain.value = 0.5; lf.connect(lg); lg.connect(am.gain);
           o.connect(f); f.connect(am); am.connect(g); g.connect(sfxGain); o.start(); lf.start(); rwrN = { o, lf, g };
         }
-        rwrN.g.gain.setTargetAtTime(on && sfxOn ? 0.075 : 0, ctx.currentTime, 0.05);
+        rwrN.g.gain.setTargetAtTime(on && sfxOn ? 0.38 : 0, ctx.currentTime, 0.05);
+        if (on && musicGain && musicOn) musicGain.gain.setTargetAtTime(0.34, ctx.currentTime, 0.08);
+        else if (!on && musicGain && musicOn) musicGain.gain.setTargetAtTime(0.5 + 0.2 * intensity, ctx.currentTime, 0.2);
       } catch { /* ignore */ }
     },
     /** b24: music intensity 0..1 (rises in dogfights): filter opens, tempo creeps up */

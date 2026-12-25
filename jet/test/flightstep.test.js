@@ -97,15 +97,15 @@ function rotateUp(q) {
   assert.ok(noseOf(q)[1] > y0 - 0.15, "pitch is not auto-leveled, nose.y " + noseOf(q)[1] + " from " + y0);
 }
 
-// A jet flying the other way in your face is moved ahead, same direction. One already ahead is left alone.
+// A jet flying the other way in your face stays on its real path so it can break-turn. One already ahead is left alone.
 {
   const player = { x: 0, y: 400, z: 0, yaw: 0, fx: 0, fy: 0, fz: -1 };
   const close = chaseSlot(player, { x: 80, y: 400, z: -120, fx: 0, fy: 0, fz: 1 });
-  assert.strictEqual(close.moved, true);
-  assert.ok(close.z < -800, "chase slot is well ahead");
-  assert.strictEqual(close.yaw, 0);
+  assert.strictEqual(close.moved, false);
+  assert.strictEqual(close.merge, true);
   const far = chaseSlot(player, { x: 40, y: 420, z: -1400, fx: 0, fy: 0, fz: -1 });
   assert.strictEqual(far.moved, false);
+  assert.strictEqual(far.merge, false);
 }
 
 // Missiles only come from the front, and they are slower than a closing blur.

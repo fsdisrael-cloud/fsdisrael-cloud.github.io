@@ -74,7 +74,7 @@ export function createCinema(scene) {
       r.visible = rib;
       r.material.opacity = rib ? 0.28 + boost * 0.25 : 0;
     }
-    const warp = THREE.MathUtils.clamp((speed - 180) / 180, 0, 1) * 0.35 + boost * 0.55;
+    const warp = THREE.MathUtils.clamp((speed - 210) / 170, 0, 1) * 0.55 + boost * 0.62;
     const cloud = Math.max(0, arguments[0]?.inCloud || 0);
     streakEl.style.opacity = String(Math.min(0.72, warp * (craft === "roadster" ? 1.15 : 0.9) + Math.min(0.18, cloud * 0.18)));
     streakEl.style.transform = `scale(${1 + warp * 0.08})`;
