@@ -1,27 +1,27 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
 import { createPost } from "./post.js?v=80gl";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=77i";
+import { buildTerrain } from "./terrain.js?v=80fix";
 import { createSky } from "./sky.js?v=80gl";
 import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=80gl";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=79gl14";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=80gl";
 import { createCinema } from "./cinema.js?v=79gl14";
-import { createWorldFx } from "./worldfx.js?v=80gl";
+import { createWorldFx } from "./worldfx.js?v=80fix";
 import { fogForMission, fogColorFor } from "./glworld.js?v=78v";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=48";
 import { setQuality, FX as FXQ } from "./tex.js?v=68";
-import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=78h";
+import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=80fix";
 import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=79gl14";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=80gl";
 import { biomeForLevel } from "./biomes.js?v=80gl";
 import { createJetFx } from "./jetfx.js?v=80gl";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=80gl";
-import { spawnCasForces, updateCasForces } from "./groundcas.js?v=80gl";
+import { spawnCasForces, updateCasForces } from "./groundcas.js?v=80fix";
 import { bossPlan } from "./bossplan.js?v=59";
 import { createBossMesh, createBossTurret } from "./bosslook.js?v=75";
 
@@ -574,7 +574,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function addTarget(kind, obj, pos, extra = {}) {
     obj.position.copy(pos);
     scene.add(obj);
-    const gsc = { tank: 3.4, base: 2.4, flak: 3.0, sam: 3.0, ship: 2.8, jet: 3.0 }[kind] || 1;   // b34: bigger, clearly visible enemies
+    const gsc = { tank: 3.4, base: 2.4, flak: 3.0, sam: 3.0, ship: 2.8, jet: 3.0, infantry: 3.4 }[kind] || 1;   // b34: bigger, clearly visible enemies
     if (gsc !== 1) { obj.scale.multiplyScalar(gsc); obj.userData.radius = (obj.userData.radius || 10) * gsc; }
     const t = { kind, obj, pos: obj.position, vel: V(), hp: extra.hp || HP[kind] || 5, alive: true, radius: (obj.userData.radius || 10) * 1.6, objective: progress[kind] != null, heading: rng() * Math.PI * 2, cool: 2 + rng() * 4, t: rng() * 10, ...extra };
     t.maxHp = t.hp;
@@ -1164,10 +1164,21 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     updatePlaneTransform();
     if (craft === "chopper") {
       ops = null; camCut = null; gearAnim = gearWant = 0;
-      player.pos.y = Math.max(player.pos.y, groundAt(player.pos.x, player.pos.z) + 96);
-      player.speed = 18; player.vf = 12; player.vh = 0; player.vy = 0;
-      player.pitch = -0.08; player.q.setFromEuler(_eu.set(-0.08, player.yaw, 0, "YXZ"));
+      const land = landSpot(player.pos.x, player.pos.z, 40, 1400) || landSpot(center.x, center.z, 200, 2800);
+      if (land) { player.pos.x = land.x; player.pos.z = land.z; }
+      player.pos.y = groundAt(player.pos.x, player.pos.z) + 118;
+      player.speed = 22; player.vf = 18; player.vh = 0; player.vy = 0;
+      player.pitch = -0.16; player.q.setFromEuler(_eu.set(-0.16, player.yaw, 0, "YXZ"));
       updatePlaneTransform();
+      try {
+        const ahead = landSpot(player.pos.x, player.pos.z, 90, 260);
+        if (ahead) {
+          for (let s = 0; s < 8; s++) {
+            const p = ahead.clone(); p.x += (s % 4) * 8; p.z += Math.floor(s / 4) * 10; p.y = groundAt(p.x, p.z);
+            addTarget("infantry", (() => { const g = new THREE.Group(); const cloth = new THREE.MeshStandardMaterial({ color: 0x3d4530, roughness: 0.88 }); const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.85, 3, 6), cloth); body.position.y = 0.8; g.add(body); g.userData.radius = 1.6; return g; })(), p, { hp: 2, heading: player.yaw, squad: 9 });
+          }
+        }
+      } catch (e) { console.warn(e); }
     } else if (strip && !opts.noTakeoff) { reseatStrip(); parkAtStart(); } else { gearAnim = gearWant = 0; plane.userData.setGear?.(0); }
     scatterGifts();
     snapCamera();
@@ -2245,7 +2256,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 17.4 : 14.2) : craft === "chopper" ? (portrait ? 30 : 26) : (portrait ? 17.8 : 15.4)) + (camSurge - 0.35) * 4.2 + gload * 1.0 + boostK * 1.6;
       const camLag = (maneuver && maneuver.kind === "roll") || Math.abs(controls.stick.roll) > 0.35 ? 14 : Math.max(2.6, (assist ? 3.8 : 4.6) - gload * 1.2);
       camQ.slerp(player.q, snap ? 1 : 1 - Math.exp(-dt * camLag));
-      let el = 0.14 - look.pitch, az = look.yaw;
+      let el = (craft === "chopper" ? 0.46 : 0.14) - look.pitch, az = look.yaw;
       if (maneuver && maneuver.kind === "roll") { az += maneuver.dir * Math.min(1.2, maneuver.t * 1.6); el += 0.08; }
       if (killCamT > 0) { killCamT -= dt; az += 0.55; el += 0.12; }
       const ce = Math.cos(el);
@@ -2266,7 +2277,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tC.copy(player.pos).addScaledVector(tB, lookAhead);
       tC.x -= Math.sin(bank) * 4.6;
       tC.x += portrait ? 1.1 : 1.6;
-      tC.y += pitch * 2.2 + (craft === "chopper" ? (portrait ? 4.2 : 3.4) : (portrait ? 14.2 : 12.4));
+      tC.y += pitch * 2.2 + (craft === "chopper" ? (portrait ? -22 : -18) : (portrait ? 14.2 : 12.4));
       camera.up.set(0, 1, 0).applyQuaternion(camQ);
       camera.up.x += Math.sin(bank) * 0.28;
       camera.lookAt(tC);
@@ -4777,7 +4788,41 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     dropMoab, armShield, counts() { return { moabs, shields, shieldT, laserT }; },
     stats: () => stats,
     dbg: { stealth: () => { stealthT = 12; tickStealthFx(); return { stealthT, opacity: plane?.children?.[0]?.material?.opacity ?? null }; }, landDist: () => ops && ops.F ? Math.round(Math.hypot(ops.F.x - player.pos.x, ops.F.z - player.pos.z)) : null, sam: () => { launchSam({ pos: player.pos.clone().add(V(300, -250, -700)), vel: V() }, "site"); return true; }, boss: () => { spawnBoss(); return true; }, bossNear: (g = 300) => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; b.anchor.copy(player.pos).addScaledVector(fwdFrom(player.yaw, 0, V()), g); b.anchor.y = player.pos.y + 40; return true; }, bossHit: (n = 1) => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; let k = 0; for (const q of b.pods) if (q.alive && k < n) { k++; q.hp = 0; kill(q); } return k; }, bossLaser: () => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; b.clock = 15.3; return true; }, beamOn: () => { const b = targets.find((t) => t.alive && t.kind === "boss"); return b ? b.beam.visible : null; }, dive: () => { player.pos.y = groundAt(player.pos.x, player.pos.z) + 320; player.q.setFromEuler(_eu.set(-0.75, player.yaw, 0, "YXZ")); player.vel.set(0, -150, 0); }, slow: () => { player.speed = 70; }, opsMode: () => ops ? ops.mode : null, proj: () => { const out = []; const add = (t, k) => { const v = t.pos.clone().project(camera); if (v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95) out.push({ k, x: Math.round((v.x + 1) / 2 * innerWidth), y: Math.round((1 - v.y) / 2 * innerHeight), d: Math.round(t.pos.distanceTo(player.pos)) }); }; for (const t of targets) if (t.alive) add(t, t.heli ? "heli" : t.kind); for (const a of allies) if (a.alive) add(a, "ally"); return out; },
-      hopCas: () => { if (!player) return null; player.pos.y = groundAt(player.pos.x, player.pos.z) + 110; player.pitch = -0.12; player.q.setFromEuler(_eu.set(-0.12, player.yaw, 0, "YXZ")); player.speed = 22; player.vf = 16; updatePlaneTransform(); snapCamera(); return craft; },
+      hopCas: () => {
+        if (!player) return null;
+        const land = landSpot(player.pos.x, player.pos.z, 40, 1400);
+        if (land) { player.pos.x = land.x; player.pos.z = land.z; }
+        player.pos.y = groundAt(player.pos.x, player.pos.z) + 92;
+        player.pitch = -0.22; player.q.setFromEuler(_eu.set(-0.22, player.yaw, 0, "YXZ"));
+        player.speed = 22; player.vf = 18;
+        const f = fwdFrom(player.yaw, 0, V());
+        for (let s = 0; s < 10; s++) {
+          const p = player.pos.clone().addScaledVector(f, 36 + (s % 5) * 6);
+          p.x += ((s % 5) - 2) * 8; p.y = groundAt(p.x, p.z);
+          if (terrain.isWater(p.x, p.z)) continue;
+          const g = new THREE.Group();
+          const cloth = new THREE.MeshStandardMaterial({ color: 0x2c3324, roughness: 0.86 });
+          const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.15, 3, 6), cloth);
+          body.position.y = 1.05; g.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc4a882 }));
+          head.position.y = 1.85; g.add(head);
+          g.userData.radius = 2.2;
+          addTarget("infantry", g, p, { hp: 2, heading: player.yaw, squad: 11 });
+        }
+        const vp = player.pos.clone().addScaledVector(f, 58); vp.x += 14; vp.y = groundAt(vp.x, vp.z);
+        if (!terrain.isWater(vp.x, vp.z)) addTarget("tank", createJeep(), vp, { heading: player.yaw, hp: 5, cas: "tech" });
+        updatePlaneTransform(); snapCamera(); return craft;
+      },
+      hopIsland: () => {
+        if (!player) return null;
+        let land = landSpot(player.pos.x, player.pos.z, 80, 2200);
+        for (let i = 0; i < 10 && land && land.y < 18; i++) land = landSpot(land.x, land.z, 120, 900) || land;
+        if (land) { player.pos.x = land.x; player.pos.z = land.z; }
+        player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z) + 240, 200);
+        player.q.copy(levelQuat(_q)); syncAngles(); player.speed = 180;
+        updatePlaneTransform(); snapCamera();
+        return Math.round(player.pos.y - groundAt(player.pos.x, player.pos.z));
+      },
       stage: () => { const f = fwdFrom(player.yaw, player.pitch, V()), r = V(-f.z, 0, f.x).normalize(); const put = (t, df, dr, du) => { t.pos.copy(player.pos).addScaledVector(f, df).addScaledVector(r, dr); t.pos.y += du; t.yaw = player.yaw + Math.PI; };
         let js = targets.filter((t) => t.alive && t.kind === "jet" && !t.heli); if (!js[0]) { spawnJetAhead(player.pos, false); js = targets.filter((t) => t.alive && t.kind === "jet" && !t.heli); } if (js[0]) put(js[0], 620, 36, 18); let h = targets.find((t) => t.alive && t.heli) || spawnHeli(player.pos); put(h, 720, -260, -40); h.hoverY = h.pos.y;
         let a = allies.find((x) => x.alive && x.kind === "jet") || addAlly("jet", createAllyJet(), player.pos.clone()); put(a, 420, -120, 90); a.yaw = player.yaw; },

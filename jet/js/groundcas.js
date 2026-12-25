@@ -77,12 +77,12 @@ export function updateCasForces(targets, dt, player, helpers) {
         t.pos.x += Math.sin(t.heading + 1.2) * side * 6 * dt;
         t.pos.z += Math.cos(t.heading + 1.2) * side * 6 * dt;
         t.pos.y = groundAt(t.pos.x, t.pos.z);
-        t.obj.scale.y = 0.62;
+        t.obj.scale.y = t.obj.scale.x || 3.4;
       } else {
         t.pos.x += Math.sin(t.heading) * t.speed * dt;
         t.pos.z += Math.cos(t.heading) * t.speed * dt;
         t.pos.y = groundAt(t.pos.x, t.pos.z);
-        t.obj.scale.y = 1;
+        t.obj.scale.y = t.obj.scale.x || 3.4;
       }
       t.obj.position.copy(t.pos);
       t.obj.rotation.y = t.heading;

@@ -122,8 +122,8 @@ export function createWorldFx(scene) {
   const foams = [];
   const tex = islandTextures();
   const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0xc8b49a, roughness: 0.92, metalness: 0.04 });
-  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x8fbf72, roughness: 0.88, metalness: 0.02 });
-  const sandMat = new THREE.MeshStandardMaterial({ color: 0xc2b089, roughness: 0.95, metalness: 0.02 });
+  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x4a5a32, roughness: 0.92, metalness: 0.02 });
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xcbb892, roughness: 0.95, metalness: 0.02 });
 
   const foamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,

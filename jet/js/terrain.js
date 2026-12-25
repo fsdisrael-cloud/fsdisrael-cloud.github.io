@@ -147,15 +147,17 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed) {
     const slope = Math.abs(sample(grid, Math.min(SEG, fx + 1), fz) - h) + Math.abs(sample(grid, fx, Math.min(SEG, fz + 1)) - h);
     const nse = Math.sin(x * 0.071 + y * 0.053) * 0.5 + Math.sin(x * 0.019 - y * 0.027) * 0.5;
     let r, gg, b;
-    if (raw < 0.2 || h < 0.4) { r = 4; gg = 42 + nse * 5; b = 86 + nse * 10; }
-    else if (h < 8) { r = 186 + nse * 5; gg = 164; b = 112; }
-    else if (slope > 16 || h > 150) { r = 48 + slope * 0.45; gg = 44; b = 40; }
-    else if (h > 80) { r = 56 + nse * 5; gg = 54; b = 48; }
+    if (raw < 0.2 || h < 0.4) { r = 18; gg = 52 + nse * 6; b = 78 + nse * 8; }
+    else if (h < 4.5) { r = 196 + nse * 8; gg = 176 + nse * 5; b = 128 + nse * 4; }
+    else if (h < 7) { r = 150 + nse * 6; gg = 132; b = 92; }
+    else if (slope > 14 || h > 140) { r = 92 + slope * 0.35 + nse * 6; gg = 86 + nse * 4; b = 74; }
+    else if (h > 70) { r = 108 + nse * 7; gg = 98; b = 82; }
     else {
-      const patch = Math.sin(x * 0.037 + y * 0.021) * 0.5 + Math.sin(x * 0.011 - y * 0.029) * 0.5 + nse * 0.25;
-      if (patch > 0.28) { r = 34; gg = 86 + nse * 8; b = 40; }
-      else if (patch < -0.22) { r = 62; gg = 56; b = 42; }
-      else { r = 30 + nse * 6; gg = 78 + nse * 8; b = 36; }
+      const patch = Math.sin(x * 0.041 + y * 0.027) * 0.5 + Math.sin(x * 0.013 - y * 0.033) * 0.5 + nse * 0.35;
+      const strata = Math.sin(h * 0.38 + nse * 2.2);
+      if (patch > 0.22) { r = 46 + nse * 5; gg = 62 + nse * 4; b = 34; }
+      else if (patch < -0.18 || strata > 0.55) { r = 98 + nse * 6; gg = 88; b = 70; }
+      else { r = 58 + nse * 5; gg = 70 + nse * 4; b = 40; }
     }
     const k = (y * size + x) * 4;
     d[k] = Math.max(0, Math.min(255, r)); d[k + 1] = Math.max(0, Math.min(255, gg)); d[k + 2] = Math.max(0, Math.min(255, b)); d[k + 3] = 255;
@@ -223,7 +225,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
 
   // --- detail mesh ---
   const W = (mxB - mxA) * k; // true metres
-  const SEG = quality === "low" ? 112 : 192;
+  const SEG = quality === "low" ? 160 : 320;
   const geo = new THREE.PlaneGeometry(W, W, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
   const p0 = toWorld(mxA, myTop), p1 = toWorld(mxB, myBot);
@@ -298,7 +300,11 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const bump = bumpFrom(detailCanvas);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, bumpMap: bump, bumpScale: 6, roughness: 0.82, metalness: 0.04, envMapIntensity: 0.28 });
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, bumpMap: null, roughness: 0.9, metalness: 0.02, envMapIntensity: 0.18 });
   const detail = new THREE.Mesh(geo, mat);
   detail.position.set(cx, 0, cz);
 
