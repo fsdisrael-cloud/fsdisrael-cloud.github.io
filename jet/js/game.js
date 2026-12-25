@@ -2,13 +2,13 @@
 import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=84a";
-import { createSky } from "./sky.js?v=84a";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=84b";
+import { createSky } from "./sky.js?v=84c";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=84d";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=82gl";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=83gl";
 import { createCinema } from "./cinema.js?v=84a";
-import { createWorldFx } from "./worldfx.js?v=84a";
-import { fogForMission, fogColorFor } from "./glworld.js?v=83c";
+import { createWorldFx } from "./worldfx.js?v=84d";
+import { fogForMission, fogColorFor } from "./glworld.js?v=84c";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
@@ -18,7 +18,7 @@ import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from
 import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=79gl14";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
-import { biomeForLevel } from "./biomes.js?v=84a";
+import { biomeForLevel } from "./biomes.js?v=84d";
 import { createJetFx } from "./jetfx.js?v=84b";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=82gl";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
@@ -49,11 +49,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const boomLight = new THREE.PointLight(0xff9a48, 0, 400, 2); boomLight.position.set(0, -500, 0); scene.add(boomLight);
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 32000);
   const sky = createSky(scene, renderer);
-  const jetHemi = new THREE.HemisphereLight(0xf2f7ff, 0x4a3a28, 1.55);
-  const jetKey = new THREE.DirectionalLight(0xfff4e4, 2.35);
-  const jetFill = new THREE.DirectionalLight(0xd8ecff, 1.25);
-  const jetRim = new THREE.DirectionalLight(0xffe2b0, 1.85);
-  const jetBack = new THREE.DirectionalLight(0x9ec8ff, 1.15);
+  const jetHemi = new THREE.HemisphereLight(0x7ab4ee, 0x1a3048, 1.42);
+  const jetKey = new THREE.DirectionalLight(0xffc878, 2.55);
+  const jetFill = new THREE.DirectionalLight(0x3a6cb8, 1.18);
+  const jetRim = new THREE.DirectionalLight(0xffb060, 1.95);
+  const jetBack = new THREE.DirectionalLight(0x6aa0e0, 1.22);
   const jetNose = new THREE.PointLight(0xfff6ea, 1.8, 28, 1.6);
   const jetCabin = new THREE.PointLight(0xd8f0ff, 1.35, 22, 1.7);
   const camFill = new THREE.PointLight(0xf4f8ff, 0, 140, 1.35);
@@ -2114,6 +2114,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   function startEject() {
     if (crashing || ended) return;
+    wcSlow = 1;
     landing = null;
     criticalUntil = 0; ops = null; camCut = null; opsHud();
     crashing = { t: 0, p: player.pos.clone(), what: "shot", booms: [], shot: true, boomed: false, pv: player.vel.clone().multiplyScalar(0.9), last: false };
@@ -2136,10 +2137,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tA.set(0, 0, 4).applyQuaternion(plane.quaternion).add(plane.position);
       fx(tA, tB.set((Math.random() - 0.5) * 6, 3 + Math.random() * 5, (Math.random() - 0.5) * 6), 6 + Math.random() * 5, 0.5, 0xff8a2a, 0, 1);
       puff(tA, tC.set((Math.random() - 0.5) * 4, 5, (Math.random() - 0.5) * 4), 6, 22, 2.2, Math.random() < 0.5 ? 0x222226 : 0x45454a);
-      if (Math.random() < dt * 9) explode(tA.copy(plane.position).add(tB.set((Math.random() - 0.5) * 8, 1, (Math.random() - 0.5) * 8)), 9, 0.8);
+      if (Math.random() < dt * 2.2) explode(tA.copy(plane.position).add(tB.set((Math.random() - 0.5) * 8, 1, (Math.random() - 0.5) * 8)), 7, 0.55);
       }
       const gy = groundAt(plane.position.x, plane.position.z);
-      if (plane.position.y < gy + 3 || T > 4.6) crash(plane.position.clone(), terrain.isWater?.(plane.position.x, plane.position.z) ? "water" : "ground");
+      if (plane.position.y < gy + 3 || T > 6.4) crash(plane.position.clone(), terrain.isWater?.(plane.position.x, plane.position.z) ? "water" : "ground");
     }
     if (e.st === 0 && T >= e.fireAt) {   // canopy blows, seat rockets out
       const rig = ejBuild(); rig.root.visible = true; rig.seat.visible = true; rig.chute.visible = false; rig.pilot.rotation.set(0, 0, 0);
@@ -2196,8 +2197,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     camera.near = 0.5;
     const focus = c.ej && c.ej.st >= 1 ? c.ej.pos : (plane ? plane.position : c.p);
     const jetP = plane && plane.visible ? plane.position : c.p;
-    tC.copy(focus).lerp(jetP, c.ej && c.ej.st >= 2 ? 0.38 : 0.18);
-    const ang = c.ang0 + T * 0.38, rad = Math.min(128, 42 + T * 14), elev = Math.min(0.38, 0.14 + T * 0.035);
+    tC.copy(focus).lerp(jetP, c.ej && c.ej.st >= 2 ? 0.08 : 0.18);
+    if (c.ej && c.ej.st >= 2) tC.y += 18;
+    const ang = c.ang0 + T * 0.38, rad = Math.min(132, 48 + T * 14), elev = Math.min(0.22, 0.08 + T * 0.02);
     c.camR += (rad - c.camR) * (1 - Math.exp(-dt * 3));
     const ce = Math.cos(elev);
     tA.set(tC.x + Math.sin(ang) * c.camR * ce, tC.y + Math.sin(elev) * c.camR + 8, tC.z + Math.cos(ang) * c.camR * ce);
@@ -2268,7 +2270,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       c.booms.shift();
       explode(tA.copy(c.p).add(tB.set((Math.random() - 0.5) * 60, 6 + Math.random() * 26, (Math.random() - 0.5) * 60)), 20 + Math.random() * 16, 1.4); shake = Math.max(shake, 1.8);
     }
-    if (Math.random() < dt * 28) puff(tA.copy(c.p).add(tB.set((Math.random() - 0.5) * 22, 4, (Math.random() - 0.5) * 22)), tC.set((Math.random() - 0.5) * 4, 26 + Math.random() * 12, 0), 8, 34, 4, Math.random() < 0.5 ? 0x2a2a2e : 0x4a4a50);
+    if (Math.random() < dt * 10) puff(tA.copy(c.p).add(tB.set((Math.random() - 0.5) * 22, 4, (Math.random() - 0.5) * 22)), tC.set((Math.random() - 0.5) * 4, 18 + Math.random() * 8, 0), 5, 18, 2.4, Math.random() < 0.5 ? 0x2a2a2e : 0x4a4a50);
     if (Math.random() < dt * 14) fx(tA.copy(c.p).add(tB.set((Math.random() - 0.5) * 16, 2, (Math.random() - 0.5) * 16)), tC.set(0, 14, 0), 9, 2, 0.5, 0xff8a2a, 0, 1);
     if (c.ej) ejUpdate(c, dt);
     if (c.t >= (c.endAt || 2.7) - 0.85 && !c.retryShown) { c.retryShown = true; events.onRetry?.(); }
@@ -4737,10 +4739,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const yaw = Math.PI - ang;
     TS.hp.set(hp.x, hp.y, hp.z);
     tsFrameQ(yaw, -0.32 + Math.sin(t * 0.5) * 0.06, 0.07, TS.hq);
-    plane.position.copy(TS.hp); plane.quaternion.copy(TS.hq); plane.scale.setScalar(0.78); plane.visible = true; plane.userData.setGear?.(0);
-    plane.userData.burn?.(0.22 + Math.sin(t * 9) * 0.03, 0.0);
-    if (plane.userData.flame) plane.userData.flame.visible = false;
-    if (plane.userData.core) plane.userData.core.visible = false;
+    plane.position.copy(TS.hp); plane.quaternion.copy(TS.hq); plane.scale.setScalar(1.05); plane.visible = true; plane.userData.setGear?.(0);
+    plane.userData.burn?.(0.95 + Math.sin(t * 9) * 0.06, 1.0);
+    if (plane.userData.flame) plane.userData.flame.visible = true;
+    if (plane.userData.core) plane.userData.core.visible = true;
     if (blobSh) blobSh.visible = false;
     // soft tapered afterburner ribbons, fading behind the title jet
     for (let i = 0; i < 2; i++) { if (TS.rb[i]) rbStop(TS.rb[i]); TS.rb[i] = null; }
@@ -4820,20 +4822,20 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (boomLight.intensity > 0.5) boomLight.intensity *= Math.exp(-dt * 4.5); else if (boomLight.intensity) boomLight.intensity = 0;
     sky.update(dt, camera.position, tA.set(0, 0, 0));
     // Same rear three-quarter framing that kept the jet under the title plate.
-    const az = (168 + Math.sin(t * 0.12) * 4) * Math.PI / 180, el = 6 * Math.PI / 180;
-    const dist = innerWidth < innerHeight ? 34 : 30;
+    const az = (172 + Math.sin(t * 0.12) * 3) * Math.PI / 180, el = 8 * Math.PI / 180;
+    const dist = innerWidth < innerHeight ? 17.5 : 20;
     tA.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(dist).applyQuaternion(TS.hq).add(TS.hp);
     TS.cam.lerp(tA, TS.camInit ? Math.min(1, dtr * 2.4) : 1); TS.camInit = true;
     camera.position.copy(TS.cam);
     tB.set(0, -1.2, -2).applyQuaternion(TS.hq).add(TS.hp);
     TS.look.copy(tB);
-    camera.up.set(0, 1, 0); camera.lookAt(TS.look); camera.fov = innerWidth < innerHeight ? 52 : 46; camera.aspect = innerWidth / innerHeight;
+    camera.up.set(0, 1, 0); camera.lookAt(TS.look); camera.fov = innerWidth < innerHeight ? 44 : 40; camera.aspect = innerWidth / innerHeight;
     camera.clearViewOffset(); camera.updateProjectionMatrix();
-    camera.position.y = Math.max(camera.position.y, TS.hp.y + 4, groundAt(camera.position.x, camera.position.z) + 48);
+    camera.position.y = Math.max(camera.position.y, TS.hp.y + 2.4, groundAt(camera.position.x, camera.position.z) + 18);
     for (const a of TS.A) {
       if (!a.obj) continue;
-      if (a.kind === "heli" || a.kind === "tank" || a.kind === "ally" || a.kind === "jet") { a.obj.visible = false; continue; }
-      if (a.obj.position.distanceTo(camera.position) < 70) a.obj.visible = false;
+      if (a.kind === "tank") { a.obj.visible = false; continue; }
+      if (a.obj.position.distanceTo(camera.position) < 22) a.obj.visible = false;
       else if (a.alive && !a.fall) a.obj.visible = true;
     }
   }

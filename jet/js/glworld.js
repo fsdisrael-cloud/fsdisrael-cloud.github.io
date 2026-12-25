@@ -200,8 +200,8 @@ export function createVolumetricClouds(scene) {
       void main() {
         vec4 t = texture2D(map, vUv);
         if (t.a < 0.035) discard;
-        vec3 lit = mix(vec3(0.62, 0.72, 0.86), vec3(1.0, 0.94, 0.78), vUv.y);
-        vec3 stormC = mix(vec3(0.28, 0.32, 0.38), vec3(0.72, 0.70, 0.66), vUv.y);
+        vec3 lit = mix(vec3(0.38, 0.44, 0.54), vec3(1.0, 0.86, 0.52), vUv.y);
+        vec3 stormC = mix(vec3(0.22, 0.24, 0.30), vec3(0.78, 0.52, 0.32), vUv.y);
         vec3 col = mix(t.rgb * lit, t.rgb * stormC, uStorm);
         gl_FragColor = vec4(col, t.a * uOpacity);
         #include <fog_fragment>

@@ -2175,7 +2175,7 @@ body.on-title .t26-cont {
   box-shadow: 0 0 18px rgba(70,255,160,.22), inset 0 1px 0 rgba(255,255,255,.14) !important;
 }
 body.on-title .t26-bottom { gap: 10px !important; padding-bottom: calc(env(safe-area-inset-bottom) + 28px); }
-body.on-title .t26-by { display: none !important; }
+body.on-title .t26-by { display: flex !important; }
 body.on-title #btn-title-settings { display: none !important; }
 body.on-title #btn-settings.gear span { display: none !important; }
 body.on-title #sec-links .slink { flex: 0 1 auto !important; min-width: 108px !important; }
@@ -3276,5 +3276,167 @@ body.on-title #menu-buttons.menu-buttons {
 }
 body.in-game #wcam.wcam canvas {
   background: transparent !important;
+}
+
+/* =====================================================================
+   Build 84 art direction: V1.55 opening composition
+   ===================================================================== */
+body.on-title .t26-plate .hz,
+body.on-title .t26-plate .hz-t,
+body.on-title .t26-plate .hz-b {
+  display: block !important;
+}
+body.on-title .t26-plate {
+  display: block !important;
+  visibility: visible !important;
+  width: min(86vw, 400px) !important;
+  aspect-ratio: 2.35 / 1 !important;
+  height: auto !important;
+  padding: 0 !important;
+  clip-path: polygon(3.5% 0, 100% 0, 96.5% 100%, 0 100%) !important;
+  border-radius: 2px !important;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 18%, rgba(0,0,0,.25) 100%),
+    repeating-linear-gradient(92deg, rgba(255,255,255,.035) 0 2px, rgba(0,0,0,.05) 2px 4px),
+    linear-gradient(180deg, #3b4148, #1d2126 60%, #14171b) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.75)) !important;
+}
+body.on-title .t26-letters {
+  display: block !important;
+  visibility: visible !important;
+}
+body.on-title .t26-top {
+  top: calc(env(safe-area-inset-top) + 58px) !important;
+  gap: 12px !important;
+}
+body.on-title .t26-langbtn {
+  min-width: 148px !important;
+  height: 40px !important;
+  border: 1.5px solid #f3b61f !important;
+  border-radius: 999px !important;
+  background: rgba(8, 12, 18, 0.78) !important;
+  color: #fff !important;
+  clip-path: none !important;
+  box-shadow: 0 0 10px rgba(243, 182, 31, 0.28) !important;
+}
+body.on-title #sec-links.sec-links {
+  left: calc(env(safe-area-inset-left) + 158px) !important;
+  right: calc(env(safe-area-inset-right) + 62px) !important;
+  width: auto !important;
+  justify-content: flex-end !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+}
+body.on-title #sec-links .slink {
+  min-width: 78px !important;
+  height: 36px !important;
+  border: 1px solid rgba(180, 190, 200, 0.45) !important;
+  border-radius: 8px !important;
+  background: rgba(10, 14, 20, 0.78) !important;
+  color: #e8eef4 !important;
+}
+body.on-title .settings {
+  display: flex !important;
+  visibility: visible !important;
+  top: calc(env(safe-area-inset-top) + 10px) !important;
+  right: calc(env(safe-area-inset-right) + 8px) !important;
+}
+body.on-title #btn-settings.gear {
+  width: 46px !important;
+  height: 46px !important;
+  border: 1px solid rgba(180, 190, 200, 0.45) !important;
+  border-radius: 8px !important;
+  background: rgba(10, 14, 20, 0.82) !important;
+  color: #e8eef4 !important;
+}
+body.on-title #btn-settings.gear span {
+  display: block !important;
+  font: 700 8px/1 "Rajdhani", sans-serif !important;
+  letter-spacing: .08em !important;
+}
+body.on-title .t35-row {
+  position: fixed !important;
+  left: 50% !important;
+  top: calc(env(safe-area-inset-top) + 248px) !important;
+  transform: translateX(-50%) !important;
+  width: auto !important;
+  z-index: 40 !important;
+}
+body.on-title #scene-label,
+body.on-title .scene-label,
+body.on-title .t35-row #scene-label {
+  display: none !important;
+}
+body.on-title #btn-reroll.reroll,
+body.on-title .t35-row #btn-reroll {
+  position: static !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 168px !important;
+  height: 42px !important;
+  padding: 0 18px !important;
+  border: 2px solid #ff9a2a !important;
+  border-radius: 10px !important;
+  background: rgba(8, 10, 14, 0.82) !important;
+  color: #fff !important;
+  box-shadow: 0 0 12px rgba(255, 140, 20, 0.45), inset 0 0 0 1px rgba(255,255,255,.08) !important;
+  font: 800 16px/1 "Rajdhani", sans-serif !important;
+  letter-spacing: .12em !important;
+}
+body.on-title #menu-buttons.menu-buttons {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  bottom: calc(env(safe-area-inset-bottom) + 118px) !important;
+  z-index: 920 !important;
+}
+body.on-title .t26-cont {
+  min-width: min(62vw, 240px) !important;
+  height: 46px !important;
+  border: 2px solid #ff9a2a !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, rgba(38,28,20,.94), rgba(14,10,8,.96)) !important;
+  box-shadow: 0 0 12px rgba(255,140,30,.7) !important;
+  color: #fff !important;
+}
+body.on-title #tap-fly.t26-tap,
+body.on-title #tap-fly {
+  top: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 52px) !important;
+  width: min(78vw, 300px) !important;
+  height: 62px !important;
+  border: 2.5px solid #ff9a2a !important;
+  border-radius: 12px !important;
+  background: linear-gradient(180deg, rgba(38,28,20,.94), rgba(14,10,8,.96)) !important;
+  box-shadow: 0 0 16px rgba(255,140,30,.85), 0 0 28px rgba(255,120,20,.4) !important;
+}
+body.on-title #tap-fly .t26-tapt {
+  font: italic 900 clamp(26px, 8vw, 40px)/1 "Rajdhani", sans-serif !important;
+  letter-spacing: .06em !important;
+  color: #fff !important;
+  text-shadow: 0 2px 0 #000, 0 0 10px rgba(255,180,60,.55) !important;
+}
+body.on-title > .t26-by,
+body > .t26-by {
+  display: flex !important;
+  visibility: visible !important;
+  bottom: calc(env(safe-area-inset-bottom) + 14px) !important;
+  color: #fff !important;
+  font-size: 16px !important;
+}
+body.on-title > #t32-ver,
+body > #t32-ver {
+  left: calc(env(safe-area-inset-left) + 14px) !important;
+  bottom: calc(env(safe-area-inset-bottom) + 16px) !important;
+  color: #f3b61f !important;
+}
+
+@media (orientation: landscape) {
+  body.on-title .t26-plate { width: min(34vw, 280px) !important; }
+  body.on-title .t35-row { top: calc(env(safe-area-inset-top) + 148px) !important; }
+  body.on-title #menu-buttons.menu-buttons { bottom: calc(env(safe-area-inset-bottom) + 78px) !important; }
+  body.on-title #tap-fly { bottom: calc(env(safe-area-inset-bottom) + 22px) !important; height: 48px !important; }
 }
 

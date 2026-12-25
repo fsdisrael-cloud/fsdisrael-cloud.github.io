@@ -1,6 +1,6 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=84b";
+import { createGame } from "./game.js?v=84f";
 import { createHud } from "./hud.js?v=84b";
 import { createControls } from "./controls.js?v=82gl";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
@@ -198,11 +198,8 @@ const MENU_BUTTONS = [
   { id: "new", label: "NEW", sub: "NEW SORTIE", primary: true, run: () => { clearSave(); play(); } },
 ];
 const SEC_LINKS = [
-  { label: "MISSION", run: () => { showPanel("Mission", levelsHtml()); const f = document.getElementById("lv-jump"); f?.addEventListener("submit", (e) => { e.preventDefault(); const n = Math.max(1, Math.min(999, parseInt(document.getElementById("lv-num").value, 10) || 1)); levelNo = n; saveLevelNo(n); $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); clearSave(); play(); }); document.getElementById("craft-pick")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-craft]"); if (!b) return; try { sessionStorage.setItem("jet-craft-session", b.dataset.craft); } catch { /* ignore */ } game.setCraft?.(b.dataset.craft); }); } },
-  { label: "CHOPPER", run: () => { try { sessionStorage.setItem("jet-craft-session", "chopper"); } catch { /* ignore */ } game.setCraft?.("chopper"); } },
-  { label: "ROADSTER", run: () => { try { sessionStorage.setItem("jet-craft-session", "roadster"); } catch { /* ignore */ } game.setCraft?.("roadster"); } },
-  { label: "AIRCRAFT", run: () => { try { sessionStorage.setItem("jet-craft-session", "jet"); } catch { /* ignore */ } game.setCraft?.("jet"); } },
   { label: "HOW TO", run: () => showPanel("How to", HOW_HTML + `<p style="text-align:center;margin-top:14px"><a class="t26-cont" style="display:inline-block;text-decoration:none" href="howto/" target="_blank" rel="noopener"><span>OPEN FULL HOW-TO GUIDE</span></a></p>`) },
+  { label: "LEVELS", run: () => { showPanel("Levels", levelsHtml()); const f = document.getElementById("lv-jump"); f?.addEventListener("submit", (e) => { e.preventDefault(); const n = Math.max(1, Math.min(999, parseInt(document.getElementById("lv-num").value, 10) || 1)); levelNo = n; saveLevelNo(n); $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); clearSave(); play(); }); document.getElementById("craft-pick")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-craft]"); if (!b) return; try { sessionStorage.setItem("jet-craft-session", b.dataset.craft); } catch { /* ignore */ } game.setCraft?.(b.dataset.craft); }); } },
 ];
 function levelsHtml() {
   const d = buildLevel(Math.max(1, Math.min(999, levelNo)));
@@ -240,7 +237,7 @@ function buildMenu() {
   const sv = readSave();
   for (const b of MENU_BUTTONS) {
     const el = document.createElement("button");
-    const off = b.id === "cont" && !sv;
+    const off = false;
     if (b.id === "new") continue;   // TAP TO FLY starts a new sortie; CONTINUE stays on the opening screen
     el.type = "button"; el.className = "plate" + (b.primary ? " go" : "") + (off ? " off" : ""); el.disabled = off;
     if (b.id === "cont") { el.className = "t26-cont"; el.innerHTML = `<span>${b.label}</span>`; }   // b31: same style as the TAP TO FLY plate

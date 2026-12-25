@@ -1,7 +1,7 @@
 // Build 78: cinematic Gerstner ocean, sculpted islands with surf, lit fleet wakes and searchlights.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=78";
-import { islandTextures } from "./glworld.js?v=83c";
+import { islandTextures } from "./glworld.js?v=84c";
 
 const OCEAN_NOISE = `
 vec2 h22(vec2 p){
@@ -109,8 +109,9 @@ export function createWorldFx(scene) {
         vec3 deep = mix(uDeep, vec3(0.004, 0.012, 0.032), uStorm);
         vec3 col = mix(shallow, mid, 0.38 + depth * 0.30);
         col = mix(col, deep, depth * 0.82);
-        vec3 sunC = mix(uSunC, vec3(1.0, 0.62, 0.28), uStorm * 0.62);
-        col += sunC * (spec * mix(5.4, 1.8, uStorm) + glitter * 7.6);
+        vec3 sunC = mix(uSunC, vec3(1.0, 0.62, 0.28), 0.55 + uStorm * 0.35);
+        float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 22.0);
+        col += sunC * (spec * mix(6.2, 2.0, uStorm) + glitter * 8.4 + sunPath * 2.8);
         float coastK = 1.0 - smoothstep(220.0, 1600.0, dist);
         col = mix(col, mix(uShallow, vec3(0.03, 0.38, 0.46), 0.42), coastK * 0.20 * (1.0 - uStorm));
         vec3 skyR = mix(vec3(0.22, 0.48, 0.78), vec3(0.55, 0.32, 0.16), uStorm);
@@ -125,7 +126,8 @@ export function createWorldFx(scene) {
         }
         float fogF = 1.0 - exp(-dist * uFogD * 0.92);
         float graze = pow(1.0 - max(V.y, 0.0), 1.85);
-        col = mix(col, uFogC, clamp(fogF * 0.82 + graze * 0.78, 0.0, 0.985));
+        vec3 hazeC = mix(uFogC, vec3(0.10, 0.28, 0.48), 0.55);
+        col = mix(col, hazeC, clamp(fogF * 0.48 + graze * 0.32, 0.0, 0.78));
         gl_FragColor = vec4(col, 1.0);
       }`,
   });

@@ -344,14 +344,14 @@ function buildJet(kind, vk = "", variant = null) {
   const bc = pal.burn;
   const flame = new THREE.Group(), core = new THREE.Group(), plasma = [];
   for (const s of [-1, 1]) {
-    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x5a28ff : bc[0], kind === "player" ? 0.78 : 0.34)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.38, 0.38, 3.4);
-    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x2f6dff : bc[1], kind === "player" ? 0.62 : 0.4)); m.position.copy(o.position); m.scale.set(0.2, 0.2, 2.5);
-    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x6a8cff : bc[2], kind === "player" ? 0.28 : 0.55)); c.position.copy(o.position); c.scale.set(0.1, 0.1, 1.6);
+    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff5a10 : bc[0], kind === "player" ? 0.92 : 0.34)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.48, 0.48, 4.6);
+    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff8a28 : bc[1], kind === "player" ? 0.78 : 0.4)); m.position.copy(o.position); m.scale.set(0.26, 0.26, 3.4);
+    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x5a38ff : bc[2], kind === "player" ? 0.62 : 0.55)); c.position.copy(o.position); c.scale.set(0.11, 0.11, 2.0);
     // b64: mach diamonds - 4 shock cells, blue-white, shrinking and fading down the plume
     for (const [z, op] of (kind === "player" ? [[0.12, 0.62], [0.3, 0.5], [0.48, 0.38], [0.66, 0.26], [0.84, 0.16]] : [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0xdff2ff : 0xdff0ff, op)); dmd.scale.set(0.86 * (1 - z * 0.7), 0.86 * (1 - z * 0.7), 0.05); dmd.position.set(0, 0, z); c.add(dmd); }   // b80: brighter shock-diamond beads
     // b64: outer orange-violet plasma sheath (faint, longer) for a layered plume
-    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x4d7cff : bc[0], kind === "player" ? 0.28 : 0.08)); v.position.copy(o.position); v.scale.set(kind === "player" ? 0.34 : 0.82, kind === "player" ? 0.34 : 0.82, 3.2); plasma.push(v);
-    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xb46cff : bc[0], kind === "player" ? 0.32 : 0.5)); vr.position.copy(o.position); vr.scale.set(kind === "player" ? 0.26 : 0.68, kind === "player" ? 0.26 : 0.68, 2.8); vr.userData.rim = 1; plasma.push(vr);
+    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff7a22 : bc[0], kind === "player" ? 0.42 : 0.08)); v.position.copy(o.position); v.scale.set(kind === "player" ? 0.4 : 0.82, kind === "player" ? 0.4 : 0.82, 4.0); plasma.push(v);
+    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x7a5cff : bc[0], kind === "player" ? 0.38 : 0.5)); vr.position.copy(o.position); vr.scale.set(kind === "player" ? 0.28 : 0.68, kind === "player" ? 0.28 : 0.68, 3.2); vr.userData.rim = 1; plasma.push(vr);
     if (kind === "player") { o.material.opacity = 0.72; m.material.opacity = 0.55; }
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
