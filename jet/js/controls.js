@@ -9,6 +9,7 @@
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
+import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=79gl";
 const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
@@ -49,6 +50,7 @@ export function createControls() {
   let tgtEdge = 0, mslHeld = false, bombHeld = false, gunHeld = false, rocketEdge = false, bombEdge = false, viewEdge = false, boostKey = false, flareEdge = false, brakeHeld = false, brakeKey = false;
   // b24 one-finger mode: double-tap the stick = missile, triple-tap = bomb (short taps with almost no deflection, so they never move the jet)
   let tapN = 0, tapLast = 0, tapTO = 0, holdTO = 0, stickGun = false, rollEdge = 0, flickDir = 0, flickAt = -1000;
+  let mslAnim = 0, bombAnim = 0;
   const joy = { x: 0, y: 0, active: false, id: null, sx: 0, sy: 0 };
   const lk = { active: false, id: null, x: 0, y: 0 };
   let lookMode = "chase";
@@ -155,8 +157,9 @@ export function createControls() {
   const say = (name) => { try { window.dispatchEvent(new CustomEvent("jet-ctl", { detail: name })); } catch { /* ignore */ } };
   /** Builds the joystick UI inside `root` (the stick only: no weapon buttons on it). */
   function mountStick(root) {
-    root.innerHTML = `<div class="stick-persp"><div class="stick-3d"><img class="hotas-img hotas-stick" src="assets/hotas_stick_hand.png?v=78" alt="" draggable="false"></div></div>`;
-    joyEl = root; gripEl = root.querySelector(".stick-3d"); shadowEl = null;
+    mountStickRig(root);
+    mountThrottle(document.getElementById("thr"));
+    joyEl = root; gripEl = root.querySelector(".stk-pivot") || root.querySelector(".hotas-stk-rig"); shadowEl = null;
 
     // build 23: touches are tracked by identifier (touch events) so the stick thumb and any weapon thumb work at the same time
     bindTP(root, {
@@ -204,11 +207,11 @@ export function createControls() {
         if (isTap) {
           const tnow = performance.now();
           if (tapN >= 1 && tnow - tapLast <= 320) {
-            clearTimeout(tapTO); tapN = 0; bombEdge = true; say("bomb");
+            clearTimeout(tapTO); tapN = 0; bombEdge = true; bombAnim = 0.32; say("bomb");
           } else {
             tapN = 1; tapLast = tnow;
             clearTimeout(tapTO);
-            tapTO = setTimeout(() => { tapN = 0; if (enabled) { rocketEdge = true; say("missile"); } }, 320);
+            tapTO = setTimeout(() => { tapN = 0; if (enabled) { rocketEdge = true; mslAnim = 0.28; say("missile"); } }, 320);
           }
         } else { clearTimeout(tapTO); tapN = 0; }
       },
@@ -234,11 +237,11 @@ export function createControls() {
     const own = { gun: null, msl: null, bomb: null, up: null, dn: null };
     const halt = (e) => { e?.stopPropagation?.(); e?.preventDefault?.(); };
     bindTP(bGun, { down(e, id) { halt(e); own.gun = id; gunHeld = true; press(bGun, true); say("gun"); }, up(e, id) { halt(e); if (id === own.gun) { own.gun = null; gunHeld = false; press(bGun, false); } } });
-    bindTP(bMsl, { down(e, id) { halt(e); own.msl = id; if (enabled) { rocketEdge = true; mslHeld = true; } press(bMsl, true); say("missile"); }, up(e, id) { halt(e); if (id === own.msl) { own.msl = null; mslHeld = false; press(bMsl, false); } } });
+    bindTP(bMsl, { down(e, id) { halt(e); own.msl = id; if (enabled) { rocketEdge = true; mslHeld = true; mslAnim = 0.28; } press(bMsl, true); say("missile"); }, up(e, id) { halt(e); if (id === own.msl) { own.msl = null; mslHeld = false; press(bMsl, false); } } });
     bMsl.addEventListener("jet-fwd", () => { if (enabled) rocketEdge = true; press(bMsl, true); setTimeout(() => press(bMsl, false), 140); say("missile"); });
     bBomb.addEventListener("jet-fwd", () => { bombEdge = true; press(bBomb, true); setTimeout(() => press(bBomb, false), 140); say("bomb"); });
     bGun.addEventListener("jet-fwd", () => { gunHeld = true; setTimeout(() => { gunHeld = false; }, 250); say("gun"); });
-    bindTP(bBomb, { down(e, id) { halt(e); own.bomb = id; bombEdge = true; bombHeld = true; press(bBomb, true); say("bomb"); }, up(e, id) { halt(e); if (id === own.bomb) { own.bomb = null; bombHeld = false; press(bBomb, false); } } });
+    bindTP(bBomb, { down(e, id) { halt(e); own.bomb = id; bombEdge = true; bombHeld = true; bombAnim = 0.32; press(bBomb, true); say("bomb"); }, up(e, id) { halt(e); if (id === own.bomb) { own.bomb = null; bombHeld = false; press(bBomb, false); } } });
     const bUp = root.querySelector('[data-w="tgt-up"]'), bDn = root.querySelector('[data-w="tgt-dn"]');
     if (bUp) bindTP(bUp, { down(e, id) { tgtEdge = -1; press(bUp, true); say("tgt"); }, up(e, id) { press(bUp, false); } });
     if (bDn) bindTP(bDn, { down(e, id) { tgtEdge = 1; press(bDn, true); say("tgt"); }, up(e, id) { press(bDn, false); } });
@@ -285,25 +288,16 @@ export function createControls() {
   }
 
   function paintStick() {
-    if (!gripEl) return;
-    const pv = stick.pitch, rl = stick.roll;
-    const pd = invertPitch ? -1 : 1;
-    const push = pv * pd;
-    const rx = (-push * 28).toFixed(2);
-    const ry = (rl * 22).toFixed(2);
-    const sc = (1 - push * 0.09).toFixed(3);
-    const ty = (push * 16).toFixed(1);
-    gripEl.style.transform = `perspective(560px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${sc}) translateY(${ty}px)`;
-    const thrImg = document.querySelector("#thr .hotas-img");
-    const led = document.querySelector("#thr .hotas-led");
     const t = parseFloat(document.getElementById("thr")?.style.getPropertyValue("--t") || "0.35") || 0.35;
-    if (thrImg) {
-      const slide = (0.5 - t) * 54;
-      const tsc = 0.93 + (1 - t) * 0.09;
-      const trx = (t - 0.5) * -14;
-      thrImg.style.transform = `perspective(480px) translateY(${slide.toFixed(1)}px) scale(${tsc.toFixed(3)}) rotateX(${trx.toFixed(1)}deg)`;
-    }
-    if (led) led.style.opacity = String(0.35 + t * 0.65);
+    paintHotas({
+      throttle: t,
+      pitch: stick.pitch,
+      roll: stick.roll,
+      invertPitch,
+      gun: gunHeld || stickGun,
+      missile: mslAnim > 0,
+      bomb: bombAnim > 0,
+    });
   }
 
   function update(dt) {
@@ -339,6 +333,8 @@ export function createControls() {
     // head-look eases back to forward when released
     if (LB) { look.yaw += (Math.PI * 0.97 - look.yaw) * Math.min(1, dt * 9); look.pitch *= 0.8; } else   // b33: hold LOOK BACK
     if (!lk.active) { const far = Math.min(1.5, Math.hypot(look.yaw, look.pitch) / 1.2); const kk = Math.exp(-dt * C.lookReturn * (0.7 + far + (lk.rel || 0))); look.yaw *= kk; look.pitch *= kk; if (Math.abs(look.yaw) < 1e-3) look.yaw = 0; if (Math.abs(look.pitch) < 1e-3) look.pitch = 0; }
+    if (mslAnim > 0) mslAnim = Math.max(0, mslAnim - dt);
+    if (bombAnim > 0) bombAnim = Math.max(0, bombAnim - dt);
     paintStick();
   }
 

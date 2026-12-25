@@ -92,7 +92,7 @@ export function createSky(scene, renderer) {
           vec3 t1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0001))); vec3 t2 = cross(sd, t1);
           float ra = atan(dot(d, t2), dot(d, t1));
           float rays = pow(0.5 + 0.5 * sin(ra * 19.0 + sin(ra * 5.0 + uT * 0.05) * 2.6), 3.0) * (0.6 + 0.4 * n2(vec2(ra * 6.0, uT * 0.1)));
-          col += sunCol * vec3(1.0, 0.82, 0.55) * rays * pow(sdot, 9.0) * 0.22 * (1.0 - over * 0.8) * (0.4 + lowSun);
+          col += sunCol * vec3(1.0, 0.82, 0.55) * rays * pow(sdot, 14.0) * 0.06 * (1.0 - over * 0.8) * (0.25 + lowSun) * (1.0 - night);
           // b65: two layered cloud decks drifting with parallax (high cirrus streaks + a lower altocumulus bank)
           if (h > 0.0) {
             vec2 pl = d.xz / (h + 0.06);
@@ -143,10 +143,11 @@ export function createSky(scene, renderer) {
         float s = sdot;
         float disc = smoothstep(0.9982, 0.99915, s);
         float ring = smoothstep(0.9965, 0.9975, s) - disc;
-        vec3 glow = sunCol * (pow(s, 8.0) * 0.55 + pow(s, 90.0) * 0.85 + pow(s, 420.0) * 1.4) * (1.0 - over * 0.75);
+        vec3 glow = sunCol * (pow(s, 8.0) * 0.28 + pow(s, 90.0) * 0.55 + pow(s, 420.0) * 1.05) * (1.0 - over * 0.75) * (night > 0.5 ? 0.18 : 1.0);
         col += glow;
-        vec3 discCol = night > 0.5 ? vec3(0.92, 0.95, 1.0) : vec3(1.15, 1.05, 0.82);
-        col = mix(col, discCol * 1.35, disc * (1.0 - over));
+        vec3 discCol = night > 0.5 ? vec3(0.78, 0.84, 0.95) : vec3(1.15, 1.05, 0.82);
+        float discK = night > 0.5 ? 0.22 : 1.0;
+        col = mix(col, discCol * 1.15, disc * discK * (1.0 - over));
         col = mix(col, vec3(0.08), ring * 0.6 * (1.0 - over) * step(0.5, uSur));
         if (stars > 0.0 && h > 0.0) {
           vec3 g = floor(d * 520.0);

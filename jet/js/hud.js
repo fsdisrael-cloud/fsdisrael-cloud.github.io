@@ -1,6 +1,7 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
 import { placeLabel } from "./labelplace.js?v=68";
+
 // b73: concentric lock reticle replaces square boxes and X marks
 const placed = [], obs = []; let obsT = -1e9;
 import { LABEL } from "./missions.js?v=48";
@@ -72,23 +73,21 @@ export function createHud() {
   function lockReticle(x, y, inner, k, locked, color, elapsed) {
     const kk = Math.max(0, Math.min(1, k));
     const pulse = locked ? 1 + 0.04 * Math.sin((elapsed || 0) * 7.2) : 1;
-    const rIn = inner * pulse;
-    const gap = locked ? 0 : (1 - kk) * Math.max(18, inner * 1.2) + 6;
+    const rIn = Math.max(10, inner * 0.62) * pulse;
+    const gap = locked ? 3.2 : (1 - kk) * Math.max(28, inner * 1.8) + 10;
     const rOut = rIn + gap;
     ctx.save();
     ctx.lineCap = "round";
-    ctx.strokeStyle = "rgba(0,0,0,0.42)";
-    ctx.lineWidth = 2.1;
+    ctx.strokeStyle = "rgba(0,0,0,0.5)";
+    ctx.lineWidth = 3.2;
     ctx.beginPath(); ctx.arc(x, y, rIn, 0, Math.PI * 2); ctx.stroke();
-    if (gap > 0.6) { ctx.beginPath(); ctx.arc(x, y, rOut, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(x, y, rOut, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = color;
-    ctx.globalAlpha = locked ? 0.98 : 0.86;
-    ctx.lineWidth = locked ? 1.2 : 1.05;
+    ctx.globalAlpha = locked ? 1 : 0.95;
+    ctx.lineWidth = locked ? 1.7 : 1.45;
     ctx.beginPath(); ctx.arc(x, y, rIn, 0, Math.PI * 2); ctx.stroke();
-    if (gap > 0.6) {
-      ctx.lineWidth = 1.05;
-      ctx.beginPath(); ctx.arc(x, y, rOut, 0, Math.PI * 2); ctx.stroke();
-    }
+    ctx.lineWidth = locked ? 2.4 : 2.1;
+    ctx.beginPath(); ctx.arc(x, y, rOut, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.fillStyle = "rgba(0,0,0,0.45)";
     ctx.beginPath(); ctx.arc(x, y, 2.15, 0, Math.PI * 2); ctx.fill();
@@ -276,13 +275,16 @@ export function createHud() {
           const locked = t === s.lockTarget;
           const k = locked ? 1 : Math.min(1, s.lockTime / 0.42);
           const R = Math.max(16, Math.min(34, 2200 / Math.max(d, 1) * (t.radius / 8) + 10));
-          const col = locked ? "#9dffb8" : "#ffc45a";
-          const nearBore = Math.hypot(pr.x - W / 2, pr.y - H / 2) < 26;
-          if (nearBore && !locked) {
-            const rOut = 16 * Math.min(W, H) / 420 + (1 - k) * 22 + 6;
-            lockOuterRing(pr.x, pr.y, rOut, col);
-          } else if (!(nearBore && locked)) {
-            lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
+          const flash = locked && Math.sin((s.elapsed || 0) * 14) > 0;
+          const col = locked ? (flash ? "#d8ffe8" : "#3dff8a") : "#ffc45a";
+          lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
+          if (locked) {
+            ctx.save();
+            ctx.strokeStyle = "rgba(80,255,150,0.95)";
+            ctx.lineWidth = 1.6;
+            const bw = 18, bh = 14;
+            ctx.strokeRect(pr.x - bw, pr.y - bh, bw * 2, bh * 2);
+            ctx.restore();
           }
         }
         if (t.kind === "bossweapon" && t.maxHp && d < 6500) {   // b68: each boss weapon shows its own health bar + name

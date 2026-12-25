@@ -2284,10 +2284,152 @@ body.in-game .settings {
   top: calc(var(--safe-t) + 100px) !important;
   right: calc(var(--safe-r) + 8px) !important;
 }
+body.in-game #wcam.wcam,
+body.in-game #wcam.wcam.live {
+  right: calc(env(safe-area-inset-right) + 44px) !important;
+}
+body.in-game .top-center {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  max-width: 58vw !important;
+}
+body.in-game .top-row {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  justify-content: center !important;
+  align-items: center !important;
+}
 body.in-game .tgt-tally {
   top: calc(var(--safe-t) + 70px) !important;
 }
 @media (orientation: landscape) {
   body.in-game .tgt-tally { top: calc(var(--safe-t) + 118px) !important; }
+}
+
+/* =====================================================================
+   b79: God Level — fixed cockpit HOTAS, bottom ammo, lit jet, clean boot
+   ===================================================================== */
+html, body { background: #4a86b8 !important; }
+body:not(.gl-ready) #game-canvas,
+body:not(.gl-ready) #screen-title,
+body:not(.gl-ready) #t32-ver { visibility: hidden !important; }
+body.gl-ready #game-canvas { visibility: visible !important; }
+
+body.in-game .hotas-img, body.in-game .thr-track, body.in-game .thr-info { display: none !important; }
+body.in-game .hotas-svg { width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible; }
+body.in-game .thr-slider { transition: none; }
+body.in-game .stk-pivot { transform-origin: 54% 83%; transform-box: fill-box; }
+body.in-game .hotas-stk-rig.gun-fire .stk-index { transform: translate(3px, 4px) rotate(18deg); transform-origin: 78px 108px; }
+body.in-game .hotas-stk-rig.gun-fire .stk-trigger { fill: #ff6a3a; }
+body.in-game .hotas-stk-rig.msl-fire .stk-thumb { transform: translate(-6px, -4px); }
+body.in-game .hotas-stk-rig.msl-fire .stk-btn-msl { fill: #ffd0c8; }
+body.in-game .hotas-stk-rig.bomb-fire .stk-thumb { transform: translate(-4px, -18px); }
+body.in-game .hotas-stk-rig.bomb-fire .stk-btn-bomb { fill: #fff3c0; }
+body.in-game .stk-index, body.in-game .stk-thumb { transition: transform .08s ease-out; }
+
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr,
+body.in-game .weapons .thr.hotas-thr {
+  position: fixed !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 78px) !important;
+  width: 132px !important;
+  height: 196px !important;
+  z-index: 41 !important;
+}
+body.in-game #stick.stick,
+body.in-game .stick {
+  position: fixed !important;
+  right: 0 !important;
+  left: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 78px) !important;
+  width: 138px !important;
+  height: 196px !important;
+  z-index: 41 !important;
+}
+body.in-game .weapons {
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 2px) !important;
+  transform: translateX(-50%) !important;
+  max-width: calc(100vw - 12px) !important;
+  z-index: 44 !important;
+}
+body.in-game .aux {
+  position: fixed !important;
+  right: calc(env(safe-area-inset-right) + 8px) !important;
+  bottom: calc(env(safe-area-inset-bottom) + 262px) !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  z-index: 43 !important;
+}
+body.in-game .aux .abtn {
+  width: 58px !important;
+  height: 36px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(180, 210, 230, 0.55) !important;
+  background: linear-gradient(180deg, #3a4450, #14181e) !important;
+  color: #e8f4ee !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 3px 8px rgba(0,0,0,.45) !important;
+}
+body.in-game .ops {
+  top: calc(env(safe-area-inset-top) + 96px) !important;
+  bottom: auto !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 38 !important;
+}
+body.in-game .top-center,
+body.in-game #fuel-dial {
+  display: flex !important;
+}
+body.in-game #fuel-dial {
+  display: block !important;
+  width: 54px !important;
+  height: 54px !important;
+}
+body.in-game .top-center {
+  display: block !important;
+  top: calc(var(--safe-t) + 8px) !important;
+}
+body.in-game .wcam-lbl {
+  display: block !important;
+  top: auto !important;
+  bottom: 4px !important;
+  font-size: 8px !important;
+}
+body.in-game #wcam.wcam .wcam-ring {
+  box-shadow: 0 0 0 1.4px rgba(180, 220, 210, 0.7) !important;
+}
+
+@media (orientation: landscape) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 148px !important; height: 168px !important; bottom: calc(env(safe-area-inset-bottom) + 64px) !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 154px !important; height: 168px !important; bottom: calc(env(safe-area-inset-bottom) + 64px) !important; }
+  body.in-game .weapons {
+    bottom: calc(env(safe-area-inset-bottom) + 2px) !important;
+    max-width: calc(100vw - 320px) !important;
+  }
+  body.in-game .aux {
+    right: calc(env(safe-area-inset-right) + 162px) !important;
+    bottom: calc(env(safe-area-inset-bottom) + 72px) !important;
+    flex-direction: column !important;
+  }
+  body.in-game #wcam.wcam,
+  body.in-game #wcam.wcam.live {
+    right: calc(env(safe-area-inset-right) + 10px) !important;
+    top: calc(env(safe-area-inset-top) + 10px) !important;
+  }
+  body.in-game .settings {
+    top: calc(env(safe-area-inset-top) + 96px) !important;
+  }
+  body.in-game .ops { top: calc(env(safe-area-inset-top) + 86px) !important; }
+}
+
+@media (orientation: portrait) {
+  body.in-game .ops { top: calc(env(safe-area-inset-top) + 92px) !important; }
 }
 

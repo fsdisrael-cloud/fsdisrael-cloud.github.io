@@ -1,21 +1,23 @@
 import assert from "assert";
-import { giftPoints } from "../js/giftspawn.js";
+import { giftPoints, giftHighPoint } from "../js/giftspawn.js";
 
 const origin = { x: 1000, y: 400, z: -2000 };
 const yaw = 0.7;
-const pts = giftPoints(origin, yaw, 10);
+const pts = giftPoints(origin, yaw, 10, 7000);
 assert.strictEqual(pts.length, 10);
-const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-const rx = fz, rz = -fx;
+const seen = new Set();
 for (const p of pts) {
   const dx = p.x - origin.x, dz = p.z - origin.z;
-  const along = dx * fx + dz * fz;
-  const lateral = dx * rx + dz * rz;
-  assert.ok(along > 400, "gift must sit ahead of the nose, got " + along);
-  assert.ok(Math.abs(lateral) < 400, "gift stays in the forward view");
-  assert.ok(p.y > origin.y + 20, "gift is in the air");
+  const dist = Math.hypot(dx, dz);
+  assert.ok(dist > 1200, "gift must sit far from the takeoff strip, got " + dist);
+  assert.ok(p.y > origin.y + 140, "gift is high in the air, got " + p.y);
+  seen.add(Math.round(p.x) + "," + Math.round(p.z));
 }
+assert.ok(seen.size >= 8, "gifts scatter across the map");
 assert.strictEqual(giftPoints(origin, yaw, 0).length, 0);
+const hi = giftHighPoint(origin, 40, 3, 7000);
+assert.ok(hi.y >= 320, "high gift altitude");
+assert.ok(Math.hypot(hi.x - origin.x, hi.z - origin.z) > 1400, "high gift is far from origin");
 const full = 2.8;
 let bank = 0;
 const dt = 1 / 60;
