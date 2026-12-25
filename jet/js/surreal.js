@@ -112,8 +112,8 @@ export function patchTerrain(mat) {
             vec3 sandC = mix(vec3(0.78, 0.42, 0.18), vec3(0.92, 0.58, 0.26), n1.g);
             vec3 ochre = mix(vec3(0.62, 0.28, 0.12), vec3(0.84, 0.46, 0.20), n2.r);
             vec3 canyon = mix(sandC, ochre, clamp(rock * 1.2 + elevK * 0.42, 0.0, 1.0));
-            diffuseColor.rgb = mix(base, canyon, 0.72);
-            diffuseColor.rgb *= 1.0 - 0.38 * smoothstep(0.22, 0.78, slope);
+            diffuseColor.rgb = mix(canyon, base, 0.18);
+            diffuseColor.rgb *= 0.92 - 0.42 * smoothstep(0.18, 0.74, slope);
           } else {
             diffuseColor.rgb = mix(base, mix(olive, volcanic, clamp(rock * 1.35 + elevK * 0.48, 0.0, 1.0)), 0.94);
             diffuseColor.rgb = mix(diffuseColor.rgb, beach, shore * 0.88);

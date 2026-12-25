@@ -321,7 +321,7 @@ export function createHud() {
           let stacked = false;
           if (ground) {
             for (const o of placed) {
-              if (Math.hypot((o.x + o.w * 0.5) - pr.x, (o.y + o.h * 0.5) - pr.y) < r + 16) { stacked = true; break; }
+              if (Math.hypot((o.x + (o.w || 0) * 0.5) - pr.x, (o.y + (o.h || 0) * 0.5) - pr.y) < r + 22) { stacked = true; break; }
             }
           }
           if (!stacked) {

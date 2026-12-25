@@ -32,7 +32,7 @@ export const BIOMES80 = {
     top: 0x1a4a8c,
     hor: 0xe8a050,
     bot: 0x9a4e24,
-    fog: 0xc47840,
+    fog: 0xa85a30,
     sun: 0xffc878,
     waterShallow: [0.16, 0.14, 0.1],
     waterDeep: [0.06, 0.05, 0.04],

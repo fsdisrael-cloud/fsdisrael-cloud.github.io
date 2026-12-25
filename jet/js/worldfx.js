@@ -31,7 +31,7 @@ float fbm(vec2 p){
 
 export function createWorldFx(scene) {
   const oceanMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: true, fog: false,
+    transparent: false, depthWrite: true, fog: false,
     uniforms: {
       uTime: FX.time,
       uSunD: FX.sunDir,
@@ -60,20 +60,11 @@ export function createWorldFx(scene) {
         return vec3(d.x * amp * cf * 0.18, amp * sf, d.y * amp * cf * 0.18);
       }
       void main(){
-        vec4 base = modelMatrix * vec4(position, 1.0);
-        vec3 n = vec3(0.0, 1.0, 0.0);
-        vec3 p = position;
-        vec2 xz = base.xz;
-        float dist = length(position.xz);
-        float lod = 1.0 - smoothstep(900.0, 6200.0, dist);
-        p += swell(xz, vec2(0.91, 0.41), 0.55 * uAmp * lod, 186.0, 11.4, n);
-        p += swell(xz, vec2(-0.37, 0.93), 0.28 * uAmp * lod, 97.0, 8.6, n);
-        p += swell(xz, vec2(0.62, -0.78), 0.16 * uAmp * lod, 53.0, 6.9, n);
-        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
         vWP = wp.xyz;
-        vN = normalize(n);
-        vCrest = p.y;
-        vFoam = smoothstep(0.55, 1.35, p.y);
+        vN = vec3(0.0, 1.0, 0.0);
+        vCrest = 0.0;
+        vFoam = 0.0;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
@@ -103,8 +94,8 @@ export function createWorldFx(scene) {
         float dist = length(vWP.xz - uCam.xz);
         float close = 1.0 - smoothstep(40.0, 780.0, dist);
         float t = uTime;
-        vec3 N = normalize(mix(vec3(0.0, 1.0, 0.0), normalize(vN), 0.35 * close));
-        N = normalize(mix(N, waveNormal(vWP.xz, t, close), 0.82));
+        vec3 N = waveNormal(vWP.xz, t, close);
+        N = normalize(mix(vec3(0.0, 1.0, 0.0), N, mix(0.22, 0.78, close)));
         vec3 H = normalize(L + V);
         float ndv = max(dot(N, V), 0.0);
         float fres = pow(1.0 - ndv, 4.2);
@@ -126,8 +117,8 @@ export function createWorldFx(scene) {
         vec3 horR = mix(uFogC, vec3(0.95, 0.58, 0.28), uStorm * 0.55);
         col = mix(col, mix(skyR, horR, pow(1.0 - ndv, 1.6)), fres * mix(0.42, 0.34, uStorm));
         float foamN = fbm(rot2(0.73) * vWP.xz * 0.019 + vec2(t * 0.07, -t * 0.05));
-        float foam = smoothstep(0.74, 0.93, foamN) * (0.10 + close * 0.22) * smoothstep(0.25, 1.15, vCrest);
-        col = mix(col, uFoamC, foam * mix(0.46, 0.24, uStorm));
+        float foam = smoothstep(0.78, 0.94, foamN) * (0.06 + close * 0.16);
+        col = mix(col, uFoamC, foam * mix(0.38, 0.20, uStorm));
         if (uNeon > 0.5) {
           float glow = gnoise(rot2(0.9) * vWP.xz * 0.012 + vec2(t * 0.05, -t * 0.04));
           col += vec3(1.0, 0.42, 0.16) * smoothstep(0.62, 0.88, glow) * 0.16;
@@ -135,8 +126,7 @@ export function createWorldFx(scene) {
         float fogF = 1.0 - exp(-dist * uFogD * 0.92);
         float graze = pow(1.0 - max(V.y, 0.0), 1.85);
         col = mix(col, uFogC, clamp(fogF * 0.78 + graze * 0.62, 0.0, 0.97));
-        float fade = 1.0 - smoothstep(9800.0, 12800.0, dist);
-        gl_FragColor = vec4(col, fade);
+        gl_FragColor = vec4(col, 1.0);
       }`,
   });
   const oceanSeg = window.__touchDev ? 128 : 192;

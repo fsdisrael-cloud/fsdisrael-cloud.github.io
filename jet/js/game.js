@@ -1119,7 +1119,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const fogD = (biome80?.haze || fogForMission(level.n, stormMood || level.weather === "fog", 0)) * (level.weather === "fog" ? 6.4 : 1.15);
     scene.fog = new THREE.FogExp2(fogC.getHex(), fogD);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = stormMood ? 0.96 : (biome80?.id === "desert" ? 1.0 : 1.02);
+    renderer.toneMappingExposure = stormMood ? 0.96 : (biome80?.id === "desert" ? 0.86 : 1.02);
     try { worldFx.setMood?.(stormMood); worldFx.setBiome?.(biome80); worldFx.setFog?.(fogC, fogD); worldFx.addIslandLife(terrain); } catch (e) { console.warn(e); }
     try { photoEnv = buildEnvFromSky(renderer, { force: true, storm: stormMood }); if (photoEnv) { setEnvTexture(photoEnv); applyEnvToScene(scene, photoEnv); } } catch (e) { console.warn(e); }
 
@@ -4712,9 +4712,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     TS.hp.set(hp.x, hp.y, hp.z);
     tsFrameQ(yaw, -0.32 + Math.sin(t * 0.5) * 0.06, 0.07, TS.hq);
     plane.position.copy(TS.hp); plane.quaternion.copy(TS.hq); plane.scale.setScalar(0.78); plane.visible = true; plane.userData.setGear?.(0);
-    plane.userData.burn?.(0.55 + Math.sin(t * 9) * 0.06, 0.2);
-    if (plane.userData.flame) plane.userData.flame.visible = true;
-    if (plane.userData.core) plane.userData.core.visible = true;
+    plane.userData.burn?.(0.22 + Math.sin(t * 9) * 0.03, 0.0);
+    if (plane.userData.flame) plane.userData.flame.visible = false;
+    if (plane.userData.core) plane.userData.core.visible = false;
     if (blobSh) blobSh.visible = false;
     // soft tapered afterburner ribbons, fading behind the title jet
     for (let i = 0; i < 2; i++) {

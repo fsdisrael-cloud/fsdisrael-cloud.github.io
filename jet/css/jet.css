@@ -3168,17 +3168,27 @@ body.on-title #tap-fly .t26-tapt {
   color: #fff6d8 !important;
   text-shadow: 0 0 12px rgba(255, 186, 70, 0.45) !important;
 }
-body.on-title .sec-links {
+body.on-title .sec-links,
+body.on-title #sec-links.sec-links {
   display: flex !important;
   flex-wrap: wrap !important;
   justify-content: center !important;
   gap: 8px !important;
+  left: 10px !important;
+  right: 10px !important;
+  width: auto !important;
+  transform: none !important;
 }
-body.on-title .slink {
-  min-width: 86px !important;
+body.on-title .slink,
+body.on-title #sec-links .slink {
+  min-width: 78px !important;
+  flex: 0 0 auto !important;
   height: 36px !important;
   padding: 0 10px !important;
   font: 800 12px/36px "Rajdhani", sans-serif !important;
+  letter-spacing: .08em !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
 }
 
 @media (orientation: landscape) {
