@@ -1,17 +1,17 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=74e";
+import { createGame } from "./game.js?v=74f";
 import { createHud } from "./hud.js?v=74d";
 import { createControls } from "./controls.js?v=74";
-import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=68";
-import { createAudio, trackFor } from "./audio.js?v=72";
+import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
+import { createAudio, trackFor } from "./audio.js?v=73";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=48";
 import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=68";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=73";
 
 const $ = (id) => document.getElementById(id);
 
@@ -286,6 +286,7 @@ async function launch(n, fromTap, sv) {
   $("results").classList.add("hidden"); $("pause").classList.add("hidden"); $("resume").classList.add("hidden"); $("crash").classList.add("hidden");
   liveLoad = !!(!sv && preload && preload.n === n && preloadReady);
   let p = !sv && preload && preload.n === n ? preload : null;
+  if (p && n === 1 && p.level?.run?.time === "night") { game.quit(); p = null; preload = null; }
   if (!p) { game.quit(); p = startPreload(n, sv ? { ...sv.run, planet: PLANETS[sv.run.planetKey] } : undefined); } // every launch rolls a new random world
   loading.show(`Level ${n} - ${runLabel(p.level.run)}`);
   $("loading").classList.toggle("live", liveLoad);
@@ -324,7 +325,7 @@ function play(sv) {
   audio.unlock();
   controls.startTiltIfAllowed();   // never asks for motion permission here: only the TILT toggle does
   if (!sv) { carryScore = 0; carryLives = 5; }
-  launch(sv ? sv.n : levelNo, true, sv);
+  launch(sv ? sv.n : levelNo, true, sv);   // title preload is reused only when it is already a daylight/dusk scene
 }
 
 function onLevelEnd(r) {

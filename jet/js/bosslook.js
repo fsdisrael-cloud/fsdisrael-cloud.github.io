@@ -128,50 +128,88 @@ export function createBossMesh(kind, variant = 0) {
   const g = new THREE.Group();
   const flames = [];
   if (kind === "bomber") {
-    // b69: heavy armored Stratofortress dreadnought with distributed weapon hardpoints along its full span
-    const hullM = armor(0xc8d2c4, 0.85), plateM = armor(0xe2e8de, 0.65), darkM = armor(0x707872, 0.9);
+    // Tall multi-deck armored flying dreadnought. Height and stacked decks keep the silhouette from reading as a grey bar.
+    const hullM = armor(0xa8b4be, 0.8), plateM = armor(0xd5dee6, 0.58), darkM = armor(0x3a4652, 1.0), seamM = armor(0x1a2026, 1.15), gunM = armor(0x2a333c, 0.9);
     const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-    const bsh = new THREE.Shape();
-    bsh.moveTo(0, -58); bsh.lineTo(6, -46); bsh.lineTo(11, -18); bsh.lineTo(12, 8); bsh.lineTo(10, 30); bsh.lineTo(5, 46);
-    bsh.lineTo(-5, 46); bsh.lineTo(-10, 30); bsh.lineTo(-12, 8); bsh.lineTo(-11, -18); bsh.lineTo(-6, -46); bsh.closePath();
-    g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(bsh, { depth: 7.2, bevelEnabled: true, bevelSize: 2.6, bevelThickness: 2.4, bevelSegments: 3 }).rotateX(Math.PI / 2).translate(0, 4.6, 0), hullM));
-    add(new THREE.ConeGeometry(5.2, 24, 12).rotateX(-Math.PI / 2), darkM, 0, 2.8, -60);
-    add(new THREE.CylinderGeometry(9.4, 11.2, 46, 10).rotateX(Math.PI / 2), hullM, 0, -2.2, 2).scale.set(1, 0.42, 1);
-    add(new THREE.BoxGeometry(16, 2.2, 38), plateM, 0, 8.6, -4);
-    add(new THREE.BoxGeometry(12, 2.0, 22), plateM, 0, 11.4, 2);
-    add(new THREE.CylinderGeometry(3.6, 4.8, 10, 12), plateM, 0, 15.2, 6);
-    add(new THREE.CylinderGeometry(2.4, 3.4, 6, 10), darkM, 0, 21.4, 8);
-    add(new THREE.SphereGeometry(2.6, 16, 12), glow(0xff4a24), 0, 12.6, -16);
-    add(new THREE.TorusGeometry(3.4, 0.28, 8, 18), glow(0xffb060), 0, 12.6, -16);
-    add(new THREE.SphereGeometry(2.1, 14, 10), glow(0xff6a22), 0, 10.2, 10);
-    add(new THREE.TorusGeometry(2.8, 0.22, 8, 16), glow(0xffc070), 0, 10.2, 10);
+    const hull = new THREE.Shape();
+    hull.moveTo(0, -78); hull.lineTo(8, -58); hull.lineTo(14, -28); hull.lineTo(16, 10); hull.lineTo(14, 40); hull.lineTo(8, 56);
+    hull.lineTo(-8, 56); hull.lineTo(-14, 40); hull.lineTo(-16, 10); hull.lineTo(-14, -28); hull.lineTo(-8, -58); hull.closePath();
+    const keel = new THREE.Mesh(new THREE.ExtrudeGeometry(hull, { depth: 14, bevelEnabled: true, bevelSize: 2.6, bevelThickness: 2.6, bevelSegments: 4 }).rotateX(Math.PI / 2).translate(0, 8.4, 0), hullM);
+    g.add(keel);
+    add(new THREE.BoxGeometry(22, 7.5, 92), plateM, 0, 12.4, -2);
+    add(new THREE.BoxGeometry(18, 5.2, 70), darkM, 0, 17.6, 2);
+    add(new THREE.BoxGeometry(14, 4.4, 48), plateM, 0, 22.2, 6);
+    add(new THREE.CylinderGeometry(9.4, 6.2, 78, 12).rotateX(Math.PI / 2), darkM, 0, -2.4, 2).scale.set(1.05, 0.62, 1);
+    add(new THREE.BoxGeometry(2.2, 9.4, 62), seamM, 0, -10.4, 4);
+    for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(20.5 - i * 0.35, 1.7, 8.8), plateM, 0, 10.6 + (i % 2) * 0.55, -46 + i * 11);
+    for (let i = -8; i <= 8; i++) {
+      add(new THREE.BoxGeometry(28.4, 0.18, 0.32), seamM, 0, 9.2, i * 5.6);
+      add(new THREE.BoxGeometry(0.22, 6.4, 0.22), seamM, 10.6, 6.4, i * 5.6);
+      add(new THREE.BoxGeometry(0.22, 6.4, 0.22), seamM, -10.6, 6.4, i * 5.6);
+    }
+    add(new THREE.BoxGeometry(16, 8.2, 20), plateM, 0, 18.4, 10);
+    add(new THREE.BoxGeometry(12, 6.4, 14), plateM, 0, 25.2, 12);
+    add(new THREE.BoxGeometry(8.2, 4.6, 9), darkM, 0, 30.2, 13);
+    add(new THREE.BoxGeometry(13.4, 0.7, 0.4), glow(0xff3a18), 0, 25.8, 4.6);
+    add(new THREE.BoxGeometry(8.6, 0.55, 0.35), glow(0xff7a30), 0, 30.6, 8.4);
+    for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(1.1, 1.4, 0.28), glow(0xffc070), -5 + i * 2.5, 26.4, 4.7);
+    const dish = add(new THREE.CylinderGeometry(6.2, 6.8, 0.7, 24), plateM, 0, 34.2, 2);
+    dish.rotation.x = 0.48;
+    const dishSpin = add(new THREE.TorusGeometry(4.8, 0.28, 8, 24), glow(0xff6a30), 0, 34.8, 2);
+    dishSpin.rotation.x = 0.48;
+    g.userData.dish = dishSpin;
+    add(new THREE.CylinderGeometry(0.28, 0.38, 12, 8), darkM, 0, 39.4, 3);
+    add(new THREE.SphereGeometry(0.7, 10, 8), glow(0xff4a22), 0, 45.6, 3);
     for (const s of [-1, 1]) {
-      add(new THREE.BoxGeometry(1.6, 5.4, 52), plateM, s * 13.2, 2.4, 2);
-      for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.35, 1.1, 4.2), glow(0xff6a28), s * 14.1, 2.2, -20 + i * 8);
+      add(new THREE.BoxGeometry(3.2, 9.4, 72), plateM, s * 17.4, 5.4, 0);
+      add(new THREE.BoxGeometry(2.2, 4.6, 54), darkM, s * 19.2, 11.2, 2);
+      for (let i = 0; i < 8; i++) add(new THREE.BoxGeometry(0.5, 1.4, 5.6), glow(0xff5a20), s * 19.4, 4.4, -24 + i * 8);
+      add(new THREE.BoxGeometry(8, 6, 18), gunM, s * 12, 8.4, -28);
     }
     const ws = new THREE.Shape();
-    ws.moveTo(0, -14); ws.lineTo(68, 6); ws.lineTo(64, 22); ws.lineTo(28, 18); ws.lineTo(0, 20); ws.closePath();
+    ws.moveTo(0, -22); ws.lineTo(62, 0); ws.lineTo(78, 12); ws.lineTo(70, 30); ws.lineTo(30, 26); ws.lineTo(0, 28); ws.closePath();
     for (const s of [-1, 1]) {
-      const w = new THREE.Mesh(new THREE.ExtrudeGeometry(ws, { depth: 3.4, bevelEnabled: true, bevelSize: 0.9, bevelThickness: 0.9, bevelSegments: 1 }).rotateX(Math.PI / 2).translate(0, 4.5, 0), hullM);
-      w.scale.x = s; w.position.x = s * 7.5; g.add(w);
-      for (const x of [24, 46]) {
-        add(new THREE.CylinderGeometry(3.1, 3.5, 20, 12).rotateX(Math.PI / 2), darkM, s * x, 1.2, 6 + x * 0.16);
-        add(new THREE.TorusGeometry(3.3, 0.5, 6, 14), plateM, s * x, 1.2, -4 + x * 0.16);
-        flames.push(engine(g, s * x, 1.2, 16.5 + x * 0.16, 2.8));
+      const w = new THREE.Mesh(new THREE.ExtrudeGeometry(ws, { depth: 4.2, bevelEnabled: true, bevelSize: 1.2, bevelThickness: 1.2, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, 5.2, 0), hullM);
+      w.scale.x = s; w.position.x = s * 12; g.add(w);
+      add(new THREE.BoxGeometry(64, 0.34, 1.1), seamM, s * 42, 7.4, 6);
+      add(new THREE.BoxGeometry(50, 0.26, 0.8), seamM, s * 36, 6.8, 16);
+      add(new THREE.BoxGeometry(8, 3.4, 22), plateM, s * 28, 8.6, 8);
+      for (const x of [26, 46, 64]) {
+        add(new THREE.CylinderGeometry(3.4, 4.0, 22, 18).rotateX(Math.PI / 2), darkM, s * x, 1.2, 4 + x * 0.1);
+        add(new THREE.TorusGeometry(3.7, 0.48, 8, 18), plateM, s * x, 1.2, -7 + x * 0.1);
+        add(new THREE.CircleGeometry(2.5, 16).rotateY(Math.PI), glow(0xff6a28), s * x, 1.2, 15.2 + x * 0.1);
+        flames.push(engine(g, s * x, 1.2, 16.4 + x * 0.1, 2.7));
+        const plume = new THREE.Mesh(new THREE.ConeGeometry(2.6, 16, 12).rotateX(Math.PI / 2), glow(0xff8a3a));
+        plume.position.set(s * x, 1.2, 24 + x * 0.1); plume.material.transparent = true; plume.material.opacity = 0.62; g.add(plume);
+        const core = new THREE.Mesh(new THREE.ConeGeometry(1.2, 10, 10).rotateX(Math.PI / 2), glow(0xb8e4ff));
+        core.position.set(s * x, 1.2, 21 + x * 0.1); core.material.transparent = true; core.material.opacity = 0.7; g.add(core);
       }
-      add(new THREE.BoxGeometry(1.8, 15, 13), plateM, s * 6.5, 12.5, 34);
+      const fin = add(new THREE.BoxGeometry(1.6, 22, 16), plateM, s * 8.2, 20.4, 38);
+      fin.rotation.z = s * 0.24;
+      add(new THREE.BoxGeometry(0.32, 18, 1.3), seamM, s * 8.2, 20.4, 38);
+      add(new THREE.BoxGeometry(0.4, 8, 0.4), glow(0xff4a22), s * 8.2, 28.4, 38);
     }
-    for (const x of [-4, 4]) flames.push(engine(g, x, 3.8, 39.5, 2.4));
+    add(new THREE.ConeGeometry(4.4, 20, 8).rotateX(-Math.PI / 2), plateM, 0, 5.4, -86);
+    add(new THREE.BoxGeometry(10, 3.2, 8), darkM, 0, 8.2, -70);
+    for (const x of [-6.4, 0, 6.4]) {
+      flames.push(engine(g, x, 5.2, 58, 2.8));
+      const plume = new THREE.Mesh(new THREE.ConeGeometry(2.4, 14, 10).rotateX(Math.PI / 2), glow(0xff7a28));
+      plume.position.set(x, 5.2, 66); plume.material.transparent = true; plume.material.opacity = 0.58; g.add(plume);
+    }
     const mounts = [
-      ["laser", 0, 13.2, -14],
-      ["gun", -8, 8.8, -30], ["gun", 8, 8.8, -30],
-      ["gun", -34, 6.2, 4], ["gun", 34, 6.2, 4],
-      ["msl", -58, 5.4, 12], ["msl", 58, 5.4, 12],
-      ["msl", 0, 8.8, 16],
+      ["laser", 0, 32.4, 14],
+      ["gun", -10.5, 14.6, -32], ["gun", 10.5, 14.6, -32],
+      ["gun", -42, 9.4, 4], ["gun", 42, 9.4, 4],
+      ["msl", -70, 8.2, 14], ["msl", 70, 8.2, 14],
+      ["msl", 0, 14.8, 22],
     ];
-    for (const m of mounts) add(new THREE.CylinderGeometry(3.1, 3.5, 1.4, 12), darkM, m[1], m[2] - 1.5, m[3]);
+    for (const m of mounts) {
+      add(new THREE.CylinderGeometry(3.1, 3.8, 2.4, 16), darkM, m[1], m[2] - 1.8, m[3]);
+      add(new THREE.TorusGeometry(3.2, 0.38, 8, 16), glow(0xff4a22), m[1], m[2] - 0.4, m[3]);
+      add(new THREE.SphereGeometry(1.15, 10, 8), glow(0xff8a40), m[1], m[2] + 0.4, m[3]);
+    }
     g.userData.mounts = mounts;
-    g.userData.span = 70;
+    g.userData.span = 82;
   } else if (kind === "citadel") {
     // b69: stealth obsidian flying-wing citadel with 8 distributed gun/missile/laser turrets
     const hullM = armor(0xb8a8c4, 0.85), plateM = armor(0xd8cce0, 0.65), darkM = armor(0x5a5064, 0.92);
@@ -217,25 +255,29 @@ export function createBossMesh(kind, variant = 0) {
 // b68: detailed destructible weapon turrets for the boss (twin cannon / missile pod / laser emitter)
 export function createBossTurret(role) {
   const g = new THREE.Group(), pivot = new THREE.Group(), elev = new THREE.Group(), tips = [];
-  const A = armor(0xf0f2f6, 0.6), D = armor(0x9a9ea6, 0.8);
+  const A = armor(0x6a727a, 0.55), D = armor(0x2c3238, 0.75);
   const mk = (geo, m, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); (parent || g).add(o); return o; };
   g.add(pivot); pivot.add(elev);
   let lens = null;
   if (role === "gun") {
-    mk(new THREE.CylinderGeometry(2.7, 3.1, 1.6, 14), D, 0, 0, 0);
-    mk(new THREE.SphereGeometry(2.6, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1.25), A, 0, 0.6, 0.3, pivot);
-    mk(new THREE.BoxGeometry(3.4, 1.8, 1.6), A, 0, 1.4, -2.4, pivot);
-    elev.position.set(0, 1.4, -2.6);
-    for (const x of [-0.85, 0.85]) {
-      mk(new THREE.CylinderGeometry(0.34, 0.4, 9, 10).rotateX(Math.PI / 2), D, x, 0, -4.5, elev);
-      mk(new THREE.CylinderGeometry(0.55, 0.55, 1.4, 10).rotateX(Math.PI / 2), A, x, 0, -8.6, elev);
-      const t = new THREE.Object3D(); t.position.set(x, 0, -9.6); elev.add(t); tips.push(t);
+    mk(new THREE.CylinderGeometry(3.2, 3.8, 2.1, 16), D, 0, 0, 0);
+    mk(new THREE.TorusGeometry(3.4, 0.32, 8, 16), glow(0xff4a22), 0, 0.9, 0);
+    mk(new THREE.SphereGeometry(3.1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.82, 1.28), A, 0, 0.7, 0.3, pivot);
+    mk(new THREE.BoxGeometry(4.0, 2.2, 2.0), A, 0, 1.6, -2.6, pivot);
+    mk(new THREE.BoxGeometry(1.2, 0.4, 0.3), glow(0xff6a30), 0, 2.4, -1.6, pivot);
+    elev.position.set(0, 1.6, -2.8);
+    for (const x of [-0.95, 0.95]) {
+      mk(new THREE.CylinderGeometry(0.38, 0.46, 10.5, 10).rotateX(Math.PI / 2), D, x, 0, -5.2, elev);
+      mk(new THREE.CylinderGeometry(0.62, 0.62, 1.6, 10).rotateX(Math.PI / 2), A, x, 0, -10.1, elev);
+      const t = new THREE.Object3D(); t.position.set(x, 0, -11.1); elev.add(t); tips.push(t);
     }
   } else if (role === "msl") {
-    mk(new THREE.CylinderGeometry(2.4, 2.8, 1.4, 12), D, 0, 0, 0);
-    elev.position.set(0, 2.4, 0);
-    mk(new THREE.BoxGeometry(6.4, 3.4, 5.4), A, 0, 0, 0, elev);
-    mk(new THREE.BoxGeometry(6.8, 0.5, 5.8), D, 0, 1.9, 0, elev);
+    mk(new THREE.CylinderGeometry(2.8, 3.3, 1.8, 14), D, 0, 0, 0);
+    mk(new THREE.TorusGeometry(3.0, 0.28, 8, 14), glow(0xff5a22), 0, 0.8, 0);
+    elev.position.set(0, 2.8, 0);
+    mk(new THREE.BoxGeometry(7.2, 4.0, 6.2), A, 0, 0, 0, elev);
+    mk(new THREE.BoxGeometry(7.6, 0.55, 6.6), D, 0, 2.2, 0, elev);
+    mk(new THREE.BoxGeometry(6.4, 0.28, 0.28), glow(0xff7a30), 0, 2.5, -3.1, elev);
     const hole = new THREE.MeshBasicMaterial({ color: 0x0a0a0c }), rim = glow(0xff5020);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
       const x = (i - 1) * 2, y = (j - 0.5) * 1.5;

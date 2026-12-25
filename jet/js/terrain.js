@@ -77,10 +77,13 @@ function gradeCrop(m, mxA, mxB, myBot, myTop, size) {
   for (let i = 0; i < d.length; i += 4) {
     let r = d[i], g = d[i + 1], b = d[i + 2];
     const l = 0.3 * r + 0.59 * g + 0.11 * b;
-    r = l + (r - l) * 1.02; g = l + (g - l) * 1.02; b = l + (b - l) * 1.02; // saturation
-    r = 255 * Math.pow(Math.max(0, r) / 255, 0.8); g = 255 * Math.pow(Math.max(0, g) / 255, 0.8); b = 255 * Math.pow(Math.max(0, b) / 255, 0.78); // lift shadows (dark sea)
-    r = (r - 128) * 1.05 + 134; g = (g - 128) * 1.05 + 134; b = (b - 128) * 1.05 + 136;
-    d[i] = r; d[i + 1] = g; d[i + 2] = b;
+    r = l + (r - l) * 1.28; g = l + (g - l) * 1.12; b = l + (b - l) * 1.22;
+    r = 255 * Math.pow(Math.max(0, r) / 255, 0.68); g = 255 * Math.pow(Math.max(0, g) / 255, 0.78); b = 255 * Math.pow(Math.max(0, b) / 255, 0.66);
+    r = (r - 128) * 1.18 + 152; g = (g - 128) * 1.06 + 138; b = (b - 128) * 1.16 + 148;
+    const waterish = b > r * 1.08 && b > g * 0.92 && b > 70;
+    if (waterish) { r = r * 0.55 + 18; g = g * 0.72 + 48; b = Math.min(255, b * 0.92 + 62); }
+    else if (g > r * 1.08 && g > b) { r = r * 0.92 + 18; g = g * 0.86 + 10; b = b * 0.9 + 8; }
+    d[i] = Math.max(0, Math.min(255, r)); d[i + 1] = Math.max(0, Math.min(255, g)); d[i + 2] = Math.max(0, Math.min(255, b));
   }
   ctx.putImageData(img, 0, 0);
   return c;
@@ -90,22 +93,55 @@ function proceduralCanvas(size, seed) {
   const c = document.createElement("canvas");
   c.width = c.height = size;
   const g = c.getContext("2d");
-  g.fillStyle = "#6f9a4e"; g.fillRect(0, 0, size, size);
+  const sky = g.createLinearGradient(0, 0, size, size);
+  sky.addColorStop(0, "#1a4f78"); sky.addColorStop(0.28, "#2f6f8c"); sky.addColorStop(0.42, "#c2b48a"); sky.addColorStop(0.55, "#6a7a48"); sky.addColorStop(1, "#4a4034");
+  g.fillStyle = sky; g.fillRect(0, 0, size, size);
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const cols = ["#7aa556", "#9fb062", "#c2b27a", "#5d8a43", "#a8946a", "#86a85a"];
-  for (let i = 0; i < 260; i++) {
-    g.fillStyle = cols[i % cols.length];
-    g.save(); g.translate(rnd() * size, rnd() * size); g.rotate(rnd() * 3);
-    g.fillRect(-30, -20, 30 + rnd() * 90, 20 + rnd() * 60); g.restore();
+  const forest = ["#2f4a28", "#3d5a30", "#4a6234", "#2a3c24", "#536838"];
+  const rock = ["#6a5a4a", "#7a6a58", "#5a5048", "#8a7864", "#4e463e"];
+  const sand = ["#c8b48a", "#d4c49a", "#b8a478"];
+  for (let i = 0; i < 420; i++) {
+    const x = size * 0.34 + rnd() * size * 0.66, y = rnd() * size;
+    g.fillStyle = forest[i % forest.length];
+    g.globalAlpha = 0.55 + rnd() * 0.4;
+    g.beginPath(); g.ellipse(x, y, 18 + rnd() * 70, 12 + rnd() * 46, rnd() * 3, 0, Math.PI * 2); g.fill();
   }
-  // sea on the west third
-  const grd = g.createLinearGradient(0, 0, size * 0.42, 0);
-  grd.addColorStop(0, "#1d5d86"); grd.addColorStop(0.8, "#2a7aa3"); grd.addColorStop(1, "rgba(42,122,163,0)");
-  g.fillStyle = grd; g.fillRect(0, 0, size * 0.42, size);
-  g.strokeStyle = "rgba(90,80,70,0.55)"; g.lineWidth = 4;
-  for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(size * 0.4, rnd() * size); g.bezierCurveTo(rnd() * size, rnd() * size, rnd() * size, rnd() * size, size, rnd() * size); g.stroke(); }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 180; i++) {
+    g.fillStyle = rock[i % rock.length];
+    g.save(); g.translate(size * 0.4 + rnd() * size * 0.58, rnd() * size); g.rotate(rnd() * 3);
+    g.fillRect(-20, -10, 24 + rnd() * 80, 10 + rnd() * 36); g.restore();
+  }
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = sand[i % sand.length];
+    g.beginPath(); g.ellipse(size * 0.36 + rnd() * size * 0.08, rnd() * size, 10 + rnd() * 28, 8 + rnd() * 18, 0, 0, Math.PI * 2); g.fill();
+  }
+  const sea = g.createLinearGradient(0, 0, size * 0.4, 0);
+  sea.addColorStop(0, "#083056"); sea.addColorStop(0.55, "#0d5a78"); sea.addColorStop(0.86, "#1a7a88"); sea.addColorStop(1, "rgba(26,122,136,0)");
+  g.fillStyle = sea; g.fillRect(0, 0, size * 0.4, size);
+  g.strokeStyle = "rgba(230,236,230,0.35)"; g.lineWidth = 3;
+  for (let i = 0; i < 14; i++) { g.beginPath(); g.moveTo(size * 0.34, rnd() * size); g.quadraticCurveTo(size * 0.38, rnd() * size, size * 0.42, rnd() * size); g.stroke(); }
+  g.strokeStyle = "rgba(70,58,46,0.45)"; g.lineWidth = 2;
+  for (let i = 0; i < 16; i++) { g.beginPath(); g.moveTo(size * 0.42, rnd() * size); g.bezierCurveTo(rnd() * size, rnd() * size, rnd() * size, rnd() * size, size, rnd() * size); g.stroke(); }
   return c;
+}
+
+function bumpFrom(canvas) {
+  const c = document.createElement("canvas");
+  c.width = canvas.width; c.height = canvas.height;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0);
+  const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+    d[i] = d[i + 1] = d[i + 2] = l;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
 }
 
 export async function buildTerrain(lat, lon, { quality = "high", onProgress } = {}) {
@@ -152,7 +188,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
 
   // --- detail mesh ---
   const W = (mxB - mxA) * k; // true metres
-  const SEG = quality === "low" ? 96 : 160;
+  const SEG = quality === "low" ? 112 : 192;
   const geo = new THREE.PlaneGeometry(W, W, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
   const p0 = toWorld(mxA, myTop), p1 = toWorld(mxB, myBot);
@@ -189,8 +225,9 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
   const detailCanvas = imageryOk ? gradeCrop(img, mxA, mxB, myBot, myTop, texSize) : proceduralCanvas(texSize, 7);
   const tex = new THREE.CanvasTexture(detailCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.35 });
+  tex.anisotropy = 8;
+  const bump = bumpFrom(detailCanvas);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, bumpMap: bump, bumpScale: 14, roughness: 0.78, metalness: 0.06, envMapIntensity: 0.35 });
   const detail = new THREE.Mesh(geo, mat);
   detail.position.set(cx, 0, cz);
 
@@ -210,9 +247,10 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
     fpos.setY(i, inside ? -400 : h - 4); // hidden under the detailed map inside its area
   }
   fgeo.computeVertexNormals();
-  const ftex = new THREE.CanvasTexture(img.ok && imgF.ok >= imgF.total * 0.7 ? gradeCrop(imgF, fA, fB, fBot, fTop, 1024) : proceduralCanvas(512, 3));
+  const fCanvas = img.ok && imgF.ok >= imgF.total * 0.7 ? gradeCrop(imgF, fA, fB, fBot, fTop, 1024) : proceduralCanvas(512, 3);
+  const ftex = new THREE.CanvasTexture(fCanvas);
   ftex.colorSpace = THREE.SRGBColorSpace;
-  const fmat = new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.9, metalness: 0.02, envMapIntensity: 0.22 });
+  const fmat = new THREE.MeshStandardMaterial({ map: ftex, bumpMap: bumpFrom(fCanvas), bumpScale: 8, roughness: 0.84, metalness: 0.04, envMapIntensity: 0.22 });
   const far = new THREE.Mesh(fgeo, fmat);
   far.position.set(fcx, 0, fcz);
 
@@ -259,6 +297,6 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
     half: W / 2 - 300, center: new THREE.Vector3(cx, 0, cz),
     imageryOk, hasElevation: !!elev,
     materials: [mat, fmat],
-    dispose() { geo.dispose(); fgeo.dispose(); tex.dispose(); ftex.dispose(); mat.dispose(); fmat.dispose(); },
+    dispose() { geo.dispose(); fgeo.dispose(); tex.dispose(); ftex.dispose(); bump.dispose(); mat.dispose(); fmat.dispose(); },
   };
 }

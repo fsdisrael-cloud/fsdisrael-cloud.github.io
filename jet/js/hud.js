@@ -1,6 +1,7 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
 import { placeLabel } from "./labelplace.js?v=68";
+// b73: concentric lock reticle replaces square boxes and X marks
 const placed = [], obs = []; let obsT = -1e9;
 import { LABEL } from "./missions.js?v=48";
 import { tr } from "./i18n.js?v=48";
@@ -39,6 +40,30 @@ export function createHud() {
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.lineWidth = lw + 3; ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.stroke();
     ctx.lineWidth = lw; ctx.strokeStyle = color; ctx.stroke();
+  }
+
+  /** Delicate concentric lock: outer ring closes onto the inner ring. Silhouette stays clear. */
+  function lockReticle(x, y, k, locked, color) {
+    const outer = 22 + (1 - Math.min(1, k)) * 28;
+    const inner = 11;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.28;
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(x, y, outer, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, inner, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = locked ? 0.95 : 0.78;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = locked ? 1.45 : 1.1;
+    ctx.beginPath(); ctx.arc(x, y, outer, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, inner, 0, Math.PI * 2); ctx.stroke();
+    if (locked) {
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
   }
 
 
@@ -290,7 +315,7 @@ export function createHud() {
     if (pursuit?.kind === "jet" && pursuit.alive) {
       v.copy(pursuit.pos).addScaledVector(pursuit.vel, Math.min(1.2, pursuit.pos.distanceTo(s.player.pos) / 650));
       const lead = project(v, cam), target = project(pursuit.pos, cam);
-      if (lead.on && target.on) { ctx.save(); ctx.strokeStyle = "rgba(125,230,220,.65)"; ctx.lineWidth = 1; ctx.setLineDash([3,5]); ctx.beginPath(); ctx.moveTo(target.x,target.y); ctx.lineTo(lead.x,lead.y); ctx.stroke(); ctx.setLineDash([]); circle(lead.x, lead.y, 6, "#8fe7d7", 1.3); ctx.restore(); }
+      if (lead.on && target.on) { ctx.save(); ctx.strokeStyle = "rgba(160,230,220,.45)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(target.x,target.y); ctx.lineTo(lead.x,lead.y); ctx.stroke(); ctx.beginPath(); ctx.arc(lead.x, lead.y, 5.2, 0, Math.PI * 2); ctx.lineWidth = 1.15; ctx.strokeStyle = "#b8f0e6"; ctx.stroke(); ctx.restore(); }
     }
     // friendly forces: small green diamond markers (never targetable)
     for (const a of s.allies || []) {
@@ -365,8 +390,9 @@ export function createHud() {
         }
         if (s.tgtFlash > 0) { ctx.lineWidth = 3; ctx.globalAlpha = Math.min(1, s.tgtFlash); ctx.beginPath(); ctx.arc(pa.x, pa.y, 24 + (1.2 - s.tgtFlash) * 40, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
         if (s.bombName) { ctx.font = "700 12px 'Black Ops One', Fredoka, sans-serif"; ctx.textAlign = "left"; ctx.fillText(`TGT ${s.bombName} ${s.bombDist > 1000 ? (s.bombDist / 1000).toFixed(1) + " km" : Math.round(s.bombDist) + " m"}`, pa.x + 22, pa.y - 14); }
-        const r = s.bombLocked ? 15 : 10; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(pa.x - r, pa.y - r); ctx.lineTo(pa.x + r, pa.y + r); ctx.moveTo(pa.x + r, pa.y - r); ctx.lineTo(pa.x - r, pa.y + r); ctx.stroke();
-        ctx.beginPath(); ctx.arc(pa.x, pa.y, r + 5, 0, 7); ctx.lineWidth = s.bombLocked ? 3 : 2; ctx.stroke(); if (s.bombLocked) { ctx.beginPath(); ctx.arc(pa.x, pa.y, r + 12, 0, 7); ctx.lineWidth = 1.5; ctx.stroke(); } ctx.restore();
+        ctx.beginPath(); ctx.arc(pa.x, pa.y, s.bombLocked ? 13 : 10, 0, Math.PI * 2); ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(pa.x, pa.y, 4.5, 0, Math.PI * 2); ctx.lineWidth = 1; ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -426,7 +452,8 @@ export function createHud() {
     let ang = Math.atan2(-v.y, v.x);
     if (v.z > 0 && Math.abs(v.x) < 1e-3) ang = Math.PI / 2;
     const cx = W / 2, cy = H / 2, rx = W / 2 - 46, ry = H / 2 - 56;
-    const x = cx + Math.cos(ang) * rx, y = cy + Math.sin(ang) * ry;
+    const x = cx + Math.cos(ang) * rx;
+    const y = Math.max(H > W ? 138 : 98, Math.min(H - (H > W ? 176 : 86), cy + Math.sin(ang) * ry));
     ctx.save(); ctx.globalAlpha = 0.6; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc * 0.85, sc * 0.85);
     ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.quadraticCurveTo(-2, 0, -8, 11); ctx.closePath();
     ctx.lineWidth = 3.5; ctx.strokeStyle = "#000"; ctx.lineJoin = "round"; ctx.stroke();

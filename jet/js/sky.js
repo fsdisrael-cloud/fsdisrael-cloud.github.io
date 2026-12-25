@@ -14,7 +14,7 @@ const TOD = {
   night: { elev: 28, az: 200, top: 0x10243f, hor: 0x3d8f62, bot: 0x1c3a32, sun: 0xd0ecff, sunI: 1.45, hs: 0x7aab86, hg: 0x2a3830, hI: 1.25, fog: 0x243e36, tint: 0xb7c8b4, cloud: 0x9eb4a4, exp: 1.28, stars: 0.8 },
 };
 const WX = {
-  clear: { over: 0.0, near: 9000, far: 42000, clouds: 6, sunK: 1, rain: 0, snow: 0, lightning: false },
+  clear: { over: 0.0, near: 9000, far: 42000, clouds: 26, sunK: 1, rain: 0, snow: 0, lightning: false },
   cloudy: { over: 0.06, near: 9000, far: 40000, clouds: 12, sunK: 0.95, rain: 0, snow: 0, lightning: false },
   rain: { over: 0.04, near: 9000, far: 40000, clouds: 10, sunK: 0.92, rain: 0.28, snow: 0, lightning: false },
   fog: { over: 0.02, near: 9000, far: 40000, clouds: 7, sunK: 0.96, rain: 0, snow: 0, lightning: false },
@@ -73,13 +73,15 @@ export function createSky(scene, renderer) {
           float sunSide = pow(sdot, 3.0);
           col += sunCol * sunSide * hz * 0.38 * (1.0 - over * 0.7);
           float g = 0.78; float mie = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * sdot, 1.5);
-          col += sunCol * mie * 0.018 * (1.0 - over * 0.85) * (0.35 + 0.65 * smoothstep(-0.05, 0.4, h));
+          col += sunCol * mie * 0.022 * (1.0 - over * 0.85) * (0.35 + 0.65 * smoothstep(-0.05, 0.4, h));
+          float hazeVol = exp(-abs(h) * 4.2) * (0.55 + 0.45 * fbm2(d.xz * 3.4 + uT * 0.02));
+          col = mix(col, mix(hor, sunCol, 0.18) * 0.92, hazeVol * 0.12 * (1.0 - night));
           // b65: multi-band scattering - deep ozone blue at the zenith, warm golden low band on the sun side when the sun is low
           vec3 sd = normalize(sunDir);
           float lowSun = (1.0 - smoothstep(0.08, 0.55, sd.y)) * (1.0 - night);
           col = mix(col, col * vec3(0.84, 0.95, 1.14), smoothstep(0.3, 1.0, hh) * (1.0 - night) * 0.8);
           float az = max(dot(normalize(d.xz + 1e-4), normalize(sd.xz + 1e-4)), 0.0);
-          col += sunCol * vec3(1.0, 0.56, 0.26) * exp(-hh * 11.0) * pow(az, 2.2) * 0.32 * lowSun * (1.0 - over * 0.7);
+          col += sunCol * vec3(1.0, 0.56, 0.26) * exp(-hh * 11.0) * pow(az, 2.2) * 0.16 * lowSun * (1.0 - over * 0.7);
           col = mix(col, col * vec3(1.06, 0.9, 1.08), exp(-hh * 5.0) * (1.0 - az) * lowSun * 0.35);
           // soft horizon haze line
           col = mix(col, mix(hor, sunCol, 0.25 * az) * 1.06, exp(-abs(h) * 30.0) * 0.32 * (1.0 - night * 0.7));
@@ -108,14 +110,16 @@ export function createSky(scene, renderer) {
             float thick = smoothstep(0.0, 0.5, acS - ac * 0.4);
             accC *= 1.0 - 0.32 * thick * (1.0 - night);
             accC += sunCol * vec3(1.0, 0.82, 0.55) * clamp(ac - acS, 0.0, 1.0) * (0.9 + 1.2 * lowSun) * (1.0 - night);
-            col = mix(col, cirC, ci * 0.52 * k);
-            col = mix(col, accC, ac * 0.74 * k * (1.0 - smoothstep(0.35, 0.8, h)));
+            col = mix(col, cirC, ci * 0.58 * k);
+            col = mix(col, accC, ac * 0.8 * k * (1.0 - smoothstep(0.35, 0.8, h)));
+            float bank = smoothstep(0.48, 0.78, fbm2(q2 * 0.7 + 9.1));
+            col = mix(col, mix(shC, litC, 0.55), bank * 0.22 * k * (1.0 - smoothstep(0.2, 0.7, h)));
           }
         }
         if (night > 0.5) {
-          float hzBand = exp(-abs(h) * 22.0);
-          col = mix(col, vec3(0.55, 1.0, 0.72), hzBand * 0.62);
-          col = max(col, vec3(0.045, 0.07, 0.05));
+          float hzBand = exp(-abs(h) * 18.0);
+          col = mix(col, vec3(0.18, 0.28, 0.48), hzBand * 0.45);
+          col = max(col, vec3(0.02, 0.03, 0.06));
         }
         // ---- psychedelic signature: slowly shifting iridescent gradient + aurora ribbons (sky only) ----
         {
@@ -137,10 +141,11 @@ export function createSky(scene, renderer) {
         col = mix(col, discCol, disc * (1.0 - over));
         col = mix(col, vec3(0.08), ring * 0.6 * (1.0 - over) * step(0.5, uSur));
         if (stars > 0.0 && h > 0.0) {
-          vec3 g = floor(d * 220.0);
+          vec3 g = floor(d * 520.0);
+          vec3 f = fract(d * 520.0) - 0.5;
           float r = hash(g);
-          float st = step(0.9975, r) * smoothstep(0.0, 0.25, h);
-          col += vec3(st) * stars * (1.0 - over) * (0.6 + 0.4 * hash(g + 3.1));
+          float st = step(0.9962, r) * smoothstep(0.22, 0.02, length(f)) * smoothstep(0.0, 0.22, h);
+          col += vec3(st) * stars * (1.0 - over) * (0.55 + 0.45 * hash(g + 3.1));
         }
         col += vec3(0.8, 0.85, 1.0) * flash;
         if (uSur > 0.5) {
@@ -371,7 +376,7 @@ export function createSky(scene, renderer) {
     renderer.toneMappingExposure = T.exp;
     renderer.setClearColor(fogCol);
     const tint = new THREE.Color(style.surreal ? (time === "night" ? 0xb0a0e0 : 0xffffff) : T.tint);
-    if (weather === "snow") tint.lerp(new THREE.Color(0xeef4ff), 0.25);
+    if (weather === "snow") tint.lerp(new THREE.Color(0xeef4ff), 0.12);
     if (se && se.snowOk) tint.multiplyScalar(1.0);   // b67b: winter tint itself is now [0.78, 0.83, 0.90]   // b67: less glowy snow, keep terrain contrast readable
     if (over > 0.4) tint.multiplyScalar(1 - over * 0.15);
     if (pl) tint.multiply(new THREE.Color(pl.tint[0], pl.tint[1], pl.tint[2]));
@@ -382,7 +387,7 @@ export function createSky(scene, renderer) {
     if (pl) ct.setHex(pl.cloud).multiplyScalar(nK);
     cloudMat.color.copy(ct); cloudReal.uniforms.uCol.value.copy(ct); cloudReal.uniforms.uDark.value = over > 0.5 ? 1 : 0; cloudReal.uniforms.uAmb.value.copy(hemiSkyColor(T, nK));
     cloudMat.emissive.copy(ct).multiplyScalar(time === "night" ? 0.34 : 0.28);
-    buildClouds(W.clouds, center, half, over > 0.5, seed, W.near < 500 ? 12 : state.weather === "rain" || state.weather === "storm" ? 10 : state.weather === "cloudy" ? 5 : state.weather === "snow" ? 8 : state.weather === "clear" ? 2 : 0);   // b21: flat stratus banks seen edge-on read as thin bright streaks across the sky -> only in fog/rain/snow
+    buildClouds(W.clouds, center, half, over > 0.5, seed, W.near < 500 ? 12 : state.weather === "rain" || state.weather === "storm" ? 10 : state.weather === "cloudy" ? 8 : state.weather === "snow" ? 8 : state.weather === "clear" ? 10 : 0);
     rain.visible = W.rain > 0;
     rainMat.uniforms.uOp.value = 0.32 + 0.18 * Math.min(1, W.rain - 0.5);
     rainMat.uniforms.uCol.value.setHex(time === "night" ? 0x8aa0d0 : 0xd8e4ff);

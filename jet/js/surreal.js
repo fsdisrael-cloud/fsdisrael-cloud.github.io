@@ -63,7 +63,7 @@ export function patchTerrain(mat) {
         transformed.y += uSur * (sin(l.x * 0.0035 + uTime * 0.55) * 22.0 + cos(l.y * 0.0042 + uTime * 0.4) * 18.0 + sin((l.x + l.y) * 0.0011 - uTime * 0.3) * 14.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", HI + "#include <common>\nuniform float uTime; uniform float uSur; varying vec2 vWorldXZ; varying vec3 vWP; varying vec3 vWN; uniform sampler2D uNoise; uniform float uT2; uniform vec3 uSunD; uniform vec3 uSunC; uniform sampler2D uTxG; uniform sampler2D uTxR; float ubuH = 0.0; float ubuBF = 0.0;" + BUMP_GLSL + HUE)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n        #ifdef UBU_HI\n        if (ubuBF > 0.0) normal = ubuBump(normal, -vViewPosition, ubuH * 2.0, 0.045 * ubuBF);\n        #endif")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n        #ifdef UBU_HI\n        if (ubuBF > 0.0) normal = ubuBump(normal, -vViewPosition, ubuH * 3.8, 0.12 * ubuBF);\n        #endif")
       .replace("uniform sampler2D uTxR;", "uniform sampler2D uTxR; uniform sampler2D uLake; uniform vec3 uLakeB; uniform float uLakeOn;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         totalEmissiveRadiance += ubuGlint;`)
@@ -124,8 +124,8 @@ export function patchTerrain(mat) {
             ubuH += (rock * strata * 0.35 + (1.0 - rock) * rip * 0.18) * nearT;
           }
           if (wat) {
-            vec2 q1 = vWP.xz * 0.011 + vec2(uT2 * 0.012, uT2 * 0.006);
-            vec2 q2 = vWP.xz * 0.037 - vec2(uT2 * 0.02, -uT2 * 0.01);
+            vec2 q1 = vWP.xz * 0.013 + vec2(uT2 * 0.018, uT2 * 0.009);
+            vec2 q2 = vWP.xz * 0.042 - vec2(uT2 * 0.028, -uT2 * 0.014);
             vec4 w1 = texture2D(uNoise, q1), w2 = texture2D(uNoise, q2);
             float wFar = 1.0 - smoothstep(300.0, 3200.0, dd);
             vec3 wn = normalize(vec3(((w1.r - w1.g) * 0.3 + (w2.b - w2.a) * 0.22) * wFar, 1.0, ((w1.b - w1.a) * 0.3 + (w2.r - w2.g) * 0.22) * wFar));
@@ -139,7 +139,7 @@ export function patchTerrain(mat) {
             vec4 w3 = texture2D(uNoise, q3);
             wn = normalize(vec3(((w1.r - w1.g) * 0.22 + (w2.b - w2.a) * 0.16 + (w3.g - w3.r) * 0.2) * wFar, 1.0, ((w1.b - w1.a) * 0.22 + (w2.r - w2.g) * 0.16 + (w3.a - w3.b) * 0.2) * wFar));
             H = normalize(normalize(uSunD) + V);
-            sp = pow(max(dot(wn, H), 0.0), 220.0) * 3.6 * mix(0.35, 1.0, wFar) + pow(max(dot(wn, H), 0.0), 24.0) * 0.14;
+            sp = pow(max(dot(wn, H), 0.0), 160.0) * 7.4 * mix(0.45, 1.0, wFar) + pow(max(dot(wn, H), 0.0), 16.0) * 0.34;
             fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(wn, V), 0.0, 1.0), 5.0);
             float depth = lakeM > 0.5 ? 0.6 : clamp(-vWP.y / 35.0, 0.0, 1.0);
             float lumM = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
