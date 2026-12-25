@@ -3,8 +3,8 @@
 // Ground units: toon + outline. Illustrated look, readable colours.
 import * as THREE from "three";
 import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=68";
-import { patchDetail, missileTex } from "./tex.js?v=68";
-import { runwayMaps } from "./glworld.js?v=78g";
+import { patchDetail, missileTex } from "./tex.js?v=85b";
+import { runwayMaps } from "./glworld.js?v=85a";
 
 const PI = Math.PI;
 
@@ -69,7 +69,7 @@ export function initEnv(renderer) {
 function pbr(o, det) { const m = new THREE.MeshStandardMaterial({ envMapIntensity: 0.75, ...o }); if (ENV) m.envMap = ENV; if (det) patchDetail(m, det); return m; }
 // b64: hero-jet skin - clear-coated titanium (sharp glossy highlights over the brushed panel detail) + warm sun rim light that sweeps across the airframe as it rolls
 function heroSkin(o, det, rim = 0xffc27a, rimK = 0.55) {
-  const m = new THREE.MeshPhysicalMaterial({ envMapIntensity: 0.9, clearcoat: 0.75, clearcoatRoughness: 0.14, ...o });
+  const m = new THREE.MeshPhysicalMaterial({ envMapIntensity: 0.72, clearcoat: 0.16, clearcoatRoughness: 0.42, ...o });
   if (ENV) m.envMap = ENV;
   if (det) patchDetail(m, det);
   const prev = m.onBeforeCompile, rc = new THREE.Color(rim);
@@ -153,11 +153,21 @@ export function glowSprite(color, size, opacity = 1) {
   const s = new THREE.Sprite(m); s.scale.setScalar(size); return s;
 }
 
-const flameGeo = (() => { const g = new THREE.ConeGeometry(0.5, 1, 14, 1, true); g.rotateX(PI / 2); g.translate(0, 0, 0.5); return g; })();
+const flameGeo = (() => {
+  const pts = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    const r = 0.5 * Math.pow(1 - t, 0.78);
+    pts.push(new THREE.Vector2(Math.max(0.018, r), t));
+  }
+  const g = new THREE.LatheGeometry(pts, 20);
+  g.rotateX(PI / 2);
+  return g;
+})();
 const addMat = (color, op) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 
 const PAL = {
-  player: { lo: 0x5a6572, hi: 0x9aa6b4, wing: 0x6d7886, dark: 0x2c343e, glass: 0x8a6840, glow: 0x35c8e0, burn: [0x5a28ff, 0x3d6dff, 0x9ec8ff] },
+  player: { lo: 0x1c232e, hi: 0x283242, wing: 0x222a36, dark: 0x141a22, glass: 0x2c2416, glow: 0x3a4654, burn: [0x3d6dff, 0xff8a28, 0x6a8cff] },
   ally: { lo: 0x22302b, hi: 0x93a89c, wing: 0x56695f, dark: 0x0e1613, glass: 0x7acfa0, glow: 0x3dd98b, burn: [0x3dffb0, 0xb8ffe0, 0xeafff6] },
   enemy: { lo: 0x1c1f23, hi: 0x5a5148, wing: 0x3a3836, dark: 0x0d0f11, glass: 0xd8503c, glow: 0xff4030, burn: [0xff3a1a, 0xff9a40, 0xffe0b0] },
 };
@@ -252,13 +262,13 @@ function buildJet(kind, vk = "", variant = null) {
   const root = new THREE.Group();
   const eK = kind === "ally" ? 0.82 : 0.78;
   const hero = kind === "player";
-  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: hero ? 0.58 : 0.82, roughness: hero ? 0.34 : 0.28, emissive: hero ? 0x3a4654 : 0x1a222c, emissiveIntensity: hero ? 0.22 : 0.22, envMapIntensity: hero ? 1.45 : eK * 1.55 }, { kind: "panel", s: 0.3, k: 0.72 }, hero ? 0xd8e4f0 : 0xc8d8ff, hero ? 0.42 : 0.3)
+  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: hero ? 0.58 : 0.82, roughness: hero ? 0.42 : 0.28, emissive: hero ? 0x1c232e : 0x1a222c, emissiveIntensity: hero ? 0.06 : 0.22, envMapIntensity: hero ? 0.72 : eK * 1.55 }, { kind: "panel", s: 0.18, k: hero ? 0.28 : 0.72 }, hero ? 0xc8b48a : 0xc8d8ff, hero ? 0.14 : 0.3)
     : pbr({ vertexColors: true, metalness: 0.76, roughness: 0.34, emissive: 0x10151c, emissiveIntensity: 0.5, envMapIntensity: eK }, { kind: "panel", s: 0.2, k: 0.5 });
-  const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: hero ? 0.56 : 0.8, roughness: hero ? 0.32 : 0.26, emissive: hero ? 0x364250 : 0x161c24, emissiveIntensity: hero ? 0.2 : 0.3, envMapIntensity: hero ? 1.4 : eK * 1.48 }, { kind: "panel", s: 0.44, k: 0.9 }, 0xd0dce8, hero ? 0.4 : 0.5)
+  const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: hero ? 0.58 : 0.8, roughness: hero ? 0.42 : 0.26, emissive: hero ? 0x1c232e : 0x161c24, emissiveIntensity: hero ? 0.05 : 0.3, envMapIntensity: hero ? 0.7 : eK * 1.48 }, { kind: "panel", s: 0.2, k: hero ? 0.26 : 0.9 }, 0xc8b48a, hero ? 0.12 : 0.5)
     : pbr({ color: pal.wing, metalness: 0.72, roughness: 0.36, emissive: 0x10151c, emissiveIntensity: 0.42, envMapIntensity: eK }, { kind: "panel", s: 0.26, k: 0.5 });
   const darkM = pbr({ color: pal.dark, metalness: 0.7, roughness: 0.5 });
   const metalM = pbr({ color: 0x3b4047, metalness: 0.95, roughness: 0.36, flatShading: true, envMapIntensity: 1.1 });
-  const glassM = hero ? heroSkin({ color: pal.glass, metalness: 1, roughness: 0.03, envMapIntensity: 2.1, transparent: true, opacity: 0.92, clearcoat: 1, clearcoatRoughness: 0.02 }, null, 0xfff0d8, 0.85) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
+  const glassM = hero ? heroSkin({ color: 0x2c2416, metalness: 0.22, roughness: 0.08, envMapIntensity: 1.05, transparent: true, opacity: 0.9, clearcoat: 1, clearcoatRoughness: 0.04 }, null, 0xffe0a0, 0.78) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
   const accentM = new THREE.MeshStandardMaterial({ color: pal.glow, emissive: pal.glow, emissiveIntensity: 0.3, metalness: 0.2, roughness: 0.5 });
   const glowM = new THREE.MeshBasicMaterial({ color: kind === "player" ? 0x6a5cff : new THREE.Color(pal.glow).multiplyScalar(kind === "enemy" ? 0.5 : 1), toneMapped: false, fog: false });   // b66: enemy glow strips no longer bloom over the paint
   const add = (geo, mat, o = {}) => {
@@ -288,8 +298,8 @@ function buildJet(kind, vk = "", variant = null) {
     if (!pal.tailless) { add(g.fin, wingM, { pos: [s * 1.0, 0.35, 0], scale: [s, 1, 1] });   /* b38: tailless types (B-21, J-36, F-47) have no fins */
     { const rp = new THREE.Group(); rp.position.set(s * 1.55, 1.58, 5.15); rp.rotation.z = -s * 0.42; root.add(rp);
       const rm = new THREE.Mesh(G.box, ctlM); rm.scale.set(0.09, 1.5, 0.78); rm.position.z = 0.39; rp.add(rm); ruds.push(rp); }
-    // fin-tip band in team accent colour
-    add(g.finTip, accentM, { pos: [s * 1.0 + s * 1.15, 2.5, 5.45], rot: [0, 0, -s * 0.42] }); }
+    // fin-tip band in team accent colour — player stealth jet has clean gunmetal fins
+    if (kind !== "player") add(g.finTip, accentM, { pos: [s * 1.0 + s * 1.15, 2.5, 5.45], rot: [0, 0, -s * 0.42] }); }
     if (pal.long) { const nc = add(new THREE.CylinderGeometry(0.55, 0.62, 7.5, 16).rotateX(PI / 2), body, { pos: [s * 3.0, -0.15, 2.4] }); add(new THREE.ConeGeometry(0.5, 1.6, 14).rotateX(-PI / 2), darkM, { pos: [s * 3.0, -0.15, -2.1] }); add(g.fin, wingM, { pos: [s * 2.5, -0.1, 0.4], scale: [s * 0.7, 0.8, 0.9] }); add(new THREE.TorusGeometry(0.5, 0.05, 5, 18), glowM, { pos: [s * 3.0, -0.15, 6.2] }); }   /* b38: SR-71/A-12 engine nacelles */
     if (lean || exotic || pal.canard) add(g.canard, wingM, { pos: [0, 0.05, 0], scale: [s, 1, 1] });
     // intake scoop + dark mouth + splitter
@@ -344,14 +354,14 @@ function buildJet(kind, vk = "", variant = null) {
   const bc = pal.burn;
   const flame = new THREE.Group(), core = new THREE.Group(), plasma = [];
   for (const s of [-1, 1]) {
-    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff5a10 : bc[0], kind === "player" ? 0.92 : 0.34)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.48, 0.48, 4.6);
-    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff8a28 : bc[1], kind === "player" ? 0.78 : 0.4)); m.position.copy(o.position); m.scale.set(0.26, 0.26, 3.4);
-    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x5a38ff : bc[2], kind === "player" ? 0.62 : 0.55)); c.position.copy(o.position); c.scale.set(0.11, 0.11, 2.0);
+    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff8a22 : bc[0], kind === "player" ? 0.88 : 0.34)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.46, 0.46, 4.8);
+    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xffb040 : bc[1], kind === "player" ? 0.72 : 0.4)); m.position.copy(o.position); m.scale.set(0.24, 0.24, 3.5);
+    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x4a6cff : bc[2], kind === "player" ? 0.78 : 0.55)); c.position.copy(o.position); c.scale.set(0.12, 0.12, 2.2);
     // b64: mach diamonds - 4 shock cells, blue-white, shrinking and fading down the plume
     for (const [z, op] of (kind === "player" ? [[0.12, 0.62], [0.3, 0.5], [0.48, 0.38], [0.66, 0.26], [0.84, 0.16]] : [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0xdff2ff : 0xdff0ff, op)); dmd.scale.set(0.86 * (1 - z * 0.7), 0.86 * (1 - z * 0.7), 0.05); dmd.position.set(0, 0, z); c.add(dmd); }   // b80: brighter shock-diamond beads
     // b64: outer orange-violet plasma sheath (faint, longer) for a layered plume
-    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff7a22 : bc[0], kind === "player" ? 0.42 : 0.08)); v.position.copy(o.position); v.scale.set(kind === "player" ? 0.4 : 0.82, kind === "player" ? 0.4 : 0.82, 4.0); plasma.push(v);
-    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x7a5cff : bc[0], kind === "player" ? 0.38 : 0.5)); vr.position.copy(o.position); vr.scale.set(kind === "player" ? 0.28 : 0.68, kind === "player" ? 0.28 : 0.68, 3.2); vr.userData.rim = 1; plasma.push(vr);
+    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff7a18 : bc[0], kind === "player" ? 0.46 : 0.08)); v.position.copy(o.position); v.scale.set(kind === "player" ? 0.38 : 0.82, kind === "player" ? 0.38 : 0.82, 4.2); plasma.push(v);
+    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x3d78ff : bc[0], kind === "player" ? 0.42 : 0.5)); vr.position.copy(o.position); vr.scale.set(kind === "player" ? 0.22 : 0.68, kind === "player" ? 0.22 : 0.68, 2.6); vr.userData.rim = 1; plasma.push(vr);
     if (kind === "player") { o.material.opacity = 0.72; m.material.opacity = 0.55; }
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
@@ -514,10 +524,10 @@ function buildJet(kind, vk = "", variant = null) {
   const light = kind !== "player" ? null : new THREE.PointLight(0x7ad8ff, 0, 70);
   if (light) { light.position.set(0, 0, 8); root.add(light); }
   if (kind === "player") {
-    const rim = new THREE.PointLight(0xd8e4f0, 0.85, 42);
+    const rim = new THREE.PointLight(0xc8b48a, 0.28, 36);
     rim.position.set(0, 4.4, 2.2);
     root.add(rim);
-    const noseL = new THREE.PointLight(0xd8ecff, 0.7, 36);
+    const noseL = new THREE.PointLight(0xd8ecff, 0.32, 28);
     noseL.position.set(0, 1.6, -6.5);
     root.add(noseL);
   }
@@ -614,23 +624,26 @@ export function createCarrier() {
   const hg = new THREE.ExtrudeGeometry(hs, { depth: 24, bevelEnabled: false });
   hg.rotateX(PI / 2); hg.translate(0, CARRIER.deckY - 1.5, 0);
   const pb = new PartBuilder();
-  pb.add(hg, 0x6f7a88);
+  pb.add(hg, 0x2a3038);
   pb.add(G.box, 0xc3412f, { pos: [0, -5, 0], scale: [1, 0, 1] }); // placeholder (zero-size) keeps builder happy
-  const hull = toonModel(new PartBuilder().add(hg, 0x6f7a88).build(), { outlineScale: 1.6, detail: { kind: "panel", s: 0.05, k: 0.85 } });
+  const hull = toonModel(new PartBuilder().add(hg, 0x2a3038).build(), { outlineScale: 1.6, detail: { kind: "panel", s: 0.05, k: 0.85 } });
   root.add(hull);
   const ib = new PartBuilder();
-  ib.add(G.box, 0x9aa5b2, { pos: [25, 24, -10], scale: [9, 16, 28] });
-  ib.add(G.box, 0xb8c2cd, { pos: [25, 34, -9], scale: [12, 3, 16] });
-  ib.add(G.box, 0x2b3139, { pos: [20.3, 33, -9], scale: [0.6, 1.4, 14] });
-  ib.add(G.cyl, 0x4a525c, { pos: [25, 42, -9], scale: [0.5, 12, 0.5] });
-  ib.add(G.sphere, 0xdfe5ec, { pos: [25, 48.5, -9], scale: [4.2, 1.2, 4.2] });
-  ib.add(G.box, 0xff5a3d, { pos: [25, 52, -9], scale: [0.8, 0.8, 0.8] });
-  ib.add(G.box, 0xffffff, { pos: [-8, 17, -60], scale: [3, 0.2, 40] }); // bow marking
+  const deckY = CARRIER.deckY;
+  // b85: island plinth embeds into the starboard deck — zero air gap under the tower
+  ib.add(G.box, 0x1a1e24, { pos: [25.2, deckY + 0.15, -10], scale: [11.2, 2.4, 30] });
+  ib.add(G.box, 0x3a424c, { pos: [25.2, deckY + 8.4, -10], scale: [9.2, 15.2, 28] });
+  ib.add(G.box, 0x4a5560, { pos: [25.2, deckY + 17.2, -9], scale: [12.2, 3.2, 16.4] });
+  ib.add(G.box, 0x1c2228, { pos: [20.4, deckY + 16.4, -9], scale: [0.7, 1.5, 14] });
+  ib.add(G.cyl, 0x3a424c, { pos: [25.2, deckY + 25.4, -9], scale: [0.5, 12, 0.5] });
+  ib.add(G.sphere, 0x8a949e, { pos: [25.2, deckY + 31.8, -9], scale: [4.2, 1.2, 4.2] });
+  ib.add(G.box, 0xff5a3d, { pos: [25.2, deckY + 35.4, -9], scale: [0.8, 0.8, 0.8] });
+  ib.add(G.box, 0xffffff, { pos: [-8, deckY + 0.2, -60], scale: [3, 0.2, 40] }); // bow marking
   root.add(toonModel(ib.build(), { outlineScale: 1.2 }));
   // deck texture
   const c = document.createElement("canvas"); c.width = 512; c.height = 2048;
   const x = c.getContext("2d");
-  x.fillStyle = "#3a4048"; x.fillRect(0, 0, 512, 2048);
+  x.fillStyle = "#1c2128"; x.fillRect(0, 0, 512, 2048);
   for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.025})`; x.fillRect(Math.random() * 512, Math.random() * 2048, 22, 2); }
   x.fillStyle = "#f2f2ee"; x.fillRect(10, 0, 8, 2048); x.fillRect(494, 0, 8, 2048);
   x.fillStyle = "#ffd23f"; for (let y = 40; y < 2048; y += 96) x.fillRect(250, y, 12, 52);
@@ -638,9 +651,11 @@ export function createCarrier() {
   x.strokeStyle = "#f4f4f0"; x.lineWidth = 6; x.strokeRect(70, 80, 372, 1880);
   x.fillStyle = "#ffffff"; x.font = "bold 180px sans-serif"; x.textAlign = "center"; x.fillText("JET", 256, 1900);
   const tex = new THREE.CanvasTexture(c); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
-  const deck = new THREE.Mesh(new THREE.PlaneGeometry(66, 300).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.28, envMapIntensity: 0.7 }));
+  const deck = new THREE.Mesh(new THREE.PlaneGeometry(66, 300).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.48, metalness: 0.22, envMapIntensity: 0.55 }));
   deck.position.set(0, CARRIER.deckY + 0.08, 0); root.add(deck);
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(68, 1.6, 302), new THREE.MeshLambertMaterial({ color: 0x59616c }));
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(68, 1.6, 302), new THREE.MeshLambertMaterial({ color: 0x1a1e24 }));
+  const stripM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.7, 0.55), toneMapped: false, fog: false });
+  for (const sx of [-28, 28]) { const strip = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 286), stripM); strip.position.set(sx, CARRIER.deckY + 0.22, 0); root.add(strip); }
   slab.position.set(0, CARRIER.deckY - 0.8, 0); root.add(slab);
   // landing lights (glowing strip + beacon)
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, 0.7), toneMapped: false, fog: false });
@@ -873,7 +888,7 @@ export function createBomb() {
 
 // Puffy toon sphere geometry usable by InstancedMesh (with outline normals).
 export function puffGeometry() {
-  return cached("puff", () => new PartBuilder().add(G.sphereLo, 0xffffff).build());
+  return cached("puff85", () => new THREE.PlaneGeometry(2, 2));
 }
 export { toonMaterial };
 

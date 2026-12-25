@@ -2,18 +2,16 @@
 
 const THR_HTML = `
 <div class="hotas-thr-rig" aria-hidden="true">
-  <img class="hotas-layer hotas-base thr-base" src="assets/hotas_left_base.png?v=80gl" alt="" draggable="false" />
-  <img class="hotas-layer hotas-sleeve thr-sleeve" src="assets/hotas_left_sleeve.png?v=80gl" alt="" draggable="false" />
-  <img class="hotas-layer hotas-full thr-mover" src="assets/hotas_left_mover.png?v=80gl" alt="" draggable="false" />
+  <img class="hotas-layer hotas-base thr-base" src="assets/hotas_left_base.png?v=85a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-sleeve thr-sleeve" src="assets/hotas_left_sleeve.png?v=85a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-full thr-mover" src="assets/hotas_left_mover.png?v=85a" alt="" draggable="false" />
 </div>`;
 
 const STK_HTML = `
 <div class="hotas-stk-rig" aria-hidden="true">
-  <img class="hotas-layer hotas-base stk-base" src="assets/hotas_right_base.png?v=80gl" alt="" draggable="false" />
-  <img class="hotas-layer hotas-sleeve stk-sleeve" src="assets/hotas_right_sleeve.png?v=80gl" alt="" draggable="false" />
-  <div class="stk-pivot">
-    <img class="hotas-layer hotas-full stk-mover" src="assets/hotas_right_mover.png?v=80gl" alt="" draggable="false" />
-  </div>
+  <img class="hotas-layer hotas-base stk-base" src="assets/hotas_right_base.png?v=85a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-sleeve stk-sleeve" src="assets/hotas_right_sleeve.png?v=85a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-full stk-mover" src="assets/hotas_right_mover.png?v=85a" alt="" draggable="false" />
 </div>`;
 
 const LOCKED_HOTAS = [
@@ -25,10 +23,10 @@ const LOCKED_HOTAS = [
 ];
 
 const RIGHT_SRC = {
-  rest: "assets/hotas_right_mover.png?v=80gl",
-  gun: "assets/hotas_right_gun_mover.png?v=80gl",
-  missile: "assets/hotas_right_missile_mover.png?v=80gl",
-  bomb: "assets/hotas_right_bomb_mover.png?v=80gl",
+  rest: "assets/hotas_right_mover.png?v=85a",
+  gun: "assets/hotas_right_gun_mover.png?v=85a",
+  missile: "assets/hotas_right_missile_mover.png?v=85a",
+  bomb: "assets/hotas_right_bomb_mover.png?v=85a",
 };
 
 for (const src of LOCKED_HOTAS) { const im = new Image(); im.src = src; }
@@ -66,7 +64,7 @@ export function mountThrottle(root) {
 
 export function mountStickRig(root) {
   if (!root) return;
-  root.innerHTML = `<div class="stick-persp">${STK_HTML}</div>`;
+  root.innerHTML = STK_HTML;
   sealCorner("right");
   rightPose = "rest";
   for (const src of Object.values(RIGHT_SRC)) { const im = new Image(); im.src = src; if (im.decode) im.decode().catch(() => {}); }
@@ -100,15 +98,15 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
 
   const pd = invertPitch ? -1 : 1;
   const pull = spring.p * pd;
-  const pivot = document.querySelector("#stick .stk-pivot");
-  if (pivot) {
+  const moverR = document.querySelector("#stick .stk-mover");
+  if (moverR) {
     const y = pull * 22;
     const rz = spring.r * 22;
     const sy = 1 - Math.max(0, -pull) * 0.05 + Math.max(0, pull) * 0.04;
     const tx = spring.r * 24;
-    pivot.style.transform = `translate3d(${tx.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rz.toFixed(2)}deg) scaleY(${sy.toFixed(3)})`;
-    pivot.style.visibility = "visible";
-    pivot.style.opacity = "1";
+    moverR.style.transform = `translate3d(${tx.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rz.toFixed(2)}deg) scaleY(${sy.toFixed(3)})`;
+    moverR.style.visibility = "visible";
+    moverR.style.opacity = "1";
   }
   const stkSleeve = document.querySelector("#stick .stk-sleeve");
   if (stkSleeve) {
@@ -130,10 +128,9 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
     rig.classList.toggle("bomb-fire", !!bomb);
   }
 
-  const flash = gun ? 1.12 : missile ? 1.18 : bomb ? 1.08 : 1;
-  const night = light?.night ? 0.78 : 1;
-  const ab = light?.ab ? 1.08 : 1;
-  const warm = light?.gun ? 1.06 : 1;
-  const filt = `brightness(${(night * flash * ab * warm).toFixed(3)}) saturate(${(light?.night ? 0.82 : 1.05).toFixed(2)})`;
-  document.querySelectorAll("#thr .hotas-layer, #stick .hotas-layer").forEach((el) => { el.style.filter = filt; });
+  document.querySelectorAll("#thr .hotas-layer, #stick .hotas-layer").forEach((el) => {
+    el.style.filter = "none";
+    el.style.webkitFilter = "none";
+    el.style.mixBlendMode = "normal";
+  });
 }

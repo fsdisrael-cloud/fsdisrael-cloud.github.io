@@ -1,6 +1,6 @@
 // Build 78: GL atmosphere helpers — procedural HDR env, volumetric cloud banks, breathing fog.
 import * as THREE from "three";
-import { FX } from "./tex.js?v=78";
+import { FX } from "./tex.js?v=85a";
 
 const NOISE = `
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -26,6 +26,123 @@ export function fogColorFor(storm, dayish) {
   if (storm) return new THREE.Color(0x1a2230);
   if (!dayish) return new THREE.Color(0xc9a888);
   return new THREE.Color(0xa8cce4);
+}
+
+function skyHash(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+function skyNoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = skyHash(ix, iy), b = skyHash(ix + 1, iy), c = skyHash(ix, iy + 1), d = skyHash(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function skyFbm(x, y, oct = 5) {
+  let a = 0.5, s = 0, px = x, py = y;
+  for (let i = 0; i < oct; i++) {
+    s += a * skyNoise(px, py);
+    const nx = px * 1.72 - py * 1.18, ny = px * 1.18 + py * 1.72;
+    px = nx + 1.7; py = ny + 9.2; a *= 0.5;
+  }
+  return s;
+}
+
+/** 2048x1024 domain-warped equirect sky with towering cumulus, horizon haze, sun and storm lightning. */
+export function bakeSkyEquirect(opts = {}) {
+  const storm = !!opts.storm;
+  const mobile = typeof navigator !== "undefined" && ((navigator.maxTouchPoints || 0) > 1 || (typeof innerWidth === "number" && innerWidth < 900));
+  const W = opts.width || (mobile ? 1024 : 2048), H = opts.height || (mobile ? 512 : 1024);
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  const img = g.createImageData(W, H);
+  const d = img.data;
+  const sunAz = opts.sunAz ?? (storm ? 4.35 : 2.55);
+  const sunEl = opts.sunEl ?? (storm ? 0.08 : 0.28);
+  const sd = [Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), -Math.cos(sunAz) * Math.cos(sunEl)];
+  for (let y = 0; y < H; y++) {
+    const v = 1 - y / (H - 1);
+    const el = (v - 0.5) * Math.PI;
+    const cy = Math.sin(el), horiz = Math.cos(el);
+    for (let x = 0; x < W; x++) {
+      const az = (x / W) * Math.PI * 2;
+      const dx = Math.sin(az) * horiz, dz = -Math.cos(az) * horiz;
+      const nd = dx * sd[0] + cy * sd[1] + dz * sd[2];
+      let r, gc, b;
+      if (cy > 0) {
+        const t = Math.pow(cy, 0.52);
+        if (storm) {
+          r = 10 + 118 * (1 - t) + 70 * Math.max(0, nd) * (1 - t);
+          gc = 12 + 42 * (1 - t) + 22 * Math.max(0, nd);
+          b = 22 + 28 * t;
+        } else {
+          r = 48 + 190 * Math.pow(1 - t, 1.05) + 36 * Math.max(0, nd) * (1 - t);
+          gc = 88 + 110 * (1 - t) * 0.7 + 28 * Math.max(0, nd);
+          b = 150 + 70 * t;
+        }
+        const wx = dx * 2.4 + skyFbm(dx * 1.6, cy * 1.8, 3) * 0.85;
+        const wy = cy * 2.1 + skyFbm(dz * 1.7 + 4.2, cy * 1.4, 3) * 0.7;
+        const n = skyFbm(wx * 1.8, wy * 1.8, 5);
+        const n2 = skyFbm(wx * 4.2 + 3.1, wy * 3.8 - 1.7, 4);
+        const band = Math.max(0, 1 - Math.abs(cy - 0.18) * 2.4);
+        let dens = Math.max(0, (n * 0.72 + n2 * 0.38) - (storm ? 0.38 : 0.42));
+        dens *= 0.35 + 0.65 * band;
+        dens *= Math.min(1, cy * 3.2);
+        if (dens > 0.02) {
+          const lit = Math.max(0, nd) * 0.55 + cy * 0.45;
+          const topR = storm ? 0.78 : 1.0, topG = storm ? 0.52 : 0.90, topB = storm ? 0.32 : 0.72;
+          const botR = storm ? 0.16 : 0.28, botG = storm ? 0.18 : 0.36, botB = storm ? 0.26 : 0.52;
+          const cr = (botR + (topR - botR) * lit) * 255;
+          const cg = (botG + (topG - botG) * lit) * 255;
+          const cb = (botB + (topB - botB) * lit) * 255;
+          const k = Math.min(0.92, dens * 1.35);
+          r = r * (1 - k) + cr * k;
+          gc = gc * (1 - k) + cg * k;
+          b = b * (1 - k) + cb * k;
+        }
+        const sun = Math.pow(Math.max(0, nd), 220);
+        r += sun * 255; gc += sun * 220; b += sun * 160;
+        const mie = Math.pow(Math.max(0, nd), 6) * (1 - t);
+        r += mie * (storm ? 190 : 110); gc += mie * (storm ? 80 : 70); b += mie * 28;
+        if (!storm) {
+          const ray = Math.pow(Math.max(0, nd), 18) * Math.max(0, 0.55 - cy);
+          r += ray * 70; gc += ray * 42; b += ray * 12;
+        }
+      } else {
+        const t = Math.min(1, -cy * 2.2);
+        if (storm) { r = 6 + 22 * (1 - t); gc = 8 + 14 * (1 - t); b = 16 + 18 * (1 - t); }
+        else { r = 4 + 18 * (1 - t); gc = 18 + 36 * (1 - t); b = 48 + 62 * (1 - t); }
+        const glitter = Math.pow(Math.max(0, nd), 16) * (1 - t);
+        r += glitter * 110; gc += glitter * 78; b += glitter * 28;
+      }
+      const i = (y * W + x) * 4;
+      d[i] = Math.min(255, r); d[i + 1] = Math.min(255, gc); d[i + 2] = Math.min(255, b); d[i + 3] = 255;
+    }
+  }
+  if (storm) {
+    g.putImageData(img, 0, 0);
+    g.strokeStyle = "rgba(210,230,255,0.85)";
+    g.lineWidth = 2;
+    for (let bolt = 0; bolt < 3; bolt++) {
+      let x = 280 + bolt * 620, y = 180 + bolt * 40;
+      g.beginPath(); g.moveTo(x, y);
+      for (let s = 0; s < 10; s++) { x += (skyHash(bolt, s) - 0.45) * 46; y += 28 + skyHash(s, bolt) * 18; g.lineTo(x, y); }
+      g.stroke();
+    }
+    const img2 = g.getImageData(0, 0, W, H);
+    d.set(img2.data);
+  } else {
+    g.putImageData(img, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
 }
 
 /** Equirect HDR sky + ocean used by PMREM so metal reflects the real atmosphere. */
@@ -160,23 +277,30 @@ export function createVolumetricClouds(scene) {
   const group = new THREE.Group();
   group.frustumCulled = true;
   scene.add(group);
-  const MAX = 36;
-  const PUFF_MAX = 220;
+    const MAX = 42;
+    const PUFF_MAX = 260;
   let banks = [];
   let stormOn = false;
+  let landClear = null;
   const dummy = new THREE.Object3D();
   const geo = new THREE.PlaneGeometry(1, 1);
   const rotArr = new Float32Array(PUFF_MAX);
+  const fadeArr = new Float32Array(PUFF_MAX);
+  fadeArr.fill(1);
   geo.setAttribute("aRot", new THREE.InstancedBufferAttribute(rotArr, 1));
+  geo.setAttribute("aFade", new THREE.InstancedBufferAttribute(fadeArr, 1));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: true, fog: true,
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { map: { value: dayTex }, uStorm: { value: 0 }, uOpacity: { value: 0.82 } },
+      { map: { value: dayTex }, uStorm: { value: 0 }, uOpacity: { value: 0.82 }, uCam: { value: new THREE.Vector3() } },
     ]),
     vertexShader: `
       attribute float aRot;
+      attribute float aFade;
       varying vec2 vUv;
+      varying float vFade;
+      uniform vec3 uCam;
       #include <fog_pars_vertex>
       void main() {
         vUv = uv;
@@ -188,6 +312,8 @@ export function createVolumetricClouds(scene) {
         vec3 camR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vec3 world = center + camR * p.x * sx + camU * p.y * sy;
+        float dist = length(world - uCam);
+        vFade = aFade * smoothstep(20.0, 60.0, dist);
         vec4 mvPosition = viewMatrix * vec4(world, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -196,14 +322,15 @@ export function createVolumetricClouds(scene) {
       uniform sampler2D map;
       uniform float uStorm, uOpacity;
       varying vec2 vUv;
+      varying float vFade;
       #include <fog_pars_fragment>
       void main() {
         vec4 t = texture2D(map, vUv);
-        if (t.a < 0.035) discard;
-        vec3 lit = mix(vec3(0.38, 0.44, 0.54), vec3(1.0, 0.86, 0.52), vUv.y);
+        if (t.a < 0.035 || vFade < 0.02) discard;
+        vec3 lit = mix(vec3(0.32, 0.40, 0.54), vec3(1.0, 0.88, 0.58), vUv.y);
         vec3 stormC = mix(vec3(0.22, 0.24, 0.30), vec3(0.78, 0.52, 0.32), vUv.y);
         vec3 col = mix(t.rgb * lit, t.rgb * stormC, uStorm);
-        gl_FragColor = vec4(col, t.a * uOpacity);
+        gl_FragColor = vec4(col * 1.12, min(1.0, t.a * uOpacity * vFade * 1.18));
         #include <fog_fragment>
       }`,
   });
@@ -271,7 +398,7 @@ export function createVolumetricClouds(scene) {
       addBank({
         cx: center.x + (rnd() * 2 - 1) * half * 1.05,
         cz: center.z + (rnd() * 2 - 1) * half * 1.05,
-        cy: 150 + rnd() * 170,
+        cy: 168 + rnd() * 150,
         sx: 240 + rnd() * 220, sy: 140 + rnd() * 120, sz: 210 + rnd() * 200,
         ph: rnd() * 6.28,
       });
@@ -284,6 +411,17 @@ export function createVolumetricClouds(scene) {
         cy: 120 + rnd() * 140,
         sx: 220 + rnd() * 140, sy: 90 + rnd() * 50, sz: 180 + rnd() * 120,
         ph: rnd() * 6.28,
+      });
+    }
+    // b85: keep a ring of sculptural banks around the play start so chase view always flies through cumulus
+    for (let i = 0; i < 8 && banks.length < MAX; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.4;
+      addBank({
+        cx: center.x + Math.cos(a) * (720 + (i % 3) * 280),
+        cz: center.z + Math.sin(a) * (720 + (i % 3) * 280),
+        cy: 175 + (i % 4) * 28,
+        sx: 280 + (i % 3) * 40, sy: 150, sz: 250,
+        ph: a,
       });
     }
     writeInstances();
@@ -304,6 +442,19 @@ export function createVolumetricClouds(scene) {
   function update(dt, cam) {
     group.position.x += dt * 9.5;
     group.position.z += dt * 3.8;
+    // keep a few banks near the camera so every chase frame has sculptural cumulus
+    if (banks.length) {
+      for (let i = 0; i < Math.min(6, banks.length); i++) {
+        const b = banks[i];
+        const wx = b.cx + group.position.x, wz = b.cz + group.position.z;
+        if (Math.hypot(wx - cam.x, wz - cam.z) > 1600) {
+          const a = i * 1.047 + FX.time.value * 0.02;
+          b.cx = cam.x - group.position.x + Math.cos(a) * (520 + i * 90);
+          b.cz = cam.z - group.position.z + Math.sin(a) * (520 + i * 90);
+          b.cy = Math.max(150, cam.y + 20 + (i % 3) * 24);
+        }
+      }
+    }
     const t = FX.time.value;
     const span = 5200;
     for (const b of banks) {
@@ -318,18 +469,33 @@ export function createVolumetricClouds(scene) {
     const n = Math.min(puffs.length, PUFF_MAX);
     mesh.count = n;
     const rot = mesh.geometry.getAttribute("aRot");
+    const fade = mesh.geometry.getAttribute("aFade");
     for (let i = 0; i < n; i++) {
       const { bank, puff } = puffs[i];
+      const px = bank.cx + group.position.x + puff.ox;
+      const py = (bank.cyLive ?? bank.cy) + puff.oy;
+      const pz = bank.cz + group.position.z + puff.oz;
       dummy.position.set(bank.cx + puff.ox, (bank.cyLive ?? bank.cy) + puff.oy, bank.cz + puff.oz);
       dummy.scale.set(puff.sx, puff.sy, 1);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
       rot.setX(i, puff.rot);
+      const dist = Math.hypot(px - cam.x, py - cam.y, pz - cam.z);
+      let k = dist <= 20 ? 0 : dist >= 60 ? 1 : (dist - 20) / 40;
+      if (landClear) {
+        const dx = px - landClear.x, dz = pz - landClear.z;
+        const along = dx * landClear.fx + dz * landClear.fz;
+        const side = Math.abs(-dx * landClear.fz + dz * landClear.fx);
+        if (along > -80 && along < 2200 && side < 220 && py < landClear.y + 90) k = 0;
+      }
+      fade.setX(i, k);
     }
     mesh.instanceMatrix.needsUpdate = true;
     rot.needsUpdate = true;
+    fade.needsUpdate = true;
     mesh.computeBoundingSphere();
     mat.uniforms.uOpacity.value = stormOn ? 0.88 : 0.78;
+    mat.uniforms.uCam.value.copy(cam);
   }
 
   return {
@@ -341,6 +507,7 @@ export function createVolumetricClouds(scene) {
       mat.uniforms.map.value = stormOn ? stormTex : dayTex;
       mat.uniforms.uStorm.value = stormOn ? 1 : 0;
     },
+    setLandingClear(v) { landClear = v || null; },
   };
 }
 

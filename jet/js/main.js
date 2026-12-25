@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=84f";
-import { createHud } from "./hud.js?v=84b";
-import { createControls } from "./controls.js?v=82gl";
+import { createGame } from "./game.js?v=85h";
+import { createHud } from "./hud.js?v=85e";
+import { createControls } from "./controls.js?v=85g";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=84b";
+import { createAudio, trackFor } from "./audio.js?v=85a";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=48";
 import { createLoading } from "./loading.js?v=48";
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 84;
+const BUILD = 85;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -483,12 +483,18 @@ function showHighScores(score, done, lv = 1) {
   const track = $("thr-track"); let thr = 0.58;
   try { const v = parseFloat(localStorage.getItem("jet-throttle")); if (v >= 0 && v <= 1) thr = v; } catch { /* ignore */ }
   const apply = (v, save) => { thr = Math.max(0, Math.min(1, v)); game.setThrottle(thr); $("thr").style.setProperty("--t", thr.toFixed(3)); if (save) { try { localStorage.setItem("jet-throttle", thr.toFixed(2)); } catch { /* ignore */ } } };
-  const fromEvent = (e) => { const r = (track && track.getBoundingClientRect().height > 8 ? track : $("thr")).getBoundingClientRect(); return 1 - (e.clientY - r.top) / Math.max(1, r.height); };
-  let drag = false;
+  const fromY = (y) => { const r = (track && track.getBoundingClientRect().height > 8 ? track : $("thr")).getBoundingClientRect(); return 1 - (y - r.top) / Math.max(1, r.height); };
+  let drag = false, dragId = null;
   const thrEl = $("thr");
-  thrEl.addEventListener("pointerdown", (e) => { e.stopPropagation(); drag = true; try { thrEl.setPointerCapture(e.pointerId); } catch { /* ignore */ } apply(fromEvent(e)); });
-  thrEl.addEventListener("pointermove", (e) => { if (drag) { e.stopPropagation(); apply(fromEvent(e)); } });
-  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) thrEl.addEventListener(t, () => { if (drag) { drag = false; apply(thr, true); } });
+  const beginThr = (id, y) => { drag = true; dragId = id; apply(fromY(y)); };
+  const moveThr = (id, y) => { if (drag && (dragId == null || id === dragId)) apply(fromY(y)); };
+  const endThr = (id) => { if (drag && (dragId == null || id === dragId)) { drag = false; dragId = null; apply(thr, true); } };
+  thrEl.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") return; e.stopPropagation(); try { thrEl.setPointerCapture(e.pointerId); } catch { /* ignore */ } beginThr("p" + e.pointerId, e.clientY); });
+  thrEl.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; if (drag) { e.stopPropagation(); moveThr("p" + e.pointerId, e.clientY); } });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) thrEl.addEventListener(t, (e) => { if (e.pointerType === "touch") return; endThr("p" + e.pointerId); });
+  thrEl.addEventListener("touchstart", (e) => { for (const t of e.changedTouches) beginThr("t" + t.identifier, t.clientY); if (e.cancelable) e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  window.addEventListener("touchmove", (e) => { if (!drag) return; for (const t of e.changedTouches) if ("t" + t.identifier === dragId) { moveThr(dragId, t.clientY); if (e.cancelable) e.preventDefault(); } }, { passive: false });
+  for (const n of ["touchend", "touchcancel"]) window.addEventListener(n, (e) => { for (const t of e.changedTouches) endThr("t" + t.identifier); }, { passive: false });
   window.addEventListener("keydown", (e) => { if (e.key === "w" || e.key === "W") apply(thr + 0.08, true); if (e.key === "q" || e.key === "Q") apply(thr - 0.08, true); });
   window.__applyThrottle = apply;
   apply(thr);
@@ -522,9 +528,8 @@ function syncVisualViewport() {
 }
 function onResize() {
   syncVisualViewport();
-  const vv = window.visualViewport;
-  const w = Math.round(vv ? vv.width : innerWidth);
-  const h = Math.round(vv ? vv.height : innerHeight);
+  const w = Math.round(Math.max(innerWidth, document.documentElement.clientWidth || 0));
+  const h = Math.round(Math.max(innerHeight, document.documentElement.clientHeight || 0, window.visualViewport ? (visualViewport.height + visualViewport.offsetTop) : 0));
   renderer.setSize(w, h, false);
   hud.resize();
 }
@@ -570,7 +575,7 @@ function frame(now) {
     if (fpsAcc > 2) {
       const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
       window.__b82fps = fps;
-      if (fps < 46 && pixelRatio > 1) { if (++slowT >= 2) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight, false); slowT = 0; } }
+      if (fps < 46 && pixelRatio > 1) { if (++slowT >= 2) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); onResize(); slowT = 0; } }
       else slowT = 0;
     }
   } else if (state === "title") {
@@ -666,10 +671,11 @@ $("btn-eject")?.addEventListener("click", () => game.ejectNow?.() || game.eject(
   if (h) {
     let y0 = 0, fired = false;
     const fire = (e) => { if (fired) return; fired = true; e?.preventDefault?.(); e?.stopPropagation?.(); h.classList.add("pull"); game.ejectNow?.(); setTimeout(() => { fired = false; h.classList.remove("pull"); }, 600); };
-    const down = (e) => { e.preventDefault(); e.stopPropagation(); const p = e.touches ? e.touches[0] : e; y0 = p.clientY; try { h.setPointerCapture(e.pointerId); } catch { /* ignore */ } };
+    const down = (e) => { e.preventDefault(); e.stopPropagation(); const p = e.touches ? e.touches[0] : e; y0 = p.clientY; try { if (e.pointerId != null) h.setPointerCapture(e.pointerId); } catch { /* ignore */ } };
     const move = (e) => { const p = e.touches ? e.touches[0] : e; if (y0 && y0 - p.clientY > 16) fire(e); };
-    h.addEventListener("pointerdown", down); h.addEventListener("pointermove", move); h.addEventListener("pointerup", fire);
-    h.addEventListener("touchstart", down, { passive: false }); h.addEventListener("touchmove", move, { passive: false }); h.addEventListener("touchend", fire);
+    const end = (e) => { e?.preventDefault?.(); e?.stopPropagation?.(); y0 = 0; };
+    h.addEventListener("pointerdown", down); h.addEventListener("pointermove", move); h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
+    h.addEventListener("touchstart", down, { passive: false }); h.addEventListener("touchmove", move, { passive: false }); h.addEventListener("touchend", end, { passive: false }); h.addEventListener("touchcancel", end, { passive: false });
   }
 }
 function bindTap(id, fn) {

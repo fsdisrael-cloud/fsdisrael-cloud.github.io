@@ -9,7 +9,7 @@
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
-import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=84b";
+import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=85a";
 const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
@@ -159,15 +159,15 @@ export function createControls() {
   function mountStick(root) {
     mountStickRig(root);
     mountThrottle(document.getElementById("thr"));
-    joyEl = root; gripEl = root.querySelector(".stk-pivot") || root.querySelector(".hotas-stk-rig"); shadowEl = null;
+    joyEl = root; gripEl = root.querySelector(".stk-mover") || root.querySelector(".hotas-stk-rig"); shadowEl = null;
 
     // build 23: touches are tracked by identifier (touch events) so the stick thumb and any weapon thumb work at the same time
     bindTP(root, {
       down(e, id, x, y) {
         if (!enabled || joy.active) return;
-        if (e.target?.closest?.(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #weapons, #aux, #thr")) return;
-        // Weapon and HUD taps never enter stick or barrel-roll detection.
-        for (const wb of document.querySelectorAll(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #eject-handles")) { const r = wb.getBoundingClientRect(); if (r.width && x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) return; }
+        if (e.target?.closest?.(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #weapons, #aux, #thr, #btn-autoland, #eject-handles")) return;
+        // Weapon and HUD taps never enter stick or barrel-roll detection. Keep the stick itself live even if a button sits nearby.
+        for (const wb of document.querySelectorAll(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #eject-handles, #btn-autoland")) { const r = wb.getBoundingClientRect(); if (r.width && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4) return; }
         joy.active = true; joy.id = id; joy.sx = x; joy.sy = y; joy.px0 = x; joy.py0 = y; joy.maxPx = 0; joy.t0 = performance.now(); joy.maxd = 0; joy.side = 0; joy.flickPhase = 0; joy.flickSide = 0; joy.flickT = 0;
         // b71: long press with no move (>=240 ms, <12 px) = machine gun while held
         joy.dragged = false; joy.lp = false; clearTimeout(holdTO);

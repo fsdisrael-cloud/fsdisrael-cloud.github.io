@@ -52,8 +52,8 @@ export function panelTex() {
   const S = 256, c = document.createElement("canvas"); c.width = c.height = S;
   const g = c.getContext("2d"), r = rngf(5);
   g.fillStyle = "#c8c8c8"; g.fillRect(0, 0, S, S);
-  const n = fbmTile(S, 8, 4, 91), im = g.getImageData(0, 0, S, S);
-  for (let i = 0; i < S * S; i++) { const v = 215 + (n[i] - 0.5) * 70; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; }
+  const n = fbmTile(S, 8, 3, 91), im = g.getImageData(0, 0, S, S);
+  for (let i = 0; i < S * S; i++) { const v = 198 + (n[i] - 0.5) * 18; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; }
   g.putImageData(im, 0, 0);
   // exhaust / weather streaks along one axis (tile-safe: wrap by drawing at both edges)
   for (let i = 0; i < 46; i++) {
