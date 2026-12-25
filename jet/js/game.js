@@ -1117,7 +1117,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const fogD = (biome80?.haze || fogForMission(level.n, stormMood || level.weather === "fog", 0)) * (level.weather === "fog" ? 6.4 : 1.15);
     scene.fog = new THREE.FogExp2(fogC.getHex(), fogD);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = stormMood ? 0.98 : 1.06;
+    renderer.toneMappingExposure = stormMood ? 0.96 : (biome80?.id === "desert" ? 1.0 : 1.02);
     try { worldFx.setMood?.(stormMood); worldFx.setBiome?.(biome80); worldFx.setFog?.(fogC, fogD); worldFx.addIslandLife(terrain); } catch (e) { console.warn(e); }
     try { photoEnv = buildEnvFromSky(renderer, { force: true, storm: stormMood }); if (photoEnv) { setEnvTexture(photoEnv); applyEnvToScene(scene, photoEnv); } } catch (e) { console.warn(e); }
 
@@ -2331,7 +2331,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       _camF.set(0, 0, -1).applyQuaternion(camQ);
       tC.copy(player.pos).addScaledVector(_camF, lookAhead);
       tC.addScaledVector(_camR, -Math.sin(bank) * 5.2 + (portrait ? 0.25 : 0.4));
-      tC.addScaledVector(_camU, pitch * 2.2 + (craft === "chopper" ? (portrait ? -8 : -6) : (portrait ? 14.2 : 12.4)));
+      tC.addScaledVector(_camU, pitch * 2.2 + (craft === "chopper" ? (portrait ? -8 : -6) : craft === "roadster" ? (portrait ? 6.4 : 5.2) : (portrait ? 14.2 : 12.4)));
       camera.up.copy(_camU).addScaledVector(_camR, Math.sin(bank) * 0.22);
       camera.lookAt(tC);
     }
@@ -3922,19 +3922,22 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const ST = { maskScene: null, maskCam: null, ringScene: null, ring: null, saved: [] };
   function ensureStencilKit() {
     if (ST.maskScene) return;
-    ST.maskCam = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0, 1);
+    ST.maskCam = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.05, 2);
     const maskMat = new THREE.MeshBasicMaterial({
       colorWrite: false, depthWrite: false, depthTest: false, fog: false,
       stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilRef: 1,
       stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
     });
     ST.maskScene = new THREE.Scene();
-    ST.maskScene.add(new THREE.Mesh(new THREE.CircleGeometry(0.498, 64), maskMat));
+    const maskMesh = new THREE.Mesh(new THREE.CircleGeometry(0.498, 64), maskMat);
+    maskMesh.position.z = -0.5;
+    ST.maskScene.add(maskMesh);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0x4dff84, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false,
       blending: THREE.AdditiveBlending, fog: false, toneMapped: false, side: THREE.DoubleSide,
     });
     ST.ring = new THREE.Mesh(new THREE.RingGeometry(0.455, 0.498, 64), ringMat);
+    ST.ring.position.z = -0.5;
     ST.ringScene = new THREE.Scene();
     ST.ringScene.add(ST.ring);
   }
@@ -3947,7 +3950,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         for (const m of mats) {
           if (!m) continue;
           ST.saved.push(m, m.stencilWrite, m.stencilFunc, m.stencilRef, m.stencilFuncMask, m.stencilFail, m.stencilZFail, m.stencilZPass);
-          m.stencilWrite = false;
+          // Three.js only enables STENCIL_TEST when stencilWrite is true; Keep ops leave the circle mask intact.
+          m.stencilWrite = true;
           m.stencilFunc = THREE.EqualStencilFunc;
           m.stencilRef = 1;
           m.stencilFuncMask = 0xff;
@@ -3987,8 +3991,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       renderer.clear(false, true, true);
       renderer.render(ST.maskScene, ST.maskCam);
       setSceneStencil(true);
-      renderer.render(scene, cam);
-      setSceneStencil(false);
+      try { renderer.render(scene, cam); }
+      finally { setSceneStencil(false); }
       ST.ring.material.color.setHex(rimHex);
       renderer.render(ST.ringScene, ST.maskCam);
     } else {
@@ -4135,9 +4139,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const rT = 16 * sc;
     const side = Math.max(22, rT * 2);
     const cx = innerWidth / 2, cy = land ? innerHeight / 2 : innerHeight / 2 - innerHeight * 0.035;
-    renderInset(LZ.cam, cx - side / 2, cy - side / 2, side, side, 0x7dffb4);
-    camFill.intensity = 0;
-    if (plane) plane.visible = planeWas;
+    try { renderInset(LZ.cam, cx - side / 2, cy - side / 2, side, side, 0x7dffb4); }
+    finally { camFill.intensity = 0; if (plane) plane.visible = planeWas; }
     canvas.dataset.live = "1";
   }
   function renderWeaponCam() {
@@ -4189,17 +4192,19 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     camFill.position.copy(cam.position); camFill.intensity = 6.8;
     const host = WC.canvas.parentElement || WC.canvas;
     const rect = host.getBoundingClientRect();
-    renderInset(cam, rect.left, rect.top, rect.width, rect.height, 0x4dff84);
-    camFill.intensity = 0;
-    muzzle.visible = wasMuz;
-    if (mslMesh) mslMesh.visible = mslWas;
-    if (plane) plane.visible = planeWas;
-    if (blobSh) blobSh.visible = blobWas;
-    if (cinema.group && cineWas != null) cinema.group.visible = cineWas;
-    for (const m of hidG) m.visible = true;
-    for (const m of hidM) m.visible = true;
-    for (const rb of hid) rb.mesh.visible = true;
-    fxMesh.visible = fxWas; puffMesh.visible = puffWas;
+    try { renderInset(cam, rect.left, rect.top, rect.width, rect.height, 0x4dff84); }
+    finally {
+      camFill.intensity = 0;
+      muzzle.visible = wasMuz;
+      if (mslMesh) mslMesh.visible = mslWas;
+      if (plane) plane.visible = planeWas;
+      if (blobSh) blobSh.visible = blobWas;
+      if (cinema.group && cineWas != null) cinema.group.visible = cineWas;
+      for (const m of hidG) m.visible = true;
+      for (const m of hidM) m.visible = true;
+      for (const rb of hid) rb.mesh.visible = true;
+      fxMesh.visible = fxWas; puffMesh.visible = puffWas;
+    }
     const c = WC.ctx;
     c.clearRect(0, 0, WCS, WCS);
     const K = WCS / 160;

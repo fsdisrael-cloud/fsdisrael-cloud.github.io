@@ -9,7 +9,7 @@ export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
 
 const TOD = {
-  day: { elev: 46, az: 148, top: 0x1464b4, hor: 0xc4e4f8, bot: 0x3a84b4, sun: 0xfff2d4, sunI: 2.7, hs: 0xc8e8ff, hg: 0x2a5a3c, hI: 1.28, fog: 0xb4d4ec, tint: 0xfff8ee, cloud: 0xffffff, exp: 1.04, stars: 0 },
+  day: { elev: 46, az: 148, top: 0x0a3d8c, hor: 0xb7d8f0, bot: 0x2a6a9a, sun: 0xfff2d4, sunI: 2.7, hs: 0xc8e8ff, hg: 0x2a5a3c, hI: 1.28, fog: 0x8eb8d8, tint: 0xfff8ee, cloud: 0xffffff, exp: 1.02, stars: 0 },
   dawn: { elev: 11, az: 85, top: 0x2a3a78, hor: 0xff9a62, bot: 0xffc090, sun: 0xffb070, sunI: 1.95, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.9, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.02, stars: 0.12 },
   dusk: { elev: 5, az: 252, top: 0x050814, hor: 0xff6e2c, bot: 0x0c1018, sun: 0xff9a48, sunI: 1.85, hs: 0x8aa0b8, hg: 0x1a1814, hI: 1.05, fog: 0x141820, tint: 0xc8b8a8, cloud: 0xc5ced8, exp: 0.98, stars: 0.35 },
   night: { elev: 28, az: 200, top: 0x081428, hor: 0x1a3048, bot: 0x0c1824, sun: 0xd0ecff, sunI: 1.25, hs: 0x4a6a88, hg: 0x1a2830, hI: 0.95, fog: 0x142033, tint: 0x9aadc0, cloud: 0x6a7a88, exp: 1.18, stars: 0.85 },
