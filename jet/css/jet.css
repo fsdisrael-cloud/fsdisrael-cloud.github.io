@@ -1921,3 +1921,138 @@ body.in-game .tgt-tally span.zero { opacity: .42; }
 @media (orientation: landscape) {
   body.in-game .tgt-tally { top: calc(env(safe-area-inset-top) + 118px) !important; }
 }
+
+/* b77: iPhone portrait bottom controls — HOTAS corners, weapons clear, no text collisions */
+body.in-game #btn-exit {
+  left: calc(env(safe-area-inset-left) + 98px) !important;
+  top: calc(env(safe-area-inset-top) + 12px) !important;
+  width: 26px !important;
+  height: 26px !important;
+  z-index: 45 !important;
+}
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr {
+  position: fixed !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: 0 !important;
+  width: 104px !important;
+  height: 148px !important;
+  margin: 0 !important;
+  z-index: 41 !important;
+}
+body.in-game #stick.stick,
+body.in-game .stick {
+  position: fixed !important;
+  right: 0 !important;
+  left: auto !important;
+  bottom: 0 !important;
+  width: 114px !important;
+  height: 148px !important;
+  z-index: 41 !important;
+}
+body.in-game .weapons {
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 156px) !important;
+  transform: translateX(-50%) !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  width: auto !important;
+  max-width: calc(100vw - 16px) !important;
+  z-index: 42 !important;
+}
+body.in-game .weapons .wbtn,
+body.in-game .weapons .orb,
+body.in-game #btn-moab.w-moab,
+body.in-game #btn-shield.w-shield {
+  width: 46px !important;
+  height: 62px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  padding: 5px 2px 4px !important;
+  overflow: hidden !important;
+}
+body.in-game .weapons .wbtn svg,
+body.in-game .weapons .orb svg {
+  position: static !important;
+  display: block !important;
+  width: 18px !important;
+  height: 18px !important;
+  margin: 0 !important;
+  transform: none !important;
+  flex: none !important;
+}
+body.in-game .weapons .wbtn em,
+body.in-game .weapons .orb em {
+  display: block !important;
+  position: static !important;
+  font: 700 8px/1 "Share Tech Mono", monospace !important;
+  letter-spacing: .08em !important;
+  color: #b8ffd4 !important;
+  font-style: normal !important;
+  margin: 0 !important;
+}
+body.in-game .weapons .wbtn .cnt,
+body.in-game .weapons .orb .cnt {
+  display: block !important;
+  position: static !important;
+  transform: none !important;
+  left: auto !important;
+  bottom: auto !important;
+  font: 700 9px/1 "Share Tech Mono", monospace !important;
+  color: #e8fff4 !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+body.in-game .aux {
+  position: fixed !important;
+  right: calc(env(safe-area-inset-right) + 6px) !important;
+  bottom: calc(env(safe-area-inset-bottom) + 156px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  z-index: 42 !important;
+}
+body.in-game .aux .abtn {
+  width: 44px !important;
+  height: 32px !important;
+  opacity: 1 !important;
+}
+body.in-game .ops {
+  top: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 236px) !important;
+  transform: translateX(-50%) !important;
+  z-index: 43 !important;
+}
+@media (orientation: portrait) {
+  body.in-game .weapons .wbtn,
+  body.in-game .weapons .orb,
+  body.in-game #btn-moab.w-moab,
+  body.in-game #btn-shield.w-shield {
+    width: 46px !important;
+    height: 62px !important;
+  }
+}
+@media (orientation: landscape) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 108px !important; height: 136px !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 118px !important; height: 136px !important; }
+  body.in-game .weapons { bottom: calc(env(safe-area-inset-bottom) + 12px) !important; }
+  body.in-game .aux {
+    flex-direction: row !important;
+    bottom: calc(env(safe-area-inset-bottom) + 144px) !important;
+  }
+  body.in-game .ops { bottom: calc(env(safe-area-inset-bottom) + 86px) !important; }
+  body.in-game #btn-exit { left: calc(env(safe-area-inset-left) + 86px) !important; }
+}
