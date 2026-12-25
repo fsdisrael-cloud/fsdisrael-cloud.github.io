@@ -621,6 +621,7 @@ export function createAudio() {
     seatFire() { noise({ dur: 0.18, peak: 0.6, type: "lowpass", f0: 3000, f1: 300, a: 0.001, prio: 2 }); tone({ f0: 90, f1: 30, dur: 0.4, peak: 0.5, a: 0.001, prio: 2 }); noise({ dur: 1.1, peak: 0.25, type: "bandpass", f0: 1400, f1: 3200, q: 0.8, a: 0.04 }); },
     chuteOpen() { noise({ dur: 0.35, peak: 0.4, type: "bandpass", f0: 600, f1: 200, q: 0.7, a: 0.01, prio: 2 }); tone({ f0: 140, f1: 55, dur: 0.3, peak: 0.25, a: 0.004 }); },
     thunder() { noise({ dur: 3.2, peak: 0.7, type: "lowpass", f0: 400, f1: 60, a: 0.08, rate: 0.5 }); tone({ f0: 55, f1: 30, dur: 2.4, peak: 0.35, type: "sine", a: 0.1 }); },
+    sonicBoom() { if (!gate("boom", 1800)) return; noise({ dur: 0.55, peak: 0.55, type: "lowpass", f0: 1800, f1: 80, a: 0.002, prio: 2 }); tone({ f0: 90, f1: 28, dur: 0.7, peak: 0.42, type: "sine", a: 0.004 }); },
     crash() {
       duck(0.15, 2.2);
       play("boomA", { gain: 1.0, rate: 0.62, lp: 16000, lp2: 700, prio: 2 }); play("boomB", { gain: 0.9, rate: 0.85, delay: 0.12, prio: 2 });

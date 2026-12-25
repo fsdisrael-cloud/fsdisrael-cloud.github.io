@@ -8,6 +8,7 @@ function mat(fs, uniforms, extra = {}) {
 }
 
 export function createPost(renderer, opts = {}) {
+  try {
   const gl = renderer.getContext();
   const hasHalf = renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float");
   if (!hasHalf) return null;
@@ -132,4 +133,8 @@ export function createPost(renderer, opts = {}) {
   }
   function project(vec3, camera, out) { _v.copy(vec3).project(camera); out.set(_v.x * 0.5 + 0.5, _v.y * 0.5 + 0.5, _v.z); return out; }
   return { render, project, dispose() { sceneRT?.dispose(); mips.forEach((m) => m.dispose()); } };
+  } catch (e) {
+    console.warn("createPost fallback", e);
+    return null;
+  }
 }

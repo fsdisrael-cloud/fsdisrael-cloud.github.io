@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=74f";
-import { createHud } from "./hud.js?v=74d";
-import { createControls } from "./controls.js?v=74";
+import { createGame } from "./game.js?v=75g";
+import { createHud } from "./hud.js?v=75g";
+import { createControls } from "./controls.js?v=75d";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=73";
+import { createAudio, trackFor } from "./audio.js?v=75";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=48";
 import { createLoading } from "./loading.js?v=48";
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 74;
+const BUILD = 75;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -305,6 +305,7 @@ async function launch(n, fromTap, sv) {
   audio.playTrack("techno", { seed: L.run?.seed });
   controls.calibrate(); controls.resetLook(); controls.setEnabled(true);
   try { const sv0 = localStorage.getItem("jet-view"); if ((sv0 === "cockpit" || sv0 === "chase") && sv0 !== game.view() && !L.lockView) game.setView(sv0); } catch { /* ignore */ }
+  try { const ck = localStorage.getItem("jet-craft"); if (ck === "roadster" || ck === "jet") game.setCraft?.(ck); } catch { /* ignore */ }
   window.__applyThrottle?.(parseFloat(document.getElementById('thr').style.getPropertyValue('--t')) || 0.35);
   game.setTime(0);   // b26: no time limit - the run ends when the lives are gone
   game.setScore(sv ? sv.score : carryScore);
@@ -645,6 +646,21 @@ $("exit-no")?.addEventListener("click", () => $("exit-ask").classList.add("hidde
 $("exit-yes")?.addEventListener("click", () => location.reload());
 $("btn-takeoff")?.addEventListener("click", () => { controls.calibrate(); game.takeoff(); });   // b31: tilt neutral = how you hold the phone at takeoff
 bindTap("btn-autoland", () => game.autoLand());
+{
+  const syncCraft = () => {
+    const c = game.craft?.() || "jet";
+    document.querySelectorAll("#craft-pick .craft-b").forEach((b) => b.classList.toggle("on", b.dataset.craft === c));
+    const hb = $("btn-craft"); if (hb) hb.textContent = c === "roadster" ? "JET" : "CAR";
+  };
+  document.querySelectorAll("#craft-pick .craft-b").forEach((b) => b.addEventListener("click", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    try { localStorage.setItem("jet-craft", b.dataset.craft); } catch { /* ignore */ }
+    game.setCraft?.(b.dataset.craft); syncCraft(); audio.click?.();
+  }));
+  $("btn-craft")?.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); game.setCraft?.(game.craft?.() === "roadster" ? "jet" : "roadster"); syncCraft(); audio.click?.(); });
+  $("btn-roll")?.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); game.barrelRoll?.(1); });
+  syncCraft();
+}
 window.addEventListener("keydown", (e) => { if (e.code === "Enter" && !e.repeat) game.takeoff(); if (e.code === "KeyL" && !e.repeat) game.autoLand(); });
 window.__ubu = { goBackground, readSave, writeSave, game, controls, audio, hud, loading, state: () => state, play, launch, levelNo: () => levelNo };
 // b32: version on title (V 1.<build>)
@@ -666,6 +682,7 @@ renderer.domElement.addEventListener("webglcontextrestored", () => { document.ge
   if (!lab || !rr || !tap) return;
   const row = document.createElement("div"); row.className = "t35-row"; const top = document.querySelector(".t26-top"); (top || tap.parentElement).append(row); row.append(lab, rr);   /* b36: caption row under the logo */
   document.body.appendChild(tap); { const al = document.getElementById("btn-autoland"), fd = document.getElementById("fuel-dial"); if (al && fd) fd.parentNode.insertBefore(al, fd); }   /* b37: AUTO LAND left of fuel */ { const by = document.querySelector(".t26-by"), vv = document.getElementById("t32-ver"); if (by) document.body.appendChild(by); if (vv) document.body.appendChild(vv); row.prepend(rr); } /* b36: tap-fly out of transformed parent */
+  const craftPick = document.getElementById("craft-pick"); if (craftPick) document.body.appendChild(craftPick);
 })();
 // b35: iOS forgets motion permission each session - re-ask on the first tap if TILT was left on
 addEventListener("click", () => { let pref = false; try { pref = localStorage.getItem("jet-tilt-v2") === "1"; } catch { /* ignore */ }

@@ -48,11 +48,13 @@ export function createSky(scene, renderer) {
       top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, bot: { value: new THREE.Color() },
       sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() },
       stars: { value: 0 }, night: { value: 0 }, over: { value: 0 }, flash: { value: 0 }, uCam: { value: new THREE.Vector3() }, uT: { value: 0 }, uSur: style.uSur, uTime: style.uTime, uPsy: psy.uPsy, uPsyAmt: psy.uPsyAmt,
+      uSky: { value: (() => { const t = new THREE.DataTexture(new Uint8Array([120, 170, 220, 255]), 1, 1); t.needsUpdate = true; return t; })() }, uPhoto: { value: 0 },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
     fragmentShader: `
       varying vec3 vDir;
-      uniform vec3 top, hor, bot, sunCol, sunDir, uCam; uniform float stars, night, over, flash, uSur, uTime, uPsy, uPsyAmt, uT;
+      uniform vec3 top, hor, bot, sunCol, sunDir, uCam; uniform float stars, night, over, flash, uSur, uTime, uPsy, uPsyAmt, uT, uPhoto;
+      uniform sampler2D uSky;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       float fbm2(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
@@ -152,6 +154,12 @@ export function createSky(scene, renderer) {
           col = ubuHue(col, sin(uTime * 0.12 + d.x * 1.5 + d.z) * 0.6);
           float sw = sin(d.x * 9.0 + uTime * 0.4) * sin(d.z * 7.0 - uTime * 0.3) * smoothstep(0.0, 0.5, h);
           col += vec3(0.08, 0.05, 0.1) * sw;
+        }
+        if (uPhoto > 0.01) {
+          float azu = atan(d.z, d.x) / 6.2831853 + 0.5;
+          float elv = asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5;
+          vec3 photo = texture2D(uSky, vec2(azu, elv)).rgb;
+          col = mix(col, photo, uPhoto * (1.0 - night * 0.72) * (1.0 - over * 0.35));
         }
         col += (hash(d * 913.7) - 0.5) / 120.0;   // dither against banding
         gl_FragColor = vec4(col, 1.0);
@@ -426,6 +434,11 @@ export function createSky(scene, renderer) {
 
   return {
     apply, update, state: () => state, cloudDensityAt, cloudAt: (i) => CP.length > i * 6 ? [CP[i * 6], CP[i * 6 + 1], CP[i * 6 + 2]] : null, cloudColor: () => cloudReal.uniforms.uCol.value,
+    setPhotoSky(tex, amount = 0.92) {
+      if (!tex) { skyMat.uniforms.uPhoto.value = 0; return; }
+      skyMat.uniforms.uSky.value = tex;
+      skyMat.uniforms.uPhoto.value = amount;
+    },
     reapply() { if (lastArgs) apply(...lastArgs); },
     setThunderHandler(fn) { onThunder = fn; },
     isNight: () => state.time === "night",
