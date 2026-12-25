@@ -576,7 +576,7 @@ export function createAudio() {
       if (!gunV) {
         const chop = craft === "chopper";
         gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: chop ? 2400 : 8800, rate: chop ? 0.62 : 1 });
-        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.78 : 0.62, now + 0.01); }
+        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.82 : 0.74, now + 0.01); }
       }
       if (!gunTimer) { const chk = () => { if (!ctx || ctx.currentTime - gunT > 0.14) gunStop(); else gunTimer = setTimeout(chk, 50); }; gunTimer = setTimeout(chk, 90); }
     },
@@ -635,7 +635,7 @@ export function createAudio() {
       if (!engine || !ctx) return;
       try {
         if (!engine.ab) { const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; n.playbackRate.value = 0.6; const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 520; const g = ctx.createGain(); g.gain.value = 0; n.connect(f); f.connect(g); g.connect(sfxGain); n.start(); engine.ab = { n, g }; }
-        engine.ab.g.gain.setTargetAtTime(on ? 0.38 : 0, ctx.currentTime, on ? 0.12 : 0.35); if (on && !engine.abKick) { engine.abKick = true; try { const n2 = ctx.currentTime; const k = ctx.createOscillator(); k.type = 'sine'; k.frequency.setValueAtTime(78, n2); k.frequency.exponentialRampToValueAtTime(28, n2 + 0.7); const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, n2); kg.gain.exponentialRampToValueAtTime(0.42, n2 + 0.05); kg.gain.exponentialRampToValueAtTime(0.0001, n2 + 0.75); k.connect(kg); kg.connect(sfxGain); k.start(n2); k.stop(n2 + 0.85); } catch {} } if (!on) engine.abKick = false;
+        engine.ab.g.gain.setTargetAtTime(on ? 0.52 : 0, ctx.currentTime, on ? 0.1 : 0.32); if (on && !engine.abKick) { engine.abKick = true; try { const n2 = ctx.currentTime; const k = ctx.createOscillator(); k.type = 'sine'; k.frequency.setValueAtTime(78, n2); k.frequency.exponentialRampToValueAtTime(28, n2 + 0.7); const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, n2); kg.gain.exponentialRampToValueAtTime(0.42, n2 + 0.05); kg.gain.exponentialRampToValueAtTime(0.0001, n2 + 0.75); k.connect(kg); kg.connect(sfxGain); k.start(n2); k.stop(n2 + 0.85); } catch {} } if (!on) engine.abKick = false;
       } catch { /* ignore */ }
     },
     /** b24: cockpit voice: "MISSILE" and wingman callouts (speech synthesis; cancelled when you leave the app) */
@@ -645,9 +645,9 @@ export function createAudio() {
       if (!gate(key, key === "say-msl" ? 2200 : 6000)) return;
       try { const u = new SpeechSynthesisUtterance(text); u.rate = key === "say-msl" ? 1.25 : 1.05; u.pitch = 0.55; u.volume = 1; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* ignore */ }
     },
-    warn() { if (!gate("warn", 2000)) return; for (let i = 0; i < 4; i++) { tone({ f0: 880, dur: 0.12, peak: 0.32, type: "square", a: 0.005, delay: i * 0.3 }); tone({ f0: 1320, dur: 0.12, peak: 0.32, type: "square", a: 0.005, delay: i * 0.3 + 0.14 }); } },   /* b37: loud RWR */
+    warn() { if (!gate("warn", 2000)) return; for (let i = 0; i < 3; i++) { tone({ f0: 620, f1: 480, dur: 0.14, peak: 0.22, type: "sine", a: 0.008, delay: i * 0.28 }); noise({ dur: 0.08, peak: 0.12, type: "bandpass", f0: 1400, q: 1.2, a: 0.004, delay: i * 0.28 }); } },
     pullUp() { if (!gate("pullup", 2400)) return; try { const u = new SpeechSynthesisUtterance("Pull up. Pull up."); u.rate = 1.05; u.pitch = 0.55; u.volume = 1; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* ignore */ } },   /* b38: old voice style */
-    stall() { if (!gate("stall", 900)) return; for (let i = 0; i < 3; i++) tone({ f0: 1250, dur: 0.07, peak: 0.22, type: "square", a: 0.003, delay: i * 0.11 }); },
+    stall() { if (!gate("stall", 900)) return; for (let i = 0; i < 3; i++) tone({ f0: 740, f1: 520, dur: 0.09, peak: 0.16, type: "sine", a: 0.006, delay: i * 0.12 }); },
     /** b26: landing-gear actuator: electric motor whine that rises while the legs travel, then a heavy mechanical clunk when they lock */
     gearMotor(dur = 1.3, down = true) {
       tone({ f0: down ? 95 : 150, f1: down ? 160 : 90, dur, peak: 0.07, type: "sawtooth", a: 0.08, prio: 2 });
@@ -659,7 +659,7 @@ export function createAudio() {
     /** touchdown: tyre chirp + thud, then a rolling rumble */
     touchdown() { noise({ dur: 0.7, peak: 0.34, type: "highpass", f0: 2600, f1: 1400, a: 0.004, prio: 2 }); tone({ f0: 75, f1: 38, dur: 0.35, peak: 0.5, a: 0.002, prio: 2 }); noise({ dur: 2.6, peak: 0.12, type: "lowpass", f0: 260, f1: 90, a: 0.05 }); },
     /** b26: target-switch lever: crisp two-click detent + rising blip (its own unmistakable sound) */
-    tgtSwitch() { noise({ dur: 0.03, peak: 0.28, type: "bandpass", f0: 3000, q: 4, a: 0.001, prio: 2 }); tone({ f0: 1180, f1: 1560, dur: 0.07, peak: 0.1, type: "square", a: 0.002, delay: 0.02, prio: 2 }); noise({ dur: 0.025, peak: 0.2, type: "bandpass", f0: 2200, q: 4, a: 0.001, delay: 0.09 }); },
+    tgtSwitch() { noise({ dur: 0.03, peak: 0.22, type: "bandpass", f0: 1800, q: 2.4, a: 0.001, prio: 2 }); tone({ f0: 420, f1: 280, dur: 0.08, peak: 0.12, type: "sine", a: 0.003, delay: 0.02, prio: 2 }); },
     /** ejection seat fire: sharp bang + rocket hiss */
     seatFire() { noise({ dur: 0.18, peak: 0.6, type: "lowpass", f0: 3000, f1: 300, a: 0.001, prio: 2 }); tone({ f0: 90, f1: 30, dur: 0.4, peak: 0.5, a: 0.001, prio: 2 }); noise({ dur: 1.1, peak: 0.25, type: "bandpass", f0: 1400, f1: 3200, q: 0.8, a: 0.04 }); },
     chuteOpen() { noise({ dur: 0.35, peak: 0.4, type: "bandpass", f0: 600, f1: 200, q: 0.7, a: 0.01, prio: 2 }); tone({ f0: 140, f1: 55, dur: 0.3, peak: 0.25, a: 0.004 }); },
@@ -692,7 +692,7 @@ export function createAudio() {
     reload(kind = "missile") { if (!gate("rl", 600)) return; tone({ f0: kind === "bomb" ? 330 : 560, dur: 0.1, peak: 0.03, a: 0.02, prio: 0 }); },
     empty() { if (!gate("em", 700)) return; tone({ f0: 200, dur: 0.08, peak: 0.035, prio: 0 }); },
     cool() { if (!gate("cool", 2000)) return; tone({ f0: 760, f1: 980, dur: 0.18, peak: 0.04, a: 0.03 }); },
-    whoosh() { noise({ dur: 1.4, peak: 0.25, type: "bandpass", f0: 400, f1: 1600, q: 0.8, a: 0.3 }); },
+    whoosh() { noise({ dur: 1.15, peak: 0.34, type: "bandpass", f0: 280, f1: 1800, q: 0.7, a: 0.18 }); tone({ f0: 90, f1: 42, dur: 0.28, peak: 0.18, type: "sine", a: 0.004 }); },
     respawn() { [0, 7, 12, 19].forEach((s, i) => tone({ f0: 659.25 * 2 ** (s / 12), dur: 0.25, peak: 0.09, type: "sine", delay: i * 0.07 })); noise({ dur: 0.6, peak: 0.15, type: "highpass", f0: 6000, a: 0.05 }); },
     /** Cockpit voice "Altitude, altitude, pull up, pull up" (pre-rendered with flite TTS -> audio/pullup.mp3). */
     voicePullUp() {

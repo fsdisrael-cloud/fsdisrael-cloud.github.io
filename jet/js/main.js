@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=83d";
-import { createHud } from "./hud.js?v=83f";
+import { createGame } from "./game.js?v=84f";
+import { createHud } from "./hud.js?v=84b";
 import { createControls } from "./controls.js?v=82gl";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=83c";
+import { createAudio, trackFor } from "./audio.js?v=84b";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=48";
 import { createLoading } from "./loading.js?v=48";
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 83;
+const BUILD = 84;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -86,6 +86,7 @@ const game = createGame({
     onEnd: (r) => onLevelEnd(r),
     onBoom: (k) => { const f = $("boom-flash"); f.style.transition = "none"; f.style.opacity = String(Math.min(0.75, k)); void f.offsetWidth; f.style.transition = "opacity .4s ease-out"; f.style.opacity = "0"; },
     onCrash: () => {},
+    onRetry: () => { $("crash").classList.remove("hidden"); },
     onFade: (on) => { const f = $("fadeblack"); if (f) f.classList.toggle("on", !!on); },
     onEjectChute: (lv) => hud.toast(lv > 0 ? `PILOT SAFE  -  ${lv} ${lv === 1 ? "LIFE" : "LIVES"} LEFT` : "PILOT SAFE  -  NO LIVES LEFT", lv > 0 ? "good" : "bad"),
     onRespawn: () => { $("crash").classList.add("hidden"); hud.toast("BACK IN THE AIR", "good"); },
@@ -197,7 +198,7 @@ const MENU_BUTTONS = [
   { id: "new", label: "NEW", sub: "NEW SORTIE", primary: true, run: () => { clearSave(); play(); } },
 ];
 const SEC_LINKS = [
-  { label: "HOW TO", run: () => showPanel("How to", HOW_HTML + `<p style="text-align:center;margin-top:14px"><a class="t26-cont" style="display:inline-block;text-decoration:none" href="howto/" target="_blank" rel="noopener"><span>OPEN FULL HOW-TO GUIDE</span></a></p>`) },    // PLACEHOLDER (function pending)
+  { label: "HOW TO", run: () => showPanel("How to", HOW_HTML + `<p style="text-align:center;margin-top:14px"><a class="t26-cont" style="display:inline-block;text-decoration:none" href="howto/" target="_blank" rel="noopener"><span>OPEN FULL HOW-TO GUIDE</span></a></p>`) },
   { label: "LEVELS", run: () => { showPanel("Levels", levelsHtml()); const f = document.getElementById("lv-jump"); f?.addEventListener("submit", (e) => { e.preventDefault(); const n = Math.max(1, Math.min(999, parseInt(document.getElementById("lv-num").value, 10) || 1)); levelNo = n; saveLevelNo(n); $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); clearSave(); play(); }); document.getElementById("craft-pick")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-craft]"); if (!b) return; try { sessionStorage.setItem("jet-craft-session", b.dataset.craft); } catch { /* ignore */ } game.setCraft?.(b.dataset.craft); }); } },
 ];
 function levelsHtml() {
@@ -236,7 +237,7 @@ function buildMenu() {
   const sv = readSave();
   for (const b of MENU_BUTTONS) {
     const el = document.createElement("button");
-    const off = b.id === "cont" && !sv;
+    const off = false;
     if (b.id === "new") continue;   // TAP TO FLY starts a new sortie; CONTINUE stays on the opening screen
     el.type = "button"; el.className = "plate" + (b.primary ? " go" : "") + (off ? " off" : ""); el.disabled = off;
     if (b.id === "cont") { el.className = "t26-cont"; el.innerHTML = `<span>${b.label}</span>`; }   // b31: same style as the TAP TO FLY plate

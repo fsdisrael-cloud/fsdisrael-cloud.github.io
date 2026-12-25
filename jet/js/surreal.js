@@ -11,6 +11,7 @@ export const style = {
   uTime: { value: 0 },
   uSur: { value: 0 },
   uCenter: { value: new THREE.Vector2() },
+  uDesert: { value: 0 },
 };
 const listeners = new Set();
 export function onStyle(fn) { listeners.add(fn); }
@@ -52,7 +53,7 @@ export function setLake(info) {
 export function patchTerrain(mat) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = style.uTime; sh.uniforms.uSur = style.uSur; sh.uniforms.uCenter = style.uCenter;
-    sh.uniforms.uLake = LAKE.tex; sh.uniforms.uLakeB = LAKE.box; sh.uniforms.uLakeOn = LAKE.on; sh.uniforms.uNoise = { value: noiseTex() }; const ph = terrainPhotos(); sh.uniforms.uTxG = ph.g; sh.uniforms.uTxR = ph.r; sh.uniforms.uT2 = FX.time; sh.uniforms.uSunD = FX.sunDir; sh.uniforms.uSunC = FX.sunCol;
+    sh.uniforms.uLake = LAKE.tex; sh.uniforms.uLakeB = LAKE.box; sh.uniforms.uLakeOn = LAKE.on; sh.uniforms.uNoise = { value: noiseTex() }; const ph = terrainPhotos(); sh.uniforms.uTxG = ph.g; sh.uniforms.uTxR = ph.r; sh.uniforms.uT2 = FX.time; sh.uniforms.uSunD = FX.sunDir; sh.uniforms.uSunC = FX.sunCol; sh.uniforms.uDesert = style.uDesert;
     // b76: keep stylized terrain; photo detail maps stay unused so the ground never reads as satellite wallpaper
     const HI = (FX.hi ? "#define UBU_HI\n" : "") + (/[?&]nodet/.test(location.search) ? "#define UBU_OFF\n" : "");
     sh.vertexShader = sh.vertexShader
@@ -63,7 +64,7 @@ export function patchTerrain(mat) {
         vWorldXZ = ubuW.xz; vWP = ubuW.xyz; vWN = normal;
         transformed.y += uSur * (sin(l.x * 0.0035 + uTime * 0.55) * 22.0 + cos(l.y * 0.0042 + uTime * 0.4) * 18.0 + sin((l.x + l.y) * 0.0011 - uTime * 0.3) * 14.0);`);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", HI + "#include <common>\nuniform float uTime; uniform float uSur; varying vec2 vWorldXZ; varying vec3 vWP; varying vec3 vWN; uniform sampler2D uNoise; uniform float uT2; uniform vec3 uSunD; uniform vec3 uSunC; uniform sampler2D uTxG; uniform sampler2D uTxR; float ubuH = 0.0; float ubuBF = 0.0;" + BUMP_GLSL + HUE)
+      .replace("#include <common>", HI + "#include <common>\nuniform float uTime; uniform float uSur; uniform float uDesert; varying vec2 vWorldXZ; varying vec3 vWP; varying vec3 vWN; uniform sampler2D uNoise; uniform float uT2; uniform vec3 uSunD; uniform vec3 uSunC; uniform sampler2D uTxG; uniform sampler2D uTxR; float ubuH = 0.0; float ubuBF = 0.0;" + BUMP_GLSL + HUE)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n        #ifdef UBU_HI\n        if (ubuBF > 0.0) normal = ubuBump(normal, -vViewPosition, ubuH * 3.8, 0.12 * ubuBF);\n        #endif")
       .replace("uniform sampler2D uTxR;", "uniform sampler2D uTxR; uniform sampler2D uLake; uniform vec3 uLakeB; uniform float uLakeOn;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
@@ -107,8 +108,16 @@ export function patchTerrain(mat) {
           vec3 olive = mix(jungle, vec3(0.34, 0.32, 0.20), 0.28 + 0.22 * n1.r);
           vec3 beach = vec3(0.78, 0.70, 0.50);
           float shore = (1.0 - smoothstep(0.3, 7.0, vWP.y)) * (wat ? 0.0 : 1.0);
-          diffuseColor.rgb = mix(base, mix(olive, volcanic, clamp(rock * 1.35 + elevK * 0.48, 0.0, 1.0)), 0.94);
-          diffuseColor.rgb = mix(diffuseColor.rgb, beach, shore * 0.88);
+          if (uDesert > 0.5) {
+            vec3 sandC = mix(vec3(0.62, 0.28, 0.12), vec3(0.78, 0.40, 0.16), n1.g);
+            vec3 ochre = mix(vec3(0.46, 0.18, 0.08), vec3(0.70, 0.32, 0.12), n2.r);
+            vec3 canyon = mix(sandC, ochre, clamp(rock * 1.25 + elevK * 0.48, 0.0, 1.0));
+            diffuseColor.rgb = canyon;
+            diffuseColor.rgb *= 0.78 - 0.46 * smoothstep(0.16, 0.72, slope);
+          } else {
+            diffuseColor.rgb = mix(base, mix(olive, volcanic, clamp(rock * 1.35 + elevK * 0.48, 0.0, 1.0)), 0.94);
+            diffuseColor.rgb = mix(diffuseColor.rgb, beach, shore * 0.88);
+          }
           float surf = shore * smoothstep(0.35, 0.8, n2.g) * (1.0 - smoothstep(2.0, 8.0, vWP.y));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 0.96), surf * 0.7);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(1.05, 0.92, 0.78) * 0.95, rock * 0.18);

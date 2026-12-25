@@ -147,14 +147,35 @@ export function createHud() {
     // b83: restore the Build 74-75 gun-bore + crosshair. No empty center circle.
     const zoom = document.getElementById("lock-zoom");
     if (zoom) zoom.dataset.live = "0";
-    _hv.copy(P.pos).addScaledVector(s.fwd || _hd.set(-Math.sin(P.yaw), Math.sin(P.pitch || 0), -Math.cos(P.yaw)), 600);
+    _hv.copy(P.pos).addScaledVector(s.fwd || _hd.set(-Math.sin(P.yaw), Math.sin(P.pitch || 0), -Math.cos(P.yaw)), 300);
     const bs = project(_hv, cam);
     const ax = bs.on ? bs.x : cx, ay = bs.on ? bs.y : cy;
+    const locked = !!(s.lockTarget && s.lockTarget.alive);
+    const acquiring = !locked && !!(s.lockCand && s.lockTime > 0);
+    const bore = locked ? "#ff3b3b" : acquiring ? "#ffb52e" : "#7dffb4";
     const gap = 5.2 * sc, arm = 15.5 * sc;
-    hline(ax - arm, ay, ax - gap, ay, "#7dffb4", 1.55);
-    hline(ax + gap, ay, ax + arm, ay, "#7dffb4", 1.55);
-    hline(ax, ay - arm, ax, ay - gap, "#7dffb4", 1.55);
-    hline(ax, ay + gap, ax, ay + arm, "#7dffb4", 1.55);
+    hline(ax - arm, ay, ax - gap, ay, bore, locked ? 1.9 : 1.55);
+    hline(ax + gap, ay, ax + arm, ay, bore, locked ? 1.9 : 1.55);
+    hline(ax, ay - arm, ax, ay - gap, bore, locked ? 1.9 : 1.55);
+    hline(ax, ay + gap, ax, ay + arm, bore, locked ? 1.9 : 1.55);
+    if (locked || acquiring) {
+      const tg = s.lockTarget || s.lockCand;
+      const pr = tg ? project(tg.pos, cam) : null;
+      if (pr?.on) {
+        lockReticle(pr.x, pr.y, 18 * sc, locked ? 1 : Math.min(1, (s.lockTime || 0) / 0.42), locked, locked ? "#ff3b3b" : "#ffb52e", s.elapsed || 0);
+        if (tg.vel) {
+          _hr.copy(tg.pos).addScaledVector(tg.vel, Math.min(1.1, tg.pos.distanceTo(P.pos) / Math.max(180, P.speed || 180)));
+          const pip = project(_hr, cam);
+          if (pip.on) {
+            ctx.save();
+            ctx.strokeStyle = locked ? "#ff3b3b" : "#ffb52e";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(pip.x, pip.y, 5.4 * sc, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+    }
 
     // delicate emerald compass + SCORE, kept below the iPhone status bar / Dynamic Island
     const hdg = (((-P.yaw * 180 / Math.PI) % 360) + 360) % 360;
@@ -314,13 +335,25 @@ export function createHud() {
           // lock reticle already drawn above
         } else {
           const col = lockKindColor(t);
-          const r = Math.max(13, Math.min(30, 1700 / Math.max(d, 1) * ((t.radius || 8) / 8) + 11));
-          ctx.save();
-          ctx.shadowColor = col;
-          ctx.shadowBlur = 9;
-          ctx.globalAlpha = 0.88;
-          hbracket(pr.x, pr.y, r, col, 1.35);
-          ctx.restore();
+          const ground = !(t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon" || t.heli);
+          const r = ground
+            ? Math.max(9, Math.min(18, 980 / Math.max(d, 1) * ((t.radius || 8) / 8) + 7))
+            : Math.max(13, Math.min(30, 1700 / Math.max(d, 1) * ((t.radius || 8) / 8) + 11));
+          let stacked = false;
+          if (ground) {
+            for (const o of placed) {
+              if (Math.hypot((o.x + (o.w || 0) * 0.5) - pr.x, (o.y + (o.h || 0) * 0.5) - pr.y) < r + 22) { stacked = true; break; }
+            }
+          }
+          if (!stacked) {
+            ctx.save();
+            ctx.shadowColor = col;
+            ctx.shadowBlur = ground ? 3 : 9;
+            ctx.globalAlpha = ground ? 0.78 : 0.88;
+            hbracket(pr.x, pr.y, r, col, ground ? 1.05 : 1.35);
+            ctx.restore();
+            if (ground) placed.push({ x: pr.x - r, y: pr.y - r, w: r * 2, h: r * 2 });
+          }
         }
       } else if (t.kind === "jet") arrows.push({ t, d: d * 0.6, dist: d, pr });
       else if (t.objective) arrows.push({ t, d, pr });
@@ -501,7 +534,7 @@ export function createHud() {
       rctx.strokeStyle = i % 9 === 0 ? "rgba(210,255,230,0.92)" : "rgba(140,255,200,0.42)"; rctx.lineWidth = (i % 9 === 0 ? 1.35 : 1) * u; rctx.stroke();
     }
     rctx.font = `800 ${10 * u}px "Share Tech Mono", system-ui, sans-serif`; rctx.textAlign = "center"; rctx.textBaseline = "middle";
-    rctx.fillStyle = "#e8fff4"; rctx.fillText("N", c + Math.cos(north) * R * 0.74, c + Math.sin(north) * R * 0.74);
+    rctx.fillStyle = "#e8fff4"; rctx.font = `800 ${8 * u}px "Share Tech Mono", system-ui, sans-serif`; rctx.fillText("N", c + Math.cos(north) * R * 0.78, c + Math.sin(north) * R * 0.78);
     const sa = sweep % (Math.PI * 2);
     for (let i = 0; i < 20; i++) {
       rctx.beginPath(); rctx.moveTo(c, c); rctx.arc(c, c, R, sa - (i + 1) * 0.046, sa - i * 0.046); rctx.closePath();
