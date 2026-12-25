@@ -330,6 +330,14 @@
     for (i = 0; i < HITS.length; i++) {
       h = HITS[i]; el = document.getElementById(h[0]);
       if (!el) continue;
+      if (h[0] === "hit-gear") {
+        el.style.left = "auto";
+        el.style.right = "max(10px, env(safe-area-inset-right))";
+        el.style.top = "max(10px, env(safe-area-inset-top))";
+        el.style.width = "48px";
+        el.style.height = "48px";
+        continue;
+      }
       el.style.left = (ox + h[1] * scale) + "px";
       el.style.top = (oy + h[2] * scale) + "px";
       el.style.width = Math.max(44, h[3] * scale) + "px";

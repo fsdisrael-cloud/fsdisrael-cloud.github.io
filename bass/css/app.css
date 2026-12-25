@@ -95,7 +95,7 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
 }
 .hit span { pointer-events: none; }
 .hit-go { color: #ff3b4a; border-color: #ff3b4a; }
-.hit-gear { border-radius: 50%; font-size: 22px; letter-spacing: 0; padding: 0; }
+.hit-gear { border-radius: 50%; font-size: 22px; letter-spacing: 0; padding: 0; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 48px; height: 48px; }
 .hit:active, .hit.pressed {
   background: rgba(255,255,255,.38);
   box-shadow: inset 0 0 0 3px rgba(255,255,255,.92);

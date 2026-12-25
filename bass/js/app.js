@@ -547,6 +547,14 @@
     const oy = (vh - ih * scale) / 2;
     HITS.forEach(([id, x, y, w, h]) => {
       const el = $(id);
+      if (id === "hit-gear") {
+        el.style.left = "auto";
+        el.style.right = "max(10px, env(safe-area-inset-right))";
+        el.style.top = "max(10px, env(safe-area-inset-top))";
+        el.style.width = "48px";
+        el.style.height = "48px";
+        return;
+      }
       el.style.left = (ox + x * scale) + "px";
       el.style.top = (oy + y * scale) + "px";
       el.style.width = (w * scale) + "px";

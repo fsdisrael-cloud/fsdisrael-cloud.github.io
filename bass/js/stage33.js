@@ -44,7 +44,7 @@
   const imgs = {};
   /* 4.9.2 photoreal hands: three pre-baked photo cut-outs (img/h492), same motion rig, shown in place of the old cut-up sprites */
   const ph = {};
-  const PHC = { pick_hand: { tip: [437, 928], sc: 0.52 }, finger_hand: { tip: [545, 490], sc: 0.80 }, slap_hand: { tip: [957, 555], sc: 0.50 }, fret_hand: { tips: [[228, 22], [152, 55], [92, 100], [30, 140]], span: 230 } };
+  const PHC = { pick_hand: { tip: [437, 928], sc: 0.30 }, finger_hand: { tip: [545, 490], sc: 0.46 }, slap_hand: { tip: [957, 555], sc: 0.28 }, fret_hand: { tips: [[228, 22], [152, 55], [92, 100], [30, 140]], span: 230 } };
   function phDraw(im, ax, ay, x, y, sc, rotDeg, alpha, shk) {
     if (!im || alpha <= 0.003) return;
     ctx.save(); setStage();
