@@ -329,17 +329,17 @@ export function islandTextures() {
     return t;
   };
   const rock = mk((g, S) => {
-    g.fillStyle = "#5a4a3a"; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 2400; i++) {
-      const v = 60 + Math.random() * 70;
-      g.fillStyle = `rgba(${v},${v * 0.86},${v * 0.68},${0.18 + Math.random() * 0.3})`;
+    g.fillStyle = "#3a3c3e"; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2800; i++) {
+      const v = 48 + Math.random() * 62;
+      g.fillStyle = `rgba(${v},${v * 0.98},${v * 0.94},${0.2 + Math.random() * 0.32})`;
       g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 10, 2 + Math.random() * 8);
     }
   });
   const grass = mk((g, S) => {
-    g.fillStyle = "#2f5a28"; g.fillRect(0, 0, S, S);
+    g.fillStyle = "#243c1c"; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 2800; i++) {
-      g.fillStyle = `rgba(${30 + Math.random() * 50},${80 + Math.random() * 70},${28 + Math.random() * 30},${0.25})`;
+      g.fillStyle = `rgba(${22 + Math.random() * 36},${58 + Math.random() * 52},${18 + Math.random() * 22},${0.28})`;
       g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 6, 3 + Math.random() * 10);
     }
   });

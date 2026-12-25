@@ -1,18 +1,19 @@
-// Build 80: playable AH-64-style attack chopper + collective / cyclic flight.
+// Build 81: photoreal AH-64 Apache gunship + collective / cyclic flight.
 import * as THREE from "three";
 
 const PI = Math.PI;
 
 function pbr(o) {
-  return new THREE.MeshPhysicalMaterial({ envMapIntensity: 1.15, ...o });
+  return new THREE.MeshPhysicalMaterial({ envMapIntensity: 1.22, ...o });
 }
 
 export function createPlayerChopper() {
   const root = new THREE.Group();
-  const olive = pbr({ color: 0x3a4630, metalness: 0.42, roughness: 0.48 });
-  const dark = pbr({ color: 0x161a14, metalness: 0.5, roughness: 0.52 });
-  const glass = pbr({ color: 0x0a1210, metalness: 1, roughness: 0.08, transparent: true, opacity: 0.88 });
+  const olive = pbr({ color: 0x2c3424, metalness: 0.18, roughness: 0.72, clearcoat: 0.12, clearcoatRoughness: 0.62 });
+  const dark = pbr({ color: 0x141812, metalness: 0.38, roughness: 0.58 });
+  const glass = pbr({ color: 0x7ab8c8, metalness: 0.12, roughness: 0.05, transparent: true, opacity: 0.48, envMapIntensity: 1.85, clearcoat: 1, clearcoatRoughness: 0.08 });
   const metal = pbr({ color: 0x6a7068, metalness: 0.78, roughness: 0.32 });
+  const pod = pbr({ color: 0x3a4034, metalness: 0.46, roughness: 0.42 });
   const add = (geo, mat, pos, rot, scale, parent = root) => {
     const m = new THREE.Mesh(geo, mat);
     if (pos) m.position.set(...pos);
@@ -21,26 +22,41 @@ export function createPlayerChopper() {
     parent.add(m);
     return m;
   };
-  add(new THREE.CapsuleGeometry(0.95, 3.4, 6, 12), olive, [0, 0.1, -0.2], [PI / 2, 0, 0]);
-  add(new THREE.SphereGeometry(0.85, 14, 10), glass, [0, 0.55, -2.55], null, [0.95, 0.72, 1.45]);
-  add(new THREE.SphereGeometry(0.7, 12, 8), glass, [0, 0.95, -1.05], null, [0.82, 0.62, 1.15]);
-  add(new THREE.BoxGeometry(0.55, 0.42, 0.9), dark, [0, -0.15, -3.55]);
-  add(new THREE.CylinderGeometry(0.08, 0.1, 1.35, 8), dark, [0, -0.85, -3.15], [PI / 2, 0, 0]);
+  add(new THREE.CapsuleGeometry(0.92, 3.55, 8, 14), olive, [0, 0.12, -0.15], [PI / 2, 0, 0]);
+  add(new THREE.BoxGeometry(1.15, 0.55, 2.4), olive, [0, 0.42, 0.35]);
+  add(new THREE.SphereGeometry(0.82, 16, 12), glass, [0, 0.58, -2.62], null, [0.92, 0.7, 1.42]);
+  add(new THREE.SphereGeometry(0.68, 14, 10), glass, [0, 0.98, -1.08], null, [0.8, 0.6, 1.12]);
+  add(new THREE.BoxGeometry(0.08, 0.42, 1.55), dark, [0.42, 0.72, -1.85]);
+  add(new THREE.BoxGeometry(0.08, 0.42, 1.55), dark, [-0.42, 0.72, -1.85]);
+  add(new THREE.BoxGeometry(0.62, 0.38, 0.95), dark, [0, -0.18, -3.62]);
+  const chain = add(new THREE.CylinderGeometry(0.07, 0.09, 1.55, 10), metal, [0, -0.88, -3.22], [PI / 2, 0, 0]);
+  const muz = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  muz.position.set(0, -0.88, -4.05);
+  root.add(muz);
   for (const s of [-1, 1]) {
-    add(new THREE.BoxGeometry(2.6, 0.12, 0.85), olive, [s * 1.85, 0.02, 0.15]);
-    add(new THREE.CylinderGeometry(0.28, 0.32, 1.55, 10), metal, [s * 2.55, -0.28, -0.15], [PI / 2, 0, 0]);
-    add(new THREE.SphereGeometry(0.42, 10, 8), olive, [s * 0.85, 0.55, 1.15], null, [1, 0.85, 1.4]);
-    add(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), dark, [s * 0.72, -1.15, -1.4]);
+    add(new THREE.BoxGeometry(2.85, 0.1, 0.92), olive, [s * 1.95, 0.04, 0.18]);
+    add(new THREE.BoxGeometry(0.18, 0.28, 0.7), olive, [s * 3.28, -0.08, 0.18]);
+    add(new THREE.CylinderGeometry(0.26, 0.3, 1.62, 12), pod, [s * 2.62, -0.32, -0.22], [PI / 2, 0, 0]);
+    add(new THREE.CylinderGeometry(0.18, 0.2, 1.15, 10), pod, [s * 2.18, -0.22, 0.42], [PI / 2, 0, 0]);
+    for (let k = 0; k < 4; k++) {
+      add(new THREE.CylinderGeometry(0.045, 0.045, 0.72, 6), dark, [s * 2.62, -0.32, -0.85 + k * 0.18], [PI / 2, 0, 0]);
+    }
+    add(new THREE.SphereGeometry(0.4, 10, 8), olive, [s * 0.82, 0.58, 1.18], null, [1, 0.82, 1.35]);
+    add(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 8), dark, [s * 0.7, -1.18, -1.42]);
+    add(new THREE.BoxGeometry(0.42, 0.08, 0.7), dark, [s * 0.7, -1.62, -1.42]);
   }
-  add(new THREE.ConeGeometry(0.42, 6.4, 10), olive, [0, 0.28, 5.4], [-PI / 2, 0, 0]);
-  add(new THREE.BoxGeometry(0.12, 1.8, 1.3), olive, [0, 1.35, 8.3]);
-  add(new THREE.BoxGeometry(2.6, 0.08, 0.7), olive, [0, 0.55, 7.5]);
-  const rotor = new THREE.Group(); rotor.position.set(0, 1.85, 0.15); root.add(rotor);
-  add(new THREE.CylinderGeometry(0.22, 0.28, 0.35, 10), metal, [0, 0, 0], null, null, rotor);
+  add(new THREE.ConeGeometry(0.4, 6.5, 12), olive, [0, 0.3, 5.45], [-PI / 2, 0, 0]);
+  add(new THREE.BoxGeometry(0.1, 1.85, 1.35), olive, [0, 1.38, 8.35]);
+  add(new THREE.BoxGeometry(2.7, 0.07, 0.72), olive, [0, 0.58, 7.55]);
+  const rotor = new THREE.Group(); rotor.position.set(0, 1.88, 0.15); root.add(rotor);
+  add(new THREE.CylinderGeometry(0.2, 0.28, 0.38, 12), metal, [0, 0, 0], null, null, rotor);
   const blades = [];
   for (let i = 0; i < 4; i++) {
     const arm = new THREE.Group(); arm.rotation.y = (i * PI) / 2; rotor.add(arm);
-    const b = add(new THREE.BoxGeometry(0.28, 0.04, 7.6), dark, [0, 0, 3.9], null, null, arm);
+    const b = add(new THREE.BoxGeometry(0.26, 0.035, 7.7), dark, [0, 0, 3.95], null, null, arm);
     blades.push(b);
   }
   const discMat = new THREE.ShaderMaterial({
@@ -52,48 +68,60 @@ export function createPlayerChopper() {
       void main(){
         vec2 p = vUv * 2.0 - 1.0; float r = length(p);
         if (r > 1.0) discard;
-        float a = atan(p.y, p.x) + uT * 18.0 * uSpin;
-        float streak = 0.35 + 0.65 * pow(abs(sin(a * 4.0)), 8.0);
-        float tip = smoothstep(0.72, 0.98, r);
-        gl_FragColor = vec4(0.18, 0.2, 0.16, (0.16 + 0.22 * streak + 0.18 * tip) * smoothstep(1.0, 0.2, r));
+        float a = atan(p.y, p.x) + uT * 22.0 * uSpin;
+        float streak = 0.28 + 0.72 * pow(abs(sin(a * 4.0)), 10.0);
+        float tip = smoothstep(0.7, 0.98, r);
+        float hub = 1.0 - smoothstep(0.0, 0.16, r);
+        gl_FragColor = vec4(0.16, 0.18, 0.14, (0.12 + 0.26 * streak + 0.2 * tip + 0.18 * hub) * smoothstep(1.0, 0.18, r));
       }`,
   });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(8.2, 40).rotateX(-PI / 2), discMat);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(8.35, 48).rotateX(-PI / 2), discMat);
   disc.position.y = 0.04; rotor.add(disc);
-  const tail = new THREE.Group(); tail.position.set(0.22, 1.45, 8.55); root.add(tail);
+  const tail = new THREE.Group(); tail.position.set(0.24, 1.48, 8.58); root.add(tail);
   for (let i = 0; i < 4; i++) {
-    const b = add(new THREE.BoxGeometry(0.06, 0.85, 0.16), dark, [0, 0.42, 0], null, null, tail);
+    const b = add(new THREE.BoxGeometry(0.05, 0.88, 0.14), dark, [0, 0.44, 0], null, null, tail);
     b.rotation.x = (i * PI) / 2;
   }
+  const tailDiscMat = discMat.clone();
+  const tailDisc = new THREE.Mesh(new THREE.CircleGeometry(1.05, 28).rotateY(PI / 2), tailDiscMat);
+  tail.add(tailDisc);
   const wash = new THREE.Mesh(
-    new THREE.RingGeometry(2.2, 9.5, 40),
+    new THREE.RingGeometry(2.4, 8.6, 40),
     new THREE.MeshBasicMaterial({ color: 0xd8e8f0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, fog: false }),
   );
   wash.rotation.x = -PI / 2; wash.position.y = -1.6; root.add(wash);
-  const navL = new THREE.Object3D(); navL.position.set(-3.1, 0.05, 0.1);
-  const navR = new THREE.Object3D(); navR.position.set(3.1, 0.05, 0.1);
+  const navL = new THREE.Object3D(); navL.position.set(-3.2, 0.05, 0.1);
+  const navR = new THREE.Object3D(); navR.position.set(3.2, 0.05, 0.1);
   root.add(navL, navR);
   const flame = new THREE.Group(), core = new THREE.Group();
   root.add(flame, core);
   root.scale.setScalar(1.22);
   root.userData = {
-    craft: "chopper", rotor, tail, disc, discMat, wash, navL, navR, flame, core,
+    craft: "chopper", rotor, tail, disc, discMat, wash, navL, navR, flame, core, chain, muz,
     radius: 12, eye: new THREE.Vector3(0, 1.15, -1.6),
     hardMissiles: [],
     setGear() {}, gearK: () => 0, gearLen: 0.6,
     burn() {},
+    flashGun(on) {
+      muz.material.opacity = on ? 0.95 : 0;
+      muz.scale.setScalar(on ? 1.1 + Math.random() * 0.7 : 1);
+    },
     spin(dt, power) {
       rotor.rotation.y += dt * (10 + power * 28);
       tail.rotation.x += dt * (16 + power * 36);
       discMat.uniforms.uT.value += dt;
       discMat.uniforms.uSpin.value = 0.4 + power;
+      tailDiscMat.uniforms.uT.value += dt * 1.4;
+      tailDiscMat.uniforms.uSpin.value = 0.5 + power;
       blades.forEach((b) => { b.visible = power < 0.35; });
       disc.visible = power >= 0.2;
+      tailDisc.visible = power >= 0.2;
+      if (muz.material.opacity > 0) muz.material.opacity *= Math.max(0, 1 - dt * 18);
     },
     setWash(k, sand) {
-      wash.material.opacity = Math.max(0, Math.min(0.55, k));
+      wash.material.opacity = Math.max(0, Math.min(0.42, k * 0.85));
       wash.material.color.setHex(sand ? 0xc9a878 : 0xe8f4fa);
-      wash.scale.setScalar(1 + k * 0.8);
+      wash.scale.setScalar(1 + k * 0.7);
     },
   };
   return root;

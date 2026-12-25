@@ -86,8 +86,17 @@ export function buildLevel(n, run0) {
   const biome80 = biomeForLevel(n);
   const hint = biomePlaceHint(biome80.id);
   if (hint && !run0) run = { ...run, place: { ...hint }, time: biome80.time, weather: biome80.weather };
-  const casMission = n % 3 === 0;
-  const carrierOnly = n % 5 === 4;
+  const missionSlot = ((n - 1) % 5) + 1;
+  const MISSIONS81 = [
+    { kind: "carrier", title: "Carrier Defense", obj: "Defend the carrier and splash inbound jets" },
+    { kind: "convoy", title: "Armored Convoy Ambush", obj: "Ambush the armored convoy" },
+    { kind: "cas", title: "Chopper CAS vs Platoons & SAMs", obj: "Clear platoons and SAM trucks" },
+    { kind: "deep", title: "Deep Strike", obj: "Strike inland bases and radar" },
+    { kind: "ace", title: "Ace Dogfight Squadron", obj: "Win the ace dogfight" },
+  ];
+  const mission81 = MISSIONS81[missionSlot - 1];
+  const casMission = mission81.kind === "cas";
+  const carrierOnly = mission81.kind === "carrier";
   if (carrierOnly && !run0) {
     const coasts = EARTH_PLACES.filter((p) => p.sea);
     run = { ...run, place: coasts[(n * 3) % coasts.length] };
@@ -102,15 +111,16 @@ export function buildLevel(n, run0) {
   let base = Math.max(1, ground - tank - flak - sam);
   const diff = Math.min(0.8, 0.06 + (n - 1) * 0.007);
   const hostile = Math.min(1.05, 0.42 + (n - 1) * 0.008);
-  const objectives = [{ kind: "jet", need: air, label: `Destroy ${air} enemies` }];
-  if (base) objectives.push({ kind: "base", need: base, label: `${VERB.base} ${base} ${NOUN.base}` });
-  if (tank) objectives.push({ kind: "tank", need: tank, label: `${VERB.tank} ${tank} ${NOUN.tank}` });
-  if (flak) objectives.push({ kind: "flak", need: flak, label: `${VERB.flak} ${flak} ${NOUN.flak}` });
-  if (sam) objectives.push({ kind: "sam", need: sam, label: `${VERB.sam} ${sam} ${NOUN.sam}` });
-  if (sea) objectives.push({ kind: "ship", need: sea, label: `Destroy ${sea} ships` });
-  const carrier = carrierOnly || !!(d0.carrier && run.place.sea);
+  const objectives = [{ kind: "jet", need: air, label: mission81.obj }];
+  if (mission81.kind === "deep" && base) objectives.push({ kind: "base", need: base, label: `${VERB.base} ${base} ${NOUN.base}` });
+  if ((mission81.kind === "convoy" || mission81.kind === "cas") && tank) objectives.push({ kind: "tank", need: tank, label: `${VERB.tank} ${tank} ${NOUN.tank}` });
+  if (mission81.kind === "deep" && flak) objectives.push({ kind: "flak", need: flak, label: `${VERB.flak} ${flak} ${NOUN.flak}` });
+  if ((mission81.kind === "cas" || mission81.kind === "deep") && sam) objectives.push({ kind: "sam", need: sam, label: `${VERB.sam} ${sam} ${NOUN.sam}` });
+  if (mission81.kind === "carrier" && sea) objectives.push({ kind: "ship", need: sea, label: `Destroy ${sea} ships` });
+  if (mission81.kind === "cas") objectives.push({ kind: "infantry", need: 16, label: "Clear infantry platoons" });
+  const carrier = carrierOnly || mission81.kind === "carrier" || !!(d0.carrier && run.place.sea && mission81.kind !== "deep");
   return {
-    run, n, title: n >= 999 ? "999. FINAL SORTIE" : casMission ? `${n}. CHOPPER CAS` : nightOps ? `${n}. NIGHT OPS` : `${n}. ${d0.title}`, nightOps, biome: biome80.id, biome80, casMission, place: run.place, time: run.time, weather: run.weather,
+    run, n, title: n >= 999 ? "999. FINAL SORTIE" : `${n}. ${mission81.title}`, nightOps, biome: biome80.id, biome80, casMission, missionKind: mission81.kind, missionName: mission81.title, missionObj: mission81.obj, place: run.place, time: run.time, weather: run.weather,
     seconds: 180, difficulty: diff, hostile, calm: false,
     seed: run.seed || ((n * 2654435761) >>> 0), objectives,
     ground: { tank, flak, sam, base, ship: 0 }, jets: air, sea,

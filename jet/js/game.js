@@ -1,18 +1,18 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
 import { createPost } from "./post.js?v=80gl";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=80fix";
+import { buildTerrain } from "./terrain.js?v=81gl";
 import { createSky } from "./sky.js?v=80gl";
 import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=80gl";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=79gl14";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=80gl";
 import { createCinema } from "./cinema.js?v=79gl14";
-import { createWorldFx } from "./worldfx.js?v=80fix";
+import { createWorldFx } from "./worldfx.js?v=81gl";
 import { fogForMission, fogColorFor } from "./glworld.js?v=78v";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
-import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=48";
+import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=81gl";
 import { setQuality, FX as FXQ } from "./tex.js?v=68";
 import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=80fix";
 import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=79gl14";
@@ -20,8 +20,8 @@ import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=80gl";
 import { biomeForLevel } from "./biomes.js?v=80gl";
 import { createJetFx } from "./jetfx.js?v=80gl";
-import { createPlayerChopper, stepChopper } from "./chopper.js?v=80gl";
-import { spawnCasForces, updateCasForces } from "./groundcas.js?v=80fix";
+import { createPlayerChopper, stepChopper } from "./chopper.js?v=81gl";
+import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
 import { createBossMesh, createBossTurret } from "./bosslook.js?v=75";
 
@@ -91,7 +91,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function craftForLevel(n) {
     if (craftPick === "roadster" || craftPick === "jet" || craftPick === "chopper") return craftPick;
     if (((n || 1) % 20 === 0)) return "roadster";
-    if (L?.casMission || ((n || 1) % 3 === 0)) return "chopper";
+    if (L?.casMission || ((n || 1) % 5 === 3)) return "chopper";
     return "jet";
   }
   let photoEnv = null;
@@ -282,8 +282,26 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   const muzzle = new THREE.Mesh(G.sphereLo, new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
   muzzle.visible = false;
-  // CCIP ground ring
-  const ccipRing = new THREE.Mesh(new THREE.RingGeometry(14, 20, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+  // b81: sleek thin tactical HUD target reticle (replaces the thick flat orange ring)
+  const ccipRing = new THREE.Group();
+  {
+    const thin = new THREE.MeshBasicMaterial({ color: 0x7dffb4, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(11.4, 12.15, 40).rotateX(-Math.PI / 2), thin);
+    ccipRing.add(ring);
+    const tickMat = new THREE.LineBasicMaterial({ color: 0x9dffc8, transparent: true, opacity: 0.95 });
+    const ticks = [];
+    for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      ticks.push(new THREE.Vector3(ax * 8.2, 0.05, az * 8.2), new THREE.Vector3(ax * 13.4, 0.05, az * 13.4));
+    }
+    ccipRing.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(ticks), tickMat));
+    const box = [];
+    const s = 7.2;
+    box.push(new THREE.Vector3(-s, 0.05, -s), new THREE.Vector3(-s * 0.45, 0.05, -s), new THREE.Vector3(-s, 0.05, -s), new THREE.Vector3(-s, 0.05, -s * 0.45));
+    box.push(new THREE.Vector3(s, 0.05, -s), new THREE.Vector3(s * 0.45, 0.05, -s), new THREE.Vector3(s, 0.05, -s), new THREE.Vector3(s, 0.05, -s * 0.45));
+    box.push(new THREE.Vector3(-s, 0.05, s), new THREE.Vector3(-s * 0.45, 0.05, s), new THREE.Vector3(-s, 0.05, s), new THREE.Vector3(-s, 0.05, s * 0.45));
+    box.push(new THREE.Vector3(s, 0.05, s), new THREE.Vector3(s * 0.45, 0.05, s), new THREE.Vector3(s, 0.05, s), new THREE.Vector3(s, 0.05, s * 0.45));
+    ccipRing.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(box), tickMat));
+  }
   ccipRing.visible = false; scene.add(ccipRing);
   const ccipLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xff9c35, transparent: true, opacity: 0.92, depthWrite: false, depthTest: true, fog: false }));
   ccipLine.frustumCulled = false; ccipLine.visible = false; scene.add(ccipLine);
@@ -1120,18 +1138,19 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     spawnGround("flak", g.flak || 0, zone);
     spawnGround("sam", g.sam || 0, zone);
     try { spawnSea(); } catch (e) { console.warn(e); }
-    try { spawnCasForces({ addTarget, landSpot, groundAt, zone, rng, player: { pos: sp } }); } catch (e) { console.warn("cas", e); }
+    try { spawnCasForces({ addTarget, landSpot, groundAt, zone, rng, player: { pos: sp }, missionKind: level.missionKind }); } catch (e) { console.warn("cas", e); }
     for (const o of level.objectives) {
       if (o.kind === "land" || o.kind === "jet") continue;
       const have = targets.filter((t) => t.kind === o.kind).length;
       if (have < o.need) { o.need = Math.max(1, have); o.label = o.label.replace(/\d+/, String(o.need)); }
     }
     // Count exactly what successfully spawned, including sea targets; no impossible quotas.
-    for (const kind of ["base", "tank", "flak", "sam", "ship"]) {
+    for (const kind of ["base", "tank", "flak", "sam", "ship", "infantry"]) {
       const need = targets.filter(t => t.kind === kind && t.alive).length;
       const i = level.objectives.findIndex(o => o.kind === kind);
+      const wanted = i >= 0;
       if (i >= 0) level.objectives.splice(i, 1);
-      if (need) { level.objectives.push({ kind, need, label: `Destroy ${need} ${kind} targets` }); progress[kind] = 0; }
+      if (wanted && need) { level.objectives.push({ kind, need, label: kind === "infantry" ? `Clear ${need} infantry` : `Destroy ${need} ${kind} targets` }); progress[kind] = 0; }
       else delete progress[kind];
     }
     for (const t of targets) t.objective = progress[t.kind] != null;
@@ -1175,7 +1194,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         if (ahead) {
           for (let s = 0; s < 8; s++) {
             const p = ahead.clone(); p.x += (s % 4) * 8; p.z += Math.floor(s / 4) * 10; p.y = groundAt(p.x, p.z);
-            addTarget("infantry", (() => { const g = new THREE.Group(); const cloth = new THREE.MeshStandardMaterial({ color: 0x3d4530, roughness: 0.88 }); const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.85, 3, 6), cloth); body.position.y = 0.8; g.add(body); g.userData.radius = 1.6; return g; })(), p, { hp: 2, heading: player.yaw, squad: 9 });
+            addTarget("infantry", soldierMesh(false), p, { hp: 2, heading: player.yaw, squad: 9, role: s === 7 ? "manpads" : s === 6 ? "rpg" : "rifle" });
           }
         }
       } catch (e) { console.warn(e); }
@@ -2441,7 +2460,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const t of targets) {
       if (!t.alive) continue;
       const k = t.kind;
-      if (k === "jet" || k === "tank" || k === "flak" || k === "sam" || k === "ship" || k === "base" || k === "boss" || k === "bossweapon") n++;
+      if (k === "jet" || k === "tank" || k === "flak" || k === "sam" || k === "ship" || k === "base" || k === "boss" || k === "bossweapon" || k === "infantry") n++;
     }
     return n;
   }
@@ -2496,8 +2515,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     bullets.push({ p: origin, v, life: laserT > 0 ? 1.1 : 1.6, enemy: false, laser: laserT > 0 });
     stats.shots++;
     audio.gun();
-    muzzle.visible = true; muzzle.position.set(0, -0.28 / 1.15, -8.6 / 1.15); muzzle.scale.setScalar(0.7 + Math.random() * 0.5);
-    if (viewMode === "chase") fx(origin, player.vel, 1.3 + Math.random() * 0.5, 0.4, 0.04, 0xffc864, 0, 0);   // b72: subtle realistic muzzle flash
+    muzzle.visible = true; muzzle.position.set(0, craft === "chopper" ? -0.88 : -0.28 / 1.15, craft === "chopper" ? -4.05 : -8.6 / 1.15); muzzle.scale.setScalar((craft === "chopper" ? 1.15 : 0.7) + Math.random() * 0.5);
+    if (craft === "chopper") plane.userData.flashGun?.(true);
+    if (viewMode === "chase") fx(origin, player.vel, craft === "chopper" ? 2.1 : 1.3 + Math.random() * 0.5, 0.4, 0.04, 0xffc864, 0, 0);   // b72: subtle realistic muzzle flash
   }
   function fireRocket() {
     if (rocketCd > 0) return false;
@@ -4443,7 +4463,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function countTargets() {
     const c = { air: 0, gnd: 0, sea: 0, airN: 0, gndN: 0, seaN: 0 };
     for (const t of targets) {
-      const k = (t.kind === "jet" || t.heli) ? "air" : t.kind === "ship" ? "sea" : (t.kind === "tank" || t.kind === "base" || t.kind === "flak" || t.kind === "sam") ? "gnd" : "";
+      const k = (t.kind === "jet" || t.heli) ? "air" : t.kind === "ship" ? "sea" : (t.kind === "tank" || t.kind === "base" || t.kind === "flak" || t.kind === "sam" || t.kind === "infantry") ? "gnd" : "";
       if (!k || k === "air") continue;
       c[k + "N"]++; if (t.alive) c[k]++;
     }
@@ -4459,6 +4479,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       landingGuide: ops && ["app","final"].includes(ops.mode) ? {x:stripLocal(player.pos).x,dy:player.pos.y-ops.T.y-Math.max(0,(stripLocal(player.pos).z-stripLocal(ops.T).z)*ops.sgn)*.065,carrier:!!ops.carrier} : null,
       critical: criticalUntil ? Math.max(0, criticalUntil - elapsed) : 0,
       six: sixT > 0, night: L?.run?.time === "night", lockTarget, lockCand, lockTime, track: trackOn, counts: countTargets(), lives, livesMax: LIVES_MAX, moabs, shields, shieldT, laserT, giftGot, gifts: prizes.map((z) => ({ x: z.p.x, y: z.p.y, z: z.p.z, kind: z.kind, worth: z.worth || 0, mark: GIFT_MARK[z.kind] || "+", col: "#" + ((z.col || GIFT_COL[z.kind] || 0xfff2c4).toString(16).padStart(6, "0")) })), ops: ops ? ops.mode : null, opsK: ops ? { kf: ops.kf || 0, ka: ops.ka || 0 } : null, hasStrip: !!(strip || pad), runways: [strip && { x: strip.pos.x, z: strip.pos.z, hd: strip.hd }, pad && { x: pad.pos.x, z: pad.pos.z, hd: pad.heading }].filter(Boolean), hull: player ? Math.max(0, player.hp) : 100, fuel: fuelV,  ccip, bombAim: aimPos, bombLocked: !!bombLock, bombKind: bombLock ? bombLock.kind : (selTgt ? selTgt.kind : ""), bombName: bombLock ? kindName(bombLock) : "", bombDist: bombLock ? bombLock.pos.distanceTo(player.pos) : 0, bombSel: !!selTgt, tgtFlash, alert: alertMsg, camera, missiles, half, center, elapsed,
+      missionName: L?.missionName || "", missionObj: L?.missionObj || (L?.objectives || []).map((o) => o.label).filter(Boolean)[0] || "",
       fwd: player ? fwdFrom(player.yaw, player.pitch, V()) : null,
       boost: !!(controls.boost() || throttle > 0.94), craft, incoming: missiles.some((m) => m.active && m.enemy),
       coldGas: craft === "roadster" && (Math.abs(controls.stick.roll) > 0.22 || !!(controls.brake && controls.brake())),
@@ -4800,14 +4821,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
           const p = player.pos.clone().addScaledVector(f, 36 + (s % 5) * 6);
           p.x += ((s % 5) - 2) * 8; p.y = groundAt(p.x, p.z);
           if (terrain.isWater(p.x, p.z)) continue;
-          const g = new THREE.Group();
-          const cloth = new THREE.MeshStandardMaterial({ color: 0x2c3324, roughness: 0.86 });
-          const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.15, 3, 6), cloth);
-          body.position.y = 1.05; g.add(body);
-          const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc4a882 }));
-          head.position.y = 1.85; g.add(head);
-          g.userData.radius = 2.2;
-          addTarget("infantry", g, p, { hp: 2, heading: player.yaw, squad: 11 });
+          addTarget("infantry", soldierMesh(false), p, { hp: 2, heading: player.yaw, squad: 11, role: s === 9 ? "rpg" : "rifle" });
         }
         const vp = player.pos.clone().addScaledVector(f, 58); vp.x += 14; vp.y = groundAt(vp.x, vp.z);
         if (!terrain.isWater(vp.x, vp.z)) addTarget("tank", createJeep(), vp, { heading: player.yaw, hp: 5, cas: "tech" });
