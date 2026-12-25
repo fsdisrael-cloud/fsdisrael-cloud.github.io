@@ -1,14 +1,14 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
-import { createPost } from "./post.js?v=82gl";
+import { createPost } from "./post.js?v=83gl";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=82gl";
-import { createSky } from "./sky.js?v=82gl";
+import { buildTerrain } from "./terrain.js?v=83gl";
+import { createSky } from "./sky.js?v=83gl";
 import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=81fix";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=82gl";
-import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=80gl";
-import { createCinema } from "./cinema.js?v=82gl";
-import { createWorldFx } from "./worldfx.js?v=82gl";
-import { fogForMission, fogColorFor } from "./glworld.js?v=82c";
+import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=83gl";
+import { createCinema } from "./cinema.js?v=83gl";
+import { createWorldFx } from "./worldfx.js?v=83gl";
+import { fogForMission, fogColorFor } from "./glworld.js?v=83c";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
@@ -18,8 +18,8 @@ import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from
 import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=79gl14";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
-import { biomeForLevel } from "./biomes.js?v=80gl";
-import { createJetFx } from "./jetfx.js?v=80gl";
+import { biomeForLevel } from "./biomes.js?v=83gl";
+import { createJetFx } from "./jetfx.js?v=83gl";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=82gl";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
@@ -149,11 +149,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const tracerGeo = new THREE.CapsuleGeometry(0.7, 14, 2, 6).rotateX(Math.PI / 2).translate(0, 0, -7.5);   // b66: longer core trailing behind the round = motion smear
   // b65: supersonic tracers - hot HDR core (feeds bloom) + a soft additive halo that shares the core's instance matrices
   const trMat = (hex, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
-  const pTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xffc45c, 2.2), MAXB);
-  const eTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xff5a40, 3.0), MAXB);
-  const aTracers = new THREE.InstancedMesh(tracerGeo, trMat(0x7affa8, 3.0), MAXB);
-  const haloGeo = new THREE.CapsuleGeometry(1.5, 13, 2, 6).rotateX(Math.PI / 2).translate(0, 0, -8);   // b66: amber smear halo
-  const trHalo = [[pTracers, 0xffa030, 0.22], [eTracers, 0xff3020, 0.42], [aTracers, 0x30ff80, 0.28]].map(([core, hex, op]) => { const h = new THREE.InstancedMesh(haloGeo, new THREE.MeshBasicMaterial({ color: hex, blending: THREE.AdditiveBlending, transparent: true, opacity: op, depthWrite: false }), MAXB); h.instanceMatrix = core.instanceMatrix; h.count = 0; h.frustumCulled = false; h.userData.core = core; scene.add(h); return h; });
+  const pTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xffe08a, 3.4), MAXB);
+  const eTracers = new THREE.InstancedMesh(tracerGeo, trMat(0xff6a48, 3.6), MAXB);
+  const aTracers = new THREE.InstancedMesh(tracerGeo, trMat(0x8dffb8, 3.4), MAXB);
+  const haloGeo = new THREE.CapsuleGeometry(1.85, 14, 2, 6).rotateX(Math.PI / 2).translate(0, 0, -8.4);   // b83: brighter glowing tracer bolts
+  const trHalo = [[pTracers, 0xffb040, 0.38], [eTracers, 0xff4028, 0.5], [aTracers, 0x40ff90, 0.36]].map(([core, hex, op]) => { const h = new THREE.InstancedMesh(haloGeo, new THREE.MeshBasicMaterial({ color: hex, blending: THREE.AdditiveBlending, transparent: true, opacity: op, depthWrite: false }), MAXB); h.instanceMatrix = core.instanceMatrix; h.count = 0; h.frustumCulled = false; h.userData.core = core; scene.add(h); return h; });
   for (const m of [pTracers, eTracers, aTracers]) { m.count = 0; m.frustumCulled = false; scene.add(m); }
   const bullets = []; // {p, v, life, enemy}
 
@@ -225,9 +225,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         fragmentShader: `varying vec2 vUv; uniform float uK, uHue, uMix; uniform vec3 uCol;
           vec3 hsv(float h){ return clamp(abs(mod(h*6.0+vec3(0.0,4.0,2.0),6.0)-3.0)-1.0,0.0,1.0); }
           void main(){ float r = length(vUv); float a = atan(vUv.y, vUv.x) / 6.2832;
-            float ring = smoothstep(0.62, 0.86, r) * (1.0 - smoothstep(0.88, 1.0, r));
+            float ring = smoothstep(0.58, 0.82, r) * (1.0 - smoothstep(0.86, 1.0, r));
             vec3 c = mix(uCol, hsv(fract(a * 2.0 + uHue + r * 0.8)), uMix);
-            float fade = (1.0 - uK); gl_FragColor = vec4(c * 0.72 * ring * fade * fade, ring * fade * 0.85); }`,
+            float fade = (1.0 - uK); gl_FragColor = vec4(c * 1.15 * ring * fade * fade, ring * fade * 0.95); }`,
       });
       const m = new THREE.Mesh(geo, mat); m.visible = false; m.frustumCulled = false; m.renderOrder = 7; scene.add(m);
       shocks.push({ m, mat, t: 0, life: 0.7, size: 30, active: false });
@@ -236,7 +236,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function shock(p, size) {
     const s = shocks.find((x) => !x.active) || shocks[0];
     s.active = true; s.t = 0; s.life = 0.55 + size * 0.004; s.size = size; s.m.visible = true; s.m.position.copy(p); s.mat.uniforms.uHue.value = Math.random();
-    if (WS.kind === "std") { s.mat.uniforms.uCol.value.setRGB(1.0, 0.72, 0.42); s.mat.uniforms.uMix.value = 0; } else { s.mat.uniforms.uCol.value.setHex(WS.fx).multiplyScalar(1.4); s.mat.uniforms.uMix.value = 0.0; }
+    if (WS.kind === "std") { s.mat.uniforms.uCol.value.setRGB(1.15, 0.82, 0.38); s.mat.uniforms.uMix.value = 0; } else { s.mat.uniforms.uCol.value.setHex(WS.fx).multiplyScalar(1.4); s.mat.uniforms.uMix.value = 0.0; }
   }
   const explosions = [];
   for (let i = 0; i < 14; i++) {
@@ -409,16 +409,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tA.set(rng() - 0.5, rng() * 0.9, rng() - 0.5).normalize().multiplyScalar(size * (3 + rng() * 6));
       fx(p, tA, Math.max(0.45, size * 0.06), 0.1, 0.5 + rng() * 0.9, std ? (rng() < 0.5 ? 0xffb040 : 0xff6a20) : (rng() < 0.5 ? 0xffffff : WS.fx), GRAV * 0.6, 0.5);
     }
-    fx(p, null, size * 0.85, size * 1.25, 0.09, std ? 0xffb050 : WS.fx, 0, 0);
-    shock(p, size * (2.8 + big * 0.9));
-    if (big >= 1) { shock(p, size * (4.0 + big)); fx(p, null, size * 1.05, size * 1.55, 0.07, 0xffc070, 0, 0); }
+    fx(p, null, size * 0.95, size * 1.45, 0.1, std ? 0xffc060 : WS.fx, 0, 0);
+    shock(p, size * (3.2 + big * 1.05));
+    if (big >= 1) { shock(p, size * (4.6 + big * 1.15)); fx(p, null, size * 1.15, size * 1.75, 0.08, 0xffd080, 0, 0); }
     if (!std) { shock(p, size * (1.6 + big * 0.4)); for (let i = 0; i < 6; i++) { tA.set(rng() - 0.5, rng() - 0.3, rng() - 0.5).normalize().multiplyScalar(size * (6 + rng() * 6)); fx(p, tA, size * 0.12, 0.05, 0.25, 0xffffff, 0, 2); } }
     // smoke: dark billowing plume that climbs and lingers
     const sm = std ? 9 + big * 6 : 3;
     for (let i = 0; i < sm; i++) {
       tA.set(rng() - 0.5, 0.2 + rng() * 0.9, rng() - 0.5).multiplyScalar(size * 1.4);
       tA.y += size * (0.5 + big * 0.4);
-      puff(tB.copy(p).add(tA.clone().multiplyScalar(0.25)), tA.multiplyScalar(0.55), size * 0.45, size * (1.0 + rng() * 0.8), std ? 3.4 + rng() * 3 : 1.6, std ? (rng() < 0.55 ? 0x26262a : rng() < 0.6 ? 0x4a4a50 : 0x7b6a58) : WS.fx, true);
+      puff(tB.copy(p).add(tA.clone().multiplyScalar(0.25)), tA.multiplyScalar(0.55), size * 0.45, size * (1.0 + rng() * 0.8), std ? 3.4 + rng() * 3 : 1.6, std ? (rng() < 0.45 ? 0x2a1c16 : rng() < 0.55 ? 0x5a3018 : 0x8a4a22) : WS.fx, true);
     }
     if (big >= 1) spawnDebris(p, 8 + Math.round(big * 6), size * 3.6);
     if (std) {   // b73: multi-stage - white-hot core, shock ring, fire/smoke plume, debris sparks
@@ -432,7 +432,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const d = camera.position.distanceTo(p);
     audio.explosion(big, d);
     boomLight.position.copy(p); boomLight.position.y += size * 0.5; boomLight.distance = size * 22; boomLight.intensity = Math.max(boomLight.intensity, size * size * (14 + big * 8));
-    // b24: no screen shake / flash / vibration for explosions that are not hitting the player
+    if (player && d < 420) shake = Math.max(shake, 0.16 + Math.min(0.22, (420 - d) / 1400));
   }
 
   // ---------- player ----------
@@ -1094,7 +1094,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     clearWorld();
     events.onLoading?.("Loading " + level.place.name + "…", 0.05);
     try { await loadPhotoreal(); photoEnv = buildEnvFromSky(renderer, { force: true, storm: ((level.n || 1) % 2) === 0 }); if (photoEnv) setEnvTexture(photoEnv); } catch (e) { console.warn("photoreal", e); photoEnv = null; }
-    terrain = await buildTerrain(level.place.lat, level.place.lon, { quality: opts.quality, onProgress: (f) => events.onLoading?.(null, 0.05 + 0.75 * f) });
+    terrain = await buildTerrain(level.place.lat, level.place.lon, { quality: opts.quality, biome: (level.biome80 || biomeForLevel(level.n))?.id, onProgress: (f) => events.onLoading?.(null, 0.05 + 0.75 * f) });
     events.onLoading?.("Deploying forces…", 0.85);
     scene.add(terrain.detail, terrain.far);
     try { /* Build 82: keep procedural terrain; no pasted photo wallpaper. */ } catch (e) { console.warn(e); }
@@ -2338,7 +2338,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (shake > 0) {
       camera.position.x += (Math.random() - 0.5) * shake * 1.5;
       camera.position.y += (Math.random() - 0.5) * shake * 1.5;
-      shake = Math.max(0, shake - dt * 1.8);
+      shake = Math.max(0, shake - dt * (shake < 0.45 ? 4.4 : 1.8));
       camera.rotateZ((Math.random() - 0.5) * shake * 0.012);
     }
     if (boomLight.intensity > 0.5) boomLight.intensity *= Math.exp(-dt * 4.5); else if (boomLight.intensity) boomLight.intensity = 0;
@@ -2394,9 +2394,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (by === "ally" && t.hp > 0) { if (Math.random() < 0.2) puff(t.pos.clone().add(tA.set((Math.random() - 0.5) * t.radius, Math.random() * t.radius * 0.6, (Math.random() - 0.5) * t.radius)), null, 1, 4, 0.5, 0xffe08a); }
     if (by === "gun") {
       stats.hits++;
-      shake = Math.min(0.5, shake + (t.hp <= 0 ? 0.2 : 0.07));
+      shake = Math.min(0.5, shake + (t.hp <= 0 ? 0.22 : 0.09));
       haptics.hit?.();
-      puff(t.pos.clone().add(tA.set((Math.random() - 0.5) * t.radius, Math.random() * t.radius * 0.6, (Math.random() - 0.5) * t.radius)), null, 1.1, 4.2, 0.35, 0xfff1c2);   // b66: smaller hit puff
+      puff(t.pos.clone().add(tA.set((Math.random() - 0.5) * t.radius, Math.random() * t.radius * 0.6, (Math.random() - 0.5) * t.radius)), null, 1.1, 4.2, 0.35, 0xfff1c2);
+    }
+    if (by === "rocket" || by === "bomb") {
+      shake = Math.min(0.5, shake + (t.hp <= 0 ? 0.24 : 0.11));
+      gunSpark(t.pos);
+      audio.hit?.();
     }
     if (by !== "ally") events.onHit?.(t.hp <= 0);
     if (t.kind === "jet" && t.hp > 0 && t.hp <= 2 && !t.heli && !t.doom && Math.random() < 0.55) { t.doom = 5 + Math.random() * 3; events.toast?.("ENEMY CRITICAL"); }
@@ -3385,7 +3390,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     try {
       jetFx.update(dt, {
         plane, player, gload, throttle, boost: (controls.boost() || throttle > 0.94) ? 1 : 0,
-        humidity: L?.biome80?.humidity ?? 1, speedMax: 320, crashing: !!crashing, craft, elapsed,
+        humidity: L?.biome80?.humidity ?? 1, speedMax: 320, crashing: !!crashing, craft, elapsed, bank: player?.bank || 0,
         pull: Math.max(0, controls.stick.pitch),
         onBoom: () => { try { audio.sonicBoom?.(); } catch { /* ignore */ } },
       });
@@ -3914,16 +3919,83 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (!force && want === WCS) return;
     WCS = want; WC.canvas.width = WC.canvas.height = WCS;
   }
-  function renderInset(cam, cssX, cssY, cssW, cssH) {
+  const ST = { maskScene: null, maskCam: null, ringScene: null, ring: null, saved: [] };
+  function ensureStencilKit() {
+    if (ST.maskScene) return;
+    ST.maskCam = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0, 1);
+    const maskMat = new THREE.MeshBasicMaterial({
+      colorWrite: false, depthWrite: false, depthTest: false, fog: false,
+      stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilRef: 1,
+      stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
+    });
+    ST.maskScene = new THREE.Scene();
+    ST.maskScene.add(new THREE.Mesh(new THREE.CircleGeometry(0.498, 64), maskMat));
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x4dff84, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false,
+      blending: THREE.AdditiveBlending, fog: false, toneMapped: false, side: THREE.DoubleSide,
+    });
+    ST.ring = new THREE.Mesh(new THREE.RingGeometry(0.455, 0.498, 64), ringMat);
+    ST.ringScene = new THREE.Scene();
+    ST.ringScene.add(ST.ring);
+  }
+  function setSceneStencil(on) {
+    if (on) {
+      ST.saved.length = 0;
+      scene.traverse((o) => {
+        const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null;
+        if (!mats) return;
+        for (const m of mats) {
+          if (!m) continue;
+          ST.saved.push(m, m.stencilWrite, m.stencilFunc, m.stencilRef, m.stencilFuncMask, m.stencilFail, m.stencilZFail, m.stencilZPass);
+          m.stencilWrite = false;
+          m.stencilFunc = THREE.EqualStencilFunc;
+          m.stencilRef = 1;
+          m.stencilFuncMask = 0xff;
+          m.stencilFail = THREE.KeepStencilOp;
+          m.stencilZFail = THREE.KeepStencilOp;
+          m.stencilZPass = THREE.KeepStencilOp;
+        }
+      });
+    } else {
+      for (let i = 0; i < ST.saved.length; i += 8) {
+        const m = ST.saved[i];
+        m.stencilWrite = ST.saved[i + 1];
+        m.stencilFunc = ST.saved[i + 2];
+        m.stencilRef = ST.saved[i + 3];
+        m.stencilFuncMask = ST.saved[i + 4];
+        m.stencilFail = ST.saved[i + 5];
+        m.stencilZFail = ST.saved[i + 6];
+        m.stencilZPass = ST.saved[i + 7];
+      }
+      ST.saved.length = 0;
+    }
+  }
+  function renderInset(cam, cssX, cssY, cssW, cssH, rimHex = 0x4dff84) {
+    ensureStencilKit();
     const canvas = renderer.domElement;
     const cssHgt = canvas.clientHeight || innerHeight;
     const y = cssHgt - cssY - cssH;
+    const gl = renderer.getContext();
+    const hasStencil = (gl.getParameter(gl.STENCIL_BITS) || 0) > 0;
     renderer.setRenderTarget(null);
     renderer.setScissorTest(true);
     renderer.setViewport(cssX, y, cssW, cssH);
     renderer.setScissor(cssX, y, cssW, cssH);
-    renderer.clear();
-    renderer.render(scene, cam);
+    const auto = renderer.autoClear;
+    renderer.autoClear = false;
+    if (hasStencil) {
+      renderer.clear(false, true, true);
+      renderer.render(ST.maskScene, ST.maskCam);
+      setSceneStencil(true);
+      renderer.render(scene, cam);
+      setSceneStencil(false);
+      ST.ring.material.color.setHex(rimHex);
+      renderer.render(ST.ringScene, ST.maskCam);
+    } else {
+      renderer.clear();
+      renderer.render(scene, cam);
+    }
+    renderer.autoClear = auto;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, canvas.clientWidth || innerWidth, cssHgt);
   }
@@ -4061,9 +4133,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const land = innerWidth > innerHeight;
     const sc = Math.min(innerWidth, innerHeight) / 420;
     const rT = 16 * sc;
-    const side = Math.max(18, rT * Math.SQRT2);
+    const side = Math.max(22, rT * 2);
     const cx = innerWidth / 2, cy = land ? innerHeight / 2 : innerHeight / 2 - innerHeight * 0.035;
-    renderInset(LZ.cam, cx - side / 2, cy - side / 2, side, side);
+    renderInset(LZ.cam, cx - side / 2, cy - side / 2, side, side, 0x7dffb4);
     camFill.intensity = 0;
     if (plane) plane.visible = planeWas;
     canvas.dataset.live = "1";
@@ -4117,7 +4189,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     camFill.position.copy(cam.position); camFill.intensity = 6.8;
     const host = WC.canvas.parentElement || WC.canvas;
     const rect = host.getBoundingClientRect();
-    renderInset(cam, rect.left, rect.top, rect.width, rect.height);
+    renderInset(cam, rect.left, rect.top, rect.width, rect.height, 0x4dff84);
     camFill.intensity = 0;
     muzzle.visible = wasMuz;
     if (mslMesh) mslMesh.visible = mslWas;
@@ -4231,18 +4303,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         else { const c = hexRGB(WS.fx); r.rb = rbStart({ life: 0.7, w0: 0.7, w1: 0.2, r: c[0], g: c[1], b: c[2], a: 0.9, add: true, fade: 1 }); r.rf = null; }
       }
       rbEmit(r.rb, r.p); if (r.rf) rbEmit(r.rf, r.p);
-      if (WS.kind === "std") { const fk = 0.55 + Math.random() * 0.35; fx(r.p, null, 1.15 * fk, 0.42 * fk, 0.05, 0xffc070, 0, 0); fx(r.p, null, 0.55 * fk, 0.22, 0.04, 0xfff6e0, 0, 0); }
-      if (WS.kind === "std") r.o.rotateZ(Math.sin(elapsed * 23 + r.p.x) * 0.25);
-      if (false) {
-        // (old particle trail, replaced by ribbons) own smoke trail per missile: hot motor flame + a thin white smoke line that thickens and drifts
-        if (WS.kind === "std") {
-          r.trail = 0.035;
-          fx(r.p, null, 2.4 + Math.random() * 0.8, 0.6, 0.12, 0xffa040, 0, 0); fx(r.p, null, 1.1, 0.3, 0.1, 0xfff0c0, 0, 0);
-          puff(r.p, tB.set((Math.random() - 0.5) * 1.6, 0.4 + Math.random() * 0.8, (Math.random() - 0.5) * 1.6), 0.4, 3.0, 3.6, 0xe6e6ea);
-          puff(r.p, tB.set((Math.random() - 0.5) * 3, 0.9, (Math.random() - 0.5) * 3), 0.7, 4.4, 4.2, 0xc9ccd2);
-          r.o.rotateZ(Math.sin(elapsed * 23 + r.p.x) * 0.25);
-        } else { r.trail = 0.02; fx(r.p, null, 2.2, 0.4, 0.5, WS.fx, 0, 0); fx(r.p, tB.set((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8), 0.9, 0.2, 0.35, 0xffffff, 0, 1); }
-      }
+      if (WS.kind === "std") { const fk = 0.7 + Math.random() * 0.4; fx(r.p, null, 1.55 * fk, 0.5 * fk, 0.06, 0xffb050, 0, 0); fx(r.p, null, 0.72 * fk, 0.26, 0.045, 0xfff8e8, 0, 0); }
+      if (WS.kind === "std") r.o.rotateZ(Math.sin(elapsed * 23 + r.p.x) * 0.35);
+      if (WS.kind === "std") {
+        r.trail = 0.035;
+        const spin = elapsed * 18 + r.p.x;
+        puff(r.p, tB.set(Math.cos(spin) * 1.4, 0.35 + Math.random() * 0.7, Math.sin(spin) * 1.4), 0.45, 3.2, 2.8, 0xd8d4cc);
+        if (Math.random() < 0.45) puff(r.p, tB.set(Math.cos(spin + 1.7) * 2.2, 0.8, Math.sin(spin + 1.7) * 2.2), 0.7, 4.6, 3.4, 0xb8b4ac);
+      } else { fx(r.p, null, 2.2, 0.4, 0.5, WS.fx, 0, 0); }
       if (r.target && r.target.flareRef && r.p.distanceTo(r.target.pos) < 28) { r.active = false; r.o.visible = false; r.result = "miss"; r.target.flareRef.life = Math.min(r.target.flareRef.life, 0.25); explode(r.p.clone(), 5, 0.3); events.toast?.("Decoyed by flares"); continue; }
       let hit = null;
       for (const t of targets) if (t.alive && !t.submerged && segSphere(p0, r.p, t.pos, t.radius + (t.kind === "jet" || t.heli ? 22 : 55))) { hit = t; break; }

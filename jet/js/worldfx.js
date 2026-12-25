@@ -1,7 +1,7 @@
 // Build 78: cinematic Gerstner ocean, sculpted islands with surf, lit fleet wakes and searchlights.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=78";
-import { islandTextures } from "./glworld.js?v=81gl";
+import { islandTextures } from "./glworld.js?v=83c";
 
 const OCEAN_NOISE = `
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -82,8 +82,8 @@ export function createWorldFx(scene) {
         vec3 H = normalize(L + V);
         float ndv = max(dot(N, V), 0.0);
         float fres = pow(1.0 - ndv, 3.4);
-        float spec = pow(max(dot(N, H), 0.0), mix(340.0, 130.0, uStorm));
-        float spark = pow(max(dot(N, H), 0.0), 860.0);
+        float spec = pow(max(dot(N, H), 0.0), mix(280.0, 130.0, uStorm));
+        float spark = pow(max(dot(N, H), 0.0), 720.0);
         float path = pow(max(dot(reflect(-L, N), V), 0.0), 18.0);
         float glitter = pow(max(dot(reflect(-L, N), V), 0.0), 96.0) * (0.45 + 0.55 * rip3);
         float depth = clamp(dist / 9000.0, 0.0, 1.0);
@@ -94,7 +94,9 @@ export function createWorldFx(scene) {
         col = mix(col, deep, depth * 0.78);
         col += (rip2 - 0.5) * 0.05 * close;
         vec3 sunC = mix(uSunC, vec3(1.0, 0.58, 0.22), uStorm * 0.62);
-        col += sunC * (spec * mix(5.4, 2.2, uStorm) + spark * 7.4 + path * mix(1.55, 0.82, uStorm) + glitter * 2.4);
+        col += sunC * (spec * mix(6.6, 2.2, uStorm) + spark * 9.2 + path * mix(1.85, 0.82, uStorm) + glitter * 3.1);
+        float coastK = 1.0 - smoothstep(180.0, 1400.0, dist);
+        col = mix(col, mix(uShallow, vec3(0.04, 0.42, 0.48), 0.35), coastK * 0.22 * (1.0 - uStorm));
         vec3 skyR = mix(vec3(0.28, 0.52, 0.82), vec3(0.55, 0.32, 0.16), uStorm);
         vec3 horR = mix(vec3(0.62, 0.78, 0.92), vec3(0.95, 0.52, 0.22), uStorm);
         col = mix(col, mix(skyR, horR, pow(1.0 - ndv, 1.4)), fres * mix(0.28, 0.32, uStorm));
@@ -127,9 +129,9 @@ export function createWorldFx(scene) {
   const beams = [];
   const foams = [];
   const tex = islandTextures();
-  const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0x6a6e72, roughness: 0.88, metalness: 0.08 });
-  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x2f4a24, roughness: 0.9, metalness: 0.02 });
-  const sandMat = new THREE.MeshStandardMaterial({ color: 0xd8c08a, roughness: 0.94, metalness: 0.02 });
+  const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0x3a3c40, roughness: 0.9, metalness: 0.1 });
+  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x243818, roughness: 0.92, metalness: 0.02 });
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xc8b07a, roughness: 0.94, metalness: 0.02 });
 
   const foamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -354,6 +356,13 @@ export function createWorldFx(scene) {
     oceanMat.uniforms.uFoamC.value.set(b.foam[0], b.foam[1], b.foam[2]);
     oceanMat.uniforms.uNeon.value = b.neon || 0;
     oceanMat.uniforms.uFogC.value.setHex(b.fog);
+    if (b.id === "desert") {
+      rockMat.color.setHex(0x4a2c22); grassMat.color.setHex(0x4a5230); sandMat.color.setHex(0xb46a38);
+    } else if (b.id === "tropical") {
+      rockMat.color.setHex(0x2a2c30); grassMat.color.setHex(0x1e3414); sandMat.color.setHex(0xd2bc86);
+    } else {
+      rockMat.color.setHex(0x3a3c40); grassMat.color.setHex(0x243818); sandMat.color.setHex(0xc8b07a);
+    }
   }
 
   function update(dt, cam, ships, strip, elapsed, storm) {

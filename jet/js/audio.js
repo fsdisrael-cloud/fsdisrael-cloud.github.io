@@ -597,7 +597,7 @@ export function createAudio() {
     },
     /** enemy rounds striking you: quieter, more distant, rate-limited */
     hitFar() { if (!gate("hitfar", 380)) return; play("hit", { gain: 0.1, rate: 0.7 + Math.random() * 0.2, lp: 2200, prio: 0 }); },
-    hit() { if (!gate("hit", 140)) return; play("hit", { gain: 0.38, rate: 0.95 + Math.random() * 0.3, prio: 0 }); tone({ f0: 1860, f1: 920, dur: 0.045, peak: 0.16, type: "triangle", a: 0.002, prio: 2 }); },
+    hit() { if (!gate("hit", 140)) return; play("hit", { gain: 0.52, rate: 0.92 + Math.random() * 0.28, prio: 0 }); tone({ f0: 2140, f1: 640, dur: 0.055, peak: 0.22, type: "square", a: 0.001, prio: 2 }); tone({ f0: 180, f1: 70, dur: 0.08, peak: 0.14, type: "triangle", a: 0.002, prio: 2 }); },
     hurt() { if (!gate("hurt", 450)) return; noise({ dur: 0.28, peak: 0.28, type: "lowpass", f0: 600, f1: 250, a: 0.012 }); tone({ f0: 120, f1: 70, dur: 0.22, peak: 0.12, a: 0.015 }); },
     acquire() { tone({ f0: 1180, dur: 0.038, peak: 0.028, a: 0.006 }); },
     seeker(on) {

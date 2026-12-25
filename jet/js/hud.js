@@ -297,12 +297,17 @@ export function createHud() {
           const self = project(s.player.pos, cam);
           const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 168 : 132);
           if (!overJet) lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
-          if (locked && !overJet) {
+          if (!overJet && (locked || k > 0.35)) {
             ctx.save();
-            ctx.strokeStyle = "rgba(80,255,150,0.95)";
-            ctx.lineWidth = 1.6;
-            const bw = 18, bh = 14;
-            ctx.strokeRect(pr.x - bw, pr.y - bh, bw * 2, bh * 2);
+            const cx0 = W / 2, cy0 = (W > H) ? H / 2 : H / 2 - H * 0.035;
+            const dx = pr.x - cx0, dy = pr.y - cy0, len = Math.hypot(dx, dy) || 1;
+            const cut = Math.min(len * 0.42, 28);
+            ctx.strokeStyle = locked ? "rgba(186,120,255,0.82)" : "rgba(255,156,64,0.78)";
+            ctx.lineWidth = 1.15;
+            ctx.beginPath();
+            ctx.moveTo(cx0 + dx / len * 22, cy0 + dy / len * 22);
+            ctx.lineTo(pr.x - dx / len * cut, pr.y - dy / len * cut);
+            ctx.stroke();
             ctx.restore();
           }
         }

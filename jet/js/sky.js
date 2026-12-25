@@ -3,7 +3,7 @@ import { FX } from "./tex.js?v=78";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
-import { createVolumetricClouds } from "./glworld.js?v=82c";
+import { createVolumetricClouds } from "./glworld.js?v=83c";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -83,7 +83,11 @@ export function createSky(scene, renderer) {
           // b65: multi-band scattering - deep ozone blue at the zenith, warm golden low band on the sun side when the sun is low
           vec3 sd = normalize(sunDir);
           float lowSun = (1.0 - smoothstep(0.08, 0.55, sd.y)) * (1.0 - night);
-          col = mix(col, col * vec3(0.84, 0.95, 1.14), smoothstep(0.3, 1.0, hh) * (1.0 - night) * 0.8);
+          col = mix(col, col * vec3(0.72, 0.88, 1.22), smoothstep(0.22, 1.0, hh) * (1.0 - night) * 0.92);
+          if (uBiome > 0.5 && uBiome < 1.5) {
+            col = mix(col, col * vec3(1.12, 0.92, 0.72), exp(-hh * 4.6) * 0.42);
+            col += sunCol * vec3(1.0, 0.62, 0.28) * exp(-hh * 8.0) * 0.12;
+          }
           float az = max(dot(normalize(d.xz + 1e-4), normalize(sd.xz + 1e-4)), 0.0);
           col += sunCol * vec3(1.0, 0.56, 0.26) * exp(-hh * 11.0) * pow(az, 2.2) * 0.16 * lowSun * (1.0 - over * 0.7);
           col = mix(col, col * vec3(1.06, 0.9, 1.08), exp(-hh * 5.0) * (1.0 - az) * lowSun * 0.35);
@@ -183,7 +187,7 @@ export function createSky(scene, renderer) {
           col += vec3(0.2, 0.85, 1.0) * city * 0.08 * (0.5 + 0.5 * sin(atan(d.z, d.x) * 18.0));
         }
         if (uSpace > 0.001) {
-          col = mix(col, vec3(0.01, 0.015, 0.04), uSpace);
+          col = mix(col, vec3(0.012, 0.01, 0.055), uSpace);
           float st = 0.0;
           if (h > 0.0) {
             vec3 g = floor(d * 640.0); vec3 f = fract(d * 640.0) - 0.5;
