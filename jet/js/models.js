@@ -1053,7 +1053,7 @@ export function createSeat() {
 export function createChute() {
   const g = new THREE.Group();
   const cols = [0xf25a18, 0xf4efe4, 0x1c2430];   // tactical orange / white / navy stripes
-  const N = 12, R = 5.6, H = 2.7;
+  const N = 12, R = 7.4, H = 3.4;
   const mats = cols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72, metalness: 0.04, side: THREE.DoubleSide, envMapIntensity: 0.7, emissive: c, emissiveIntensity: 0.04 }));
   for (let i = 0; i < N; i++) {
     const geo = new THREE.SphereGeometry(R, 6, 8, (i / N) * PI * 2, PI * 2 / N, 0, PI * 0.43);

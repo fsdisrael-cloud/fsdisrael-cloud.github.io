@@ -2778,7 +2778,7 @@ body.in-game #thr.hotas-thr,
 body.in-game .thr.hotas-thr,
 body.in-game #stick.stick,
 body.in-game .stick {
-  overflow: hidden !important;
+  overflow: visible !important;
   background: transparent !important;
 }
 body.in-game #thr.hotas-thr::after,
@@ -3243,5 +3243,38 @@ body.in-game #eject-handles.ej-h {
 
 .crash {
   letter-spacing: .22em !important;
+}
+
+/* Build 84 iPhone audit: visible HOTAS travel, TAKE OFF low, live MSL CAM */
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr,
+body.in-game #stick.stick,
+body.in-game .stick {
+  overflow: visible !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+body.in-game #stick .hotas-stk-rig,
+body.in-game #stick .stk-pivot,
+body.in-game #stick .stk-mover,
+body.in-game #thr .thr-mover {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+body.on-title #tap-fly.t26-tap,
+body.on-title #tap-fly {
+  top: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 18px) !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(78vw, 300px) !important;
+}
+body.on-title #menu-buttons.menu-buttons {
+  bottom: calc(env(safe-area-inset-bottom) + 86px) !important;
+}
+body.in-game #wcam.wcam canvas {
+  background: transparent !important;
 }
 

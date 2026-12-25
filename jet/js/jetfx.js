@@ -115,6 +115,7 @@ export function createJetFx(scene) {
     }
   }
 
+  function gloadLike(state) { return (state?.gload || 0) > 0.62 || Math.abs(state?.bank || 0) > 0.72; }
   function update(dt, state) {
     const {
       plane, player, gload = 0, throttle = 0, boost = 0, humidity = 1,
@@ -126,8 +127,8 @@ export function createJetFx(scene) {
     const spd = player ? player.speed : 0;
     const aoa = pull * (1 - spd / Math.max(80, speedMax));
     const bankK = Math.abs(state?.bank || 0);
-    const wantLex = live && (aoa > 0.42 || bankK > 0.38) && humidity > 0.2;
-    lexOp += ((wantLex ? Math.min(0.78, 0.28 + aoa * 0.55 + bankK * 0.35) * humidity : 0) - lexOp) * (1 - Math.exp(-dt * (wantLex ? 8 : 3.2)));
+    const wantLex = live && gloadLike(state) && humidity > 0.2;
+    lexOp += ((wantLex ? Math.min(0.32, 0.12 + Math.max(0, (state?.gload || 0) - 0.55) * 0.4) * humidity : 0) - lexOp) * (1 - Math.exp(-dt * (wantLex ? 8 : 3.2)));
     lexL.material.uniforms.uOp.value = lexOp;
     lexR.material.uniforms.uOp.value = lexOp;
     lexL.material.uniforms.uT.value = elapsed;

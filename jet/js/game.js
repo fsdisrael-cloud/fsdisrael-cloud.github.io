@@ -3,7 +3,7 @@ import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=84a";
 import { createSky } from "./sky.js?v=84a";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=84a";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=84b";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=82gl";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=83gl";
 import { createCinema } from "./cinema.js?v=84a";
@@ -19,7 +19,7 @@ import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=79gl14";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
 import { biomeForLevel } from "./biomes.js?v=84a";
-import { createJetFx } from "./jetfx.js?v=83gl";
+import { createJetFx } from "./jetfx.js?v=84b";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=82gl";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
@@ -376,7 +376,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const FLAME_RB = { life: 0.16, w0: 0.38, w1: 0.06, r: 1, g: 0.62, b: 0.22, a: 0.95, add: true, fade: 0.8 };
   const EMISS_RB = { life: 3.4, w0: 0.5, w1: 4.2, r: 0.78, g: 0.8, b: 0.84, a: 0.7, rise: 1.2, spread: 1.0, fade: 1.2 };
   const BOMB_RB = { life: 2.0, w0: 0.3, w1: 2.0, r: 0.85, g: 0.86, b: 0.88, a: 0.6, rise: 0.6, spread: 0.5, fade: 1.3 };
-  const TIP_RB = { life: 3.2, w0: 0.42, w1: 3.4, r: 0.92, g: 0.96, b: 1, a: 0.96, fade: 0.95 };
+  const TIP_RB = { life: 0.55, w0: 0.12, w1: 0.55, r: 0.86, g: 0.92, b: 0.98, a: 0.28, fade: 1.6 };
   let wtRb = [null, null], wtOn = false, dbgG = 0, dbgCam = null;
   function spawnDebris(p, n, speed, inherit) {
     let k = 0;
@@ -1596,6 +1596,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (controls.brake && controls.brake()) player.vel.y += 18;
       player.speed = Math.max(player.speed, 48);
     }
+    const prevFlyX = player.pos.x, prevFlyY = player.pos.y, prevFlyZ = player.pos.z;
     if (craft !== "chopper") player.pos.addScaledVector(player.vel, dt);
     const g2 = groundAt(player.pos.x, player.pos.z);
     const ceil = craft === "roadster" ? 14000 : craft === "chopper" ? 600 : 5000;
@@ -1625,7 +1626,19 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (!camCut || camCut.kind !== "boss") camCut = { kind: "boss", t: 0, dur: 1e9, at: boss.pos };
       else camCut.at = boss.pos;
     } else if (camCut && camCut.kind === "boss") camCut = null;
-    if (agl < 2.5 && !bossTop) { crash(player.pos.clone().setY(g2 + 2), terrain.isWater(player.pos.x, player.pos.z) ? "water" : "ground"); return; }
+    if (!landing && !ops && !nearPad) {
+      let hit = agl <= 2;
+      if (!hit) {
+        for (let i = 1; i <= 6; i++) {
+          const a = i / 6;
+          const x = prevFlyX + (player.pos.x - prevFlyX) * a;
+          const z = prevFlyZ + (player.pos.z - prevFlyZ) * a;
+          const y = prevFlyY + (player.pos.y - prevFlyY) * a;
+          if (y <= groundAt(x, z) + 2) { hit = true; break; }
+        }
+      }
+      if (hit && !bossTop) { crash(player.pos.clone().setY(g2 + 2), terrain.isWater(player.pos.x, player.pos.z) ? "water" : "ground"); return; }
+    }
     avoidPlayerAircraft(dt);
     if (elapsed > invulnUntil) {
       for (const t of targets) {
@@ -2695,20 +2708,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function giftAhead(i) {
     const o = player ? player.pos : center;
     const yaw = player ? player.yaw : 0;
-    const slots = giftPoints({ x: o.x, y: o.y, z: o.z }, yaw, 12, half);
-    const p = slots[i % slots.length];
-    const gnd = groundAt(p.x, p.z);
-    const y = Math.max(gnd + 420, o.y + 230, p.y);
-    return new THREE.Vector3(p.x, y, p.z);
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const dist = 420 + (i % 6) * 170;
+    const side = ((i % 5) - 2) * 55;
+    const x = o.x + fx * dist - fz * side;
+    const z = o.z + fz * dist + fx * side;
+    const y = Math.max(groundAt(x, z) + 70, o.y + ((i % 3) - 1) * 16);
+    return new THREE.Vector3(x, y, z);
   }
   function giftScatter() {
-    const o = player ? player.pos : center;
-    const i = prizes.length * 5 + Math.floor(Math.random() * 31);
-    const hp = giftHighPoint({ x: center.x, y: o.y, z: center.z }, groundAt(center.x, center.z), i, half);
-    let x = hp.x, z = hp.z;
-    if (Math.hypot(x - o.x, z - o.z) < 1100) { x += 1600; z -= 1300; }
-    const y = Math.max(groundAt(x, z) + 780, o.y + 280, hp.y);
-    return new THREE.Vector3(x, y, z);
+    return giftAhead(prizes.length + Math.floor(Math.random() * 4));
   }
   function scatterGifts() {
     for (const z of prizes) scene.remove(z.mesh);
@@ -2725,7 +2734,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     ensureFuelGifts(3);
     if (!placed) console.warn("gifts: none spawned");
-    prizeT = 10;
+    prizeT = 2.2;
   }
   function fuelGiftCount() { return prizes.filter((z) => z.kind === "fuel" && !z.popping).length; }
   function ensureFuelGifts(min) {
@@ -3082,7 +3091,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.18, "rgba(255,248,215,1)"); g.addColorStop(0.42, "rgba(255,170,60,0.85)"); g.addColorStop(0.75, "rgba(255,110,20,0.25)"); g.addColorStop(1, "rgba(255,90,10,0)");
       x.fillStyle = g; x.fillRect(0, 0, 64, 64); flareTex = new THREE.CanvasTexture(c); flareTex.colorSpace = THREE.SRGBColorSpace;
     }
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex, transparent: true, depthWrite: false, fog: false }));
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.95, depthWrite: false, fog: false });
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), mat);
+    sp.userData.flareMesh = true;
     return sp;
   }
   const FLARE_SMOKE = { life: 3.2, w0: 0.5, w1: 3.2, r: 0.8, g: 0.81, b: 0.84, a: 0.8, rise: 0.4, spread: 0.3, fade: 1.2 };
@@ -3093,8 +3104,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), fresh = [];
     for (const side of [-1, 1]) for (let k = 0; k < pairs; k++) {
       const spr = flareSprite(); scene.add(spr);
-      const f = { p: pos.clone().addScaledVector(fwd, -7).addScaledVector(right, side * (1.3 + k * 0.5)).add(new THREE.Vector3(0, -0.8, 0)), v: vel.clone().multiplyScalar(0.98).addScaledVector(right, side * (9 + k * 7)), life: 4.2, max: 4.2, spr, rb: rbStart(FLARE_SMOKE), rf: rbStart(FLARE_FIRE) };
-      f.v.y += 5 - k * 7.5;
+      const f = { p: pos.clone().addScaledVector(fwd, -8.5).addScaledVector(right, side * (1.6 + k * 0.55)).add(new THREE.Vector3(0, -1.1, 0)), v: vel.clone().multiplyScalar(0.72).addScaledVector(fwd, -18 - k * 4).addScaledVector(right, side * (11 + k * 6)), life: 4.2, max: 4.2, spr, rb: rbStart(FLARE_SMOKE), rf: rbStart(FLARE_FIRE) };
+      f.v.y -= 7 + k * 3.5;
       flares.push(f); fresh.push(f);
     }
     return fresh;
@@ -3121,7 +3132,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       f.v.multiplyScalar(Math.exp(-1.6 * dt)); f.v.y -= 9.8 * dt; f.p.addScaledVector(f.v, dt);
       const k = Math.max(0, f.life / f.max);
       const lit = f.ign <= 0;
-      f.spr.position.copy(f.p); f.spr.scale.setScalar(lit ? (6 + Math.random() * 2.5) * (0.35 + 0.65 * Math.min(1, k * 2.5)) * (1 + 1.2 * Math.max(0, 1 - (f.max - f.life) / 0.25)) : 1.4); f.spr.material.opacity = lit ? Math.min(1, k * 3) * (0.85 + 0.15 * Math.sin(elapsed * 28)) : 0.25;
+      f.spr.position.copy(f.p); f.spr.scale.setScalar(lit ? (1.15 + Math.random() * 0.25) * (0.55 + 0.45 * Math.min(1, k * 2.5)) : 0.7); if (f.spr.material) f.spr.material.opacity = lit ? Math.min(1, k * 3) * (0.85 + 0.15 * Math.sin(elapsed * 28)) : 0.25;
       if (lit && f.life > 0.2) { rbEmit(f.rb, f.p); rbEmit(f.rf, f.p); }
       if (f.life <= 0) { rbStop(f.rb); rbStop(f.rf); scene.remove(f.spr); f.spr.material.dispose?.(); flares.splice(i, 1); }
     }
@@ -3355,7 +3366,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       a.setXYZ(1, aimP.x, aimP.y + 2, aimP.z);
       a.needsUpdate = true;
       ccipLine.material.color.setHex(bombLock && bombLock.kind === "ship" ? 0xbd6aff : 0xff9c35);
-      ccipLine.visible = true;
+      ccipLine.visible = viewMode === "cockpit";
     } else ccipLine.visible = false;
 
     if (!ops && !landing && player.speed < 58 && player.pitch > 0.6 && player.vel.y < -10 && player.pos.y - groundAt(player.pos.x, player.pos.z) > 90) {
@@ -3396,8 +3407,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       accT += dt; if (accT > 15) { accT = 0; const ds = stats.shots + stats.rockets - accS; if (ds >= 20) { const acc = (stats.hits - accH) / ds; bumpSkill(THREE.MathUtils.clamp((acc - 0.22) * 0.12, -0.03, 0.04)); } accS = stats.shots + stats.rockets; accH = stats.hits; }
       // wingtip vapour: one continuous ribbon per wing tip, fades in with g-load / cloud
       {
-        const u = plane && plane.userData, want = !!(u && !crashing && plane.visible && ((gload + dbgG > 0.32 && player.speed > 50) || inCloud > 0.1 || throttle > 0.82 || controls.boost()));
-        const kk = Math.max(want ? Math.min(1, Math.max(inCloud * 3, (gload + dbgG - 0.28) * 2.4, throttle > 0.82 ? 0.45 : 0, controls.boost() ? 0.85 : 0)) : 0, (u && !crashing && plane.visible) ? Math.min(1, Math.abs(rollRate) / ROLL_MAX * 1.3) : 0);
+        const u = plane && plane.userData, want = !!(u && !crashing && plane.visible && (gload + dbgG > 0.62 && player.speed > 80));
+        const kk = want ? Math.min(0.55, (gload + dbgG - 0.58) * 1.6) : 0;
         const tips = u ? [u.navL, u.navR] : [];
         for (let ti = 0; ti < 2; ti++) {
           const n = tips[ti]; if (!n) continue;
@@ -4175,18 +4186,17 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (!WC.canvas) return;
     if (WC.state === "idle") { wcStandby(); return; }
     const now = performance.now(), pre = WC.state === "pre";
-    if (now - WC.lastDraw < (pre ? 90 : 33)) return;
     WC.lastDraw = now;
     const cam = WC.cam;
     cam.position.copy(WC.camP);
     let fov = 50;
     if (pre) {
       const tg = WC.tgt; if (!tg || !tg.alive) { WC.state = "idle"; wcStandby(); return; }
-      const jetLike = tg.kind === "jet" || tg.heli;
-      const R = jetLike ? Math.max(78, (tg.radius || 16) * 3.4) : Math.min(52, Math.max(22, (tg.radius || 12) * 0.9)), a = elapsed * 0.42;
-      WC.camP.set(tg.pos.x + Math.cos(a) * R, tg.pos.y + (jetLike ? 11 : R * 0.22 + 2.2), tg.pos.z + Math.sin(a) * R); cam.position.copy(WC.camP);
-      cam.lookAt(tg.pos.x, tg.pos.y + (jetLike ? 0.8 : Math.max(1.2, (tg.radius || 8) * 0.08)), tg.pos.z);
-      fov = jetLike ? 30 : 32;
+      const fwd = fwdFrom(player.yaw, player.pitch, tD);
+      WC.camP.copy(player.pos).addScaledVector(fwd, 9); WC.camP.y += 1.1;
+      cam.position.copy(WC.camP);
+      cam.lookAt(tg.pos.x, tg.pos.y + 0.6, tg.pos.z);
+      fov = 34;
     } else if (WC.state === "follow") {
       cam.position.copy(WC.camP);
       if (WC.tgt && (WC.tgt.alive || WC.dist < 40)) {
@@ -4220,7 +4230,25 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     camFill.position.copy(cam.position); camFill.intensity = 6.8;
     const host = WC.canvas.parentElement || WC.canvas;
     const rect = host.getBoundingClientRect();
-    try { renderInset(cam, rect.left, rect.top, rect.width, rect.height, 0x4dff84); }
+    try {
+      renderInset(cam, rect.left, rect.top, rect.width, rect.height, 0x4dff84);
+      if (BLIT.rt && WC.ctx) {
+        const rw = BLIT.rt.width, rh = BLIT.rt.height;
+        if (!WC.buf || WC.buf.length !== rw * rh * 4) WC.buf = new Uint8Array(rw * rh * 4);
+        renderer.readRenderTargetPixels(BLIT.rt, 0, 0, rw, rh, WC.buf);
+        if (!WC.img || WC.img.width !== rw) WC.img = WC.ctx.createImageData(rw, rh);
+        for (let y = 0; y < rh; y++) {
+          const src = (rh - 1 - y) * rw * 4, dst = y * rw * 4;
+          WC.img.data.set(WC.buf.subarray(src, src + rw * 4), dst);
+        }
+        if (WC.canvas.width !== WCS) WC.canvas.width = WC.canvas.height = WCS;
+        const tmp = WC._tmp || (WC._tmp = document.createElement("canvas"));
+        tmp.width = rw; tmp.height = rh;
+        tmp.getContext("2d").putImageData(WC.img, 0, 0);
+        WC.ctx.clearRect(0, 0, WCS, WCS);
+        WC.ctx.drawImage(tmp, 0, 0, WCS, WCS);
+      }
+    }
     finally {
       camFill.intensity = 0;
       muzzle.visible = wasMuz;
@@ -4715,10 +4743,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (plane.userData.core) plane.userData.core.visible = false;
     if (blobSh) blobSh.visible = false;
     // soft tapered afterburner ribbons, fading behind the title jet
-    for (let i = 0; i < 2; i++) {
-      if (!TS.rb[i]) TS.rb[i] = rbStart({ life: 0.55, w0: 0.18, w1: 0.01, r: 1, g: 0.62, b: 0.28, a: 0.28, add: true, fade: 2.2 });
-      rbEmit(TS.rb[i], tA.set((i ? 1 : -1) * 0.9 * 1.15, 0, 7.4 * 1.15).applyQuaternion(TS.hq).add(TS.hp));
-    }
+    for (let i = 0; i < 2; i++) { if (TS.rb[i]) rbStop(TS.rb[i]); TS.rb[i] = null; }
     // formation actors
     for (const a of TS.A) {
       const o = a.obj;
