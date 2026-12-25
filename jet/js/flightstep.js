@@ -41,6 +41,16 @@ function norm(a) {
 }
 
 /** Frame-rate-independent rate. Released pitch coasts (the turn keeps going). Released roll stops sooner, but the bank stays where it is. */
+/** Bank-to-turn: when banked past 15°, pull adds coordinated yaw toward the lift vector. */
+export function bankToTurn(bank, pull, pitchRate = PITCH_RATE) {
+  if (Math.abs(bank) < 0.26) return 0;
+  return 0.35 * Math.sin(bank) * Math.max(0, pull) * pitchRate;
+}
+
+export function inducedDrag(pull, bank, brake = 0) {
+  return 0.18 * pull * pull * (1 + 0.5 * Math.abs(bank)) + brake * 0.22;
+}
+
 export function coastRates(st, dt, pitchStick, rollStick) {
   const pitCmd = expoStick(pitchStick, 2.2) * PITCH_RATE;
   const rollCmd = expoStick(rollStick, 2.0) * ROLL_RATE;

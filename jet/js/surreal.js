@@ -102,12 +102,15 @@ export function patchTerrain(mat) {
           float rock = smoothstep(0.18, 0.48, slope) * (wat ? 0.0 : 1.0);
           float lum = dot(base, vec3(0.3, 0.59, 0.11));
           float elevK = smoothstep(8.0, 220.0, vWP.y);
-          vec3 volcanic = mix(vec3(0.16, 0.12, 0.10), vec3(0.38, 0.26, 0.18), n1.g);
-          vec3 jungle = mix(vec3(0.08, 0.26, 0.10), vec3(0.18, 0.48, 0.14), n2.r);
-          vec3 beach = vec3(0.78, 0.66, 0.42);
-          float shore = (1.0 - smoothstep(0.3, 10.0, vWP.y)) * (wat ? 0.0 : 1.0);
-          diffuseColor.rgb = mix(base, mix(jungle, volcanic, clamp(rock * 1.25 + elevK * 0.42, 0.0, 1.0)), 0.92);
-          diffuseColor.rgb = mix(diffuseColor.rgb, beach, shore * 0.82);
+          vec3 volcanic = mix(vec3(0.28, 0.24, 0.20), vec3(0.46, 0.40, 0.32), n1.g);
+          vec3 jungle = mix(vec3(0.16, 0.24, 0.12), vec3(0.28, 0.34, 0.16), n2.r);
+          vec3 olive = mix(jungle, vec3(0.34, 0.32, 0.20), 0.28 + 0.22 * n1.r);
+          vec3 beach = vec3(0.78, 0.70, 0.50);
+          float shore = (1.0 - smoothstep(0.3, 7.0, vWP.y)) * (wat ? 0.0 : 1.0);
+          diffuseColor.rgb = mix(base, mix(olive, volcanic, clamp(rock * 1.35 + elevK * 0.48, 0.0, 1.0)), 0.94);
+          diffuseColor.rgb = mix(diffuseColor.rgb, beach, shore * 0.88);
+          float surf = shore * smoothstep(0.35, 0.8, n2.g) * (1.0 - smoothstep(2.0, 8.0, vWP.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 0.96), surf * 0.7);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(1.05, 0.92, 0.78) * 0.95, rock * 0.18);
           float phd = 0.0;
           ubuH = phd;
@@ -175,7 +178,7 @@ export function patchTerrain(mat) {
           diffuseColor.rgb = mix(c, vec3(1.0, 0.92, 1.0), 0.28);
         }`);
   };
-  mat.customProgramCacheKey = () => "ubu-terrain-surreal";
+  mat.customProgramCacheKey = () => "ubu-terrain-b80fix";
   mat.needsUpdate = true;
 }
 

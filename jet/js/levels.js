@@ -10,8 +10,13 @@ export const BIOMES = {
   desert: "Desert",
   valley: "Green valley",
   mountains: "Mountains",
+  tropical: "Sunlit Tropical Archipelago",
+  arctic: "Arctic Snowy Fjords",
+  night: "Night Neon Coastal Harbor",
+  volcanic: "Volcanic Caldera",
 };
 import { rollRun, EARTH_PLACES } from "./variety.js?v=68";
+import { biomeForLevel, biomePlaceHint, BIOMES80 } from "./biomes.js?v=80gl";
 const P = {
   seward: { name: "Resurrection Bay, Alaska", lat: 60.05, lon: -149.4 },
   monument: { name: "Monument Valley", lat: 36.99, lon: -110.10 },
@@ -78,6 +83,10 @@ export function buildLevel(n, run0) {
       if (Object.keys(patch).length) run = { ...run, ...patch };
     } catch { /* keep the picked scene and jet */ }
   }
+  const biome80 = biomeForLevel(n);
+  const hint = biomePlaceHint(biome80.id);
+  if (hint && !run0) run = { ...run, place: { ...hint }, time: biome80.time, weather: biome80.weather };
+  const casMission = n % 3 === 0;
   const carrierOnly = n % 5 === 4;
   if (carrierOnly && !run0) {
     const coasts = EARTH_PLACES.filter((p) => p.sea);
@@ -92,7 +101,7 @@ export function buildLevel(n, run0) {
   const sam = n < 3 ? 0 : Math.max(1, Math.round(ground * 0.15));
   let base = Math.max(1, ground - tank - flak - sam);
   const diff = Math.min(0.8, 0.06 + (n - 1) * 0.007);
-  const hostile = Math.min(0.75, 0.2 + (n - 1) * 0.005);
+  const hostile = Math.min(1.05, 0.42 + (n - 1) * 0.008);
   const objectives = [{ kind: "jet", need: air, label: `Destroy ${air} enemies` }];
   if (base) objectives.push({ kind: "base", need: base, label: `${VERB.base} ${base} ${NOUN.base}` });
   if (tank) objectives.push({ kind: "tank", need: tank, label: `${VERB.tank} ${tank} ${NOUN.tank}` });
@@ -101,8 +110,8 @@ export function buildLevel(n, run0) {
   if (sea) objectives.push({ kind: "ship", need: sea, label: `Destroy ${sea} ships` });
   const carrier = carrierOnly || !!(d0.carrier && run.place.sea);
   return {
-    run, n, title: n >= 999 ? "999. FINAL SORTIE" : nightOps ? `${n}. NIGHT OPS` : `${n}. ${d0.title}`, nightOps, biome: run.place.biome, place: run.place, time: run.time, weather: run.weather,
-    seconds: 180, difficulty: diff, hostile, calm: n < 4,
+    run, n, title: n >= 999 ? "999. FINAL SORTIE" : casMission ? `${n}. CHOPPER CAS` : nightOps ? `${n}. NIGHT OPS` : `${n}. ${d0.title}`, nightOps, biome: biome80.id, biome80, casMission, place: run.place, time: run.time, weather: run.weather,
+    seconds: 180, difficulty: diff, hostile, calm: false,
     seed: run.seed || ((n * 2654435761) >>> 0), objectives,
     ground: { tank, flak, sam, base, ship: 0 }, jets: air, sea,
     allies: { jet: n < 3 ? 1 : 2, tank: 1, ship: run.place.sea ? 1 : 0 },

@@ -2745,6 +2745,12 @@ body.in-game .toasts { top: 22% !important; }
   body.in-game .tgt-tally { top: calc(var(--safe-t) + 92px) !important; }
 }
 
+/* Build 80: retry bar + craft picker. Locked Build 79 HOTAS layout stays. */
+.retry-bar { height: 8px; margin: 8px 0 4px; background: #1a242c; border-radius: 4px; overflow: hidden; }
+.retry-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb02e, #ff5a30); }
+.craft-pick { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+.craft-pick button { min-height: 40px; padding: 8px 14px; border: 1px solid #7aa0b8; background: #14202a; color: #e8f4ee; border-radius: 8px; font-weight: 800; letter-spacing: .08em; }
+
 /* Build 79 GL: locked sprites fill the absolute corners with no sea gap. */
 body.in-game #thr .hotas-layer,
 body.in-game #stick .hotas-layer {

@@ -1,6 +1,6 @@
 // Same glass gifts as the game, floating over the manual's sky and landscape.
 import * as THREE from "three";
-import { createGiftObject, GIFT_PREVIEW } from "../js/giftslook.js?v=79gl14";
+import { createGiftObject, GIFT_PREVIEW } from "../js/giftslook.js?v=80gl";
 import { createAllyJet, initEnv } from "../js/models.js?v=73";
 
 const host = document.getElementById("gift-sky");

@@ -1,30 +1,34 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
-import { createPost } from "./post.js?v=79gl14";
+import { createPost } from "./post.js?v=80gl";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=77i";
-import { createSky } from "./sky.js?v=79gl14";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=79gl14";
+import { buildTerrain } from "./terrain.js?v=80fix";
+import { createSky } from "./sky.js?v=80gl";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=80gl";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=79gl14";
-import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=77f";
+import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=80gl";
 import { createCinema } from "./cinema.js?v=79gl14";
-import { createWorldFx } from "./worldfx.js?v=78v";
+import { createWorldFx } from "./worldfx.js?v=80fix";
 import { fogForMission, fogColorFor } from "./glworld.js?v=78v";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=48";
 import { setQuality, FX as FXQ } from "./tex.js?v=68";
-import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=78h";
+import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=80fix";
 import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=79gl14";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
-import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=73";
+import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=80gl";
+import { biomeForLevel } from "./biomes.js?v=80gl";
+import { createJetFx } from "./jetfx.js?v=80gl";
+import { createPlayerChopper, stepChopper } from "./chopper.js?v=80gl";
+import { spawnCasForces, updateCasForces } from "./groundcas.js?v=80fix";
 import { bossPlan } from "./bossplan.js?v=59";
 import { createBossMesh, createBossTurret } from "./bosslook.js?v=75";
 
 const V = () => new THREE.Vector3();
 const tA = V(), tB = V(), tC = V(), tD = V(), tE = V();
 const UP = new THREE.Vector3(0, 1, 0);
-const HP = { tank: 6, sam: 6, ship: 14, jet: 4, drone: 2, target: 2, balloon: 1, flak: 4, base: 8 };
+  const HP = { tank: 6, sam: 6, ship: 14, jet: 4, drone: 2, target: 2, balloon: 1, flak: 4, base: 8, infantry: 2 };
 const GRAV = 22;
 
 function wrapPi(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
@@ -79,11 +83,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   sky.setThunderHandler(() => audio.thunder());
   const cinema = createCinema(scene);
   const worldFx = createWorldFx(scene);
+  const jetFx = createJetFx(scene);
   let craft = "jet";
   let craftPick = null;
+  try { const q = new URLSearchParams(location.search).get("craft"); if (q === "chopper" || q === "roadster" || q === "jet") craftPick = q; } catch { /* ignore */ }
+  try { const s = sessionStorage.getItem("jet-craft-session"); if (!craftPick && (s === "chopper" || s === "roadster" || s === "jet")) craftPick = s; } catch { /* ignore */ }
   function craftForLevel(n) {
-    if (craftPick === "roadster" || craftPick === "jet") return craftPick;
-    return ((n || 1) % 20 === 0) ? "roadster" : "jet";
+    if (craftPick === "roadster" || craftPick === "jet" || craftPick === "chopper") return craftPick;
+    if (((n || 1) % 20 === 0)) return "roadster";
+    if (L?.casMission || ((n || 1) % 3 === 0)) return "chopper";
+    return "jet";
   }
   let photoEnv = null;
   let camLagX = 0, camLagY = 0, camLagZ = 0, killCamT = 0;
@@ -416,6 +425,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (craft === "roadster") {
       plane = createRoadster();
       plane.scale.setScalar(1.18);
+    } else if (craft === "chopper") {
+      plane = createPlayerChopper();
     } else {
       plane = createPlayerJet(colorKey, JET_TYPES[colorKey] || null);
       plane.scale.setScalar(0.98);
@@ -455,10 +466,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     makePlayer(L.run?.jet || "viper");
     if (player && plane) { plane.position.copy(player.pos); plane.quaternion.copy(player.q); }
     if (craft === "roadster") events.toast?.("ROADSTER ROCKET DEPLOYED", "good");
+    if (craft === "chopper") events.toast?.("CHOPPER CAS DEPLOYED", "good");
     return craft;
   }
   function setCraft(next) {
-    craftPick = next === "roadster" ? "roadster" : next === "jet" ? "jet" : craftPick;
+    craftPick = next === "roadster" || next === "chopper" || next === "jet" ? next : craftPick;
+    try { if (craftPick) sessionStorage.setItem("jet-craft-session", craftPick); } catch { /* ignore */ }
     craft = craftForLevel(L?.n);
     try { if (craftPick) localStorage.setItem("jet-craft-pick", craftPick); } catch { /* ignore */ }
     if (plane && player) {
@@ -468,7 +481,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       setCockpitMode(plane, viewMode === "cockpit");
       if (craft === "roadster") setRoadsterCockpit(plane, viewMode === "cockpit");
     }
-    events.toast?.(craft === "roadster" ? "ROADSTER ROCKET DEPLOYED" : "FIGHTER JET", "good");
+    events.toast?.(craft === "roadster" ? "ROADSTER ROCKET DEPLOYED" : craft === "chopper" ? "CHOPPER CAS DEPLOYED" : "FIGHTER JET", "good");
     return craft;
   }
 
@@ -561,7 +574,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function addTarget(kind, obj, pos, extra = {}) {
     obj.position.copy(pos);
     scene.add(obj);
-    const gsc = { tank: 3.4, base: 2.4, flak: 3.0, sam: 3.0, ship: 2.8, jet: 3.0 }[kind] || 1;   // b34: bigger, clearly visible enemies
+    const gsc = { tank: 3.4, base: 2.4, flak: 3.0, sam: 3.0, ship: 2.8, jet: 3.0, infantry: 3.4 }[kind] || 1;   // b34: bigger, clearly visible enemies
     if (gsc !== 1) { obj.scale.multiplyScalar(gsc); obj.userData.radius = (obj.userData.radius || 10) * gsc; }
     const t = { kind, obj, pos: obj.position, vel: V(), hp: extra.hp || HP[kind] || 5, alive: true, radius: (obj.userData.radius || 10) * 1.6, objective: progress[kind] != null, heading: rng() * Math.PI * 2, cool: 2 + rng() * 4, t: rng() * 10, ...extra };
     t.maxHp = t.hp;
@@ -1060,21 +1073,23 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     style.uCenter.value.set(center.x, center.z);
     setQuality(opts.quality); for (const m of terrain.materials) patchTerrain(m); setLake(terrain.lake);
     smokeMat.uniforms.uLight.value = level.time === "night" ? 0.3 : level.time === "dusk" || level.time === "dawn" ? 0.75 : 1;
-    const stormMission = ((level.n || 1) % 2) === 0;
-    if (!/[?&](time|weather)=/.test(location.search)) {
-      level.time = stormMission ? "dusk" : "day";
-      level.weather = stormMission ? "storm" : "clear";
+    const biome80 = level.biome80 || biomeForLevel(level.n);
+    level.biome80 = biome80;
+    if (!/[?&](time|weather)=/.test(location.search) && biome80) {
+      level.time = biome80.time;
+      level.weather = biome80.weather;
       if (level.run) { level.run.time = level.time; level.run.weather = level.weather; }
     }
     sky.apply(level.time, level.weather, { center, half, seed: (level.seed % 100000) + 1, terrain: terrain.materials, planet: level.run?.planet, season: level.run?.planetKey === "earth" ? SEASONS[level.run.season] : null });
+    try { sky.applyBiome?.(biome80); } catch (e) { console.warn(e); }
     try { sky.setPhotoSky?.(null, 0); } catch (e) { console.warn(e); }
     const stormMood = level.weather === "storm" || level.time === "dusk";
-    const fogC = fogColorFor(stormMood, level.time === "day" || level.time === "dawn");
-    const fogD = fogForMission(level.n, stormMood || level.weather === "fog", 0) * (level.weather === "fog" ? 6.4 : 1.45);
+    const fogC = new THREE.Color(biome80?.fog || fogColorFor(stormMood, level.time === "day" || level.time === "dawn").getHex());
+    const fogD = (biome80?.haze || fogForMission(level.n, stormMood || level.weather === "fog", 0)) * (level.weather === "fog" ? 6.4 : 1.15);
     scene.fog = new THREE.FogExp2(fogC.getHex(), fogD);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = stormMood ? 0.98 : 1.04;
-    try { worldFx.setMood?.(stormMood); worldFx.setFog?.(fogC, fogD); worldFx.addIslandLife(terrain); } catch (e) { console.warn(e); }
+    renderer.toneMappingExposure = stormMood ? 0.98 : 1.06;
+    try { worldFx.setMood?.(stormMood); worldFx.setBiome?.(biome80); worldFx.setFog?.(fogC, fogD); worldFx.addIslandLife(terrain); } catch (e) { console.warn(e); }
     try { photoEnv = buildEnvFromSky(renderer, { force: true, storm: stormMood }); if (photoEnv) { setEnvTexture(photoEnv); applyEnvToScene(scene, photoEnv); } } catch (e) { console.warn(e); }
 
     for (const o of level.objectives) progress[o.kind] = 0;
@@ -1083,6 +1098,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     craft = craftForLevel(level.n);
     makePlayer(level.run?.jet || "viper");
     if (craft === "roadster") events.toast?.("ROADSTER ROCKET DEPLOYED", "good");
+    if (craft === "chopper") events.toast?.("CHOPPER CAS DEPLOYED", "good");
     { const env = photoEnv || initEnv(renderer); for (const m of terrain.materials) { m.envMap = env; m.needsUpdate = true; } try { applyEnvToScene(scene, env); } catch (e) { console.warn(e); } }
 
     // spawn: south of centre heading north, biased toward the coast so ocean and islands read in chase view
@@ -1104,6 +1120,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     spawnGround("flak", g.flak || 0, zone);
     spawnGround("sam", g.sam || 0, zone);
     try { spawnSea(); } catch (e) { console.warn(e); }
+    try { spawnCasForces({ addTarget, landSpot, groundAt, zone, rng, player: { pos: sp } }); } catch (e) { console.warn("cas", e); }
     for (const o of level.objectives) {
       if (o.kind === "land" || o.kind === "jet") continue;
       const have = targets.filter((t) => t.kind === o.kind).length;
@@ -1145,7 +1162,24 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     combo = 0; lastKillT = -99; waveT = -14; fires.length = 0; orbitAccum = 0; lastYaw = 0; lockTarget = null; lockCand = null; lockTime = 0;
     plane.position.copy(player.pos);
     updatePlaneTransform();
-    if (strip && !opts.noTakeoff) { reseatStrip(); parkAtStart(); } else { gearAnim = gearWant = 0; plane.userData.setGear?.(0); }
+    if (craft === "chopper") {
+      ops = null; camCut = null; gearAnim = gearWant = 0;
+      const land = landSpot(player.pos.x, player.pos.z, 40, 1400) || landSpot(center.x, center.z, 200, 2800);
+      if (land) { player.pos.x = land.x; player.pos.z = land.z; }
+      player.pos.y = groundAt(player.pos.x, player.pos.z) + 118;
+      player.speed = 22; player.vf = 18; player.vh = 0; player.vy = 0;
+      player.pitch = -0.16; player.q.setFromEuler(_eu.set(-0.16, player.yaw, 0, "YXZ"));
+      updatePlaneTransform();
+      try {
+        const ahead = landSpot(player.pos.x, player.pos.z, 90, 260);
+        if (ahead) {
+          for (let s = 0; s < 8; s++) {
+            const p = ahead.clone(); p.x += (s % 4) * 8; p.z += Math.floor(s / 4) * 10; p.y = groundAt(p.x, p.z);
+            addTarget("infantry", (() => { const g = new THREE.Group(); const cloth = new THREE.MeshStandardMaterial({ color: 0x3d4530, roughness: 0.88 }); const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.85, 3, 6), cloth); body.position.y = 0.8; g.add(body); g.userData.radius = 1.6; return g; })(), p, { hp: 2, heading: player.yaw, squad: 9 });
+          }
+        }
+      } catch (e) { console.warn(e); }
+    } else if (strip && !opts.noTakeoff) { reseatStrip(); parkAtStart(); } else { gearAnim = gearWant = 0; plane.userData.setGear?.(0); }
     scatterGifts();
     snapCamera();
     events.onLoading?.("Ready", 1);
@@ -1408,7 +1442,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const bankTurn = (!rollWant && Math.abs(bankSin) > 0.04)
       ? -bankSin * Math.max(0.28, Math.abs(Math.cos(player.pitch))) * (0.74 + pitchBoost)
       : 0;
-    const yawCmd = -yawIn * 2.15 + bankTurn;
+    const yawCmd = -yawIn * 2.15 + bankTurn + bankToTurn(player.bank, Math.max(0, st.pitch), 1.85);
     const yk = 1 - Math.exp(-dt * (Math.abs(yawIn) > 0.65 ? 25 : Math.abs(yawIn) > 0.04 ? 17 : 5.5));
     smYawR += (yawCmd - smYawR) * yk;
     // b72: smoother target-finding & alignment assist (works for air lock OR nearest ground orange lock)
@@ -1458,7 +1492,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       pull = maneuver && maneuver.kind === "loop" ? maneuver.dir : 0;
     } else {
       if (!landing && !crashing && player.vel) { const agl2 = player.pos.y - groundAt(player.pos.x, player.pos.z), vy = player.vel.y; if (vy < -8 && agl2 < 320 && agl2 / -vy < 6.4) { if ((pullUpTimer -= dt) <= 0) { pullUpTimer = 5.2; setAlert("PULL UP", 1.6); audio.pullUp(); } } }
-      if (!landing && !crashing) arcadeFlight(dt, st);
+      if (!landing && !crashing) {
+        if (craft === "chopper") {
+          const hop = stepChopper(player, dt, { stick: st, throttle, brake: !!(controls.brake && controls.brake()), groundAt });
+          plane.userData.spin?.(dt, 0.55 + throttle * 0.45);
+          const sand = !!(L && (L.biome === "desert" || L.biome === "volcanic"));
+          plane.userData.setWash?.(hop.wash, sand);
+        } else arcadeFlight(dt, st);
+      }
     }
     nearPad = pad && landingOpen && Math.hypot(player.pos.x - pad.pos.x, player.pos.z - pad.pos.z) < 520;
     // bounds: steer back toward the map centre around world-up
@@ -1480,28 +1521,37 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       player.pos.y += THREE.MathUtils.clamp(ct.pos.y - player.pos.y, -40, 40) * 0.35 * dt;
       tB.subVectors(ct.pos, player.pos); const ex = -wrapPi(Math.atan2(-tB.x, -tB.z) - player.yaw); rotWorld(AY, -THREE.MathUtils.clamp(ex, -0.25, 0.25) * 0.45 * dt); chaseOn = true; } else chaseOn = false; }
     target *= 1 - 0.5 * brkV; target -= 16 * Math.min(1, Math.max(Math.abs(aP), Math.abs(aR) * 0.5)) * (1 - boost);
+    target -= inducedDrag(Math.max(0, st.pitch), player.bank, brkV) * 40;
     if (maneuver && maneuver.kind === "loop") target = Math.max(target, 140);
     if (nearPad) target = Math.min(target, 100);
     if (fuelV <= 0) target = Math.min(target, 64);
-    player.speed += (target - player.speed) * dt * (1.4 + 2.2 * brkV);
-    player.speed = Math.max(assist ? 52 - 14 * brkV : 62, player.speed);
+    if (craft !== "chopper") {
+      player.speed += (target - player.speed) * dt * (craft === "roadster" ? 2.6 : 1.4 + 2.2 * brkV);
+      player.speed = Math.max(assist ? 52 - 14 * brkV : 62, player.speed);
+    }
     { const dq = Math.min(1, Math.abs(player.q.dot(prevQ))); const om = dt > 0 ? 2 * Math.acos(dq) / dt : 0; prevQ.copy(player.q); gload += (THREE.MathUtils.clamp(om / 1.25, 0, 1) - gload) * (1 - Math.exp(-dt * 6)); }
-    player.vel.set(0, 0, -1).applyQuaternion(player.q).multiplyScalar(player.speed);
+    if (craft !== "chopper") player.vel.set(0, 0, -1).applyQuaternion(player.q).multiplyScalar(player.speed);
     if (craft === "roadster") {
       const right = tA.set(1, 0, 0).applyQuaternion(player.q);
       player.vel.addScaledVector(right, controls.stick.roll * 38);
       if (controls.brake && controls.brake()) player.vel.y += 18;
       player.speed = Math.max(player.speed, 48);
     }
-    player.pos.addScaledVector(player.vel, dt);
+    if (craft !== "chopper") player.pos.addScaledVector(player.vel, dt);
     const g2 = groundAt(player.pos.x, player.pos.z);
-    if (player.pos.y > g2 + 5000) player.pos.y = g2 + 5000; // soft ceiling
+    const ceil = craft === "roadster" ? 14000 : craft === "chopper" ? 600 : 5000;
+    if (player.pos.y > g2 + ceil) player.pos.y = g2 + ceil;
+    if (craft === "roadster") {
+      const alt = player.pos.y - g2;
+      const spaceK = THREE.MathUtils.clamp((alt - 5000) / 9000, 0, 1);
+      try { sky.setSpace?.(spaceK); } catch { /* ignore */ }
+    } else try { sky.setSpace?.(0); } catch { /* ignore */ }
     // b32: no invisible floor - you CAN crash   // assist: the ground is a soft floor, you cannot plough into it
     const agl = player.pos.y - g2;
     // gentle terrain avoidance: easy and fun, never a surprise crash while skimming
     if (!maneuver && !nearPad && agl < 25 && player.vel.y < 0) rotBody(AX, (1 - agl / 55) * 2.2 * Math.max(0, Math.cos(player.bank)) * dt);
     // low-altitude warning (no auto-correction): < 120 m while descending, or anything below 60 m
-    lowAlt = !maneuverSafe() && !nearPad && !landing && elapsed > invulnUntil && ((agl < 120 && player.vel.y < -4 && agl / Math.max(0.2, -player.vel.y) < 5.2) || agl < 70);
+    lowAlt = craft !== "chopper" && !maneuverSafe() && !nearPad && !landing && elapsed > invulnUntil && ((agl < 120 && player.vel.y < -4 && agl / Math.max(0.2, -player.vel.y) < 5.2) || agl < 70);
     updatePlaneTransform();
     // b26: fly low and aligned over the airstrip and the landing assist takes you down
     if (strip && !maneuver && !landing) {
@@ -2202,11 +2252,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       camSurge += (throttle - camSurge) * (1 - Math.exp(-dt * 1.6));
       const boostK = (controls.boost() || throttle > 0.94) ? 1 : 0;
       const cine = cinema.update({ plane, speed: player.speed, boost: boostK, rolling: !!(maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2, craft, elapsed, audio, inCloud });
-      camera.fov = (portrait ? 74 : 56) + Math.max(0, player.speed - 140) * 0.10 + (camSurge - 0.35) * 10 + gload * 2.6 + (cine.fov || 0);
-      const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 17.4 : 14.2) : (portrait ? 17.8 : 15.4)) + (camSurge - 0.35) * 4.2 + gload * 1.0 + boostK * 1.6;
+      camera.fov = (portrait ? 74 : 56) + Math.max(0, player.speed - 140) * 0.10 + (camSurge - 0.35) * 10 + gload * 2.6 + (cine.fov || 0) + (Math.max(0, controls.stick.pitch) > 0.55 ? 6 : 0) + ((controls.boost() || throttle > 0.94) ? 8 : 0);
+      const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 17.4 : 14.2) : craft === "chopper" ? (portrait ? 30 : 26) : (portrait ? 17.8 : 15.4)) + (camSurge - 0.35) * 4.2 + gload * 1.0 + boostK * 1.6;
       const camLag = (maneuver && maneuver.kind === "roll") || Math.abs(controls.stick.roll) > 0.35 ? 14 : Math.max(2.6, (assist ? 3.8 : 4.6) - gload * 1.2);
       camQ.slerp(player.q, snap ? 1 : 1 - Math.exp(-dt * camLag));
-      let el = 0.14 - look.pitch, az = look.yaw;
+      let el = (craft === "chopper" ? 0.46 : 0.14) - look.pitch, az = look.yaw;
       if (maneuver && maneuver.kind === "roll") { az += maneuver.dir * Math.min(1.2, maneuver.t * 1.6); el += 0.08; }
       if (killCamT > 0) { killCamT -= dt; az += 0.55; el += 0.12; }
       const ce = Math.cos(el);
@@ -2227,7 +2277,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tC.copy(player.pos).addScaledVector(tB, lookAhead);
       tC.x -= Math.sin(bank) * 4.6;
       tC.x += portrait ? 1.1 : 1.6;
-      tC.y += pitch * 2.2 + (portrait ? 14.2 : 12.4);
+      tC.y += pitch * 2.2 + (craft === "chopper" ? (portrait ? -22 : -18) : (portrait ? 14.2 : 12.4));
       camera.up.set(0, 1, 0).applyQuaternion(camQ);
       camera.up.x += Math.sin(bank) * 0.28;
       camera.lookAt(tC);
@@ -2985,10 +3035,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   function deployFlares(m, manual) {
     flareAt = elapsed; player.flares = Math.max(0, player.flares - 1);
-    const fresh = flareFan(player.pos, player.vel, fwdFrom(player.yaw, player.pitch, tD).clone(), 3);
+    const fwd = fwdFrom(player.yaw, player.pitch, tD).clone();
+    const fresh = flareFan(player.pos, player.vel, fwd, 3);
+    setTimeout(() => { if (player && !crashing) flareFan(player.pos, player.vel, fwdFrom(player.yaw, player.pitch, tD).clone(), 3); }, 120);
     audio.flare(); events.toast?.("Flares!");
+    const turnAway = Math.abs(controls.stick.roll) > 0.35 || Math.abs(player.bank) > 0.4;
     const cand = m ? [m] : missiles.filter((x) => x.active && !x.decoy && x.p.distanceTo(player.pos) < 1700);
-    for (const mm of cand) if (!mm.decoy && Math.random() < flareOk()) { let b = null, bd = 1e9; for (const f of fresh) { const d = f.p.distanceTo(mm.p); if (d < bd) { bd = d; b = f; } } mm.decoy = b; }
+    for (const mm of cand) if (!mm.decoy && Math.random() < flareOk() * (turnAway ? 1.12 : 0.92)) { let b = null, bd = 1e9; for (const f of fresh) { const d = f.p.distanceTo(mm.p); if (d < bd) { bd = d; b = f; } } mm.decoy = b; }
   }
   // enemy jets also pop flares: a fan behind the jet, and the incoming missile may chase one of them instead
   function enemyFlares(t, r) {
@@ -2998,10 +3051,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function updateFlares(dt) {
     for (let i = flares.length - 1; i >= 0; i--) {
       const f = flares[i]; f.life -= dt;
-      f.v.multiplyScalar(Math.exp(-0.3 * dt)); f.v.y -= 4 * dt; f.p.addScaledVector(f.v, dt);
+      f.ign = (f.ign ?? 0.1) - dt;
+      f.v.multiplyScalar(Math.exp(-1.6 * dt)); f.v.y -= 9.8 * dt; f.p.addScaledVector(f.v, dt);
       const k = Math.max(0, f.life / f.max);
-      f.spr.position.copy(f.p); f.spr.scale.setScalar((6 + Math.random() * 2.5) * (0.35 + 0.65 * Math.min(1, k * 2.5)) * (1 + 1.2 * Math.max(0, 1 - (f.max - f.life) / 0.25))); f.spr.material.opacity = Math.min(1, k * 3);
-      if (f.life > 0.2) { rbEmit(f.rb, f.p); rbEmit(f.rf, f.p); }
+      const lit = f.ign <= 0;
+      f.spr.position.copy(f.p); f.spr.scale.setScalar(lit ? (6 + Math.random() * 2.5) * (0.35 + 0.65 * Math.min(1, k * 2.5)) * (1 + 1.2 * Math.max(0, 1 - (f.max - f.life) / 0.25)) : 1.4); f.spr.material.opacity = lit ? Math.min(1, k * 3) * (0.85 + 0.15 * Math.sin(elapsed * 28)) : 0.25;
+      if (lit && f.life > 0.2) { rbEmit(f.rb, f.p); rbEmit(f.rf, f.p); }
       if (f.life <= 0) { rbStop(f.rb); rbStop(f.rf); scene.remove(f.spr); f.spr.material.dispose?.(); flares.splice(i, 1); }
     }
     if (player.flares < FLARE_MAX) { flareRegen += dt; if (flareRegen > 6) { flareRegen = 0; player.flares++; } } else flareRegen = 0;
@@ -3012,7 +3067,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const m of missiles) if (m.active && !m.decoy) dm = Math.min(dm, m.p.distanceTo(player.pos));
     let locking = false;
     for (const t of targets) if (t.alive && (t.kind === "jet" || t.kind === "sam") && (t.elk || 0) > 0.5) { locking = true; break; }
-    audio.rwrLock?.(false);   // b33: no constant growl (gentle LOOK BACK cue instead)
+    audio.rwrLock?.(locking || dm < 1800);
+    if (locking) setAlert("RWR LOCK", 0.35);
     if (dm > 2600 || crashing) { rwrT = 0; return; }
     rwrT -= dt;
     if (rwrT <= 0) { const k = THREE.MathUtils.clamp(dm / 2600, 0, 1); rwrT = 0.22 + k * 0.8; audio.rwr?.(0.03 + (1 - k) * 0.05, 760 + (1 - k) * 900); }
@@ -3266,6 +3322,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       updateFlares(dt);
       rbUpdate(dt);
     }
+    try {
+      jetFx.update(dt, {
+        plane, player, gload, throttle, boost: (controls.boost() || throttle > 0.94) ? 1 : 0,
+        humidity: L?.biome80?.humidity ?? 1, speedMax: 320, crashing: !!crashing, craft, elapsed,
+        pull: Math.max(0, controls.stick.pitch),
+        onBoom: () => { try { audio.sonicBoom?.(); } catch { /* ignore */ } },
+      });
+    } catch (e) { /* keep flying */ }
+    try { updateCasForces(targets, dt, player, { enemyShot, launchSam, groundAt, elapsed }); } catch (e) { /* ignore */ }
     sky.update(dt, camera.position, player.vel);
     tickJetLights();
     try { worldFx.update(dt, camera.position, targets.filter((t) => t.alive && t.kind === "ship"), strip, elapsed, L?.weather === "storm" || L?.time === "dusk"); } catch (e) { /* keep flying */ }
@@ -3411,6 +3476,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
           break;
         }
         case "base": break;
+        case "infantry": break;
         case "jet": updateJet(t, dt, hostile); break;
         case "boss": updateBoss(t, dt); break;
         case "balloon":
@@ -3721,6 +3787,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const turn = (0.58 + L.difficulty * 0.3) * (1 - 0.5 * ezv());   // beginners: the jets turn slower than the player can
     let yr = THREE.MathUtils.clamp(wrapPi(wantYaw - t.yaw) * 1.3, -turn, turn);
     if (t.breakT > 0) yr = t.breakDir * 2.2;
+    if (!t.breakT && dist < 900 && t.speed < player.speed * 0.92) { t.scissor = (t.scissor || 0) + dt; yr += Math.sin(t.scissor * 2.4) * 0.85; }
     t.yr = (t.yr || 0) + (yr - (t.yr || 0)) * Math.min(1, dt * 3.2);   // b68: turn rate builds up and eases off like a real airframe (roll-in, then pull)
     t.yaw += t.yr * dt;
     { const bk = THREE.MathUtils.clamp(Math.atan(t.speed * t.yr / 9.81 * 0.09), -1.3, 1.3);   // b68: bank follows the coordinated-turn angle
@@ -3754,14 +3821,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
   // b21: enemies fire far less: slower rates (x3 on levels 1-3, x2.4 at level 10, easing back to x1.3), fewer live shots at once
   // beginner levels: enemy guns / flak are basically harmless; missiles are the only real threat
-  function gunDmgK() { return ezv() >= 0.6 ? 0.35 : 0.6; }   // b32: enemies can really hurt you (not too hard)
+  function gunDmgK() { return ezv() >= 0.6 ? 0.55 : 0.92; }
   // enemy missile lock: builds slowly while the player flies straight and level at them, decays 3x faster when he turns
   function lockRamp(t, dt, cond) { if (stealthT > 0) { t.elk = 0; return false; } t.elk = cond ? (t.elk || 0) + dt : Math.max(0, (t.elk || 0) - dt * 2.2); return t.elk >= (1.0 + 1.1 * ezv()); }
   function fireK() { return 1.3 + 1.7 * ezv(); }
   function enemyShot(origin, spread) {
     if (landing || (ops && (ops.mode === "rollout" || ops.mode === "turn"))) return;
     // b69: Visible, dodgeable incoming tracer streams from enemy jets, AA, ground guns & boss turrets
-    { let live = 0; for (const b of bullets) if (b.enemy && !b.atAlly) live++; if (live >= (ezv() > 0.5 ? 18 : 26)) return; }
+    { let live = 0; for (const b of bullets) if (b.enemy && !b.atAlly) live++; if (live >= (ezv() > 0.5 ? 28 : 42)) return; }
     const spd = 560;
     const lead = origin.distanceTo(player.pos) / spd;
     tA.copy(player.pos).addScaledVector(player.vel, lead * 0.65).sub(origin).normalize();
@@ -4050,6 +4117,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
       p0.copy(b.p);
+      if (craft === "chopper" && !b.enemy) b.v.y -= 18 * dt;
       b.p.addScaledVector(b.v, dt);
       b.life -= dt;
       let dead = b.life <= 0;
@@ -4062,7 +4130,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
           for (const t of targets) if (t.alive && segSphere(p0, b.p, t.pos, t.radius * 1.3 + 2)) { damageTarget(t, b.dmg || 0.8, "ally"); dead = true; break; }
           if (!dead && b.p.y < groundAt(b.p.x, b.p.z)) dead = true;
         } else if (b.enemy) {
-          if (segSphere(p0, b.p, player.pos, assist ? 5.5 : 8)) { dead = true; damagePlayer(1.6 * Math.max(0.4, L.hostile) * gunDmgK()); audio.hitFar?.(); }
+          if (segSphere(p0, b.p, player.pos, assist ? 6.2 : 9.5)) { dead = true; damagePlayer(2.6 * Math.max(0.55, L.hostile) * gunDmgK()); audio.hitFar?.(); }
         } else {
           for (const t of targets) {
             if (t.alive && !t.submerged && segSphere(p0, b.p, t.pos, t.radius * 2.4 + 10)) { gunSpark(tA.copy(b.p).lerp(t.pos, 0.6)); damageTarget(t, (b.laser ? 8 : 2.2) * (rapidT > 0 ? 2 : 1), "gun"); audio.hit(); dead = true; break; }
@@ -4621,7 +4689,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const a of allies) a.obj.visible = true;
     if (pad) pad.obj.visible = true;
     camera.fov = 60; camera.clearViewOffset(); camera.updateProjectionMatrix();
-    if (player && plane) { plane.scale.setScalar(craft === "roadster" ? 1.18 : 0.98); if (plane.userData.flame) plane.userData.flame.visible = true; if (plane.userData.core) plane.userData.core.visible = true; updatePlaneTransform(); snapCamera(); }
+    if (player && plane) { plane.scale.setScalar(craft === "roadster" ? 1.18 : craft === "chopper" ? 1.22 : 0.98); if (plane.userData.flame) plane.userData.flame.visible = true; if (plane.userData.core) plane.userData.core.visible = true; updatePlaneTransform(); snapCamera(); }
     for (const e of explosions) { e.active = false; e.g.visible = false; }
     fxs.length = 0; puffs.length = 0; rbClear(); boomLight.intensity = 0;
   }
@@ -4708,7 +4776,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     running: () => running,
     ended: () => ended,
     setView, view: () => viewMode,
-    setCraft, craft: () => craft, deployLevelCraft,
+    setCraft, craft: () => craft, deployLevelCraft, biome: () => L?.biome80 || null,
     barrelRoll: (d = 1) => startRoll(d),
     quit() { audio.seeker?.(false); audio.rwrLock?.(false); running = false; ended = true; controls.setEnabled(false); audio.stopEngine(); },
     level: () => L,
@@ -4720,6 +4788,41 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     dropMoab, armShield, counts() { return { moabs, shields, shieldT, laserT }; },
     stats: () => stats,
     dbg: { stealth: () => { stealthT = 12; tickStealthFx(); return { stealthT, opacity: plane?.children?.[0]?.material?.opacity ?? null }; }, landDist: () => ops && ops.F ? Math.round(Math.hypot(ops.F.x - player.pos.x, ops.F.z - player.pos.z)) : null, sam: () => { launchSam({ pos: player.pos.clone().add(V(300, -250, -700)), vel: V() }, "site"); return true; }, boss: () => { spawnBoss(); return true; }, bossNear: (g = 300) => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; b.anchor.copy(player.pos).addScaledVector(fwdFrom(player.yaw, 0, V()), g); b.anchor.y = player.pos.y + 40; return true; }, bossHit: (n = 1) => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; let k = 0; for (const q of b.pods) if (q.alive && k < n) { k++; q.hp = 0; kill(q); } return k; }, bossLaser: () => { const b = targets.find((t) => t.alive && t.kind === "boss"); if (!b) return null; b.clock = 15.3; return true; }, beamOn: () => { const b = targets.find((t) => t.alive && t.kind === "boss"); return b ? b.beam.visible : null; }, dive: () => { player.pos.y = groundAt(player.pos.x, player.pos.z) + 320; player.q.setFromEuler(_eu.set(-0.75, player.yaw, 0, "YXZ")); player.vel.set(0, -150, 0); }, slow: () => { player.speed = 70; }, opsMode: () => ops ? ops.mode : null, proj: () => { const out = []; const add = (t, k) => { const v = t.pos.clone().project(camera); if (v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95) out.push({ k, x: Math.round((v.x + 1) / 2 * innerWidth), y: Math.round((1 - v.y) / 2 * innerHeight), d: Math.round(t.pos.distanceTo(player.pos)) }); }; for (const t of targets) if (t.alive) add(t, t.heli ? "heli" : t.kind); for (const a of allies) if (a.alive) add(a, "ally"); return out; },
+      hopCas: () => {
+        if (!player) return null;
+        const land = landSpot(player.pos.x, player.pos.z, 40, 1400);
+        if (land) { player.pos.x = land.x; player.pos.z = land.z; }
+        player.pos.y = groundAt(player.pos.x, player.pos.z) + 92;
+        player.pitch = -0.22; player.q.setFromEuler(_eu.set(-0.22, player.yaw, 0, "YXZ"));
+        player.speed = 22; player.vf = 18;
+        const f = fwdFrom(player.yaw, 0, V());
+        for (let s = 0; s < 10; s++) {
+          const p = player.pos.clone().addScaledVector(f, 36 + (s % 5) * 6);
+          p.x += ((s % 5) - 2) * 8; p.y = groundAt(p.x, p.z);
+          if (terrain.isWater(p.x, p.z)) continue;
+          const g = new THREE.Group();
+          const cloth = new THREE.MeshStandardMaterial({ color: 0x2c3324, roughness: 0.86 });
+          const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.15, 3, 6), cloth);
+          body.position.y = 1.05; g.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc4a882 }));
+          head.position.y = 1.85; g.add(head);
+          g.userData.radius = 2.2;
+          addTarget("infantry", g, p, { hp: 2, heading: player.yaw, squad: 11 });
+        }
+        const vp = player.pos.clone().addScaledVector(f, 58); vp.x += 14; vp.y = groundAt(vp.x, vp.z);
+        if (!terrain.isWater(vp.x, vp.z)) addTarget("tank", createJeep(), vp, { heading: player.yaw, hp: 5, cas: "tech" });
+        updatePlaneTransform(); snapCamera(); return craft;
+      },
+      hopIsland: () => {
+        if (!player) return null;
+        let land = landSpot(player.pos.x, player.pos.z, 80, 2200);
+        for (let i = 0; i < 10 && land && land.y < 18; i++) land = landSpot(land.x, land.z, 120, 900) || land;
+        if (land) { player.pos.x = land.x; player.pos.z = land.z; }
+        player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z) + 240, 200);
+        player.q.copy(levelQuat(_q)); syncAngles(); player.speed = 180;
+        updatePlaneTransform(); snapCamera();
+        return Math.round(player.pos.y - groundAt(player.pos.x, player.pos.z));
+      },
       stage: () => { const f = fwdFrom(player.yaw, player.pitch, V()), r = V(-f.z, 0, f.x).normalize(); const put = (t, df, dr, du) => { t.pos.copy(player.pos).addScaledVector(f, df).addScaledVector(r, dr); t.pos.y += du; t.yaw = player.yaw + Math.PI; };
         let js = targets.filter((t) => t.alive && t.kind === "jet" && !t.heli); if (!js[0]) { spawnJetAhead(player.pos, false); js = targets.filter((t) => t.alive && t.kind === "jet" && !t.heli); } if (js[0]) put(js[0], 620, 36, 18); let h = targets.find((t) => t.alive && t.heli) || spawnHeli(player.pos); put(h, 720, -260, -40); h.hoverY = h.pos.y;
         let a = allies.find((x) => x.alive && x.kind === "jet") || addAlly("jet", createAllyJet(), player.pos.clone()); put(a, 420, -120, 90); a.yaw = player.yaw; },

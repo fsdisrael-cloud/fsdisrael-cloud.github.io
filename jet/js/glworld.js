@@ -109,7 +109,7 @@ function puffFbm(x, y) {
   return s;
 }
 function makeCloudPuffTex(storm) {
-  const S = 256;
+  const S = 512;
   const cv = document.createElement("canvas");
   cv.width = cv.height = S;
   const ctx = cv.getContext("2d");
@@ -124,9 +124,9 @@ function makeCloudPuffTex(storm) {
       const n2 = puffFbm(u * 4.8 - 3.1, v * 4.6 + 5.2);
       const radial = Math.max(0, 1 - r);
       const fall = Math.pow(radial, 1.55);
-      let dens = fall * (0.42 + 0.78 * n) * (0.7 + 0.4 * n2);
-      dens = Math.max(0, dens - (storm ? 0.02 : 0.06));
-      dens *= radial * radial;
+      let dens = fall * (0.38 + 0.92 * n) * (0.62 + 0.5 * n2);
+      dens = Math.max(0, dens - (storm ? 0.01 : 0.04));
+      dens *= radial * radial * (0.85 + 0.3 * n);
       if (storm) dens = Math.min(1, dens * 1.18);
       const top = 1 - y / (S - 1);
       const cream = storm ? [0.78, 0.74, 0.70] : [1.0, 0.98, 0.94];
@@ -180,7 +180,7 @@ export function createVolumetricClouds(scene) {
       depthWrite: false,
       depthTest: true,
       fog: false,
-        opacity: stormOn ? 0.96 : 0.86,
+        opacity: stormOn ? 0.98 : 0.92,
     });
     b.mat = mat;
     b.sprites = [];
