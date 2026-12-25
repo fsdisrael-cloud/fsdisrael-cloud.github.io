@@ -155,8 +155,8 @@ export function createControls() {
   const say = (name) => { try { window.dispatchEvent(new CustomEvent("jet-ctl", { detail: name })); } catch { /* ignore */ } };
   /** Builds the joystick UI inside `root` (the stick only: no weapon buttons on it). */
   function mountStick(root) {
-    root.innerHTML = `<div class="stick-persp"><div class="stick-3d">${SVG}</div></div>`;
-    joyEl = root; gripEl = root.querySelector(".stick-grip"); shadowEl = root.querySelector(".stick-shadow");
+    root.innerHTML = `<div class="stick-persp"><div class="stick-3d"><img class="hotas-img hotas-stick" src="assets/hotas_stick_hand.png?v=77a" alt="" draggable="false"></div></div>`;
+    joyEl = root; gripEl = root.querySelector(".hotas-stick"); shadowEl = null;
 
     // build 23: touches are tracked by identifier (touch events) so the stick thumb and any weapon thumb work at the same time
     bindTP(root, {
@@ -202,6 +202,11 @@ export function createControls() {
         // Measured with performance.now() at both ends (same clock as t0) - event.timeStamp is not reliable on every iOS build.
         const isTap = enabled && held <= 240 && !joy.dragged && (joy.maxPx || 0) < 12;
         if (isTap) {
+          const box = root.getBoundingClientRect();
+          const edge = box.width ? (joy.px0 - box.left) / box.width : 0.5;
+          if (edge < 0.22 || edge > 0.78) {
+            rollEdge = edge < 0.22 ? -2 : 2; say("roll"); clearTimeout(tapTO); tapN = 0; return;
+          }
           const tnow = performance.now();
           if (tapN >= 1 && tnow - tapLast <= 320) {
             clearTimeout(tapTO); tapN = 0; bombEdge = true; say("bomb");
@@ -286,13 +291,14 @@ export function createControls() {
   function paintStick() {
     if (!gripEl) return;
     const pv = stick.pitch, rl = stick.roll;
-    // pulled back (pitch > 0, nose up) = grip moves DOWN toward the pilot; right roll = grip moves right and leans right.
-    // Driven by the final combined input (thumb + tilt + keys) every frame. SVG attribute transforms work on every browser (iOS included).
-    const pd = invertPitch ? -1 : 1;   // real-jet style: default pull toward the pilot (grip DOWN) = nose up
-    const gx = rl * 26, gy = pv * 26 * pd, lean = -8 + rl * 16 + pv * 3;
-    gripEl.setAttribute("transform", `translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${lean.toFixed(1)} 100 100) scale(${(1 + Math.abs(pv) * 0.05 + Math.abs(rl) * 0.03).toFixed(3)})`);
-    // the shadow lags the grip and slides away from it (grip rises toward the viewer when deflected)
-    if (shadowEl) shadowEl.setAttribute("transform", `translate(${(rl * 15 + Math.abs(rl) * 3).toFixed(1)} ${(pv * 15 * pd + Math.abs(pv) * 3 + Math.abs(rl) * 2).toFixed(1)})`);
+    const pd = invertPitch ? -1 : 1;
+    const gx = rl * 10, gy = pv * 12 * pd, lean = rl * 14 + pv * 4 * pd;
+    gripEl.style.transform = `translate(${gx.toFixed(1)}px, ${gy.toFixed(1)}px) rotate(${lean.toFixed(1)}deg)`;
+    const thrImg = document.querySelector("#thr .hotas-img");
+    const led = document.querySelector("#thr .hotas-led");
+    const t = parseFloat(document.getElementById("thr")?.style.getPropertyValue("--t") || "0.35") || 0.35;
+    if (thrImg) thrImg.style.transform = `translateY(${((0.5 - t) * 28).toFixed(1)}px)`;
+    if (led) led.style.opacity = String(0.35 + t * 0.65);
   }
 
   function update(dt) {

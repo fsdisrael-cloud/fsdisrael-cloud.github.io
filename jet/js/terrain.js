@@ -147,15 +147,15 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed) {
     const slope = Math.abs(sample(grid, Math.min(SEG, fx + 1), fz) - h) + Math.abs(sample(grid, fx, Math.min(SEG, fz + 1)) - h);
     const nse = Math.sin(x * 0.071 + y * 0.053) * 0.5 + Math.sin(x * 0.019 - y * 0.027) * 0.5;
     let r, gg, b;
-    if (raw < 0.2 || h < 0.4) { r = 8; gg = 62 + nse * 8; b = 92 + nse * 12; }
-    else if (h < 8) { r = 214 + nse * 8; gg = 184; b = 112; }
-    else if (slope > 18 || h > 160) { r = 78 + slope + nse * 10; gg = 52; b = 40; }
-    else if (h > 90) { r = 92 + nse * 8; gg = 78; b = 52; }
+    if (raw < 0.2 || h < 0.4) { r = 4; gg = 42 + nse * 5; b = 86 + nse * 10; }
+    else if (h < 8) { r = 186 + nse * 5; gg = 164; b = 112; }
+    else if (slope > 16 || h > 150) { r = 48 + slope * 0.45; gg = 44; b = 40; }
+    else if (h > 80) { r = 56 + nse * 5; gg = 54; b = 48; }
     else {
       const patch = Math.sin(x * 0.037 + y * 0.021) * 0.5 + Math.sin(x * 0.011 - y * 0.029) * 0.5 + nse * 0.25;
-      if (patch > 0.28) { r = 46; gg = 78 + nse * 10; b = 34; }
-      else if (patch < -0.22) { r = 92; gg = 74; b = 42; }
-      else { r = 34 + nse * 10; gg = 86 + nse * 12; b = 38; }
+      if (patch > 0.28) { r = 34; gg = 86 + nse * 8; b = 40; }
+      else if (patch < -0.22) { r = 62; gg = 56; b = 42; }
+      else { r = 30 + nse * 6; gg = 78 + nse * 8; b = 36; }
     }
     const k = (y * size + x) * 4;
     d[k] = Math.max(0, Math.min(255, r)); d[k + 1] = Math.max(0, Math.min(255, gg)); d[k + 2] = Math.max(0, Math.min(255, b)); d[k + 3] = 255;
@@ -274,7 +274,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
     const N = SEG + 1;
     let waterN = 0;
     for (let i = 0; i < rawGrid.length; i++) if (rawGrid[i] < 0.15) waterN++;
-    if (waterN < rawGrid.length * 0.14) {
+    if (waterN < rawGrid.length * 0.48) {
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         const k = j * N + i;
         const x = pos.getX(k), z = pos.getZ(k);

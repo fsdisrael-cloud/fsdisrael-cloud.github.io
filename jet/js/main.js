@@ -1,8 +1,8 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=76g";
-import { createHud } from "./hud.js?v=76f";
-import { createControls } from "./controls.js?v=75d";
+import { createGame } from "./game.js?v=77m";
+import { createHud } from "./hud.js?v=77m";
+import { createControls } from "./controls.js?v=77b";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=75";
 import { createHaptics } from "./haptics.js?v=48";
@@ -11,7 +11,7 @@ import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=73";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=77";
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 76;
+const BUILD = 77;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -200,7 +200,7 @@ const SEC_LINKS = [
 ];
 function levelsHtml() {
   const d = buildLevel(Math.max(1, Math.min(999, levelNo)));
-  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. A boss waits on every 5th mission. Missions 4, 9, 14… land on the carrier only.</p>`;
+  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. Missions 1–19 fly the stealth fighter. The White Tesla Roadster Rocket appears as a guest on missions 20, 40, 60…</p>`;
 }
 function starTotal(add = 0) {
   let n = 0; try { n = parseInt(localStorage.getItem("jet-stars") || "0", 10) || 0; } catch { /* ignore */ }
@@ -287,6 +287,7 @@ async function launch(n, fromTap, sv) {
   liveLoad = !!(!sv && preload && preload.n === n && preloadReady);
   let p = !sv && preload && preload.n === n ? preload : null;
   if (p && n === 1 && p.level?.run?.time === "night") { game.quit(); p = null; preload = null; }
+  { const want = buildLevel(n); if (p && (p.level?.run?.time !== want.run?.time || p.level?.run?.weather !== want.run?.weather || p.level?.place?.name !== want.place?.name)) { game.quit(); p = null; preload = null; } }
   if (!p) { game.quit(); p = startPreload(n, sv ? { ...sv.run, planet: PLANETS[sv.run.planetKey] } : undefined); } // every launch rolls a new random world
   loading.show(`Level ${n} - ${runLabel(p.level.run)}`);
   $("loading").classList.toggle("live", liveLoad);
@@ -305,8 +306,8 @@ async function launch(n, fromTap, sv) {
   $("screen-title").classList.add("hidden");
   audio.playTrack("techno", { seed: L.run?.seed });
   controls.calibrate(); controls.resetLook(); controls.setEnabled(true);
-  try { const sv0 = localStorage.getItem("jet-view"); if ((sv0 === "cockpit" || sv0 === "chase") && sv0 !== game.view() && !L.lockView) game.setView(sv0); } catch { /* ignore */ }
-  try { localStorage.removeItem("jet-craft"); } catch { /* ignore */ }
+  try { localStorage.setItem("jet-view", "chase"); game.setView("chase"); } catch { /* ignore */ }
+  try { localStorage.removeItem("jet-craft"); localStorage.removeItem("jet-craft-pick"); localStorage.removeItem("jet-roadster"); } catch { /* ignore */ }
   try { game.deployLevelCraft?.(); } catch (e) { console.warn(e); }
   window.__applyThrottle?.(parseFloat(document.getElementById('thr').style.getPropertyValue('--t')) || 0.35);
   game.setTime(0);   // b26: no time limit - the run ends when the lives are gone
@@ -465,7 +466,7 @@ function showHighScores(score, done, lv = 1) {
   const track = $("thr-track"); let thr = 0.35;
   try { const v = parseFloat(localStorage.getItem("jet-throttle")); if (v >= 0 && v <= 1) thr = v; } catch { /* ignore */ }
   const apply = (v, save) => { thr = Math.max(0, Math.min(1, v)); game.setThrottle(thr); $("thr").style.setProperty("--t", thr.toFixed(3)); if (save) { try { localStorage.setItem("jet-throttle", thr.toFixed(2)); } catch { /* ignore */ } } };
-  const fromEvent = (e) => { const r = track.getBoundingClientRect(); return 1 - (e.clientY - r.top) / r.height; };
+  const fromEvent = (e) => { const r = (track && track.getBoundingClientRect().height > 8 ? track : $("thr")).getBoundingClientRect(); return 1 - (e.clientY - r.top) / Math.max(1, r.height); };
   let drag = false;
   const thrEl = $("thr");
   thrEl.addEventListener("pointerdown", (e) => { e.stopPropagation(); drag = true; try { thrEl.setPointerCapture(e.pointerId); } catch { /* ignore */ } apply(fromEvent(e)); });
@@ -477,8 +478,7 @@ function showHighScores(score, done, lv = 1) {
   game.onReady = () => game.setThrottle(thr);
 }
 
-// ---------- camera view toggle (under the radar) ----------
-$("btn-view").addEventListener("pointerdown", (e) => { e.stopPropagation(); controls.requestView(); });
+// ---------- camera locked to chase: no cockpit/chase toggle ----------
 
 // ---------- pause when the tab is hidden ----------
 function goBackground() { audio.hold(); writeSave(); if (state === "playing") { state = "paused"; game.pause(); controls.setEnabled(false); $("resume").classList.remove("hidden"); } }
@@ -521,7 +521,7 @@ function frame(now) {
     try { game.update(dt); } catch (e) { if (!window.__updErr) { window.__updErr = 1; console.warn("b65 update guard", e); } }   // b65: a bad tick never skips the render
     game.render();
     if ((saveT += dt) > 4) { saveT = 0; writeSave(); }
-    { const vb = $("btn-view"), vv = game.view(); if (vb.dataset.view !== vv) vb.dataset.view = vv; }
+    if (game.view() !== "chase") game.setView("chase");
     { const hs = game.hudState(); hud.draw(hs, dt);
       const wx = game.weather(), spd = hs.player ? hs.player.speed : 150;
       rain2d.update(dt, wx === "rain" || wx === "storm" ? 1 : 0, game.view(), spd);

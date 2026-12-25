@@ -65,7 +65,9 @@ export function buildLevel(n, run0) {
       const seasons = ["spring", "summer", "autumn", "winter"];
       const times = ["dawn", "day", "dusk", "day"];
       const weathers = ["clear", "cloudy", "clear", "snow", "rain"];
-      run = { ...run, season: q.get("season") || (n === 1 ? "summer" : seasons[n % 4]), time: q.get("time") || (nightOps ? "night" : n === 1 ? "dusk" : times[n % 4]), weather: q.get("weather") || (n === 1 ? "clear" : weathers[n % 5]), place: q.get("place") != null && EARTH_PLACES[+q.get("place")] ? EARTH_PLACES[+q.get("place")] : (n === 1 ? EARTH_PLACES.find((p) => p.name === "Kauai coast") || EARTH_PLACES[11] : EARTH_PLACES[n % EARTH_PLACES.length]), jet: q.get("jet") || "f35" };
+      const coasts = EARTH_PLACES.filter((p) => p.sea);
+      const stormMission = n % 2 === 0;
+      run = { ...run, season: q.get("season") || (n === 1 ? "summer" : seasons[n % 4]), time: q.get("time") || (stormMission ? "dusk" : "day"), weather: q.get("weather") || (stormMission ? "storm" : "clear"), place: q.get("place") != null && EARTH_PLACES[+q.get("place")] ? EARTH_PLACES[+q.get("place")] : (n === 1 ? EARTH_PLACES.find((p) => p.name === "Kauai coast") || coasts[0] : coasts[n % coasts.length]), jet: q.get("jet") || "f35" };
     } catch { run = { ...run, jet: "f35" }; }
   } else {
     try {

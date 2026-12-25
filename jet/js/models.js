@@ -343,15 +343,14 @@ function buildJet(kind, vk = "", variant = null) {
   const bc = pal.burn;
   const flame = new THREE.Group(), core = new THREE.Group(), plasma = [];
   for (const s of [-1, 1]) {
-    const o = new THREE.Mesh(flameGeo, addMat(bc[0], kind === "player" ? 0.42 : 0.38)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.82, 0.82, 4.2);
-    const m = new THREE.Mesh(flameGeo, addMat(bc[1], kind === "player" ? 0.48 : 0.46)); m.position.copy(o.position); m.scale.set(0.58, 0.58, 2.8);
-    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x6ec4ff : bc[2], kind === "player" ? 0.78 : 0.6)); c.position.copy(o.position); c.scale.set(0.28, 0.28, 2.1);
+    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff9a3a : bc[0], kind === "player" ? 0.5 : 0.38)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.82, 0.82, 4.2);
+    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xffc878 : bc[1], kind === "player" ? 0.55 : 0.46)); m.position.copy(o.position); m.scale.set(0.58, 0.58, 2.8);
+    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x5ce8ff : bc[2], kind === "player" ? 0.86 : 0.6)); c.position.copy(o.position); c.scale.set(0.28, 0.28, 2.1);
     // b64: mach diamonds - 4 shock cells, blue-white, shrinking and fading down the plume
     for (const [z, op] of (kind === "player" ? [[0.12, 0.62], [0.3, 0.5], [0.48, 0.38], [0.66, 0.26], [0.84, 0.14]] : [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0xeaf6ff : 0xdff0ff, op)); dmd.scale.set(1.05 * (1 - z * 0.75), 1.05 * (1 - z * 0.75), 0.045); dmd.position.set(0, 0, z); c.add(dmd); }   // b65: 5 crisp blue-white mach diamonds
     // b64: outer orange-violet plasma sheath (faint, longer) for a layered plume
-    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x7a4cff : bc[0], kind === "player" ? 0.16 : 0.1)); v.position.copy(o.position); v.scale.set(1.05, 1.05, 5.2); plasma.push(v);
-    // b65: thin orange plasma rim just inside the violet sheath (violet-orange outer edge)
-    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff8a3a : bc[0], 0.18)); vr.position.copy(o.position); vr.scale.set(0.92, 0.92, 4.6); vr.userData.rim = 1; plasma.push(vr);
+    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x3ad4ff : bc[0], kind === "player" ? 0.2 : 0.1)); v.position.copy(o.position); v.scale.set(1.05, 1.05, 5.2); plasma.push(v);
+    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xffb04a : bc[0], 0.22)); vr.position.copy(o.position); vr.scale.set(0.92, 0.92, 4.6); vr.userData.rim = 1; plasma.push(vr);
     if (kind === "player") { o.material.opacity = 0.36; m.material.opacity = 0.42; }
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
@@ -511,8 +510,13 @@ function buildJet(kind, vk = "", variant = null) {
   };
   const body0 = [];
   root.traverse((o) => { if (!o.isMesh) return; for (let q = o; q; q = q.parent) if (q === canopy || q === pilot || q === cockpit) return; body0.push(o); });
-  const light = kind !== "player" ? null : new THREE.PointLight(0xff9a50, 0, 60);
+  const light = kind !== "player" ? null : new THREE.PointLight(0x7ad8ff, 0, 70);
   if (light) { light.position.set(0, 0, 8); root.add(light); }
+  if (kind === "player") {
+    const rim = new THREE.PointLight(0xffc878, 1.15, 42);
+    rim.position.set(0, 3.2, 4.5);
+    root.add(rim);
+  }
   if (pal.tailless) for (const [sg] of stabs) sg.visible = false;
   root.userData = {
     flame, core, navL, navR, canopy, pilot, cockpit, hands, radius: lean ? 7 : 6, eye: new THREE.Vector3(0, 1.0, -2.4),
@@ -619,16 +623,17 @@ export function createCarrier() {
   ib.add(G.box, 0xffffff, { pos: [-8, 17, -60], scale: [3, 0.2, 40] }); // bow marking
   root.add(toonModel(ib.build(), { outlineScale: 1.2 }));
   // deck texture
-  const c = document.createElement("canvas"); c.width = 256; c.height = 1024;
+  const c = document.createElement("canvas"); c.width = 512; c.height = 2048;
   const x = c.getContext("2d");
-  x.fillStyle = "#3f454e"; x.fillRect(0, 0, 256, 1024);
-  for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.03})`; x.fillRect(Math.random() * 256, Math.random() * 1024, 18, 3); }
-  x.fillStyle = "#ffffff"; x.fillRect(6, 0, 4, 1024); x.fillRect(246, 0, 4, 1024);
-  x.fillStyle = "#ffd23f"; for (let y = 20; y < 1024; y += 64) x.fillRect(125, y, 6, 36);
-  x.fillStyle = "#ff8a2a"; for (const y of [700, 770, 840]) x.fillRect(20, y, 216, 5); // arrestor wires
-  x.fillStyle = "#ffffff"; x.font = "bold 110px sans-serif"; x.textAlign = "center"; x.fillText("JET", 128, 960);
-  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace;
-  const deck = new THREE.Mesh(new THREE.PlaneGeometry(66, 300).rotateX(-PI / 2), new THREE.MeshLambertMaterial({ map: tex }));
+  x.fillStyle = "#3a4048"; x.fillRect(0, 0, 512, 2048);
+  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.025})`; x.fillRect(Math.random() * 512, Math.random() * 2048, 22, 2); }
+  x.fillStyle = "#f2f2ee"; x.fillRect(10, 0, 8, 2048); x.fillRect(494, 0, 8, 2048);
+  x.fillStyle = "#ffd23f"; for (let y = 40; y < 2048; y += 96) x.fillRect(250, y, 12, 52);
+  x.fillStyle = "#ff8a2a"; for (const y of [1400, 1540, 1680]) x.fillRect(36, y, 440, 8);
+  x.strokeStyle = "#f4f4f0"; x.lineWidth = 6; x.strokeRect(70, 80, 372, 1880);
+  x.fillStyle = "#ffffff"; x.font = "bold 180px sans-serif"; x.textAlign = "center"; x.fillText("JET", 256, 1900);
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
+  const deck = new THREE.Mesh(new THREE.PlaneGeometry(66, 300).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.28, envMapIntensity: 0.7 }));
   deck.position.set(0, CARRIER.deckY + 0.08, 0); root.add(deck);
   const slab = new THREE.Mesh(new THREE.BoxGeometry(68, 1.6, 302), new THREE.MeshLambertMaterial({ color: 0x59616c }));
   slab.position.set(0, CARRIER.deckY - 0.8, 0); root.add(slab);
@@ -1057,20 +1062,20 @@ export const STRIP = { len: 1500, w: 64 };
 export function createAirstrip() {
   const g = new THREE.Group();
   const L = STRIP.len, W = STRIP.w;
-  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 2048; const x = cv.getContext("2d");
-  x.fillStyle = "#2a2c30"; x.fillRect(0, 0, 256, 2048);
-  x.fillStyle = "#3a3d42"; x.fillRect(10, 0, 236, 2048);
-  for (let i = 0; i < 4000; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? 0 : 255},${Math.random() < 0.5 ? 0 : 255},${Math.random() < 0.5 ? 0 : 255},.035)`; x.fillRect(Math.random() * 256, Math.random() * 2048, 2 + Math.random() * 6, 1 + Math.random() * 3); }
-  for (let i = 0; i < 18; i++) { x.fillStyle = "rgba(10,10,12,.18)"; x.fillRect(100 + Math.random() * 56, Math.random() * 2048, 4 + Math.random() * 10, 30 + Math.random() * 120); }   // tyre rubber
-  x.fillStyle = "#e9e9e4";
-  x.fillRect(6, 0, 4, 2048); x.fillRect(246, 0, 4, 2048);                                   // edge lines
-  for (let y = 190; y < 2048 - 190; y += 70) x.fillRect(125, y, 6, 36);                        // centre dashes
-  for (const base of [14, 2048 - 14 - 130]) for (let i = 0; i < 8; i++) { x.fillRect(24 + i * 26, base, 12, 120); }   // threshold bars
-  x.save(); x.font = "bold 74px 'Arial Narrow', Arial"; x.textAlign = "center";
-  x.translate(128, 330); x.scale(1, -1); x.rotate(Math.PI); x.fillText("27", 0, 0); x.restore();
-  x.save(); x.font = "bold 74px 'Arial Narrow', Arial"; x.textAlign = "center"; x.translate(128, 2048 - 330); x.fillText("09", 0, 0); x.restore();
-  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace;
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.3 }));
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 4096; const x = cv.getContext("2d");
+  x.fillStyle = "#2c2f34"; x.fillRect(0, 0, 512, 4096);
+  x.fillStyle = "#3c4046"; x.fillRect(18, 0, 476, 4096);
+  for (let i = 0; i < 7000; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? 0 : 255},${Math.random() < 0.5 ? 0 : 255},${Math.random() < 0.5 ? 0 : 255},.03)`; x.fillRect(Math.random() * 512, Math.random() * 4096, 2 + Math.random() * 5, 1 + Math.random() * 2); }
+  for (let i = 0; i < 22; i++) { x.fillStyle = "rgba(10,10,12,.16)"; x.fillRect(210 + Math.random() * 90, Math.random() * 4096, 5 + Math.random() * 12, 40 + Math.random() * 140); }
+  x.fillStyle = "#f3f3ee";
+  x.fillRect(10, 0, 8, 4096); x.fillRect(494, 0, 8, 4096);
+  for (let y = 380; y < 4096 - 380; y += 140) x.fillRect(250, y, 12, 72);
+  for (const base of [28, 4096 - 28 - 260]) for (let i = 0; i < 8; i++) { x.fillRect(48 + i * 52, base, 24, 240); }
+  x.save(); x.font = "bold 148px 'Arial Narrow', Arial"; x.textAlign = "center";
+  x.translate(256, 660); x.scale(1, -1); x.rotate(Math.PI); x.fillText("27", 0, 0); x.restore();
+  x.save(); x.font = "bold 148px 'Arial Narrow', Arial"; x.textAlign = "center"; x.translate(256, 4096 - 660); x.fillText("09", 0, 0); x.restore();
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true;
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.18, envMapIntensity: 0.55 }));
   road.position.y = 0.12; g.add(road);
   const skirt = new THREE.Mesh(new THREE.BoxGeometry(W + 26, 80, L + 60), new THREE.MeshStandardMaterial({ color: 0x8a7a5e, roughness: 1 })); skirt.position.y = -40.05; g.add(skirt);
   // lights

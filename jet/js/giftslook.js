@@ -224,7 +224,7 @@ export function createGiftObject(kind, opt = {}) {
   halo.userData.own = true;
   g.add(halo);
   g.traverse((o) => { o.frustumCulled = false; });
-  g.scale.setScalar(kind === "life" ? 1.45 : 1.38);
+  g.scale.setScalar(kind === "life" ? 0.72 : 0.62);
   return g;
 }
 
