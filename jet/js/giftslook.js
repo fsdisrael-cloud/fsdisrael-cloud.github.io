@@ -1,6 +1,4 @@
-// Hard-edged glass gifts. No halo, no outline, no letters.
-// Medical = red cube, fuel = green ball, shield = blue ball, MOAB = orange ball,
-// money = translucent bag. Symbols sit in the glass.
+// Faceted glass/crystal gift pods. No Saturn rings, no flat orbs.
 import * as THREE from "three";
 
 const COL = {
@@ -85,34 +83,28 @@ function softShadowTex() {
   return shadowTex;
 }
 
-// b68: soft rounded glass cube (no hard box edges / frame)
-function roundCube(sz) {
-  const g = new THREE.BoxGeometry(sz, sz, sz, 6, 6, 6), a = g.attributes.position, v = new THREE.Vector3(), h = sz / 2;
-  for (let i = 0; i < a.count; i++) {
-    v.fromBufferAttribute(a, i); const c = v.clone().clampScalar(-h * 0.62, h * 0.62), d = v.clone().sub(c);
-    if (d.lengthSq() > 0) d.setLength(h * 0.38); v.copy(c).add(d); a.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.computeVertexNormals(); return g;
-}
-
 function glassMat(col, opacity) {
   const m = new THREE.MeshPhysicalMaterial({
     color: col,
-    metalness: 0.0,
-    roughness: 0.05,
+    metalness: 0.04,
+    roughness: 0.045,
+    transmission: 0.78,
+    thickness: 8.5,
+    ior: 1.46,
     transparent: true,
     opacity,
     emissive: col,
-    emissiveIntensity: 0.14,
+    emissiveIntensity: 0.16,
     clearcoat: 1,
     clearcoatRoughness: 0.03,
-    iridescence: 0.55,
-    iridescenceIOR: 1.4,
-    specularIntensity: 1,
-    envMapIntensity: 1.6,
-    flatShading: false,   // b68: smooth sleek glass (no faceted frame look)
+    iridescence: 0.48,
+    iridescenceIOR: 1.38,
+    specularIntensity: 1.35,
+    envMapIntensity: 2.4,
+    flatShading: true,
     fog: false,
     depthWrite: false,
+    side: THREE.DoubleSide,
   });
   m.userData.own = 1;
   m.userData.baseOp = opacity;
@@ -129,10 +121,10 @@ function markMat(tex, opacity = 0.92) {
 function addShadow(g, y, s) {
   const m = new THREE.Mesh(
     shared("shadow", () => new THREE.PlaneGeometry(1, 1)),
-    new THREE.MeshBasicMaterial({ map: softShadowTex(), transparent: true, opacity: 0.2, depthWrite: false, fog: false }),
+    new THREE.MeshBasicMaterial({ map: softShadowTex(), transparent: true, opacity: 0.22, depthWrite: false, fog: false }),
   );
   m.material.userData.own = 1;
-  m.material.userData.baseOp = 0.2;
+  m.material.userData.baseOp = 0.22;
   m.rotation.x = -Math.PI / 2;
   m.position.y = y;
   m.scale.set(s, s, 1);
@@ -143,12 +135,12 @@ function addShadow(g, y, s) {
 function addShine(g, x, y, z, s) {
   const m = new THREE.Mesh(
     shared("shine", () => new THREE.SphereGeometry(1, 10, 8)),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, fog: false }),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, fog: false }),
   );
   m.material.userData.own = 1;
-  m.material.userData.baseOp = 0.9;
+  m.material.userData.baseOp = 0.92;
   m.position.set(x, y, z);
-  m.scale.set(s, s * 0.62, s * 0.45);
+  m.scale.set(s, s * 0.55, s * 0.38);
   m.frustumCulled = false;
   g.add(m);
 }
@@ -162,73 +154,77 @@ function addMark(g, kind, z, s) {
   g.add(m);
 }
 
+function addEdges(g, geometry, scale = 1) {
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(geometry, 18),
+    new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }),
+  );
+  edges.scale.setScalar(scale);
+  edges.frustumCulled = false;
+  g.add(edges);
+}
+
 /** Glass gift. `opt.color` overrides the type colour (money tiers). */
 export function createGiftObject(kind, opt = {}) {
   const col = opt.color != null ? opt.color : (COL[kind] || 0xfff2c4);
-  const opacity = kind === "cash" ? 0.58 : 0.64;   // b72: high-contrast visible in-air gifts
   const g = new THREE.Group();
   g.frustumCulled = false;
   let shell;
   if (kind === "health") {
-    shell = new THREE.Mesh(shared("cube", () => roundCube(26)), glassMat(col, opacity));
+    const cube = shared("crystalCube", () => new THREE.OctahedronGeometry(18.5, 0));
+    shell = new THREE.Mesh(cube, glassMat(col, 0.62));
     g.add(shell);
-    addMark(g, kind, 13.2, 18);
-    addShine(g, -6, 8, 12, 4.2);
-    addShadow(g, -18, 40);
+    addEdges(g, cube);
+    addMark(g, kind, 12.4, 16);
+    addShine(g, -6.5, 8.5, 11, 4.4);
+    addShadow(g, -20, 42);
   } else if (kind === "cash") {
-    shell = new THREE.Mesh(shared("bag", () => new THREE.SphereGeometry(13, 28, 20)), glassMat(col, opacity));
-    shell.scale.set(1.05, 1.28, 0.82);
+    const bag = shared("crystalCash", () => new THREE.DodecahedronGeometry(15.5, 0));
+    shell = new THREE.Mesh(bag, glassMat(col, 0.58));
+    shell.scale.set(1.05, 1.22, 0.88);
     g.add(shell);
-    const neck = new THREE.Mesh(shared("neck", () => new THREE.CylinderGeometry(3.1, 4.6, 5.5, 20)), glassMat(col, opacity + 0.08));
-    neck.position.y = 15.5;
-    g.add(neck);
-    const tie = new THREE.Mesh(shared("tie", () => new THREE.BoxGeometry(7, 1.6, 5)), glassMat(0xfff6d0, 0.5));
-    tie.position.y = 18.2;
-    g.add(tie);
-    addShine(g, -4, 8, 9, 3.4);
-    addShadow(g, -16, 36);
+    addEdges(g, bag, 1.02);
+    addShine(g, -4.5, 8, 9, 3.6);
+    addShadow(g, -18, 38);
   } else if (kind === "life") {
-    const body = glassMat(col, 0.42);
-    shell = new THREE.Mesh(shared("lifeBody", () => new THREE.BoxGeometry(6, 4, 22)), body);
+    const body = glassMat(col, 0.5);
+    shell = new THREE.Mesh(shared("lifeBody", () => new THREE.OctahedronGeometry(8.5, 0)), body);
+    shell.scale.set(0.7, 0.45, 1.6);
     g.add(shell);
-    const wing = new THREE.Mesh(shared("lifeWing", () => new THREE.BoxGeometry(22, 1.2, 7)), glassMat(col, 0.42));
+    const wing = new THREE.Mesh(shared("lifeWing", () => new THREE.OctahedronGeometry(11, 0)), glassMat(col, 0.48));
+    wing.scale.set(1.35, 0.18, 0.55);
     wing.position.set(0, -0.4, 1);
     g.add(wing);
-    const tail = new THREE.Mesh(shared("lifeTail", () => new THREE.BoxGeometry(8, 1, 3.2)), glassMat(col, 0.42));
-    tail.position.set(0, 0.2, 9);
-    g.add(tail);
-    const fin = new THREE.Mesh(shared("lifeFin", () => new THREE.BoxGeometry(1.1, 5, 3.4)), glassMat(col, 0.42));
-    fin.position.set(0, 2.2, 8.2);
-    g.add(fin);
-    addShine(g, -2, 2.2, 4, 1.6);
+    addShine(g, -2, 2.2, 4, 1.8);
     addShadow(g, -6, 28);
   } else {
-    shell = new THREE.Mesh(shared("ball", () => new THREE.SphereGeometry(15, 32, 24)), glassMat(col, opacity));
+    const crystal = shared("crystalPod", () => new THREE.IcosahedronGeometry(17.5, 0));
+    shell = new THREE.Mesh(crystal, glassMat(col, 0.58));
     g.add(shell);
-    addMark(g, kind, 8.2, 16);
-    addShine(g, -5, 7, 10, 4);
-    addShadow(g, -18, 42);
+    addEdges(g, crystal);
+    const inner = new THREE.Mesh(shared("innerCrystal", () => new THREE.OctahedronGeometry(8.4, 0)), glassMat(col, 0.42));
+    inner.rotation.set(0.4, 0.6, 0.2);
+    g.add(inner);
+    addMark(g, kind, 10.2, 13);
+    addShine(g, -6.2, 8.2, 10, 4.0);
+    addShadow(g, -20, 46);
   }
   g.userData.shell = shell;
   g.userData.col = col;
-  g.traverse((o) => { o.frustumCulled = false; });
-  // b72: bright emissive inner core + outer beacon ring so gifts stand out clearly in the sky
   const core = new THREE.Mesh(
-    shared("giftCore", () => new THREE.SphereGeometry(7.2, 16, 12)),
-    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })
+    shared("giftCore", () => new THREE.IcosahedronGeometry(5.6, 0)),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })
   );
   core.userData.own = true;
   g.add(core);
-  const ring = new THREE.Mesh(
-    shared("giftBeaconRing", () => new THREE.RingGeometry(17, 21.5, 28)),
-    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+  const halo = new THREE.Mesh(
+    shared("giftHalo", () => new THREE.SphereGeometry(11.5, 16, 12)),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending })
   );
-  ring.rotation.x = Math.PI * 0.5;
-  ring.userData.own = true;
-  g.add(ring);
+  halo.userData.own = true;
+  g.add(halo);
   g.traverse((o) => { o.frustumCulled = false; });
-  if (kind !== "life") g.scale.setScalar(0.95);
-  else g.scale.setScalar(1.35);
+  g.scale.setScalar(kind === "life" ? 1.45 : 1.38);
   return g;
 }
 

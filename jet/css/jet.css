@@ -381,7 +381,7 @@ body.on-title .weapons .thr { display: none; }
   .radar-wrap { display: grid; width: auto; grid-template-columns: var(--radar) auto; grid-template-rows: auto auto; column-gap: 8px; row-gap: 6px; align-items: start; justify-items: start; }
   #radar { grid-row: 1 / 3; grid-column: 1; }
   #btn-view { grid-column: 2; grid-row: 1; }
-  .wcam { grid-column: 2; grid-row: 2; width: calc(var(--radar) * 1.25); margin-left: 0; }
+  .wcam { grid-column: 2; grid-row: 2; width: calc(var(--radar) * 0.92); margin-left: 0; }
 }
 /* portrait: throttle bottom-left, weapon buttons in a row between the throttle and the stick */
 @media (orientation: portrait) {
@@ -1169,6 +1169,13 @@ body.in-game #wcam.wcam {
   height: 68px !important;
   margin: 0 !important;
 }
+@media (orientation: landscape) {
+  body.in-game #wcam.wcam {
+    top: calc(env(safe-area-inset-top) + 88px) !important;
+    width: 52px !important;
+    height: 52px !important;
+  }
+}
 body.in-game .specials {
   position: fixed !important;
   left: auto !important;
@@ -1287,3 +1294,77 @@ body.in-game .weapons .wbtn .cnt { position: absolute; left: 50%; right: auto; t
 #btn-shield.w-shield, body.in-game #btn-shield.w-shield { background: radial-gradient(circle at 34% 28%, #d8f2ff 0%, #4fb4ff 24%, #1670d8 54%, #0a3578 82%, #03122e 100%); border: 2.5px solid #03102a; box-shadow: inset 0 2px 3px rgba(235,250,255,.8), inset 0 -5px 9px rgba(0,10,40,.75), 0 0 10px rgba(70,170,255,.9), 0 0 22px rgba(40,130,255,.5), 0 3px 6px rgba(0,0,0,.6); color: #eef8ff; text-shadow: 0 0 6px rgba(150,215,255,.95), 0 1px 2px #03122e; animation: none; }
 #btn-moab.w-moab:active, #btn-moab.w-moab.pressed { transform: translateY(1px) scale(.96); filter: brightness(1.15); }
 #btn-shield.w-shield:active, #btn-shield.w-shield.pressed, #btn-shield.w-shield.on { transform: translateY(1px) scale(.96); filter: brightness(1.2); }
+
+/* b73c: dedicated HUD lanes. Boss bar and alert stay in the upper band, clear of the reticle.
+   EJECT sits beside the jet, never on the airframe. */
+@media (orientation: portrait) {
+  body.in-game .radar-wrap {
+    flex-direction: column !important;
+    top: calc(env(safe-area-inset-top) + 50px) !important;
+    gap: 6px !important;
+  }
+  body.in-game #btn-view { width: 112px !important; height: 30px !important; }
+  body.in-game .hud .top-center {
+    left: 58% !important;
+    right: auto !important;
+    top: calc(env(safe-area-inset-top) + 52px) !important;
+    transform: translateX(-50%) !important;
+  }
+  body.in-game #wcam.wcam {
+    left: calc(env(safe-area-inset-left) + 8px) !important;
+    top: calc(env(safe-area-inset-top) + 180px) !important;
+    width: 60px !important;
+    height: 60px !important;
+  }
+  body.in-game .objectives, body.in-game #objectives {
+    top: calc(env(safe-area-inset-top) + 292px) !important;
+    right: calc(env(safe-area-inset-right) + 10px) !important;
+    max-width: 34vw !important;
+  }
+  body.in-game #stats.stats {
+    top: calc(env(safe-area-inset-top) + 268px) !important;
+    left: calc(env(safe-area-inset-left) + 8px) !important;
+  }
+  #hud .alert, .alert {
+    top: 24.5% !important;
+    max-width: 42vw !important;
+    font-size: 10px !important;
+    padding: 2px 8px !important;
+    letter-spacing: .05em !important;
+  }
+  body.in-game #eject-handles.ej-h {
+    left: calc(env(safe-area-inset-left) + 96px) !important;
+    right: auto !important;
+    transform: none !important;
+    bottom: calc(env(safe-area-inset-bottom) + 176px) !important;
+  }
+}
+@media (orientation: landscape) {
+  body.in-game .hud .top-center {
+    left: 50% !important;
+    right: auto !important;
+    top: calc(env(safe-area-inset-top) + 42px) !important;
+    transform: translateX(-50%) !important;
+  }
+  body.in-game .objectives, body.in-game #objectives {
+    top: calc(env(safe-area-inset-top) + 8px) !important;
+    right: calc(env(safe-area-inset-right) + 64px) !important;
+  }
+  #hud .alert, .alert {
+    top: 34% !important;
+    max-width: 30vw !important;
+    font-size: 10px !important;
+    padding: 2px 8px !important;
+    white-space: nowrap !important;
+  }
+  body.in-game .hud .top-center,
+  body.in-game #hud-level {
+    top: calc(env(safe-area-inset-top) + 42px) !important;
+  }
+  body.in-game #eject-handles.ej-h {
+    left: calc(env(safe-area-inset-left) + 142px) !important;
+    right: auto !important;
+    transform: none !important;
+    bottom: calc(env(safe-area-inset-bottom) + 92px) !important;
+  }
+}

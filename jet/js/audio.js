@@ -507,7 +507,7 @@ export function createAudio() {
         set(engine.o2.frequency, 24 + thr * 40 + abK * 14, 0.15);
         set(engine.nf.frequency, 180 + thr * 520 + thr * thr * 620 + abK * 260, 0.14);
         set(engine.of.frequency, (cockpit ? 130 : 190) + thr * 300 + thr * thr * 240 + abK * 140, 0.16);
-        set(engine.g.gain, ((cockpit ? 0.04 : 0.06) + thr * 0.08 + thr * thr * 0.11 + abK * 0.05) * gK * 0.62 * 0.35, 0.12);   // b71: engine ~35% volume while testing controls
+        set(engine.g.gain, ((cockpit ? 0.045 : 0.068) + thr * 0.09 + thr * thr * 0.12 + abK * 0.07) * gK * 0.7, 0.12);
         set(engine.nf.Q, 0.32 + thr * 0.62 + abK * 0.35, 0.18);
         set(engine.wh.frequency, 170 + thr * 300 + thr * thr * 260, 0.12);   // b71: lower whine pitch
         if (engine.wh2) set(engine.wh2.frequency, (240 + thr * 420 + thr * thr * 380) * 1.5, 0.12);
@@ -519,7 +519,7 @@ export function createAudio() {
           const tl = Math.max(0, Math.min(1, turnLoad));
           const tc = tl > 0.04 ? 0.24 : 0.30;
           set(engine.twf.frequency, 280 + tl * 640 + sk * 180, 0.2);
-          set(engine.twg.gain, tl * tl * (cockpit ? 0.12 : 0.16) * gK, tc);
+          set(engine.twg.gain, tl * tl * (cockpit ? 0.14 : 0.18) * gK, tc);
         }
         set(engine.bg.gain, (0.018 + sk * 0.045 + ld * 0.12) * gK, 0.15);
         set(engine.lg.gain, ld * 0.12 + sk * 0.02, 0.15);
@@ -551,20 +551,21 @@ export function createAudio() {
       if (dist < 1800 && big >= 0.9) duck(big >= 1.5 ? 0.3 : 0.55, big >= 1.5 ? 1.2 : 0.7);
       const d = Math.max(0, dist), v = Math.max(0.12, 1 - d / 3500), lpf = Math.max(900, 17000 * Math.exp(-d / 1100));
       const rate = Math.max(0.62, 1.12 - 0.22 * Math.min(2.5, big));
-      play(Math.random() < 0.5 ? "boomA" : "boomB", { gain: Math.min(1.0, (0.3 + 0.45 * Math.min(2, big)) * v * 1.4), rate: rate * (0.94 + Math.random() * 0.12), lp: lpf, lp2: lpf * 0.4, delay: Math.min(1.4, d / 2600), prio: 2 });
+      play(Math.random() < 0.5 ? "boomA" : "boomB", { gain: Math.min(1.0, (0.34 + 0.48 * Math.min(2, big)) * v * 1.45), rate: rate * (0.9 + Math.random() * 0.1), lp: lpf, lp2: lpf * 0.35, delay: Math.min(1.4, d / 2600), prio: 2 });
+      if (big >= 1) tone({ f0: 48, f1: 22, dur: 0.55, peak: 0.22 * v, type: "sine", a: 0.01, delay: Math.min(1.4, d / 2600), prio: 2 });
       if (big >= 1.2 && d < 2500) play(Math.random() < 0.5 ? "boomB" : "boomA", { gain: 0.5 * v, rate: rate * 0.7, lp: lpf * 0.6, delay: 0.05 + Math.min(1.4, d / 2600), prio: 2 });
     },
     /** enemy rounds striking you: quieter, more distant, rate-limited */
     hitFar() { if (!gate("hitfar", 380)) return; play("hit", { gain: 0.1, rate: 0.7 + Math.random() * 0.2, lp: 2200, prio: 0 }); },
     hit() { if (!gate("hit", 140)) return; play("hit", { gain: 0.3, rate: 0.85 + Math.random() * 0.4, prio: 0 }); },
     hurt() { if (!gate("hurt", 450)) return; noise({ dur: 0.28, peak: 0.28, type: "lowpass", f0: 600, f1: 250, a: 0.012 }); tone({ f0: 120, f1: 70, dur: 0.22, peak: 0.12, a: 0.015 }); },
-    acquire() { tone({ f0: 1080, dur: 0.045, peak: 0.023, a: 0.008 }); },
+    acquire() { tone({ f0: 1180, dur: 0.038, peak: 0.028, a: 0.006 }); },
     seeker(on) {
       if (!ctx || held || ctx.state !== "running") return;
       if (!seekerNode) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = 960; g.gain.value = 0; o.connect(g); g.connect(sfxGain); o.start(); seekerNode = { o, g }; }
       seekerNode.g.gain.setTargetAtTime(on && sfxOn ? 0.025 : 0, ctx.currentTime, 0.035);
     },
-    lock() { if (!gate("lock", 900)) return; tone({ f0: 980, dur: 0.08, peak: 0.075, type: "triangle", a: 0.006 }); tone({ f0: 1480, dur: 0.14, peak: 0.085, type: "triangle", a: 0.008, delay: 0.085 }); },
+    lock() { if (!gate("lock", 900)) return; tone({ f0: 920, dur: 0.07, peak: 0.08, type: "triangle", a: 0.005 }); tone({ f0: 1540, dur: 0.16, peak: 0.09, type: "triangle", a: 0.007, delay: 0.07 }); },
     rwr(v = 0.05, f = 900) { tone({ f0: f, dur: 0.07, peak: Math.min(0.1, v * 0.9), type: "square", a: 0.004, prio: 2 }); },
     /** b24: steady radar-lock growl (enemy radar has you); off when nothing locks you */
     rwrLock(on) {
@@ -591,7 +592,7 @@ export function createAudio() {
       if (!engine || !ctx) return;
       try {
         if (!engine.ab) { const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; n.playbackRate.value = 0.6; const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 520; const g = ctx.createGain(); g.gain.value = 0; n.connect(f); f.connect(g); g.connect(sfxGain); n.start(); engine.ab = { n, g }; }
-        engine.ab.g.gain.setTargetAtTime(on ? 0.46 : 0, ctx.currentTime, on ? 0.12 : 0.35); if (on && !engine.abKick) { engine.abKick = true; try { const n2 = ctx.currentTime; const k = ctx.createOscillator(); k.type = 'sine'; k.frequency.setValueAtTime(90, n2); k.frequency.exponentialRampToValueAtTime(34, n2 + 0.6); const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, n2); kg.gain.exponentialRampToValueAtTime(0.5, n2 + 0.05); kg.gain.exponentialRampToValueAtTime(0.0001, n2 + 0.7); k.connect(kg); kg.connect(sfxGain); k.start(n2); k.stop(n2 + 0.8); } catch {} } if (!on) engine.abKick = false;
+        engine.ab.g.gain.setTargetAtTime(on ? 0.38 : 0, ctx.currentTime, on ? 0.12 : 0.35); if (on && !engine.abKick) { engine.abKick = true; try { const n2 = ctx.currentTime; const k = ctx.createOscillator(); k.type = 'sine'; k.frequency.setValueAtTime(78, n2); k.frequency.exponentialRampToValueAtTime(28, n2 + 0.7); const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, n2); kg.gain.exponentialRampToValueAtTime(0.42, n2 + 0.05); kg.gain.exponentialRampToValueAtTime(0.0001, n2 + 0.75); k.connect(kg); kg.connect(sfxGain); k.start(n2); k.stop(n2 + 0.85); } catch {} } if (!on) engine.abKick = false;
       } catch { /* ignore */ }
     },
     /** b24: cockpit voice: "MISSILE" and wingman callouts (speech synthesis; cancelled when you leave the app) */

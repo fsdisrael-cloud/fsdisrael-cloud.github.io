@@ -1,6 +1,7 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
 import { placeLabel } from "./labelplace.js?v=68";
+// b73: concentric lock reticle replaces square boxes and X marks
 const placed = [], obs = []; let obsT = -1e9;
 import { LABEL } from "./missions.js?v=48";
 import { tr } from "./i18n.js?v=48";
@@ -39,6 +40,30 @@ export function createHud() {
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.lineWidth = lw + 3; ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.stroke();
     ctx.lineWidth = lw; ctx.strokeStyle = color; ctx.stroke();
+  }
+
+  /** Delicate concentric lock: outer ring closes onto the inner ring. Silhouette stays clear. */
+  function lockReticle(x, y, k, locked, color) {
+    const outer = 22 + (1 - Math.min(1, k)) * 28;
+    const inner = 11;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.28;
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(x, y, outer, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, inner, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = locked ? 0.95 : 0.78;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = locked ? 1.45 : 1.1;
+    ctx.beginPath(); ctx.arc(x, y, outer, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, inner, 0, Math.PI * 2); ctx.stroke();
+    if (locked) {
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
   }
 
 
@@ -132,7 +157,7 @@ export function createHud() {
     // live target boxes: enemies in brackets with range, locked target in amber with designator diamond + closure
     let nb = 0;
     // b66: the yellow lock box (drawn in the target layer) - no HMD range text may sit inside or touch it
-    let LB = null; { const lt = s.lockTime > 0 ? (s.lockCand || s.lockTarget) : null; if (lt && lt.alive) { const q = project(lt.pos, cam); if (q.on) LB = { x: q.x, y: q.y, R: 72 - Math.min(1, s.lockTime) * 54 + 10 }; } }
+    let LB = null; { const lt = s.lockTime > 0 ? (s.lockCand || s.lockTarget) : null; if (lt && lt.alive) { const q = project(lt.pos, cam); if (q.on) LB = { x: q.x, y: q.y, R: 22 + (1 - Math.min(1, s.lockTime)) * 28 + 8 }; } }
     const inLB = (x, y) => LB && Math.abs(x - LB.x) < LB.R + 22 * sc && y > LB.y - LB.R - 6 && y < LB.y + LB.R + 30 * sc;
     for (const t of s.targets) {
       if (!t.alive || t.kind === "ally") continue;
@@ -140,14 +165,12 @@ export function createHud() {
       const pr = project(t.pos, cam); if (!pr.on) continue;
       const lk = t === s.lockTarget, r = Math.max(9, Math.min(34, 2600 / (d + 60))) * sc;
       if (!lk && ++nb > 8) continue;
-      const yb = ((t === s.lockCand || t === s.lockTarget) && s.lockTime > 0) ? 72 - Math.min(1, s.lockTime) * 54 : 0;   // b66: yellow lock box half-size (texts stay outside it)
+      const yb = ((t === s.lockCand || t === s.lockTarget) && s.lockTime > 0) ? 22 + (1 - Math.min(1, s.lockTime)) * 28 : 0;
       const below = Math.max(pr.y + r, pr.y + yb + 4);
-      hbracket(pr.x, pr.y, r, lk ? HA : HG, lk ? 2.2 : 1.5);
+      if ((t === s.lockCand || t === s.lockTarget) && s.lockTime > 0) lockReticle(pr.x, pr.y, Math.min(1, s.lockTime), lk, lk ? HA : HG);
+      else hbracket(pr.x, pr.y, r, lk ? HA : HG, lk ? 2.2 : 1.5);
       if (lk) {
-        const cl = s.lockTime > 0 ? Math.round(P.speed * 3.6) : 0;
-        hline(pr.x, pr.y - r - 6 * sc, pr.x + 6 * sc, pr.y - r, HA, 1.6); hline(pr.x, pr.y - r - 6 * sc, pr.x - 6 * sc, pr.y - r, HA, 1.6);
-        if (!LB && !s.lockTarget) htext((d / 1000).toFixed(1) + " KM", pr.x, below + 12 * sc, HA, 11 * sc);   // b66: the lock label below the box already shows range
-        if (!LB && yb < r + 20 * sc) htext("TD", pr.x, pr.y - r - 14 * sc, HA, 10 * sc);
+        if (!LB && !s.lockTarget) htext((d / 1000).toFixed(1) + " KM", pr.x, below + 12 * sc, HA, 11 * sc);
       } else if (d < 3000 && !inLB(pr.x, below + 10 * sc)) htext((d / 1000).toFixed(1), pr.x, below + 10 * sc, HG, 9 * sc);
     }
     // status block (bottom): weapons, fuel, G, mode - amber when there is something to warn about
@@ -208,9 +231,9 @@ export function createHud() {
       if (pr.on && d < 9000) {
         const air = t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon";
         if ((t === s.lockCand || t === s.lockTarget) && s.lockTime > 0) {
-          const k = Math.min(1, s.lockTime / 1), R = 72 - k * 54;
-          const col = k >= 1 ? "#b6ff9a" : "#ffe14a";
-          ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = k >= 1 ? 2.8 : 1.8; ctx.strokeRect(pr.x - R, pr.y - R, R * 2, R * 2); ctx.restore();
+          const k = Math.min(1, s.lockTime / 1), R = 22 + (1 - k) * 28;
+          const col = k >= 1 ? "#c8ffb0" : "#f0d27a";
+          lockReticle(pr.x, pr.y, k, k >= 1, col);
           label(pr.x, pr.y - R - 8, k >= 1 ? "LOCKED" : "LOCK", col, 10);
         }
         if (t.kind === "bossweapon" && t.maxHp && d < 6500) {   // b68: each boss weapon shows its own health bar + name
@@ -225,10 +248,10 @@ export function createHud() {
           label(pr.x, pr.y - R - 12, "BOSS", "#ffb28f", 14);
         }
         if (t === s.lockTarget) {
-          const R = Math.max(16, Math.min(46, 2600 / Math.max(d, 1) * (t.radius / 8) + 10)), pu = 1 + 0.06 * Math.sin(s.elapsed * 8);
-          const lc = air ? "#ff3b3b" : t.kind === "ship" ? "#bd6aff" : "#ff9c35";   // b30: lock = red air / purple sea / orange ground
-          if (air) diamond(pr.x, pr.y, R * pu * 1.15, lc); else brackets(pr.x, pr.y, R * pu * 1.15, lc, 1.1);
-          label(pr.x, Math.max(pr.y + R * pu + 15, pr.y + (s.lockTime > 0 ? 72 - Math.min(1, s.lockTime) * 54 : 0) + 14), `${air ? "AIR" : t.kind === "ship" ? "SEA" : "GND"} ${d < 1000 ? Math.round(d) + "m" : (d / 1000).toFixed(1) + "km"}`, "rgba(255,225,200,0.9)", 11);
+          const R = Math.max(16, Math.min(46, 2600 / Math.max(d, 1) * (t.radius / 8) + 10));
+          const lc = air ? "#ff8a7a" : t.kind === "ship" ? "#c9a6ff" : "#ffb56a";
+          if (!(s.lockTime > 0)) lockReticle(pr.x, pr.y, 1, true, lc);
+          label(pr.x, Math.max(pr.y + R + 15, pr.y + (s.lockTime > 0 ? 22 + (1 - Math.min(1, s.lockTime)) * 28 : 0) + 14), `${air ? "AIR" : t.kind === "ship" ? "SEA" : "GND"} ${d < 1000 ? Math.round(d) + "m" : (d / 1000).toFixed(1) + "km"}`, "rgba(255,225,200,0.9)", 11);
         } else {
           // tiny subtle tick above the model (never covers it): chevron for air, dot for ground
           const ty = pr.y - Math.max(12, Math.min(30, 1800 / Math.max(d, 1) * (t.radius / 8) + 8));
@@ -244,7 +267,7 @@ export function createHud() {
     if (pursuit?.kind === "jet" && pursuit.alive) {
       v.copy(pursuit.pos).addScaledVector(pursuit.vel, Math.min(1.2, pursuit.pos.distanceTo(s.player.pos) / 650));
       const lead = project(v, cam), target = project(pursuit.pos, cam);
-      if (lead.on && target.on) { ctx.save(); ctx.strokeStyle = "rgba(125,230,220,.65)"; ctx.lineWidth = 1; ctx.setLineDash([3,5]); ctx.beginPath(); ctx.moveTo(target.x,target.y); ctx.lineTo(lead.x,lead.y); ctx.stroke(); ctx.setLineDash([]); circle(lead.x, lead.y, 6, "#8fe7d7", 1.3); ctx.restore(); }
+      if (lead.on && target.on) { ctx.save(); ctx.strokeStyle = "rgba(160,230,220,.45)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(target.x,target.y); ctx.lineTo(lead.x,lead.y); ctx.stroke(); ctx.beginPath(); ctx.arc(lead.x, lead.y, 5.2, 0, Math.PI * 2); ctx.lineWidth = 1.15; ctx.strokeStyle = "#b8f0e6"; ctx.stroke(); ctx.restore(); }
     }
     // friendly forces: small green diamond markers (never targetable)
     for (const a of s.allies || []) {
@@ -284,7 +307,7 @@ export function createHud() {
     });   // b72: larger nearest-target edge arrows with distance
     /* b21: horizon cue line removed (read as stray streaks across the sky) */
     const boss=s.targets.find(t=>t.alive&&t.kind==="boss");
-    if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));ctx.save();ctx.fillStyle="rgba(8,12,20,.8)";ctx.fillRect(W*.2,Math.max(H*.18,112),W*.6,30);ctx.fillStyle="#ff593e";ctx.fillRect(W*.2+3,Math.max(H*.18,112)+22,(W*.6-6)*Math.max(0,hp),5);label(W*.5,Math.max(H*.18,112)+14,`${boss.name}  |  ${pods} WEAPONS`,"#ffb28f",11);ctx.restore();}
+    if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));const land=W>H,by=land?118:188,bw=Math.min(W*(land?0.28:0.50),land?240:200),bx=(W-bw)/2;ctx.save();ctx.fillStyle="rgba(8,10,16,.82)";ctx.fillRect(bx,by,bw,20);ctx.strokeStyle="rgba(255,170,90,.55)";ctx.lineWidth=1;ctx.strokeRect(bx,by,bw,20);ctx.fillStyle="#2a1010";ctx.fillRect(bx+5,by+13,bw-10,4);ctx.fillStyle=hp>0.35?"#ff6a3a":"#ff2a22";ctx.fillRect(bx+5,by+13,(bw-10)*Math.max(0,hp),4);ctx.font='900 10px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';ctx.textAlign="center";ctx.lineWidth=3;ctx.strokeStyle="rgba(0,0,0,.9)";const cap=`${boss.name}  ${pods} WEAPONS`;ctx.strokeText(cap,W*.5,by+9);ctx.fillStyle="#ffd0b0";ctx.fillText(cap,W*.5,by+9);ctx.restore();}
     if(s.landingGuide){const g=s.landingGuide,cx=W*.5,cy=H*.43;ctx.save();ctx.strokeStyle="rgba(220,245,240,.6)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-42,cy);ctx.lineTo(cx+42,cy);ctx.moveTo(cx,cy-32);ctx.lineTo(cx,cy+32);ctx.stroke();const ex=Math.max(-32,Math.min(32,-g.x*.5)),ey=Math.max(-24,Math.min(24,g.dy*.6));ctx.strokeStyle="#ffb34b";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(cx+ex,cy-25);ctx.lineTo(cx+ex,cy+25);ctx.moveTo(cx-32,cy+ey);ctx.lineTo(cx+32,cy+ey);ctx.stroke();label(cx,cy+48,g.carrier?"CARRIER APPROACH":"RUNWAY APPROACH","#ffce8b",10);ctx.restore();}
     // incoming missiles
     for (const m of s.missiles) if (m.active) {
@@ -319,8 +342,9 @@ export function createHud() {
         }
         if (s.tgtFlash > 0) { ctx.lineWidth = 3; ctx.globalAlpha = Math.min(1, s.tgtFlash); ctx.beginPath(); ctx.arc(pa.x, pa.y, 24 + (1.2 - s.tgtFlash) * 40, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
         if (s.bombName) { ctx.font = "700 12px 'Black Ops One', Fredoka, sans-serif"; ctx.textAlign = "left"; ctx.fillText(`TGT ${s.bombName} ${s.bombDist > 1000 ? (s.bombDist / 1000).toFixed(1) + " km" : Math.round(s.bombDist) + " m"}`, pa.x + 22, pa.y - 14); }
-        const r = s.bombLocked ? 15 : 10; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(pa.x - r, pa.y - r); ctx.lineTo(pa.x + r, pa.y + r); ctx.moveTo(pa.x + r, pa.y - r); ctx.lineTo(pa.x - r, pa.y + r); ctx.stroke();
-        ctx.beginPath(); ctx.arc(pa.x, pa.y, r + 5, 0, 7); ctx.lineWidth = s.bombLocked ? 3 : 2; ctx.stroke(); if (s.bombLocked) { ctx.beginPath(); ctx.arc(pa.x, pa.y, r + 12, 0, 7); ctx.lineWidth = 1.5; ctx.stroke(); } ctx.restore();
+        ctx.beginPath(); ctx.arc(pa.x, pa.y, s.bombLocked ? 13 : 10, 0, Math.PI * 2); ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(pa.x, pa.y, 4.5, 0, Math.PI * 2); ctx.lineWidth = 1; ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -380,7 +404,8 @@ export function createHud() {
     let ang = Math.atan2(-v.y, v.x);
     if (v.z > 0 && Math.abs(v.x) < 1e-3) ang = Math.PI / 2;
     const cx = W / 2, cy = H / 2, rx = W / 2 - 46, ry = H / 2 - 56;
-    const x = cx + Math.cos(ang) * rx, y = cy + Math.sin(ang) * ry;
+    const x = cx + Math.cos(ang) * rx;
+    const y = Math.max(H > W ? 138 : 98, Math.min(H - (H > W ? 176 : 86), cy + Math.sin(ang) * ry));
     ctx.save(); ctx.globalAlpha = 0.6; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc * 0.85, sc * 0.85);
     ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.quadraticCurveTo(-2, 0, -8, 11); ctx.closePath();
     ctx.lineWidth = 3.5; ctx.strokeStyle = "#000"; ctx.lineJoin = "round"; ctx.stroke();
