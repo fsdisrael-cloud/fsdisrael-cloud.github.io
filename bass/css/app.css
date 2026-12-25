@@ -76,13 +76,26 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
   position: absolute;
   z-index: 5;
   margin: 0;
-  padding: 0;
-  border: 0;
-  /* iOS skips hit-testing on fully transparent buttons */
-  /* 4.9.4: shorthand so the browser's default light-grey button colour is cleared; still not fully transparent for iOS hit-testing */
-  background: rgba(0,0,0,.004);
+  padding: 0 10px;
+  border: 2px solid rgba(225,6,28,.92);
+  /* 4.9.5: labeled start-screen buttons stay visible on load, resize, and rotate */
+  background: rgba(10,6,8,.78);
+  color: #f4f6f8;
   border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  letter-spacing: .12em;
+  font-size: clamp(11px, 2.1vw, 18px);
+  text-shadow: 0 1px 2px #000;
+  box-shadow: 0 4px 14px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.08);
+  min-width: 44px;
+  min-height: 36px;
 }
+.hit span { pointer-events: none; }
+.hit-go { color: #ff3b4a; border-color: #ff3b4a; }
+.hit-gear { border-radius: 50%; font-size: 22px; letter-spacing: 0; padding: 0; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 48px; height: 48px; }
 .hit:active, .hit.pressed {
   background: rgba(255,255,255,.38);
   box-shadow: inset 0 0 0 3px rgba(255,255,255,.92);
@@ -198,6 +211,7 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
   position: absolute; left: 0; top: 19px; height: 2px; width: 0;
   background: #148a32; pointer-events: none; z-index: 3;
 }
+.loop-mark { width: 44px; height: 36px; }
 .loop-span.locked { background: #e1061c; }
 .loop-mark {
   position: absolute; left: 0; top: 6px; z-index: 4;
@@ -492,11 +506,11 @@ html.portrait .pill { height: 32px; padding: 0 10px; }
 .media-slot iframe, .media-slot video { border-radius: inherit; }
 
 /* 4.8 yellow focus range shares the top edge with the green loop triangles: yellow line 7 px, green line 19 px (Galoo: "put them together with the green ones, their line slightly elevated") */
-.focus-span{position:absolute;left:0;top:7px;height:2px;width:0;background:#f5c400;pointer-events:none;z-index:3}
+.focus-span{position:absolute;left:0;top:5px;height:2px;width:0;background:#f5c400;pointer-events:none;z-index:4}
 .focus-span.unset{opacity:.35!important;background:repeating-linear-gradient(90deg,#f5c400 0 6px,transparent 6px 10px)}
-.focus-mark{position:absolute;left:0;top:0;z-index:5;width:40px;height:14px;margin:0;padding:0;border:0;background:transparent;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.focus-mark::after{content:"";position:absolute;left:4px;right:4px;top:-10px;height:12px}
-.focus-mark::before{content:"";position:absolute;left:13px;top:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:8px solid #f5c400;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
+.focus-mark{position:absolute;left:0;top:0;z-index:6;width:44px;height:28px;margin:0;padding:0;border:0;background:transparent;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.focus-mark::after{content:"";position:absolute;left:0;right:0;top:-8px;height:28px}
+.focus-mark::before{content:"";position:absolute;left:15px;top:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:8px solid #f5c400;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
 .focus-mark.unset::before{opacity:.45}
 .sync-btn.focus-btn{background:linear-gradient(180deg,#ffd84a,#e0a800);color:#1a1300;min-width:50px;padding:0 5px;font-size:10px;letter-spacing:.03em;touch-action:manipulation}
 .sync-btn.focus-btn.did{background:#fff3a0}
@@ -515,3 +529,56 @@ html.portrait .lyric-lane .sync-btn { height: 20px; }
 html.portrait .lane .sync-btn { height: 28px; }
 #view-play .strip-box { margin: 1px 0 0; }
 @media (max-height: 430px) { .lyric-word, .lyric-ph { top: 1px; } }
+
+/* 4.9.5 labeled Pick / Zoom / Slow-Mo + live now-playing readout */
+.learn-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px max(10px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, rgba(14,18,30,.98), rgba(8,10,18,.98));
+  border-top: 1px solid rgba(120,150,200,.16);
+}
+.now-live {
+  flex: 1;
+  min-width: 0;
+  color: #ffe27a;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.learn-tog {
+  flex: none;
+  height: 36px;
+  min-width: 72px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(38,48,72,.95);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: .08em;
+  box-shadow: inset 0 0 0 1px rgba(150,180,230,.2);
+  touch-action: manipulation;
+}
+.learn-tog svg { width: 16px; height: 16px; }
+.learn-tog b { font-size: 14px; }
+.learn-tog.on { background: linear-gradient(180deg, #ffd84a, #e0a800); color: #1a1300; box-shadow: 0 0 0 2px #fff3a0, 0 0 14px rgba(255,210,60,.55); }
+html.portrait .learn-bar { min-height: 38px; gap: 6px; }
+html.portrait .learn-tog { height: 32px; min-width: 64px; }
+html.portrait .now-live { font-size: 11px; }
+@media (max-height: 430px) {
+  .learn-bar { min-height: 38px; gap: 6px; }
+  .learn-tog { height: 32px; min-width: 64px; }
+  .now-live { font-size: 11px; }
+}
