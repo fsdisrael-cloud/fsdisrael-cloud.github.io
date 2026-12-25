@@ -86,6 +86,7 @@ export function patchTerrain(mat) {
           vec3 base = diffuseColor.rgb;
           float seaHint = smoothstep(0.08, 0.28, base.b - max(base.r, base.g * 0.92));
           bool wat = (vWP.y < 0.35 || lakeM > 0.5 || (seaHint > 0.55 && vWP.y < 6.0)) && uSur < 0.5;
+          if (wat && lakeM < 0.5 && vWP.y < 0.55) discard;
           float pg = 0.0, pr = 0.0;
           #ifdef UBU_HI
           {

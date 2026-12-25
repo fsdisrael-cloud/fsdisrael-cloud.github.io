@@ -76,7 +76,7 @@ export function createCinema(scene) {
     }
     const warp = THREE.MathUtils.clamp((speed - 180) / 180, 0, 1) * 0.35 + boost * 0.55;
     const cloud = Math.max(0, arguments[0]?.inCloud || 0);
-    streakEl.style.opacity = String(Math.min(0.72, warp * (craft === "roadster" ? 1.15 : 0.9) + cloud * 0.55));
+    streakEl.style.opacity = String(Math.min(0.72, warp * (craft === "roadster" ? 1.15 : 0.9) + Math.min(0.18, cloud * 0.18)));
     streakEl.style.transform = `scale(${1 + warp * 0.08})`;
     return { mach, fov: warp * (craft === "roadster" ? 16 : 12) };
   }

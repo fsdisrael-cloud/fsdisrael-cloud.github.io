@@ -23,7 +23,7 @@ export function createHud() {
   let dpr = 1, W = 0, H = 0, domT = 0, radarT = 0, sweep = 0;
 
   function resize() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(1.5, window.devicePixelRatio || 1);
     W = innerWidth; H = innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const rs = radar.getBoundingClientRect().width || 120;
@@ -161,6 +161,35 @@ export function createHud() {
     };
     tape(xL, spd, 50, 1, "SPEED", (v) => String(Math.max(0, Math.round(v))), SPD);
     tape(xR, alt, 250, -1, "ALT", (v) => String(Math.max(0, Math.round(v))) + "M", ALT);
+    {
+      const fuel = Math.max(0, Math.min(1, s.fuel ?? 1));
+      const hh = (land ? 92 : 118) * sc;
+      const segs = 8, gap = 2 * sc, barW = (land ? 58 : 52) * sc, barH = 8 * sc;
+      const clear = land ? 186 : 10;
+      const fx = Math.max(8, W - clear - barW);
+      const fy = Math.min(H - 26 * sc, yL + hh + 46 * sc);
+      const sw = (barW - gap * (segs - 1)) / segs;
+      const lit = Math.round(fuel * segs);
+      ctx.save();
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < segs; i++) {
+        const on = i < lit;
+        ctx.fillStyle = on ? (fuel < 0.25 ? "#ffb84a" : i < segs * 0.45 ? "#ffe08a" : "#3dff9a") : "rgba(8,12,14,0.55)";
+        ctx.strokeStyle = on ? "rgba(255, 220, 140, 0.95)" : "rgba(255, 196, 90, 0.45)";
+        ctx.lineWidth = 1;
+        const x = fx + i * (sw + gap);
+        ctx.fillRect(x, fy, sw, barH);
+        ctx.strokeRect(x, fy, sw, barH);
+      }
+      ctx.fillStyle = "#ffe7a8";
+      ctx.font = `800 ${Math.max(9, 10 * sc)}px "Share Tech Mono", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.shadowColor = "rgba(0,0,0,0.8)";
+      ctx.shadowBlur = 3;
+      ctx.fillText("FUEL", fx + barW / 2, fy + barH + 3 * sc);
+      ctx.restore();
+    }
     ctx.restore();
   }
   function paintNV(on) {

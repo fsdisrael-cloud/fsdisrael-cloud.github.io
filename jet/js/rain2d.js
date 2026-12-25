@@ -2,7 +2,7 @@
 export function createRain2D(canvas) {
   const ctx = canvas.getContext("2d");
   let w = 0, h = 0, dpr = 1, drops = [], streaks = [], spawnT = 0, level = 0;
-  function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); w = canvas.width = Math.round(innerWidth * dpr * 0.6); h = canvas.height = Math.round(innerHeight * dpr * 0.6); }
+  function resize() { dpr = Math.min(1.5, window.devicePixelRatio || 1); w = canvas.width = Math.round(innerWidth * dpr * 0.6); h = canvas.height = Math.round(innerHeight * dpr * 0.6); }
   resize(); window.addEventListener("resize", resize);
   function update(dt, rain, view, speed) {
     const want = rain > 0 ? Math.min(1, rain) : 0;

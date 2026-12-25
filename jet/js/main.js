@@ -1,8 +1,8 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=77m";
-import { createHud } from "./hud.js?v=77m";
-import { createControls } from "./controls.js?v=77b";
+import { createGame } from "./game.js?v=78t";
+import { createHud } from "./hud.js?v=78j";
+import { createControls } from "./controls.js?v=78h";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=75";
 import { createHaptics } from "./haptics.js?v=48";
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 77;
+const BUILD = 78;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -59,8 +59,10 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 // b25: phones render at <=1.5x (sharp, but ~45% fewer pixels than 2x) and the adaptive check below still steps down if fps dips
 const IS_TOUCH = matchMedia("(pointer: coarse)").matches;
 window.__touchDev = IS_TOUCH;
-let pixelRatio = Math.min(IS_TOUCH ? 1.3 : 2, window.devicePixelRatio || 1);   // b32: steadier frame rate on phones
+let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
 renderer.setPixelRatio(pixelRatio);
+renderer.shadowMap.enabled = false;
+renderer.shadowMap.autoUpdate = false;
 renderer.setSize(innerWidth, innerHeight, false);
 const audio = createAudio();
 const controls = createControls();
@@ -191,12 +193,13 @@ function writeSave() {
 }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
 const MENU_BUTTONS = [
-  { id: "cont", label: "CONTINUE", sub: "", run: () => { const sv = readSave(); if (sv) play(sv); } },
+  { id: "cont", label: "CONTINUE", sub: "", run: () => { const sv = readSave(); if (sv) play(sv); else play(); } },
   { id: "new", label: "NEW", sub: "NEW SORTIE", primary: true, run: () => { clearSave(); play(); } },
 ];
 const SEC_LINKS = [
   { label: "HOW TO", run: () => showPanel("How to", HOW_HTML + `<p style="text-align:center;margin-top:14px"><a class="t26-cont" style="display:inline-block;text-decoration:none" href="howto/" target="_blank" rel="noopener"><span>OPEN FULL HOW-TO GUIDE</span></a></p>`) },    // PLACEHOLDER (function pending)
   { label: "LEVELS", run: () => { showPanel("Levels", levelsHtml()); const f = document.getElementById("lv-jump"); f?.addEventListener("submit", (e) => { e.preventDefault(); const n = Math.max(1, Math.min(999, parseInt(document.getElementById("lv-num").value, 10) || 1)); levelNo = n; saveLevelNo(n); $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); clearSave(); play(); }); } },
+  { label: "SETTINGS", run: () => window.__settingsOpen?.(true) },
 ];
 function levelsHtml() {
   const d = buildLevel(Math.max(1, Math.min(999, levelNo)));
@@ -235,7 +238,7 @@ function buildMenu() {
   for (const b of MENU_BUTTONS) {
     const el = document.createElement("button");
     const off = b.id === "cont" && !sv;
-    if (off || b.id === "new") continue;   // b26: TAP TO FLY starts a new sortie; CONT only shows when there is a save
+    if (b.id === "new") continue;   // TAP TO FLY starts a new sortie; CONTINUE stays on the opening screen
     el.type = "button"; el.className = "plate" + (b.primary ? " go" : "") + (off ? " off" : ""); el.disabled = off;
     if (b.id === "cont") { el.className = "t26-cont"; el.innerHTML = `<span>${b.label}</span>`; }   // b31: same style as the TAP TO FLY plate
     else el.innerHTML = `<i class="led"></i><span class="pt">${b.label}</span><em class="ps">${off ? "NO SAVE" : b.sub}</em>`;
@@ -289,7 +292,8 @@ async function launch(n, fromTap, sv) {
   if (p && n === 1 && p.level?.run?.time === "night") { game.quit(); p = null; preload = null; }
   { const want = buildLevel(n); if (p && (p.level?.run?.time !== want.run?.time || p.level?.run?.weather !== want.run?.weather || p.level?.place?.name !== want.place?.name)) { game.quit(); p = null; preload = null; } }
   if (!p) { game.quit(); p = startPreload(n, sv ? { ...sv.run, planet: PLANETS[sv.run.planetKey] } : undefined); } // every launch rolls a new random world
-  loading.show(`Level ${n} - ${runLabel(p.level.run)}`);
+  loading.hide();
+  $("loading").classList.add("hidden");
   $("loading").classList.toggle("live", liveLoad);
   if (!sv) saveScene(p.level.run);
   loading.set(lastProg, lastText);
@@ -533,9 +537,9 @@ function frame(now) {
       if (fps < 46 && pixelRatio > 1) { if (++slowT >= 2) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight, false); slowT = 0; } }
       else slowT = 0;
     }
-  } else if (state === "title" && previewOn) {
-    // Designed title art stays static; save mobile GPU and battery.
-    game.titleFrame(dt);
+  } else if (state === "title") {
+    if (previewOn || preloadReady) game.titleFrame(dt);
+    else { try { game.render(); } catch (e) { /* boot canvas stays #070d14 until the first GL frame */ } }
   } else if (state === "loading" && liveLoad) {
     game.render();
   } else if (state === "paused" || state === "results") {
@@ -586,6 +590,7 @@ requestAnimationFrame(frame);
   let art = window.__titleArt ?? 0;   // b30: ONE art per session, chosen in <head> before first paint
 
   $("tap-fly").addEventListener("click", (e) => { e.stopPropagation(); if (preloadReady && state === "title") { clearSave(); play(); } });
+  $("btn-title-settings")?.addEventListener("click", (e) => { e.stopPropagation(); window.__settingsOpen?.(true); });
   $("btn-reroll").addEventListener("pointerdown", (e) => e.stopPropagation());
   $("btn-reroll").addEventListener("pointerup", pickScene);
   $("btn-reroll").addEventListener("click", pickScene);
@@ -597,7 +602,7 @@ requestAnimationFrame(frame);
   p0.promise.then(async (ok) => {
     if (state !== "title") return;
     try { $("hud-timer").textContent = timeSec ? `${Math.floor(timeSec / 60)}:00` : "0:00"; } catch { /* ignore */ }
-    setLabel(); previewOn = ok; body.classList.toggle("preview", !!ok);
+    setLabel(); previewOn = ok; body.classList.toggle("preview", !!ok); body.classList.add("gl-live");
     if (ok) { sceneHist = [preload.level.run]; sceneIdx = 0; saveScene(preload.level.run); }
     body.classList.remove("tp-a", "tp-b", "tp-c");
     body.classList.add("title-ready");
@@ -649,7 +654,7 @@ $("exit-yes")?.addEventListener("click", () => location.reload());
 $("btn-takeoff")?.addEventListener("click", () => { controls.calibrate(); game.takeoff(); });   // b31: tilt neutral = how you hold the phone at takeoff
 bindTap("btn-autoland", () => game.autoLand());
 {
-  $("btn-roll")?.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); game.barrelRoll?.(1); });
+  $("btn-roll")?.remove();
 }
 window.addEventListener("keydown", (e) => { if (e.code === "Enter" && !e.repeat) game.takeoff(); if (e.code === "KeyL" && !e.repeat) game.autoLand(); });
 window.__ubu = { goBackground, readSave, writeSave, game, controls, audio, hud, loading, state: () => state, play, launch, levelNo: () => levelNo };
