@@ -8,9 +8,9 @@ export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
 
 const TOD = {
-  day: { elev: 52, az: 148, top: 0x1a6ec4, hor: 0xb7dcff, bot: 0x4aa4d4, sun: 0xfff4d2, sunI: 2.7, hs: 0xb7dcff, hg: 0x3d6a48, hI: 1.15, fog: 0xc8e4f8, tint: 0xfff8ee, cloud: 0xffffff, exp: 1.08, stars: 0 },
+  day: { elev: 46, az: 148, top: 0x1464b4, hor: 0xc4e4f8, bot: 0x3a84b4, sun: 0xfff2d4, sunI: 2.7, hs: 0xc8e8ff, hg: 0x2a5a3c, hI: 1.28, fog: 0xb4d4ec, tint: 0xfff8ee, cloud: 0xffffff, exp: 1.04, stars: 0 },
   dawn: { elev: 11, az: 85, top: 0x2a3a78, hor: 0xff9a62, bot: 0xffc090, sun: 0xffb070, sunI: 1.95, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.9, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.02, stars: 0.12 },
-  dusk: { elev: 7, az: 252, top: 0x0a1020, hor: 0xff7a32, bot: 0xb84a1c, sun: 0xffb060, sunI: 2.2, hs: 0xffc090, hg: 0x2a221c, hI: 1.25, fog: 0xc46838, tint: 0xffd0a0, cloud: 0x8a8688, exp: 1.02, stars: 0.22 },
+  dusk: { elev: 5, az: 252, top: 0x050814, hor: 0xff6e2c, bot: 0x0c1018, sun: 0xff9a48, sunI: 1.85, hs: 0x8aa0b8, hg: 0x1a1814, hI: 1.05, fog: 0x141820, tint: 0xc8b8a8, cloud: 0xc5ced8, exp: 0.98, stars: 0.35 },
   night: { elev: 28, az: 200, top: 0x081428, hor: 0x1a3048, bot: 0x0c1824, sun: 0xd0ecff, sunI: 1.25, hs: 0x4a6a88, hg: 0x1a2830, hI: 0.95, fog: 0x142033, tint: 0x9aadc0, cloud: 0x6a7a88, exp: 1.18, stars: 0.85 },
 };
 const WX = {
@@ -122,6 +122,11 @@ export function createSky(scene, renderer) {
           float hzBand = exp(-abs(h) * 18.0);
           col = mix(col, vec3(0.18, 0.28, 0.48), hzBand * 0.45);
           col = max(col, vec3(0.02, 0.03, 0.06));
+        }
+        if (over > 0.28) {
+          col = mix(col, top * 1.18, smoothstep(0.03, 0.38, h) * 0.82);
+          col = mix(col, hor, exp(-abs(h) * 18.0) * 0.7);
+          col = mix(col, bot, smoothstep(0.0, -0.18, h) * 0.55);
         }
         // ---- psychedelic signature: slowly shifting iridescent gradient + aurora ribbons (sky only) ----
         {
@@ -241,13 +246,13 @@ export function createSky(scene, renderer) {
     const b = new PartBuilder(); const cpl = [];
     for (let i = 0; i < count; i++) {
       const cx = center.x + (rnd() * 2 - 1) * half * 1.3, cz = center.z + (rnd() * 2 - 1) * half * 1.3;
-      const cy = (dark ? 680 : 860) + rnd() * 520;
-      const n = 8 + Math.floor(rnd() * 6);
-      const size = 140 + rnd() * 150;
+      const cy = (dark ? 520 : 780) + rnd() * 420;
+      const n = 10 + Math.floor(rnd() * 6);
+      const size = 180 + rnd() * 170;
       for (let j = 0; j < n; j++) {
         const r = size * (0.55 + rnd() * 0.65);
-        const shade = dark ? 0x6a6468 : 0xffffff;
-        b.add(G.sphereLo, j === 0 ? shade : (dark ? 0x7a7274 : 0xf4f8ff), {
+        const shade = dark ? 0x6a7384 : 0xffffff;
+        b.add(G.sphereLo, j === 0 ? shade : (dark ? 0x7c8696 : 0xf7fbff), {
           pos: [cx + (rnd() - 0.5) * size * 3.2, cy + (rnd() - 0.3) * size * 0.85, cz + (rnd() - 0.5) * size * 2.2],
           scale: [r * 1.35, r * 0.92, r * 1.05],
         });
@@ -260,7 +265,7 @@ export function createSky(scene, renderer) {
       const cx = center.x + (rnd() * 2 - 1) * half * 0.95, cz = center.z + (rnd() * 2 - 1) * half * 0.95, cy = 280 + rnd() * 420, size = 240 + rnd() * 280;
       for (let j = 0; j < 6; j++) {
         const px = cx + (rnd() - 0.5) * size * 2.2, pz = cz + (rnd() - 0.5) * size * 1.6, py = cy + (rnd() - 0.5) * 50;
-        b.add(G.sphereLo, dark ? 0x8a8080 : 0xf4f8ff, { pos: [px, py, pz], scale: [size * 1.05, size * 0.42, size * 0.82] });
+        b.add(G.sphereLo, dark ? 0x8a93a2 : 0xf4f8ff, { pos: [px, py, pz], scale: [size * 1.05, size * 0.42, size * 0.82] });
         cpl.push(px, py, pz, size * 1.0, size * 0.4, size * 0.78);
       }
     }
@@ -396,7 +401,7 @@ export function createSky(scene, renderer) {
     if (pl) ct.setHex(pl.cloud).multiplyScalar(nK);
     cloudMat.color.copy(ct); cloudReal.uniforms.uCol.value.copy(ct); cloudReal.uniforms.uDark.value = over > 0.5 ? 1 : 0; cloudReal.uniforms.uAmb.value.copy(hemiSkyColor(T, nK));
     cloudMat.emissive.copy(ct).multiplyScalar(time === "night" ? 0.34 : 0.28);
-    buildClouds(W.clouds, center, half, over > 0.5, seed, W.near < 500 ? 14 : state.weather === "rain" || state.weather === "storm" ? 12 : state.weather === "cloudy" ? 12 : state.weather === "snow" ? 10 : state.weather === "clear" ? 16 : 0);
+    buildClouds(W.clouds, center, half, weather === "storm" || over > 0.35, seed, W.near < 500 ? 14 : state.weather === "rain" || state.weather === "storm" ? 12 : state.weather === "cloudy" ? 12 : state.weather === "snow" ? 10 : state.weather === "clear" ? 16 : 0);
     rain.visible = W.rain > 0;
     rainMat.uniforms.uOp.value = 0.32 + 0.18 * Math.min(1, W.rain - 0.5);
     rainMat.uniforms.uCol.value.setHex(time === "night" ? 0x8aa0d0 : 0xd8e4ff);

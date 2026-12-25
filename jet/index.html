@@ -31,7 +31,7 @@ try{
   <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="img/icon-180.png" />
   <link rel="preload" href="fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="css/jet.css?v=77c" />
+  <link rel="stylesheet" href="css/jet.css?v=77m" />
   <link rel="stylesheet" href="css/loading.css?v=55" />
   <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
 <script>window.__titleArt=0;</script>
@@ -127,9 +127,21 @@ try{
   <div id="hud" class="hud">
     <div class="radar-wrap">
       <canvas id="radar" aria-label="Radar"></canvas>
-      <button type="button" class="view-btn" id="btn-view" aria-label="Camera view: cockpit or chase"><span class="vseg" data-v="cockpit">COCKPIT</span><span class="vseg" data-v="chase">CHASE</span></button>
-      <button type="button" class="view-btn" id="btn-roll" aria-label="Barrel roll">ROLL</button>
-      <button type="button" class="view-btn nv-btn" id="nv-btn" aria-label="Night vision"><span class="vseg">NVG</span></button>
+      <button type="button" class="view-btn hidden" id="btn-roll" aria-label="Barrel roll">ROLL</button>
+      <button type="button" class="view-btn nv-btn hidden" id="nv-btn" aria-label="Night vision"><span class="vseg">NVG</span></button>
+    </div>
+    <div id="tgt-tally" class="tgt-tally" aria-label="Targets remaining">
+      <span class="air">AIR <b id="tally-air">0</b></span>
+      <span class="gnd">GROUND <b id="tally-gnd">0</b></span>
+      <span class="sea">SEA <b id="tally-sea">0</b></span>
+    </div>
+    <div id="vitals" class="vitals" aria-label="Hull and lives">
+      <div class="hull-seg" id="hud-hull-seg" role="meter" aria-label="Hull integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="life-jets" id="hud-life-jets" aria-label="Planes remaining">
+        <i></i><i></i><i></i><i></i><i></i>
+      </div>
     </div>
     <div class="wcam live" id="wcam" aria-label="Missile camera"><canvas id="wcam-c" width="160" height="160"></canvas><i class="wcam-ring"></i><b class="wcam-lbl">MSL CAM</b></div>
     <div id="hud-fuelbar" class="hud-fuelbar" aria-label="Fuel"><i id="hud-fuelbar-fill"></i></div>
@@ -252,6 +264,6 @@ try{
     </div>
   </section>
   <div id="build-tag" class="build-tag"></div>
-  <script type="module" src="js/main.js?v=77d"></script>
+  <script type="module" src="js/main.js?v=77m"></script>
 </body>
 </html>

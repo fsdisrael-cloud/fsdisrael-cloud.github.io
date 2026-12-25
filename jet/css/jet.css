@@ -1550,12 +1550,18 @@ body.in-game .nv-btn,
 body.in-game .radar-wrap #btn-view,
 body.in-game .radar-wrap #btn-roll { display: none !important; }
 
+body.in-game .stats,
+body.in-game #stats,
+body.in-game .hull-row,
+body.in-game #btn-view,
+body.in-game #btn-roll { display: none !important; }
+
 body.in-game #radar {
   display: block !important;
   position: fixed !important;
   left: calc(env(safe-area-inset-left) + 10px) !important;
   top: calc(env(safe-area-inset-top) + 10px) !important;
-  width: 78px !important; height: 78px !important;
+  width: 82px !important; height: 82px !important;
   border-radius: 50% !important;
   background: rgba(4, 18, 12, 0.32) !important;
   box-shadow: 0 0 0 1.5px rgba(110, 255, 180, 0.88), 0 0 16px rgba(60, 255, 150, 0.22), inset 0 0 14px rgba(0, 24, 12, 0.4) !important;
@@ -1569,7 +1575,7 @@ body.in-game #wcam.wcam.live {
   left: auto !important;
   right: calc(env(safe-area-inset-right) + 10px) !important;
   top: calc(env(safe-area-inset-top) + 10px) !important;
-  width: 86px !important; height: 86px !important;
+  width: 82px !important; height: 82px !important;
   margin: 0 !important;
   border-radius: 50% !important;
   overflow: hidden;
@@ -1591,8 +1597,8 @@ body.in-game .wcam-lbl {
   pointer-events: none;
 }
 body.in-game .settings {
-  top: calc(env(safe-area-inset-top) + 6px) !important;
-  right: calc(env(safe-area-inset-right) + 6px) !important;
+  top: calc(env(safe-area-inset-top) + 4px) !important;
+  right: calc(env(safe-area-inset-right) + 4px) !important;
   z-index: 50 !important;
 }
 body.in-game #btn-settings.gear,
@@ -1633,8 +1639,8 @@ body.in-game .hud-fuelbar i {
 }
 
 body.in-game .ops {
-  top: auto !important;
-  bottom: calc(env(safe-area-inset-bottom) + 168px) !important;
+  top: calc(env(safe-area-inset-top) + 128px) !important;
+  bottom: auto !important;
   transform: translateX(-50%) !important;
   z-index: 38;
 }
@@ -1763,9 +1769,10 @@ body.in-game .stick {
 body.in-game .stick-svg { display: none !important; }
 body.in-game .hotas-stick { transform-origin: 50% 78%; }
 body.in-game .aux {
-  right: calc(env(safe-area-inset-right) + 10px) !important;
-  bottom: calc(env(safe-area-inset-bottom) + 214px) !important;
+  right: calc(env(safe-area-inset-right) + 8px) !important;
+  bottom: calc(env(safe-area-inset-bottom) + 248px) !important;
 }
+body.in-game .abtn { width: 32px !important; height: 32px !important; opacity: .88; }
 body.in-game .lvl-title { display: none !important; }
 body.in-game #lvl-banner { top: 16% !important; }
 body.in-game #lvl-banner b { font-size: clamp(28px, 8vw, 48px) !important; }
@@ -1830,4 +1837,87 @@ body.on-title .t26-tap .hz, body.on-title .t26-plate .hz { display: none !import
 @media (orientation: portrait) {
   body.in-game .weapons .wbtn, body.in-game .weapons .orb { width: 48px !important; height: 54px !important; }
   body.in-game .hud-fuelbar { top: calc(env(safe-area-inset-top) + 62vh); }
+}
+
+/* b77: hull segments + remaining-jet icons under the radar */
+body.on-title .vitals { display: none !important; }
+body.in-game .vitals {
+  display: flex !important;
+  flex-direction: column;
+  gap: 5px;
+  position: fixed !important;
+  left: calc(env(safe-area-inset-left) + 10px) !important;
+  top: calc(env(safe-area-inset-top) + 98px) !important;
+  width: 82px;
+  z-index: 37;
+  pointer-events: none;
+}
+body.in-game .hull-seg {
+  display: flex;
+  gap: 2px;
+  height: 7px;
+  padding: 1px;
+  border-radius: 2px;
+  background: rgba(4, 14, 10, 0.55);
+  box-shadow: 0 0 0 1px rgba(110, 255, 180, 0.35);
+}
+body.in-game .hull-seg i {
+  flex: 1;
+  border-radius: 1px;
+  background: rgba(40, 70, 55, 0.55);
+}
+body.in-game .hull-seg i.on { background: #3dff9a; box-shadow: 0 0 4px rgba(80, 255, 160, 0.45); }
+body.in-game .hull-seg.amber i.on { background: #ffc14a; box-shadow: 0 0 4px rgba(255, 180, 60, 0.45); }
+body.in-game .hull-seg.red i.on { background: #ff4a3a; box-shadow: 0 0 5px rgba(255, 70, 50, 0.55); }
+body.in-game .life-jets {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 11px;
+}
+body.in-game .life-jets i {
+  width: 12px;
+  height: 11px;
+  background: #7dffb4;
+  clip-path: polygon(50% 0, 62% 38%, 100% 52%, 62% 58%, 54% 100%, 50% 78%, 46% 100%, 38% 58%, 0 52%, 38% 38%);
+  filter: drop-shadow(0 0 2px rgba(80, 255, 160, 0.45));
+}
+body.in-game .life-jets i.off {
+  background: rgba(90, 120, 105, 0.35);
+  filter: none;
+}
+body.in-game .life-jets.low i:not(.off) { background: #ff6a4a; }
+@media (orientation: landscape) {
+  body.in-game .vitals {
+    top: calc(env(safe-area-inset-top) + 84px) !important;
+    width: 70px;
+  }
+}
+
+body.on-title .tgt-tally { display: none !important; }
+body.in-game .tgt-tally {
+  display: flex !important;
+  position: fixed !important;
+  left: 50% !important;
+  top: calc(env(safe-area-inset-top) + 70px) !important;
+  transform: translateX(-50%);
+  gap: 7px;
+  z-index: 36;
+  pointer-events: none;
+  white-space: nowrap;
+}
+body.in-game .tgt-tally span {
+  font: 700 10px/1 "Share Tech Mono", monospace;
+  letter-spacing: .12em;
+  color: #b8ffd4;
+  text-shadow: 0 1px 0 rgba(0,0,0,.75), 0 0 8px rgba(40,255,140,.25);
+}
+body.in-game .tgt-tally span b {
+  margin-left: 3px;
+  color: #e8fff4;
+  font-weight: 700;
+}
+body.in-game .tgt-tally span.zero { opacity: .42; }
+@media (orientation: landscape) {
+  body.in-game .tgt-tally { top: calc(env(safe-area-inset-top) + 118px) !important; }
 }

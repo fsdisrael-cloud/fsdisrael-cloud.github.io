@@ -220,7 +220,6 @@ export function createHud() {
           ctx.lineWidth = 1.05; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * 0.62, 0, Math.PI * 2); ctx.stroke();
           ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * 0.28, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
-          if (k >= 1) label(pr.x, pr.y + R + 14, "LOCK", col, 10);
         }
         if (t.kind === "bossweapon" && t.maxHp && d < 6500) {   // b68: each boss weapon shows its own health bar + name
           const w = 34, y = pr.y - Math.max(18, Math.min(40, 2600 / Math.max(d, 1) * 3)), f = Math.max(0, t.hp / t.maxHp);
@@ -242,7 +241,6 @@ export function createHud() {
           ctx.lineWidth = 1.05; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * pu * 0.58, 0, Math.PI * 2); ctx.stroke();
           ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * pu * 0.28, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
-          if (!(s.lockTime > 0)) label(pr.x, pr.y + R * pu + 14, `${air ? "AIR" : t.kind === "ship" ? "SEA" : "GND"} ${d < 1000 ? Math.round(d) + "m" : (d / 1000).toFixed(1) + "km"}`, "rgba(255,225,200,0.9)", 11);
         } else {
           // tiny subtle tick above the model (never covers it): chevron for air, dot for ground
           const ty = pr.y - Math.max(12, Math.min(30, 1800 / Math.max(d, 1) * (t.radius / 8) + 8));
@@ -268,13 +266,12 @@ export function createHud() {
       const pr = project(a.pos, cam);
       if (!pr.on) continue;
       const r = Math.max(10, Math.min(30, 1800 / Math.max(d, 1) * (a.radius / 8)));
-      brackets(pr.x, pr.y, r, "#3dff8b", 2.2);
-      if (d < 1800) label(pr.x, pr.y - r - 8, "FRIEND", ALLY, 10);
+      brackets(pr.x, pr.y, r, "#3dff8b", 1.1);
     }
     // carrier marker
     if (s.pad) {
       const d = s.pad.pos.distanceTo(s.player.pos), pr = project(s.pad.pos, cam);
-      if (pr.on) { circle(pr.x, pr.y, s.landingOpen ? 20 : 12, COL.pad, s.landingOpen ? 3.5 : 2); label(pr.x, pr.y - (s.landingOpen ? 30 : 20), s.landingOpen ? "LAND" : "CARRIER", COL.pad, 12); }
+      if (pr.on) { circle(pr.x, pr.y, s.landingOpen ? 16 : 9, COL.pad, 1.15); }
       else if (s.landingOpen) arrows.push({ t: { kind: "pad", pos: s.pad.pos }, d, pr });
     }
     // gifts are the glass objects themselves: no circle, no letters. Off-screen ones get a plain arrow.
@@ -292,7 +289,7 @@ export function createHud() {
       else arrows.push({ t: { kind: "ring", pos: r.pos }, d: r.pos.distanceTo(s.player.pos), pr });
     }
     arrows.sort((a, b) => a.d - b.d);
-    // b77: keep the center clean — no floating edge arrows
+    arrows.slice(0, 3).forEach((a) => edgeArrow(a.t.pos, cam, a.t.kind === "jet" ? "#ff4a4a" : "#7dffb4"));
     /* b21: horizon cue line removed (read as stray streaks across the sky) */
     const boss=s.targets.find(t=>t.alive&&t.kind==="boss");
     if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));const by=Math.max(H*.11,58);ctx.save();ctx.strokeStyle="rgba(255,180,110,.55)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.66,by);ctx.stroke();ctx.strokeStyle="#ffb060";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.34+(W*.32)*Math.max(0,hp),by);ctx.stroke();htext(`${boss.name}   ${pods} WPNS`, W*.5, by-12, "#ffd2a8", 10);ctx.restore();}
@@ -311,16 +308,15 @@ export function createHud() {
         ctx.moveTo(pr.x, pr.y - r); ctx.lineTo(pr.x + r, pr.y);
         ctx.lineTo(pr.x, pr.y + r); ctx.lineTo(pr.x - r, pr.y);
         ctx.closePath(); ctx.stroke();
-        label(pr.x, Math.max(168, pr.y - r - 6), "MSL " + dist + "m", "#ff5238", 10);
         ctx.restore();
-      } else edgeArrow(m.p, cam, "#ff2222", true);
+      } else edgeArrow(m.p, cam, "#ff4a4a");
     }
     // CCIP marker
     if (s.ccip) { const pr = project(s.ccip, cam); if (pr.on) { circle(pr.x, pr.y, 9, "#ff8a2a", 3); ctx.fillStyle = "#ff8a2a"; ctx.beginPath(); ctx.arc(pr.x, pr.y, 3, 0, 7); ctx.fill(); } }
     // b21: bomb aim: line from the impact point to the snapped ground target + a bright cross on the target
     if (s.bombAim) {
       const pa = project(s.bombAim, cam), pc = s.ccip ? project(s.ccip, cam) : null;
-      if (!pa.on) edgeArrow(s.bombAim, cam, s.bombKind === "ship" ? "#bd6aff" : "#ff9c35", false, s.bombDist ? (s.bombDist > 1000 ? (s.bombDist / 1000).toFixed(1) + "k" : Math.round(s.bombDist) + "m") : null, 1.45);
+      if (!pa.on) edgeArrow(s.bombAim, cam, "#7dffb4");
       if (pa.on) {
         const bc = s.bombKind === "ship" ? "#bd6aff" : "#ff9c35"; ctx.save(); ctx.strokeStyle = bc; ctx.fillStyle = bc;   // b30: sea = purple, ground = orange ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 3;
         // b72: in chase view, the 3D depth-tested ccipLine draws the underbelly tether so the fuselage naturally occludes it; keep 2D line in cockpit view
@@ -329,7 +325,6 @@ export function createHud() {
           ctx.lineWidth = 2.2; ctx.setLineDash([]); ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(pa.x, pa.y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
         }
         if (s.tgtFlash > 0) { ctx.lineWidth = 3; ctx.globalAlpha = Math.min(1, s.tgtFlash); ctx.beginPath(); ctx.arc(pa.x, pa.y, 24 + (1.2 - s.tgtFlash) * 40, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
-        if (s.bombName) { ctx.font = "700 12px 'Black Ops One', Fredoka, sans-serif"; ctx.textAlign = "left"; ctx.fillText(`TGT ${s.bombName} ${s.bombDist > 1000 ? (s.bombDist / 1000).toFixed(1) + " km" : Math.round(s.bombDist) + " m"}`, pa.x + 22, pa.y - 14); }
         ctx.beginPath(); ctx.arc(pa.x, pa.y, s.bombLocked ? 13 : 10, 0, Math.PI * 2); ctx.lineWidth = 1.2; ctx.stroke();
         ctx.beginPath(); ctx.arc(pa.x, pa.y, 4.5, 0, Math.PI * 2); ctx.lineWidth = 1; ctx.stroke();
         ctx.restore();
@@ -386,23 +381,18 @@ export function createHud() {
     ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.9)";
     ctx.strokeText(text, p.x, ny); ctx.fillStyle = color; ctx.fillText(text, p.x, ny);
   }
-  function edgeArrow(p, cam, color, warn = false, text = null, sc = 1) {
-    // direction in camera space
+  function edgeArrow(p, cam, color) {
     v.copy(p).applyMatrix4(cam.matrixWorldInverse);
     let ang = Math.atan2(-v.y, v.x);
     if (v.z > 0 && Math.abs(v.x) < 1e-3) ang = Math.PI / 2;
-    const cx = W / 2, cy = H / 2, rx = W / 2 - 52, ry = H / 2 - 64;
+    const cx = W / 2, cy = H / 2, rx = W / 2 - 28, ry = H / 2 - 36;
     let x = cx + Math.cos(ang) * rx;
-    let y = Math.max(H > W ? 214 : 128, Math.min(H - (H > W ? 188 : 96), cy + Math.sin(ang) * ry));
-    if (y < (H > W ? 214 : 168) && Math.abs(x - cx) < W * 0.28) y = H > W ? 214 : 168;
-    if (x < 108 && y < 168) x = 112;
-    if (x > W - 118 && y < 176) x = W - 122;
-    ctx.save(); ctx.globalAlpha = 0.6; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc * 0.85, sc * 0.85);
-    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.quadraticCurveTo(-2, 0, -8, 11); ctx.closePath();
-    ctx.lineWidth = 3.5; ctx.strokeStyle = "#000"; ctx.lineJoin = "round"; ctx.stroke();
-    ctx.fillStyle = color; ctx.fill(); ctx.restore();
-    if (warn) label(x, Math.min(H - 190, y + 22), "MSL", color, 11);
-    if (text) label(x - Math.cos(ang) * 34, Math.max(160, y - Math.sin(ang) * 26 + 4), text, "rgba(255,225,200,0.9)", 11);
+    let y = Math.max(H > W ? 142 : 108, Math.min(H - (H > W ? 168 : 88), cy + Math.sin(ang) * ry));
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4.5, -4.2); ctx.lineTo(-2.2, 0); ctx.lineTo(-4.5, 4.2); ctx.closePath();
+    ctx.lineWidth = 1.05; ctx.strokeStyle = color; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.restore();
   }
 
   // ---------- round radar (top left) ----------
@@ -501,12 +491,6 @@ export function createHud() {
       if (bossBlip) { rctx.beginPath(); rctx.arc(0, 0, z * 1.8, 0, 7); rctx.strokeStyle = "#ffd23a"; rctx.lineWidth = 2 * u; rctx.stroke(); }
       rctx.beginPath(); rctx.arc(0, 0, z * (1.3 + 0.35 * Math.sin(s.elapsed * 6)), 0, 7); rctx.strokeStyle = "rgba(255,60,60,0.55)"; rctx.stroke(); rctx.restore();
     }
-    for (const gft of s.gifts || []) {
-      const q = toScope(gft);
-      const z = 3.2 * u;
-      rctx.fillStyle = gft.col || "#ffe14a";
-      rctx.fillRect(q.x - z, q.y - z, z * 2, z * 2);
-    }
     // FRIENDLY forces (green): jets = triangles pointing along their heading, ground forces = squares, ships = diamonds
     for (const a of s.allies || []) {
       if (!a.alive) continue;
@@ -526,10 +510,9 @@ export function createHud() {
     }
     rctx.restore();
     rctx.save(); rctx.translate(c, c);
-    rctx.beginPath(); rctx.moveTo(0, -8.4 * u); rctx.lineTo(4.6 * u, 6.2 * u); rctx.lineTo(0, 3.1 * u); rctx.lineTo(-4.6 * u, 6.2 * u); rctx.closePath();
-    rctx.fillStyle = "#ff2a2a"; rctx.fill();
-    rctx.lineWidth = 1.2 * u; rctx.strokeStyle = "#4a0808"; rctx.stroke();
-    rctx.beginPath(); rctx.moveTo(0, -8.4 * u); rctx.lineTo(0, 5.4 * u); rctx.strokeStyle = "rgba(255,220,220,0.85)"; rctx.lineWidth = 0.8 * u; rctx.stroke();
+    rctx.beginPath(); rctx.moveTo(0, -6.2 * u); rctx.lineTo(3.2 * u, 4.4 * u); rctx.lineTo(0, 2.2 * u); rctx.lineTo(-3.2 * u, 4.4 * u); rctx.closePath();
+    rctx.fillStyle = "#ff3a3a"; rctx.fill();
+    rctx.lineWidth = 0.7 * u; rctx.strokeStyle = "rgba(255,210,210,0.55)"; rctx.stroke();
     rctx.restore();
     g = rctx.createRadialGradient(c - R * 0.28, c - R * 0.34, 0, c, c, R);
     g.addColorStop(0, "rgba(220,255,236,0.16)"); g.addColorStop(0.45, "rgba(220,255,236,0)");
@@ -547,13 +530,42 @@ export function createHud() {
       const need = s.objectives.reduce((a, o) => a + (o.kind === "land" ? 0 : o.need), 0), got = s.objectives.reduce((a, o) => a + (o.kind === "land" ? 0 : Math.min(o.need, s.progress[o.kind] || 0)), 0);
       const frac = (alive, n) => `${Math.max(0, (n || 0) - (alive || 0))}/${n || 0}`;
       const html = `<div class="tally"><span class="air${cn.air ? "" : " zero"}">AIR<b>${frac(cn.air, cn.airN)}</b></span><span class="gnd${cn.gnd ? "" : " zero"}">GND<b>${frac(cn.gnd, cn.gndN)}</b></span><span class="sea${cn.sea ? "" : " zero"}">SEA<b>${frac(cn.sea, cn.seaN)}</b></span></div><div class="tally"><span>MISSION<b>${got}</b></span></div>`;
-      if (html !== dom._tally) { dom._tally = html; dom.obj.innerHTML = html; }
+      if (html !== dom._tally) { dom._tally = html; if (dom.obj) dom.obj.innerHTML = html; }
+      const setN = (id, n) => { const node = el(id); if (node && node.textContent !== String(n)) node.textContent = String(n); };
+      setN("tally-air", Math.max(0, cn.air || 0));
+      setN("tally-gnd", Math.max(0, cn.gnd || 0));
+      setN("tally-sea", Math.max(0, cn.sea || 0));
+      const tally = el("tgt-tally");
+      if (tally) {
+        tally.querySelector(".air")?.classList.toggle("zero", !(cn.air > 0));
+        tally.querySelector(".gnd")?.classList.toggle("zero", !(cn.gnd > 0));
+        tally.querySelector(".sea")?.classList.toggle("zero", !(cn.sea > 0));
+      }
     }
-    { const hp = Math.round(Math.max(0, Math.min(100, s.hull ?? 100))), bar = el("hud-hull"); if (bar) { bar.style.width = hp + "%"; bar.classList.toggle("critical", hp < 30); bar.parentElement.setAttribute("aria-valuenow", hp); el("hud-hull-value").textContent = hp + "%"; } }
-    {   // b24: 7 life squares
-      const lv = Math.max(0, Math.min(s.livesMax || 5, s.lives ?? 5)), sq = dom.hp.children; dom.hp.style.setProperty("--hull", String(Math.round(Math.max(0, Math.min(100, s.hull ?? 100)))) + "%");
-      for (let i = 0; i < sq.length; i++) sq[i].classList.toggle("off", i >= lv);
-      dom.hp.classList.toggle("low", lv <= 2);
+    { const hp = Math.round(Math.max(0, Math.min(100, s.hull ?? 100))), bar = el("hud-hull"); if (bar) { bar.style.width = hp + "%"; bar.classList.toggle("critical", hp < 30); bar.parentElement.setAttribute("aria-valuenow", hp); const hv = el("hud-hull-value"); if (hv) hv.textContent = hp + "%"; }
+      const segs = el("hud-hull-seg");
+      if (segs) {
+        segs.setAttribute("aria-valuenow", String(hp));
+        segs.classList.toggle("amber", hp <= 60 && hp > 30);
+        segs.classList.toggle("red", hp <= 30);
+        const lit = Math.max(0, Math.min(10, Math.round(hp / 10)));
+        const cells = segs.children;
+        for (let i = 0; i < cells.length; i++) cells[i].classList.toggle("on", i < lit);
+      }
+    }
+    {   // remaining aircraft: tiny jet silhouettes
+      const lv = Math.max(0, Math.min(s.livesMax || 5, s.lives ?? 5));
+      if (dom.hp) {
+        const sq = dom.hp.children; dom.hp.style.setProperty("--hull", String(Math.round(Math.max(0, Math.min(100, s.hull ?? 100)))) + "%");
+        for (let i = 0; i < sq.length; i++) sq[i].classList.toggle("off", i >= lv);
+        dom.hp.classList.toggle("low", lv <= 2);
+      }
+      const jets = el("hud-life-jets");
+      if (jets) {
+        const ic = jets.children;
+        for (let i = 0; i < ic.length; i++) ic[i].classList.toggle("off", i >= lv);
+        jets.classList.toggle("low", lv <= 2);
+      }
     }
     {   // b26: fuel dial (EMPTY..FULL), ops panel (loading / takeoff), auto-land button
       const fv = Math.max(0, Math.min(1, s.fuel ?? 1)), nd = $n("fuel-needle"), fd = $n("fuel-dial");

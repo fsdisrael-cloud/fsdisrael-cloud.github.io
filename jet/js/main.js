@@ -1,7 +1,7 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=77d";
-import { createHud } from "./hud.js?v=77c";
+import { createGame } from "./game.js?v=77m";
+import { createHud } from "./hud.js?v=77m";
 import { createControls } from "./controls.js?v=77b";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=75";
@@ -200,7 +200,7 @@ const SEC_LINKS = [
 ];
 function levelsHtml() {
   const d = buildLevel(Math.max(1, Math.min(999, levelNo)));
-  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. A boss waits on every 5th mission. Missions 4, 9, 14… land on the carrier only.</p>`;
+  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. Missions 1–19 fly the stealth fighter. The White Tesla Roadster Rocket appears as a guest on missions 20, 40, 60…</p>`;
 }
 function starTotal(add = 0) {
   let n = 0; try { n = parseInt(localStorage.getItem("jet-stars") || "0", 10) || 0; } catch { /* ignore */ }
@@ -306,7 +306,7 @@ async function launch(n, fromTap, sv) {
   $("screen-title").classList.add("hidden");
   audio.playTrack("techno", { seed: L.run?.seed });
   controls.calibrate(); controls.resetLook(); controls.setEnabled(true);
-  try { const sv0 = localStorage.getItem("jet-view"); if ((sv0 === "cockpit" || sv0 === "chase") && sv0 !== game.view() && !L.lockView) game.setView(sv0); } catch { /* ignore */ }
+  try { localStorage.setItem("jet-view", "chase"); game.setView("chase"); } catch { /* ignore */ }
   try { localStorage.removeItem("jet-craft"); localStorage.removeItem("jet-craft-pick"); localStorage.removeItem("jet-roadster"); } catch { /* ignore */ }
   try { game.deployLevelCraft?.(); } catch (e) { console.warn(e); }
   window.__applyThrottle?.(parseFloat(document.getElementById('thr').style.getPropertyValue('--t')) || 0.35);
@@ -478,8 +478,7 @@ function showHighScores(score, done, lv = 1) {
   game.onReady = () => game.setThrottle(thr);
 }
 
-// ---------- camera view toggle (under the radar) ----------
-$("btn-view").addEventListener("pointerdown", (e) => { e.stopPropagation(); controls.requestView(); });
+// ---------- camera locked to chase: no cockpit/chase toggle ----------
 
 // ---------- pause when the tab is hidden ----------
 function goBackground() { audio.hold(); writeSave(); if (state === "playing") { state = "paused"; game.pause(); controls.setEnabled(false); $("resume").classList.remove("hidden"); } }
@@ -522,7 +521,7 @@ function frame(now) {
     try { game.update(dt); } catch (e) { if (!window.__updErr) { window.__updErr = 1; console.warn("b65 update guard", e); } }   // b65: a bad tick never skips the render
     game.render();
     if ((saveT += dt) > 4) { saveT = 0; writeSave(); }
-    { const vb = $("btn-view"), vv = game.view(); if (vb.dataset.view !== vv) vb.dataset.view = vv; }
+    if (game.view() !== "chase") game.setView("chase");
     { const hs = game.hudState(); hud.draw(hs, dt);
       const wx = game.weather(), spd = hs.player ? hs.player.speed : 150;
       rain2d.update(dt, wx === "rain" || wx === "storm" ? 1 : 0, game.view(), spd);
