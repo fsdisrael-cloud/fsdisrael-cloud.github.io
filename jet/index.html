@@ -5,6 +5,15 @@
 window.__jetErrors=[];
 window.addEventListener('error',function(e){try{window.__jetErrors.push(String(e.message||e));console.warn('jet-error',e.message||e);}catch(x){}});
 window.addEventListener('unhandledrejection',function(e){try{window.__jetErrors.push('promise: '+(e.reason&&e.reason.message||e.reason));console.warn('jet-reject',e.reason);}catch(x){}});
+try{
+  localStorage.removeItem('jet-craft');
+  localStorage.removeItem('jet-craft-pick');
+  localStorage.removeItem('jet-roadster');
+  for(var i=localStorage.length-1;i>=0;i--){
+    var k=localStorage.key(i)||'';
+    if(/craft|roadster/i.test(k)) localStorage.removeItem(k);
+  }
+}catch(x){}
 </script>
   <meta name="ubu-build" content="77" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
@@ -243,6 +252,6 @@ window.addEventListener('unhandledrejection',function(e){try{window.__jetErrors.
     </div>
   </section>
   <div id="build-tag" class="build-tag"></div>
-  <script type="module" src="js/main.js?v=77c"></script>
+  <script type="module" src="js/main.js?v=77d"></script>
 </body>
 </html>

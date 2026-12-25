@@ -1,6 +1,6 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=77c";
+import { createGame } from "./game.js?v=77d";
 import { createHud } from "./hud.js?v=77c";
 import { createControls } from "./controls.js?v=77b";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
@@ -196,11 +196,11 @@ const MENU_BUTTONS = [
 ];
 const SEC_LINKS = [
   { label: "HOW TO", run: () => showPanel("How to", HOW_HTML + `<p style="text-align:center;margin-top:14px"><a class="t26-cont" style="display:inline-block;text-decoration:none" href="howto/" target="_blank" rel="noopener"><span>OPEN FULL HOW-TO GUIDE</span></a></p>`) },    // PLACEHOLDER (function pending)
-  { label: "LEVELS", run: () => { showPanel("Levels", levelsHtml()); const f = document.getElementById("lv-jump"); f?.addEventListener("submit", (e) => { e.preventDefault(); const n = Math.max(1, Math.min(999, parseInt(document.getElementById("lv-num").value, 10) || 1)); levelNo = n; saveLevelNo(n); $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); clearSave(); play(); }); document.querySelectorAll(".craft-opt").forEach((b) => b.addEventListener("click", () => { const c = b.dataset.craft; try { if (c === "auto") localStorage.removeItem("jet-craft-pick"); else localStorage.setItem("jet-craft-pick", c); } catch { /* ignore */ } document.querySelectorAll(".craft-opt").forEach((x) => x.classList.toggle("on", x === b)); })); } },
+  { label: "LEVELS", run: () => { showPanel("Levels", levelsHtml()); const f = document.getElementById("lv-jump"); f?.addEventListener("submit", (e) => { e.preventDefault(); const n = Math.max(1, Math.min(999, parseInt(document.getElementById("lv-num").value, 10) || 1)); levelNo = n; saveLevelNo(n); $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); clearSave(); play(); }); } },
 ];
 function levelsHtml() {
   const d = buildLevel(Math.max(1, Math.min(999, levelNo)));
-  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><div class="craft-pick-row"><button type="button" class="craft-opt" data-craft="auto">AUTO</button><button type="button" class="craft-opt" data-craft="jet">JET</button><button type="button" class="craft-opt" data-craft="roadster">ROADSTER</button></div><p>Type any mission from 1 to 999. The Roadster Rocket appears as a guest on missions 20, 40, 60… Choose ROADSTER here to fly it on any mission.</p>`;
+  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. A boss waits on every 5th mission. Missions 4, 9, 14… land on the carrier only.</p>`;
 }
 function starTotal(add = 0) {
   let n = 0; try { n = parseInt(localStorage.getItem("jet-stars") || "0", 10) || 0; } catch { /* ignore */ }
@@ -307,7 +307,7 @@ async function launch(n, fromTap, sv) {
   audio.playTrack("techno", { seed: L.run?.seed });
   controls.calibrate(); controls.resetLook(); controls.setEnabled(true);
   try { const sv0 = localStorage.getItem("jet-view"); if ((sv0 === "cockpit" || sv0 === "chase") && sv0 !== game.view() && !L.lockView) game.setView(sv0); } catch { /* ignore */ }
-  try { localStorage.removeItem("jet-craft"); } catch { /* ignore */ }
+  try { localStorage.removeItem("jet-craft"); localStorage.removeItem("jet-craft-pick"); localStorage.removeItem("jet-roadster"); } catch { /* ignore */ }
   try { game.deployLevelCraft?.(); } catch (e) { console.warn(e); }
   window.__applyThrottle?.(parseFloat(document.getElementById('thr').style.getPropertyValue('--t')) || 0.35);
   game.setTime(0);   // b26: no time limit - the run ends when the lives are gone

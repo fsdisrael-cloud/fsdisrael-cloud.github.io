@@ -5,7 +5,6 @@ import { buildTerrain } from "./terrain.js?v=77b";
 import { createSky } from "./sky.js?v=77c";
 import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=77";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=77";
-import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=77";
 import { createCinema } from "./cinema.js?v=77";
 import { createWorldFx } from "./worldfx.js?v=77b";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
@@ -47,13 +46,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const cinema = createCinema(scene);
   const worldFx = createWorldFx(scene);
   let craft = "jet";
-  function craftForLevel(n) {
-    const lv = n || 1;
-    try {
-      const pick = localStorage.getItem("jet-craft-pick");
-      if (pick === "roadster" || pick === "jet") return pick;
-    } catch { /* ignore */ }
-    return lv % 20 === 0 ? "roadster" : "jet";
+  function craftForLevel() {
+    return "jet";
   }
   let photoEnv = null;
   let camLagX = 0, camLagY = 0, camLagZ = 0, killCamT = 0;
@@ -381,37 +375,30 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (plane) scene.remove(plane);
     shieldFx = null;
     const env = photoEnv || initEnv(renderer);
-    if (craft === "roadster") {
-      plane = createRoadster();
-      plane.scale.setScalar(1.92);
-    } else {
-      plane = createPlayerJet(colorKey, JET_TYPES[colorKey] || null);
-      plane.scale.setScalar(1.58);
-      try { applyJetSkin(plane, env); } catch (e) { console.warn(e); }
-    }
+    craft = "jet";
+    plane = createPlayerJet(colorKey, JET_TYPES[colorKey] || null);
+    plane.scale.setScalar(1.58);
+    try { applyJetSkin(plane, env); } catch (e) { console.warn(e); }
     muzzle.scale.setScalar(0.5);
     plane.add(muzzle);
     scene.add(plane);
   }
   function deployLevelCraft() {
     if (!L) return craft;
-    const want = craftForLevel(L.n, L.seed);
-    craft = want;
+    craft = "jet";
     makePlayer(L.run?.jet || "viper");
     if (player && plane) { plane.position.copy(player.pos); plane.quaternion.copy(player.q); }
-    if (craft === "roadster") events.toast?.("ROADSTER ROCKET DEPLOYED", "good");
     return craft;
   }
-  function setCraft(next) {
-    craft = next === "roadster" ? "roadster" : "jet";
+  function setCraft() {
+    craft = "jet";
+    try { localStorage.removeItem("jet-craft"); localStorage.removeItem("jet-craft-pick"); } catch { /* ignore */ }
     if (plane && player) {
       const keep = { p: player.pos.clone(), q: player.q.clone() };
       makePlayer(L?.run?.jet || "viper");
       plane.position.copy(keep.p); plane.quaternion.copy(keep.q);
       setCockpitMode(plane, viewMode === "cockpit");
-      if (craft === "roadster") setRoadsterCockpit(plane, viewMode === "cockpit");
     }
-    events.toast?.(craft === "roadster" ? "ROADSTER ROCKET DEPLOYED" : "FIGHTER JET", "good");
     return craft;
   }
 
@@ -1008,9 +995,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const o of level.objectives) progress[o.kind] = 0;
     setTargetStyle(level.run?.tgt || "army");
     applyWeaponStyle(level.run?.planet);
-    craft = craftForLevel(level.n, level.seed);
+    craft = "jet";
     makePlayer(level.run?.jet || "viper");
-    if (craft === "roadster") events.toast?.("ROADSTER ROCKET DEPLOYED", "good");
     { const env = photoEnv || initEnv(renderer); for (const m of terrain.materials) { m.envMap = env; m.needsUpdate = true; } try { applyEnvToScene(scene, env); } catch (e) { console.warn(e); } }
 
     // spawn: south of centre heading north
@@ -2144,7 +2130,6 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (L?.lockView && m !== viewMode) { events.toast?.("Stay in the cockpit for this lesson!"); return; }
     viewMode = m; try { localStorage.setItem("jet-view", m); } catch { /* ignore */ }
     setCockpitMode(plane, m === "cockpit");
-    if (craft === "roadster") setRoadsterCockpit(plane, m === "cockpit");
     controls.setLookMode(m);
     if (m === "chase" && progress.view != null && progress.view < 1) { progress.view = 1; events.toast?.("Outside view! ✓"); audio.lock(); }
     events.onView?.(m);
@@ -4263,7 +4248,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     running: () => running,
     ended: () => ended,
     setView, view: () => viewMode,
-    setCraft: (next) => { try { localStorage.setItem("jet-craft-pick", next === "roadster" ? "roadster" : "jet"); } catch { /* ignore */ } return setCraft(next); }, craft: () => craft, deployLevelCraft,
+    setCraft: () => setCraft(), craft: () => "jet", deployLevelCraft,
     barrelRoll: (d = 1) => startRoll(d),
     quit() { audio.seeker?.(false); audio.rwrLock?.(false); running = false; ended = true; controls.setEnabled(false); audio.stopEngine(); },
     level: () => L,
