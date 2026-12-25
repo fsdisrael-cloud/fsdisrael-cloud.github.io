@@ -72,14 +72,7 @@ export function createHud() {
   const _hv = new THREE.Vector3(), _hr = new THREE.Vector3(), _hu = new THREE.Vector3(), _hd = new THREE.Vector3();
   let hmdK = 0, smPitch = 0, smBank = 0;
   function hudTone(s) {
-    const hull = s.hull ?? 100;
-    const incoming = !!s.incoming || (s.missiles || []).some((m) => m.active && m.enemy);
-    if (incoming || hull < 28 || (s.critical || 0) > 0 || s.lockTarget) return { main: HR, cue: HR, glow: "rgba(255,70,70,0.55)", name: "danger" };
-    if (s.lockCand || ((s.lockTime || 0) > 0 && (s.lockTime || 0) < 1)) return { main: HA, cue: HA, glow: "rgba(255,180,60,0.5)", name: "caution" };
-    if ((s.fuel ?? 1) < 0.2 || s.lowAlt) return { main: HA, cue: HA, glow: "rgba(255,180,60,0.5)", name: "caution" };
-    const mach = (s.player?.speed || 0) / 340.3;
-    if (s.boost || s.coldGas || mach >= 1) return { main: HC, cue: HC, glow: "rgba(60,230,255,0.55)", name: "boost" };
-    return { main: HG, cue: HA, glow: "rgba(90,255,170,0.55)", name: "normal" };
+    return { main: HG, cue: HA, glow: "rgba(90,255,170,0.35)", name: "normal" };
   }
   function hline(x1, y1, x2, y2, col, lw = 1.6) {
     ctx.lineWidth = lw + 2; ctx.strokeStyle = HK; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
@@ -112,85 +105,29 @@ export function createHud() {
     hmdK = Math.min(1, hmdK + 0.05);
     const tone = hudTone(s);
     const HGX = tone.main, HAX = tone.cue;
+    const SPD = "#3de8ff", ALT = "#ffc45a";
     ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * hmdK; ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.shadowColor = tone.glow; ctx.shadowBlur = 4;
+    ctx.shadowColor = tone.glow; ctx.shadowBlur = 3;
     const cx = W / 2, cy = H / 2, sc = Math.min(W, H) / 420;
     const land = W > H;
-    _hd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
-    _hr.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
-    const hp = (deg, side = 0) => { const a = deg * Math.PI / 180; _hv.copy(P.pos).addScaledVector(_hd, Math.cos(a) * 1000).addScaledVector(_hu.set(0, 1, 0), Math.sin(a) * 1000).addScaledVector(_hr, side); return project(_hv, cam); };
-    // pitch ladder + artificial horizon: screen-locked, rolls with the jet, slides with pitch
-    const kAtt = 1 - Math.exp(-Math.max(0.008, dt) * 14);
-    smPitch += ((P.pitch || 0) - smPitch) * kAtt;
-    let bankErr = (P.bank || 0) - smBank;
-    if (bankErr > Math.PI) bankErr -= Math.PI * 2;
-    if (bankErr < -Math.PI) bankErr += Math.PI * 2;
-    smBank += bankErr * kAtt;
-    const pitchDeg = smPitch * 180 / Math.PI;
-    const roll = smBank;
-    const ppd = (land ? 6.4 : 7.6) * sc;
-    // bank-angle arc: ticks stay world-level while the aircraft pointer rolls with the jet
+
+    // b76: open center — only a delicate target circle with outer ticks
+    const rT = 18 * sc;
     ctx.save();
-    ctx.translate(cx, cy - (land ? 78 : 108) * sc);
-    ctx.strokeStyle = HGX; ctx.lineWidth = 1.25;
-    ctx.beginPath(); ctx.arc(0, 0, 46 * sc, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
-    for (const a of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) {
-      const r0 = 46 * sc, r1 = r0 + (a % 30 === 0 ? 8 : 5) * sc;
-      const ang = -Math.PI / 2 + a * Math.PI / 180;
-      ctx.beginPath(); ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0); ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1); ctx.stroke();
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = "#7dffb4"; ctx.lineWidth = 1.45;
+    ctx.beginPath(); ctx.arc(cx, cy, rT, 0, Math.PI * 2); ctx.stroke();
+    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+      const c0 = Math.cos(a), s0 = Math.sin(a);
+      hline(cx + c0 * (rT + 3.4 * sc), cy + s0 * (rT + 3.4 * sc), cx + c0 * (rT + 10.5 * sc), cy + s0 * (rT + 10.5 * sc), "#7dffb4", 1.35);
     }
-    ctx.rotate(-roll);
-    ctx.fillStyle = HAX;
-    ctx.beginPath(); ctx.moveTo(0, -46 * sc); ctx.lineTo(-5 * sc, -36 * sc); ctx.lineTo(5 * sc, -36 * sc); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#d8ffe8";
+    ctx.beginPath(); ctx.arc(cx, cy, 1.15, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    // aircraft waterline stays screen-fixed so roll is read against the moving horizon
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.strokeStyle = HAX; ctx.fillStyle = HAX; ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-28 * sc, 0); ctx.lineTo(-12 * sc, 0); ctx.lineTo(-12 * sc, 6 * sc);
-    ctx.moveTo(28 * sc, 0); ctx.lineTo(12 * sc, 0); ctx.lineTo(12 * sc, 6 * sc);
-    ctx.moveTo(0, -5 * sc); ctx.lineTo(0, 0);
-    ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, 2.1 * sc, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-roll);
-    for (let d = -40; d <= 40; d += 5) {
-      const y = (pitchDeg - d) * ppd;
-      if (Math.abs(y) > (land ? 118 : 168) * sc) continue;
-      const half = (d === 0 ? 118 : Math.abs(d) % 10 === 0 ? 78 : 52) * sc;
-      const gap = 22 * sc;
-      if (d === 0) {
-        hline(-half - 18 * sc, y, -gap, y, HGX, 1.7);
-        hline(gap, y, half + 18 * sc, y, HGX, 1.7);
-        continue;
-      }
-      const tick = (d > 0 ? 1 : -1) * 9 * sc;
-      if (d < 0) {
-        for (const s of [-1, 1]) {
-          for (let q = 0; q < 3; q++) {
-            const x0 = s * (gap + 8 * sc + q * 18 * sc), x1 = x0 + s * 11 * sc;
-            hline(x0, y, x1, y, HGX, 1.35);
-          }
-          hline(s * half, y, s * half, y + tick, HGX, 1.4);
-        }
-      } else {
-        hline(-half, y, -gap, y, HGX, 1.55);
-        hline(gap, y, half, y, HGX, 1.55);
-        hline(-half, y, -half, y + tick, HGX, 1.45);
-        hline(half, y, half, y + tick, HGX, 1.45);
-      }
-      if (d % 10 === 0) {
-        htext((d > 0 ? "+" : "") + d, -half - 16 * sc, y, HGX, 12 * sc);
-        htext((d > 0 ? "+" : "") + d, half + 16 * sc, y, HGX, 12 * sc);
-      }
-    }
-    ctx.restore();
-    // heading compass tape
+
+    // heading compass tape — top periphery, clear of radar and missile-cam
     const hdg = (((-P.yaw * 180 / Math.PI) % 360) + 360) % 360;
-    const ty = (land ? 28 : 36) * sc, tw = Math.min(W * (land ? 0.34 : 0.56), 320 * sc);
+    const ty = (land ? 22 : 28) * sc, tw = Math.min(W * (land ? 0.28 : 0.42), 260 * sc);
     hline(cx - tw / 2, ty + 11 * sc, cx + tw / 2, ty + 11 * sc, HGX, 1.15);
     for (let d = Math.floor((hdg - 36) / 5) * 5; d <= hdg + 36; d += 5) {
       const x = cx + (d - hdg) / 36 * tw / 2, dd = ((d % 360) + 360) % 360, major = dd % 10 === 0;
@@ -199,73 +136,47 @@ export function createHud() {
       if (dd % 30 === 0) htext(dd === 0 ? "N" : dd === 90 ? "E" : dd === 180 ? "S" : dd === 270 ? "W" : String(dd).padStart(3, "0"), x, ty - 5 * sc, HGX, 10 * sc);
     }
     hline(cx, ty + 13 * sc, cx - 6 * sc, ty + 21 * sc, HAX, 1.5); hline(cx, ty + 13 * sc, cx + 6 * sc, ty + 21 * sc, HAX, 1.5);
-    htext(String(Math.round(hdg) % 360).padStart(3, "0"), cx, ty + 32 * sc, HGX, 13 * sc);
+    htext(String(Math.round(hdg) % 360).padStart(3, "0"), cx, ty + 28 * sc, HGX, 13 * sc);
 
     // scrolling airspeed / Mach tape (left) and altitude tape (right)
     const kts = P.speed * 1.94384, mach = P.speed / 340.3, alt = P.pos.y;
-    const yL = cy, xL = land ? Math.max(78, W * 0.16) : Math.max(52, W * 0.16), xR = W - xL;
-    const tape = (x, val, step, side, label, fmt) => {
-      const hh = (land ? 78 : 92) * sc, px = 16 * sc;
-      ctx.save(); ctx.beginPath(); ctx.rect(side < 0 ? x - 62 * sc : x - 4 * sc, yL - hh - 4, 66 * sc, hh * 2 + 8); ctx.clip();
+    const yL = cy, xL = land ? Math.max(36, W * 0.07) : Math.max(22, W * 0.055), xR = W - xL;
+    const tape = (x, val, step, side, label, fmt, digit) => {
+      const hh = (land ? 70 : 84) * sc, px = 16 * sc;
+      ctx.save(); ctx.beginPath(); ctx.rect(side < 0 ? x - 58 * sc : x - 4 * sc, yL - hh - 4, 62 * sc, hh * 2 + 8); ctx.clip();
       for (let k = -8; k <= 8; k++) {
         const v0 = Math.round(val / step) * step + k * step, y = yL - (v0 - val) / step * px;
         if (Math.abs(y - yL) > hh + 8) continue;
         const major = Math.abs(v0 / step) % 2 < 0.01 || Math.abs((v0 / step) % 2) > 1.99;
-        hline(x, y, x + side * (major ? 9 : 5) * sc, y, HGX, 1.2);
-        if (major && Math.abs(y - yL) > 13 * sc) htext(fmt(v0), x + side * 28 * sc, y, HGX, 10 * sc);
+        hline(x, y, x + side * (major ? 9 : 5) * sc, y, HGX, 1.15);
+        if (major && Math.abs(y - yL) > 13 * sc) htext(fmt(v0), x + side * 26 * sc, y, digit, 10 * sc);
       }
       ctx.restore();
       hline(x, yL - hh, x, yL + hh, HGX, 1.15);
-      const bw = 52 * sc, bh = 20 * sc, bx = side > 0 ? x + 6 * sc : x - 6 * sc - bw;
+      const bw = 50 * sc, bh = 20 * sc, bx = side > 0 ? x + 6 * sc : x - 6 * sc - bw;
       caretBox(bx, yL, bw, bh, HGX);
       const caretX = side > 0 ? x + 2 * sc : x - 2 * sc;
       ctx.beginPath(); ctx.moveTo(caretX, yL); ctx.lineTo(caretX + side * 7 * sc, yL - 6 * sc); ctx.lineTo(caretX + side * 7 * sc, yL + 6 * sc); ctx.closePath();
-      ctx.fillStyle = HGX; ctx.fill();
-      htext(fmt(val), bx + bw / 2, yL, HGX, 13 * sc);
-      htext(label, x + side * 18 * sc, yL - hh - 12 * sc, HGX, 9 * sc);
+      ctx.fillStyle = digit; ctx.fill();
+      htext(fmt(val), bx + bw / 2, yL, digit, 13 * sc);
+      htext(label, x + side * 16 * sc, yL - hh - 12 * sc, HGX, 9 * sc);
     };
-    tape(xL, kts, 20, -1, "KTS", (v) => String(Math.max(0, Math.round(v))));
-    tape(xR, alt, 50, 1, "ALT M", (v) => String(Math.max(0, Math.round(v))));
-    if (mach >= 0.85 || (s.throttle || 0) > 0.92) htext("M " + mach.toFixed(2), xL - 8 * sc, yL + 22 * sc, mach >= 1 ? HAX : HGX, 11 * sc, "right");
-    // vertical speed caret beside the altitude tape
+    tape(xL, kts, 20, -1, "KTS", (v) => String(Math.max(0, Math.round(v))), SPD);
+    tape(xR, alt, 50, 1, "ALT M", (v) => String(Math.max(0, Math.round(v))), ALT);
+    if (mach >= 0.85 || (s.throttle || 0) > 0.92) htext("M " + mach.toFixed(2), xL + 8 * sc, yL + 22 * sc, mach >= 1 ? SPD : HGX, 11 * sc, "left");
     const vs = P.vel ? P.vel.y : 0, vsH = Math.max(-36, Math.min(36, vs * 0.35)) * sc;
-    hline(xR + 10 * sc, yL, xR + 10 * sc, yL - vsH, vs >= 0 ? HGX : HAX, 1.6);
-    hline(xR + 6 * sc, yL - vsH, xR + 14 * sc, yL - vsH, vs >= 0 ? HGX : HAX, 1.4);
+    hline(xR - 10 * sc, yL, xR - 10 * sc, yL - vsH, vs >= 0 ? HGX : HAX, 1.6);
+    hline(xR - 14 * sc, yL - vsH, xR - 6 * sc, yL - vsH, vs >= 0 ? HGX : HAX, 1.4);
 
-    // flight-path marker / velocity vector  -(o)-  and boresight
-    _hv.copy(P.pos).addScaledVector(P.vel && P.vel.lengthSq() > 1 ? _hu.copy(P.vel).normalize() : s.fwd, 600);
-    const fp = project(_hv, cam);
-    if (fp.on) {
-      ctx.save(); ctx.translate(fp.x, fp.y); ctx.rotate(roll);
-      for (const pass of [0, 1]) {
-        ctx.lineWidth = pass ? 1.55 : 3.4; ctx.strokeStyle = pass ? HGX : HK;
-        ctx.beginPath(); ctx.arc(0, 0, 7 * sc, 0, 7);
-        ctx.moveTo(-7 * sc, 0); ctx.lineTo(-18 * sc, 0);
-        ctx.moveTo(7 * sc, 0); ctx.lineTo(18 * sc, 0);
-        ctx.moveTo(0, -7 * sc); ctx.lineTo(0, -14 * sc); ctx.stroke();
-      }
-      ctx.restore();
-    }
-    _hv.copy(P.pos).addScaledVector(s.fwd, 600); const bs = project(_hv, cam);
-    if (bs.on) {
-      hline(bs.x - 8 * sc, bs.y, bs.x - 3 * sc, bs.y, HGX, 1.25);
-      hline(bs.x + 3 * sc, bs.y, bs.x + 8 * sc, bs.y, HGX, 1.25);
-      hline(bs.x, bs.y - 8 * sc, bs.x, bs.y - 3 * sc, HGX, 1.25);
-      hline(bs.x, bs.y + 3 * sc, bs.x, bs.y + 8 * sc, HGX, 1.25);
-    }
-
-    // box-free corner status
     const hull = Math.round(Math.max(0, Math.min(100, s.hull ?? 100)));
-    const wave = (document.getElementById("hud-level")?.textContent || "LEVEL").replace("LEVEL ", "W");
     const rk = s.rockets ?? s.player.rockets ?? 0, rack = s.rack || 10;
-    htext("SCORE  " + (s.score || 0), 12 * sc, (land ? 16 : 20) * sc, HGX, 11 * sc, "left");
-    htext(wave, W - 12 * sc, (land ? 16 : 20) * sc, HGX, 11 * sc, "right");
-    // b75: keep HULL / FUEL / MSL clear of the tactile throttle, stick, and weapon buttons
-    const statusY = land ? H - (H < 430 ? 128 : 172) : 118;
-    htext("HULL  " + hull + "%", 14 * sc, statusY, hull < 30 ? HR : HGX, 11 * sc, "left");
-    htext("MSL  " + rk + "/" + rack, W - 58 * sc, statusY, rk <= 2 ? HAX : HGX, 11 * sc, "right");
     const fuelK = Math.max(0, Math.min(1, s.fuel ?? 1));
-    htext("FUEL  " + Math.round(fuelK * 100), cx, statusY, fuelK < 0.2 ? HAX : HGX, 10 * sc);
+    const fuelCol = fuelK < 0.2 ? HR : fuelK < 0.4 ? ALT : "#b6ff4a";
+    const hullY = land ? 96 : 198;
+    const fuelY = land ? 128 : 88;
+    htext("HULL  " + hull + "%", land ? 98 : 14 * sc, hullY, hull < 30 ? HR : HGX, 11 * sc, "left");
+    htext("MSL  " + rk + "/" + rack, land ? W - 118 : W - 14 * sc, hullY, rk <= 2 ? HAX : HGX, 11 * sc, "right");
+    htext("FUEL  " + Math.round(fuelK * 100), cx, fuelY, fuelCol, 11 * sc);
     ctx.restore();
   }
   function paintNV(on) {
@@ -419,7 +330,7 @@ export function createHud() {
         ctx.moveTo(pr.x, pr.y - r); ctx.lineTo(pr.x + r, pr.y);
         ctx.lineTo(pr.x, pr.y + r); ctx.lineTo(pr.x - r, pr.y);
         ctx.closePath(); ctx.stroke();
-        label(pr.x, pr.y - r - 6, "MSL " + dist + "m", "#ff5238", 10);
+        label(pr.x, Math.max(168, pr.y - r - 6), "MSL " + dist + "m", "#ff5238", 10);
         ctx.restore();
       } else edgeArrow(m.p, cam, "#ff2222", true);
     }
@@ -499,85 +410,60 @@ export function createHud() {
     v.copy(p).applyMatrix4(cam.matrixWorldInverse);
     let ang = Math.atan2(-v.y, v.x);
     if (v.z > 0 && Math.abs(v.x) < 1e-3) ang = Math.PI / 2;
-    const cx = W / 2, cy = H / 2, rx = W / 2 - 46, ry = H / 2 - 56;
-    const x = cx + Math.cos(ang) * rx;
-    const y = Math.max(H > W ? 138 : 98, Math.min(H - (H > W ? 176 : 86), cy + Math.sin(ang) * ry));
+    const cx = W / 2, cy = H / 2, rx = W / 2 - 52, ry = H / 2 - 64;
+    let x = cx + Math.cos(ang) * rx;
+    let y = Math.max(H > W ? 214 : 128, Math.min(H - (H > W ? 188 : 96), cy + Math.sin(ang) * ry));
+    if (y < (H > W ? 214 : 168) && Math.abs(x - cx) < W * 0.28) y = H > W ? 214 : 168;
+    if (x < 108 && y < 168) x = 112;
+    if (x > W - 118 && y < 176) x = W - 122;
     ctx.save(); ctx.globalAlpha = 0.6; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc * 0.85, sc * 0.85);
     ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.quadraticCurveTo(-2, 0, -8, 11); ctx.closePath();
     ctx.lineWidth = 3.5; ctx.strokeStyle = "#000"; ctx.lineJoin = "round"; ctx.stroke();
     ctx.fillStyle = color; ctx.fill(); ctx.restore();
-    if (warn) label(x, y + 24, "!", color, 16);
-    if (text) label(x - Math.cos(ang) * 34, y - Math.sin(ang) * 26 + 4, text, "rgba(255,225,200,0.9)", 11);
+    if (warn) label(x, Math.min(H - 190, y + 22), "MSL", color, 11);
+    if (text) label(x - Math.cos(ang) * 34, Math.max(160, y - Math.sin(ang) * 26 + 4), text, "rgba(255,225,200,0.9)", 11);
   }
 
   // ---------- round radar (top left) ----------
   // Rotates with the jet heading (up = where the nose points). Red triangles = enemy planes (pointing along their heading),
   // orange squares = ground targets, orange base icon = army base, green ship icon = carrier. Sweep line + fading trail.
-  const RADAR_RANGE = 6500;
-  // build 15: brushed-steel bezel with machined chamfer, specular arcs, bolts and dial ticks (pre-rendered once per size)
-  let bezelCv = null, bezelS = 0;
-  function bezelFor(S, Ro) {
-    if (bezelCv && bezelS === S) return bezelCv;
-    const cv2 = document.createElement("canvas"); cv2.width = cv2.height = S; bezelS = S; bezelCv = cv2;
-    const b = cv2.getContext("2d"), c = S / 2;
-    b.beginPath(); b.arc(c, c, Ro, 0, 7); b.fillStyle = "#1a1f26"; b.fill();
-    b.save(); b.beginPath(); b.arc(c, c, Ro, 0, 7); b.clip();
-    // brushed circular grain: many hairline arcs of varying grey
-    let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 170; i++) {
-      const r = Ro * (0.7 + rnd() * 0.3), l = 60 + rnd() * 90;
-      b.strokeStyle = `rgba(${l},${l + 6},${l + 14},${0.22 + rnd() * 0.25})`; b.lineWidth = 0.6 + rnd() * 0.7;
-      b.beginPath(); b.arc(c, c, r, rnd() * 6.28, rnd() * 6.28 + 2); b.stroke();
-    }
-    // anisotropic highlight (conic) top-left + lower-right
-    const cg = b.createConicGradient ? b.createConicGradient(-2.4, c, c) : null;
-    if (cg) { cg.addColorStop(0, "rgba(255,255,255,.55)"); cg.addColorStop(0.1, "rgba(255,255,255,0)"); cg.addColorStop(0.42, "rgba(0,0,0,.42)"); cg.addColorStop(0.55, "rgba(255,255,255,.28)"); cg.addColorStop(0.7, "rgba(0,0,0,.4)"); cg.addColorStop(1, "rgba(255,255,255,.55)"); b.fillStyle = cg; b.fillRect(0, 0, S, S); }
-    b.restore();
-    // chamfer rim + inner shadow lip
-    b.lineWidth = Math.max(1, Ro * 0.03); b.strokeStyle = "rgba(255,255,255,.35)"; b.beginPath(); b.arc(c, c, Ro - b.lineWidth * 0.5, 0, 7); b.stroke();
-    b.lineWidth = Math.max(1.5, Ro * 0.05); b.strokeStyle = "rgba(0,0,0,.65)"; b.beginPath(); b.arc(c, c, Ro * 0.9, 0, 7); b.stroke();
-    // four hex bolts
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + i * Math.PI / 2, x = c + Math.cos(a) * Ro * 0.93, y = c + Math.sin(a) * Ro * 0.93, r = Math.max(1.2, Ro * 0.03);
-      b.beginPath(); b.arc(x, y, r, 0, 7); b.fillStyle = "#59616b"; b.fill(); b.lineWidth = 0.8; b.strokeStyle = "rgba(0,0,0,.8)"; b.stroke();
-    }
-    return cv2;
-  }
+  const RADAR_RANGE = 4200;
   function drawRadar(s) {
-    const S = radar.width, c = S / 2, R = c - 4 * dpr, u = dpr;
+    const css = radar.getBoundingClientRect().width || 86;
+    const want = Math.max(64, Math.round(css * dpr));
+    if (radar.width !== want || radar.height !== want) radar.width = radar.height = want;
+    const S = radar.width, c = S / 2, R = c - 3.4 * dpr, u = dpr;
     rctx.setTransform(1, 0, 0, 1, 0, 0);
     rctx.clearRect(0, 0, S, S);
-    // bezel
     let g;
-    rctx.drawImage(bezelFor(S, R + 3 * u), 0, 0);
-    rctx.beginPath(); rctx.arc(c, c, R - 1 * u, 0, 7); rctx.fillStyle = "#06100d"; rctx.fill();
-    // scope
-    rctx.save(); rctx.beginPath(); rctx.arc(c, c, R - 4 * u, 0, 7); rctx.clip();
-    g = rctx.createRadialGradient(c, c, R * 0.05, c, c, R);
-    g.addColorStop(0, "#0e3a2c"); g.addColorStop(1, "#04140f");
-    rctx.fillStyle = g; rctx.fillRect(0, 0, S, S);
+    rctx.beginPath(); rctx.arc(c, c, R, 0, 7);
+    g = rctx.createRadialGradient(c, c, R * 0.06, c, c, R);
+    g.addColorStop(0, "rgba(12, 56, 36, 0.58)");
+    g.addColorStop(1, "rgba(2, 14, 10, 0.78)");
+    rctx.fillStyle = g; rctx.fill();
+    rctx.lineWidth = 1.7 * u; rctx.strokeStyle = "rgba(126, 255, 188, 0.92)"; rctx.stroke();
+    rctx.beginPath(); rctx.arc(c, c, R - 2.2 * u, 0, 7);
+    rctx.lineWidth = 0.8 * u; rctx.strokeStyle = "rgba(70, 210, 140, 0.35)"; rctx.stroke();
+    rctx.save(); rctx.beginPath(); rctx.arc(c, c, R - 2.6 * u, 0, 7); rctx.clip();
     const yaw = s.player.yaw, cs = Math.cos(yaw), sn = Math.sin(yaw);
-    // range rings + cross
-    rctx.strokeStyle = "rgba(120,255,190,0.28)"; rctx.lineWidth = 1.2 * u;
-    for (const k of [0.33, 0.66, 0.97]) { rctx.beginPath(); rctx.arc(c, c, R * k, 0, 7); rctx.stroke(); }
+    rctx.strokeStyle = "rgba(140,255,196,0.48)"; rctx.lineWidth = 1.15 * u;
+    for (const k of [0.33, 0.66, 0.96]) { rctx.beginPath(); rctx.arc(c, c, R * k, 0, 7); rctx.stroke(); }
     rctx.beginPath(); rctx.moveTo(c - R, c); rctx.lineTo(c + R, c); rctx.moveTo(c, c - R); rctx.lineTo(c, c + R); rctx.stroke();
-    // compass ticks that turn with the heading
     const north = Math.atan2(-cs, sn);
     for (let i = 0; i < 36; i++) {
       const a = north + (i / 36) * Math.PI * 2, r1 = R * (i % 9 === 0 ? 0.84 : 0.91);
       rctx.beginPath(); rctx.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1); rctx.lineTo(c + Math.cos(a) * R * 0.97, c + Math.sin(a) * R * 0.97);
-      rctx.strokeStyle = i % 9 === 0 ? "rgba(190,255,225,0.85)" : "rgba(140,255,200,0.4)"; rctx.stroke();
+      rctx.strokeStyle = i % 9 === 0 ? "rgba(210,255,230,0.92)" : "rgba(140,255,200,0.42)"; rctx.lineWidth = (i % 9 === 0 ? 1.35 : 1) * u; rctx.stroke();
     }
-    rctx.font = `900 ${10 * u}px system-ui, sans-serif`; rctx.textAlign = "center"; rctx.textBaseline = "middle";
-    rctx.fillStyle = "#d8fff0"; rctx.fillText("N", c + Math.cos(north) * R * 0.74, c + Math.sin(north) * R * 0.74);
-    // sweep
+    rctx.font = `800 ${10 * u}px "Share Tech Mono", system-ui, sans-serif`; rctx.textAlign = "center"; rctx.textBaseline = "middle";
+    rctx.fillStyle = "#e8fff4"; rctx.fillText("N", c + Math.cos(north) * R * 0.74, c + Math.sin(north) * R * 0.74);
     const sa = sweep % (Math.PI * 2);
-    for (let i = 0; i < 14; i++) {
-      rctx.beginPath(); rctx.moveTo(c, c); rctx.arc(c, c, R, sa - (i + 1) * 0.055, sa - i * 0.055); rctx.closePath();
-      rctx.fillStyle = `rgba(110,255,180,${0.22 * (1 - i / 14)})`; rctx.fill();
+    for (let i = 0; i < 20; i++) {
+      rctx.beginPath(); rctx.moveTo(c, c); rctx.arc(c, c, R, sa - (i + 1) * 0.046, sa - i * 0.046); rctx.closePath();
+      rctx.fillStyle = `rgba(86,255,168,${0.34 * (1 - i / 20)})`; rctx.fill();
     }
     rctx.beginPath(); rctx.moveTo(c, c); rctx.lineTo(c + Math.cos(sa) * R, c + Math.sin(sa) * R);
-    rctx.strokeStyle = "rgba(170,255,210,0.95)"; rctx.lineWidth = 1.8 * u; rctx.stroke();
+    rctx.strokeStyle = "rgba(196,255,224,0.98)"; rctx.lineWidth = 2.15 * u; rctx.stroke();
     const toScope = (p) => {
       const dx = p.x - s.player.pos.x, dz = p.z - s.player.pos.z;
       let px = (dx * cs - dz * sn) / RADAR_RANGE, pz = (dx * sn + dz * cs) / RADAR_RANGE;
@@ -658,22 +544,14 @@ export function createHud() {
       }
     }
     rctx.restore();
-    // own jet
     rctx.save(); rctx.translate(c, c);
-    rctx.beginPath(); rctx.moveTo(0, -8 * u); rctx.lineTo(5.5 * u, 6 * u); rctx.lineTo(0, 3 * u); rctx.lineTo(-5.5 * u, 6 * u); rctx.closePath();
-    rctx.fillStyle = "#ffffff"; rctx.fill(); outline(1.3); rctx.restore();
-    // glass glare
-    g = rctx.createLinearGradient(0, 0, S, S * 0.6);
-    g.addColorStop(0, "rgba(255,255,255,0.20)"); g.addColorStop(0.5, "rgba(255,255,255,0)");
-    rctx.beginPath(); rctx.arc(c, c, R - 4 * u, 0, 7); rctx.fillStyle = g; rctx.fill();
-    // curved glass: dark edge vignette + soft sky reflection ellipse
-    g = rctx.createRadialGradient(c, c, R * 0.62, c, c, R - 3 * u);
-    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.5)");
-    rctx.beginPath(); rctx.arc(c, c, R - 4 * u, 0, 7); rctx.fillStyle = g; rctx.fill();
-    rctx.save(); rctx.beginPath(); rctx.arc(c, c, R - 5 * u, 0, 7); rctx.clip();
-    rctx.translate(c - R * 0.22, c - R * 0.5); rctx.rotate(-0.5); rctx.scale(1, 0.38);
-    g = rctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.62); g.addColorStop(0, "rgba(220,240,255,0.16)"); g.addColorStop(1, "rgba(220,240,255,0)");
-    rctx.beginPath(); rctx.arc(0, 0, R * 0.62, 0, 7); rctx.fillStyle = g; rctx.fill(); rctx.restore();
+    rctx.beginPath(); rctx.moveTo(0, -11.2 * u); rctx.lineTo(6.6 * u, 7.4 * u); rctx.lineTo(0, 3.5 * u); rctx.lineTo(-6.6 * u, 7.4 * u); rctx.closePath();
+    rctx.fillStyle = "#f4fff8"; rctx.fill();
+    rctx.lineWidth = 1.35 * u; rctx.strokeStyle = "#03140c"; rctx.stroke();
+    rctx.restore();
+    g = rctx.createRadialGradient(c - R * 0.28, c - R * 0.34, 0, c, c, R);
+    g.addColorStop(0, "rgba(220,255,236,0.16)"); g.addColorStop(0.45, "rgba(220,255,236,0)");
+    rctx.beginPath(); rctx.arc(c, c, R - 2.4 * u, 0, 7); rctx.fillStyle = g; rctx.fill();
   }
 
   function updateDom(s) {

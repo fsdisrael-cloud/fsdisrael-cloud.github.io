@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" /><script>/* b75: never paint a startup error banner on iPhone Safari. Log only; gameplay keeps running. */
+  <meta charset="UTF-8" /><script>/* b76: never paint a startup error banner on iPhone Safari. Log only; gameplay keeps running. */
 window.__jetErrors=[];
 window.addEventListener('error',function(e){try{window.__jetErrors.push(String(e.message||e));console.warn('jet-error',e.message||e);}catch(x){}});
 window.addEventListener('unhandledrejection',function(e){try{window.__jetErrors.push('promise: '+(e.reason&&e.reason.message||e.reason));console.warn('jet-reject',e.reason);}catch(x){}});
 </script>
-  <meta name="ubu-build" content="75" />
+  <meta name="ubu-build" content="76" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -22,7 +22,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__jetErrors.
   <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="img/icon-180.png" />
   <link rel="preload" href="fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="css/jet.css?v=75g" />
+  <link rel="stylesheet" href="css/jet.css?v=76f" />
   <link rel="stylesheet" href="css/loading.css?v=55" />
   <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
 <script>window.__titleArt=0;</script>
@@ -98,10 +98,6 @@ window.addEventListener('unhandledrejection',function(e){try{window.__jetErrors.
         </div>
       </div>
       <div class="scene-label" id="scene-label"></div>
-      <div id="craft-pick" class="craft-pick" role="group" aria-label="Choose craft">
-        <button type="button" class="craft-b on" data-craft="jet">FIGHTER JET</button>
-        <button type="button" class="craft-b" data-craft="roadster">ROADSTER ROCKET</button>
-      </div>
       <div id="menu-buttons" class="menu-buttons plates t26-sec"></div>
       <div class="sec-links" id="sec-links"></div>
       <button type="button" class="plate reroll" id="btn-reroll" aria-label="Choose scenery"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="8.5" cy="15.5" r="1.5"/></g></svg><span class="no-i18n" id="reroll-lbl">SCENE &amp; JET</span></button>
@@ -123,10 +119,9 @@ window.addEventListener('unhandledrejection',function(e){try{window.__jetErrors.
     <div class="radar-wrap">
       <canvas id="radar" aria-label="Radar"></canvas>
       <button type="button" class="view-btn" id="btn-view" aria-label="Camera view: cockpit or chase"><span class="vseg" data-v="cockpit">COCKPIT</span><span class="vseg" data-v="chase">CHASE</span></button>
-      <button type="button" class="view-btn" id="btn-craft" aria-label="Swap craft">CRAFT</button>
       <button type="button" class="view-btn" id="btn-roll" aria-label="Barrel roll">ROLL</button>
       <button type="button" class="view-btn nv-btn" id="nv-btn" aria-label="Night vision"><span class="vseg">NVG</span></button>
-      <div class="wcam" id="wcam" aria-label="Weapon camera"><canvas id="wcam-c" width="160" height="160"></canvas><i class="wcam-ring"></i></div>
+      <div class="wcam" id="wcam" aria-label="Missile camera"><canvas id="wcam-c" width="160" height="160"></canvas><i class="wcam-ring"></i><b class="wcam-lbl">MSL CAM</b></div>
     </div>
     <canvas id="rain-canopy"></canvas>
     <div id="splash" class="splash"></div>
@@ -241,6 +236,6 @@ window.addEventListener('unhandledrejection',function(e){try{window.__jetErrors.
     </div>
   </section>
   <div id="build-tag" class="build-tag"></div>
-  <script type="module" src="js/main.js?v=75g"></script>
+  <script type="module" src="js/main.js?v=76g"></script>
 </body>
 </html>

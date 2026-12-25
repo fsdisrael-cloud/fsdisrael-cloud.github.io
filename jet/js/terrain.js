@@ -94,13 +94,13 @@ function proceduralCanvas(size, seed) {
   c.width = c.height = size;
   const g = c.getContext("2d");
   const sky = g.createLinearGradient(0, 0, size, size);
-  sky.addColorStop(0, "#1a4f78"); sky.addColorStop(0.28, "#2f6f8c"); sky.addColorStop(0.42, "#c2b48a"); sky.addColorStop(0.55, "#6a7a48"); sky.addColorStop(1, "#4a4034");
+  sky.addColorStop(0, "#063044"); sky.addColorStop(0.28, "#0d6a78"); sky.addColorStop(0.42, "#d2b06a"); sky.addColorStop(0.55, "#2f6a32"); sky.addColorStop(1, "#3a2a22");
   g.fillStyle = sky; g.fillRect(0, 0, size, size);
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const forest = ["#2f4a28", "#3d5a30", "#4a6234", "#2a3c24", "#536838"];
-  const rock = ["#6a5a4a", "#7a6a58", "#5a5048", "#8a7864", "#4e463e"];
-  const sand = ["#c8b48a", "#d4c49a", "#b8a478"];
+  const forest = ["#1f5a28", "#2d7430", "#3a8434", "#184820", "#4a8a38"];
+  const rock = ["#5a4034", "#6e4c3a", "#4a342c", "#7a5844", "#3e2c26"];
+  const sand = ["#e0c27a", "#d4b068", "#c8a45c"];
   for (let i = 0; i < 420; i++) {
     const x = size * 0.34 + rnd() * size * 0.66, y = rnd() * size;
     g.fillStyle = forest[i % forest.length];
@@ -118,12 +118,49 @@ function proceduralCanvas(size, seed) {
     g.beginPath(); g.ellipse(size * 0.36 + rnd() * size * 0.08, rnd() * size, 10 + rnd() * 28, 8 + rnd() * 18, 0, 0, Math.PI * 2); g.fill();
   }
   const sea = g.createLinearGradient(0, 0, size * 0.4, 0);
-  sea.addColorStop(0, "#083056"); sea.addColorStop(0.55, "#0d5a78"); sea.addColorStop(0.86, "#1a7a88"); sea.addColorStop(1, "rgba(26,122,136,0)");
+  sea.addColorStop(0, "#04243e"); sea.addColorStop(0.55, "#0a6a78"); sea.addColorStop(0.86, "#1aa090"); sea.addColorStop(1, "rgba(26,160,144,0)");
   g.fillStyle = sea; g.fillRect(0, 0, size * 0.4, size);
-  g.strokeStyle = "rgba(230,236,230,0.35)"; g.lineWidth = 3;
+  g.strokeStyle = "rgba(230,246,240,0.4)"; g.lineWidth = 3;
   for (let i = 0; i < 14; i++) { g.beginPath(); g.moveTo(size * 0.34, rnd() * size); g.quadraticCurveTo(size * 0.38, rnd() * size, size * 0.42, rnd() * size); g.stroke(); }
-  g.strokeStyle = "rgba(70,58,46,0.45)"; g.lineWidth = 2;
+  g.strokeStyle = "rgba(70,48,36,0.5)"; g.lineWidth = 2;
   for (let i = 0; i < 16; i++) { g.beginPath(); g.moveTo(size * 0.42, rnd() * size); g.bezierCurveTo(rnd() * size, rnd() * size, rnd() * size, rnd() * size, size, rnd() * size); g.stroke(); }
+  return c;
+}
+
+function stylizedFromHeight(grid, rawGrid, SEG, seed) {
+  const size = 1024, N = SEG + 1;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  const img = g.createImageData(size, size), d = img.data;
+  let s = seed || 7;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const sample = (arr, fx, fz) => {
+    const i = Math.max(0, Math.min(SEG - 1, Math.floor(fx))), j = Math.max(0, Math.min(SEG - 1, Math.floor(fz)));
+    const ax = fx - i, az = fz - j;
+    const a = arr[j * N + i], b0 = arr[j * N + i + 1], c0 = arr[(j + 1) * N + i], d0 = arr[(j + 1) * N + i + 1];
+    return (a * (1 - ax) + b0 * ax) * (1 - az) + (c0 * (1 - ax) + d0 * ax) * az;
+  };
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const fx = x / size * SEG, fz = y / size * SEG;
+    const h = sample(grid, fx, fz), raw = sample(rawGrid, fx, fz);
+    const slope = Math.abs(sample(grid, Math.min(SEG, fx + 1), fz) - h) + Math.abs(sample(grid, fx, Math.min(SEG, fz + 1)) - h);
+    const nse = Math.sin(x * 0.071 + y * 0.053) * 0.5 + Math.sin(x * 0.019 - y * 0.027) * 0.5;
+    let r, gg, b;
+    if (raw < 0.2 || h < 0.4) { r = 8; gg = 62 + nse * 8; b = 92 + nse * 12; }
+    else if (h < 8) { r = 214 + nse * 8; gg = 184; b = 112; }
+    else if (slope > 18 || h > 160) { r = 78 + slope + nse * 10; gg = 52; b = 40; }
+    else if (h > 90) { r = 92 + nse * 8; gg = 78; b = 52; }
+    else {
+      const patch = Math.sin(x * 0.037 + y * 0.021) * 0.5 + Math.sin(x * 0.011 - y * 0.029) * 0.5 + nse * 0.25;
+      if (patch > 0.28) { r = 46; gg = 78 + nse * 10; b = 34; }
+      else if (patch < -0.22) { r = 92; gg = 74; b = 42; }
+      else { r = 34 + nse * 10; gg = 86 + nse * 12; b = 38; }
+    }
+    const k = (y * size + x) * 4;
+    d[k] = Math.max(0, Math.min(255, r)); d[k + 1] = Math.max(0, Math.min(255, gg)); d[k + 2] = Math.max(0, Math.min(255, b)); d[k + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
   return c;
 }
 
@@ -161,14 +198,12 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
   const esri = (z, x, y) => `${ESRI}/${z}/${y}/${x}`;
   const terr = (z, x, y) => `${TERRARIUM}/${z}/${x}/${y}.png`;
   onProgress?.(0.1);
-  const [img, imgF, el, elF] = await Promise.all([
-    mosaic(esri, Z, mxA, mxB, myBot, myTop, 256, "#5a6a4c"),
-    mosaic(esri, ZF, fA, fB, fBot, fTop, 256, "#5a6a4c"),
+  const [el, elF] = await Promise.all([
     mosaic(terr, 11, mxA, mxB, myBot, myTop),
     mosaic(terr, 8, fA, fB, fBot, fTop),
   ]);
   onProgress?.(0.8);
-  const imageryOk = img.ok >= img.total * 0.7;
+  const imageryOk = false;
   const elev = elevSampler(el);
   const elevF = elevSampler(elF);
 
@@ -220,14 +255,50 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
     }
     for (let i = 0; i < pos.count; i++) pos.setY(i, grid[i]);
   }
+  // b76: sculpt sharper volcanic peaks and terraced cliff ridges
+  {
+    const N = SEG + 1;
+    let peak = 1;
+    for (let i = 0; i < grid.length; i++) if (grid[i] > peak) peak = grid[i];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i, h = grid[k];
+      if (h < 6) continue;
+      const t = h / peak;
+      const ridge = Math.sin(i * 0.37 + j * 0.21) * 7 + Math.sin(i * 0.11 - j * 0.17) * 11;
+      grid[k] = h + Math.pow(t, 1.35) * 46 + Math.max(0, ridge) * Math.min(1, t * 1.4);
+    }
+    for (let i = 0; i < pos.count; i++) pos.setY(i, grid[i]);
+  }
+  // b76: guarantee a living ocean + sculpted island silhouette even on inland tiles
+  {
+    const N = SEG + 1;
+    let waterN = 0;
+    for (let i = 0; i < rawGrid.length; i++) if (rawGrid[i] < 0.15) waterN++;
+    if (waterN < rawGrid.length * 0.14) {
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const k = j * N + i;
+        const x = pos.getX(k), z = pos.getZ(k);
+        const d = Math.hypot(x, z) / (W * 0.5);
+        const island = 1 - Math.min(1, Math.max(0, (d - 0.42) / 0.28));
+        if (island <= 0.02) {
+          rawGrid[k] = -12; grid[k] = 0; pos.setY(k, 0);
+        } else {
+          const peak = Math.pow(island, 1.15) * (90 + 160 * Math.max(0, Math.sin(i * 0.19) * Math.cos(j * 0.16)));
+          const h = Math.max(grid[k] * island, peak * 0.55 + grid[k] * 0.35);
+          grid[k] = h; rawGrid[k] = h; pos.setY(k, h);
+        }
+      }
+    }
+    for (let i = 0; i < pos.count; i++) pos.setY(i, grid[i]);
+  }
   geo.computeVertexNormals();
   const texSize = quality === "low" ? 1024 : 2048;
-  const detailCanvas = imageryOk ? gradeCrop(img, mxA, mxB, myBot, myTop, texSize) : proceduralCanvas(texSize, 7);
+  const detailCanvas = stylizedFromHeight(grid, rawGrid, SEG, 76);
   const tex = new THREE.CanvasTexture(detailCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const bump = bumpFrom(detailCanvas);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, bumpMap: bump, bumpScale: 14, roughness: 0.78, metalness: 0.06, envMapIntensity: 0.35 });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, bumpMap: bump, bumpScale: 6, roughness: 0.82, metalness: 0.04, envMapIntensity: 0.28 });
   const detail = new THREE.Mesh(geo, mat);
   detail.position.set(cx, 0, cz);
 
@@ -247,7 +318,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
     fpos.setY(i, inside ? -400 : h - 4); // hidden under the detailed map inside its area
   }
   fgeo.computeVertexNormals();
-  const fCanvas = img.ok && imgF.ok >= imgF.total * 0.7 ? gradeCrop(imgF, fA, fB, fBot, fTop, 1024) : proceduralCanvas(512, 3);
+  const fCanvas = proceduralCanvas(512, 3);
   const ftex = new THREE.CanvasTexture(fCanvas);
   ftex.colorSpace = THREE.SRGBColorSpace;
   const fmat = new THREE.MeshStandardMaterial({ map: ftex, bumpMap: bumpFrom(fCanvas), bumpScale: 8, roughness: 0.84, metalness: 0.04, envMapIntensity: 0.22 });

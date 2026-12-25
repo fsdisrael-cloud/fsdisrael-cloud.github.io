@@ -1111,8 +1111,7 @@ body.on-title.title-ready .t26-bottom,
 body.on-title.title-ready .sec-links,
 body.on-title.title-ready .t26-plate,
 body.on-title.title-ready #btn-reroll,
-body.on-title.title-ready #scene-label,
-body.on-title.title-ready #craft-pick {
+body.on-title.title-ready #scene-label {
   visibility: visible !important;
   opacity: 1 !important;
   animation: none !important;
@@ -1299,8 +1298,6 @@ body.in-game .weapons .wbtn .cnt { position: absolute; left: 50%; right: auto; t
 /* =====================================================================
    b74: holographic fighter HUD — open sky, ghost touch controls
    ===================================================================== */
-body.in-game #radar,
-body.in-game #wcam,
 body.in-game .stats,
 body.in-game .top-center,
 body.in-game #fuel-dial,
@@ -1336,24 +1333,18 @@ body.in-game .radar-wrap {
   gap: 8px !important;
   z-index: 34;
 }
-body.in-game #btn-view, body.in-game #btn-craft, body.in-game #btn-roll {
+body.in-game #btn-view, body.in-game #btn-roll {
   width: 44px !important; height: 44px !important; padding: 0 !important;
   border-radius: 8px !important; border: 1px solid rgba(150,255,200,.62) !important;
   background: linear-gradient(180deg, rgba(180,255,220,.16), rgba(8,28,16,.32)) !important; color: #d4ffe6 !important;
   box-shadow: inset 0 1px 0 rgba(220,255,235,.28), 0 0 12px rgba(80,255,160,.14) !important;
   font: 700 8px/1 "Share Tech Mono", monospace !important; letter-spacing: .12em;
 }
-.craft-pick { display: none; gap: 8px; margin: 6px 0 2px; }
-body.on-title .craft-pick {
-  display: flex !important; position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(env(safe-area-inset-bottom) + 168px); z-index: 95; pointer-events: auto;
+body.in-game #btn-view {
+  width: auto !important; min-width: 118px !important; height: 36px !important;
+  display: flex !important; align-items: center; justify-content: center; gap: 8px;
 }
-body.in-game .craft-pick { display: none !important; }
-.craft-b { pointer-events: auto; min-width: 118px; height: 34px; border-radius: 8px; border: 1px solid rgba(255,220,160,.45); background: rgba(8,12,18,.72); color: #ffe6c0; font: 700 11px/1 "Share Tech Mono", monospace; letter-spacing: .08em; }
-.craft-b.on { border-color: #9dffc4; color: #d8ffe8; box-shadow: 0 0 12px rgba(80,255,160,.28); }
-body.in-game #btn-view .vseg { display: none !important; }
-body.in-game #btn-view::after { content: "VIEW"; font: 700 8px/1 "Share Tech Mono", monospace; letter-spacing: .12em; color: #b8ffd4; }
-body.in-game #btn-view .vseg { color: rgba(160,255,200,.55) !important; background: transparent !important; font-size: 9px !important; letter-spacing: .16em; }
+body.in-game #btn-view .vseg { display: inline !important; color: rgba(160,255,200,.55) !important; background: transparent !important; font-size: 9px !important; letter-spacing: .14em; }
 body.in-game #btn-view[data-view="chase"] .vseg[data-v="chase"],
 body.in-game #btn-view[data-view="cockpit"] .vseg[data-v="cockpit"] {
   color: #d8ffe8 !important; background: transparent !important; text-shadow: 0 0 8px rgba(120,255,180,.7);
@@ -1470,4 +1461,82 @@ body.in-game .tgt small { color: #9dffc4; text-shadow: 0 0 6px rgba(80,255,160,.
   body.in-game .specials { right: calc(env(safe-area-inset-right) + 84px) !important; bottom: calc(env(safe-area-inset-bottom) + 8px) !important; }
   body.in-game .radar-wrap { left: calc(env(safe-area-inset-left) + 52px) !important; bottom: calc(env(safe-area-inset-bottom) + 86px) !important; }
   body.in-game #btn-view { width: 34px !important; height: 34px !important; }
+}
+
+/* =====================================================================
+   b76: clean start, peripheral radar + missile-cam, COCKPIT / CHASE labels
+   ===================================================================== */
+body.on-title .craft-pick, #craft-pick, #btn-craft { display: none !important; }
+body.in-game #radar {
+  display: block !important;
+  position: fixed !important;
+  left: calc(env(safe-area-inset-left) + 10px) !important;
+  top: calc(env(safe-area-inset-top) + 50px) !important;
+  width: 86px !important; height: 86px !important;
+  border-radius: 50% !important;
+  background: rgba(4, 18, 12, 0.28) !important;
+  box-shadow: 0 0 0 1.6px rgba(110, 255, 180, 0.82), 0 0 18px rgba(60, 255, 150, 0.22), inset 0 0 16px rgba(0, 24, 12, 0.35) !important;
+  filter: none !important;
+  z-index: 35;
+  pointer-events: none;
+}
+body.in-game #wcam.wcam {
+  display: none !important;
+  position: fixed !important;
+  left: auto !important;
+  right: calc(env(safe-area-inset-right) + 10px) !important;
+  top: calc(env(safe-area-inset-top) + 64px) !important;
+  width: 98px !important; height: 98px !important;
+  margin: 0 !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  z-index: 42;
+  opacity: 0;
+  background: #04140c !important;
+  transform: translateY(-8px) scale(0.96);
+  transition: opacity .22s ease, transform .22s ease;
+}
+body.in-game #speed-streaks { z-index: 4 !important; }
+body.in-game #wcam.wcam.live {
+  display: block !important;
+  opacity: 1;
+  transform: none;
+}
+body.in-game #wcam.wcam canvas {
+  border-radius: 14px !important;
+  background: #04140c !important;
+}
+body.in-game .wcam-ring {
+  border-radius: 14px !important;
+  box-shadow: 0 0 0 1.6px rgba(110,255,180,.88), 0 0 16px rgba(80,255,160,.24), inset 0 0 16px rgba(0,0,0,.45) !important;
+  background: none !important;
+}
+body.in-game .wcam-lbl {
+  position: absolute; left: 0; right: 0; top: 5px;
+  font: 700 8px/1 "Share Tech Mono", monospace; letter-spacing: .18em;
+  color: #d8ffe8; text-align: center; text-shadow: 0 1px 0 #000, 0 0 8px rgba(80,255,160,.45);
+  pointer-events: none;
+}
+body.in-game .radar-wrap {
+  left: calc(env(safe-area-inset-left) + 10px) !important;
+  top: calc(env(safe-area-inset-top) + 144px) !important;
+  bottom: auto !important;
+  flex-direction: row !important;
+}
+body.in-game #btn-view {
+  width: auto !important; min-width: 118px !important; height: 32px !important;
+}
+@media (orientation: portrait) {
+  body.in-game .specials {
+    right: calc(env(safe-area-inset-right) + 10px) !important;
+    top: calc(env(safe-area-inset-top) + 172px) !important;
+    bottom: auto !important;
+  }
+  body.in-game #btn-view { width: auto !important; min-width: 112px !important; height: 32px !important; }
+  body.in-game .radar-wrap { top: calc(env(safe-area-inset-top) + 144px) !important; bottom: auto !important; }
+}
+@media (orientation: landscape) {
+  body.in-game #radar { width: 76px !important; height: 76px !important; top: calc(env(safe-area-inset-top) + 40px) !important; }
+  body.in-game #wcam.wcam { width: 90px !important; height: 90px !important; top: calc(env(safe-area-inset-top) + 60px) !important; }
+  body.in-game .radar-wrap { top: calc(env(safe-area-inset-top) + 124px) !important; }
 }
