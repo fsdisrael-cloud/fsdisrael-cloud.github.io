@@ -164,6 +164,7 @@
       '<div class="s3-tri s3-duo">' + mini("Slap mode", "slap") + mini("Auto slap", "autoSlap") + "</div>" +
       '<div class="s3-tri" id="s3-learn">' +
         '<button type="button" class="s3-chip" data-learn="pick">PICK</button>' +
+        '<button type="button" class="s3-chip" data-learn="slap">SLAP</button>' +
         '<button type="button" class="s3-chip" data-learn="zoom">ZOOM</button>' +
         '<button type="button" class="s3-chip" data-learn="slow">SLOW-MO</button>' +
       "</div>" +
@@ -214,6 +215,7 @@
     if (b.dataset.studio) { if (window.XBassStudio37) XBassStudio37.open(); return; }
     if (b.dataset.learn && window.XBass) {
       if (b.dataset.learn === "pick" && XBass.togglePick) XBass.togglePick();
+      if (b.dataset.learn === "slap" && XBass.toggleSlap) XBass.toggleSlap();
       if (b.dataset.learn === "zoom" && XBass.toggleZoom) XBass.toggleZoom();
       if (b.dataset.learn === "slow" && XBass.toggleSlow) XBass.toggleSlow();
       refresh(el); return;
