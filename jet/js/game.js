@@ -1101,11 +1101,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     try { /* Build 82: keep procedural terrain; no pasted photo wallpaper. */ } catch (e) { console.warn(e); }
     half = terrain.half; center.copy(terrain.center);
     style.uCenter.value.set(center.x, center.z);
-    style.uDesert.value = ((level.biome80 || biomeForLevel(level.n))?.id === "desert") ? 1 : 0;
+    style.uDesert.value = ((level.biome80 || biomeForLevel(level.n))?.id === "desert" || level.biome === "desert") ? 1 : 0;
     setQuality(opts.quality); for (const m of terrain.materials) { patchTerrain(m); m.needsUpdate = true; } setLake(terrain.lake);
     smokeMat.uniforms.uLight.value = level.time === "night" ? 0.3 : level.time === "dusk" || level.time === "dawn" ? 0.75 : 1;
     const biome80 = level.biome80 || biomeForLevel(level.n);
     level.biome80 = biome80;
+    style.uDesert.value = biome80?.id === "desert" ? 1 : 0;
     if (!/[?&](time|weather)=/.test(location.search) && biome80) {
       level.time = biome80.time;
       level.weather = biome80.weather;
@@ -1113,6 +1114,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     sky.apply(level.time, level.weather, { center, half, seed: (level.seed % 100000) + 1, terrain: terrain.materials, planet: level.run?.planet, season: level.run?.planetKey === "earth" ? SEASONS[level.run.season] : null });
     try { sky.applyBiome?.(biome80); } catch (e) { console.warn(e); }
+    if (biome80?.id === "desert") {
+      style.uDesert.value = 1;
+      for (const m of terrain.materials) { if (m?.color) m.color.setHex(0xc46a38); m.needsUpdate = true; }
+    }
     try { sky.setPhotoSky?.(null, 0); } catch (e) { console.warn(e); }
     const stormMood = level.weather === "storm" || level.time === "dusk";
     const fogC = new THREE.Color(biome80?.fog || fogColorFor(stormMood, level.time === "day" || level.time === "dawn").getHex());
@@ -2179,7 +2184,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const focus = c.ej && c.ej.st >= 1 ? c.ej.pos : (plane ? plane.position : c.p);
     const jetP = plane && plane.visible ? plane.position : c.p;
     tC.copy(focus).lerp(jetP, c.ej && c.ej.st >= 2 ? 0.38 : 0.18);
-    const ang = c.ang0 + T * 0.42, rad = Math.min(92, 28 + T * 11), elev = Math.min(0.42, 0.16 + T * 0.04);
+    const ang = c.ang0 + T * 0.38, rad = Math.min(128, 42 + T * 14), elev = Math.min(0.38, 0.14 + T * 0.035);
     c.camR += (rad - c.camR) * (1 - Math.exp(-dt * 3));
     const ce = Math.cos(elev);
     tA.set(tC.x + Math.sin(ang) * c.camR * ce, tC.y + Math.sin(elev) * c.camR + 8, tC.z + Math.cos(ang) * c.camR * ce);

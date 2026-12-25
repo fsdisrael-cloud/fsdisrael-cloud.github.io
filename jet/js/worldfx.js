@@ -125,7 +125,7 @@ export function createWorldFx(scene) {
         }
         float fogF = 1.0 - exp(-dist * uFogD * 0.92);
         float graze = pow(1.0 - max(V.y, 0.0), 1.85);
-        col = mix(col, uFogC, clamp(fogF * 0.78 + graze * 0.62, 0.0, 0.97));
+        col = mix(col, uFogC, clamp(fogF * 0.82 + graze * 0.78, 0.0, 0.985));
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
