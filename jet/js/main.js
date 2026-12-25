@@ -286,6 +286,7 @@ async function launch(n, fromTap, sv) {
   $("results").classList.add("hidden"); $("pause").classList.add("hidden"); $("resume").classList.add("hidden"); $("crash").classList.add("hidden");
   liveLoad = !!(!sv && preload && preload.n === n && preloadReady);
   let p = !sv && preload && preload.n === n ? preload : null;
+  if (p && n === 1 && p.level?.run?.time === "night") { game.quit(); p = null; preload = null; }
   if (!p) { game.quit(); p = startPreload(n, sv ? { ...sv.run, planet: PLANETS[sv.run.planetKey] } : undefined); } // every launch rolls a new random world
   loading.show(`Level ${n} - ${runLabel(p.level.run)}`);
   $("loading").classList.toggle("live", liveLoad);
@@ -324,7 +325,7 @@ function play(sv) {
   audio.unlock();
   controls.startTiltIfAllowed();   // never asks for motion permission here: only the TILT toggle does
   if (!sv) { carryScore = 0; carryLives = 5; }
-  launch(sv ? sv.n : levelNo, true, sv);
+  launch(sv ? sv.n : levelNo, true, sv);   // title preload is reused only when it is already a daylight/dusk scene
 }
 
 function onLevelEnd(r) {

@@ -169,7 +169,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
           void main(){ float r = length(vUv); float a = atan(vUv.y, vUv.x) / 6.2832;
             float ring = smoothstep(0.62, 0.86, r) * (1.0 - smoothstep(0.88, 1.0, r));
             vec3 c = mix(uCol, hsv(fract(a * 2.0 + uHue + r * 0.8)), uMix);
-            float fade = (1.0 - uK); gl_FragColor = vec4(c * 1.4 * ring * fade * fade, ring * fade); }`,
+            float fade = (1.0 - uK); gl_FragColor = vec4(c * 0.72 * ring * fade * fade, ring * fade * 0.85); }`,
       });
       const m = new THREE.Mesh(geo, mat); m.visible = false; m.frustumCulled = false; m.renderOrder = 7; scene.add(m);
       shocks.push({ m, mat, t: 0, life: 0.7, size: 30, active: false });
@@ -295,11 +295,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
   }
   const hexRGB = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
-  const SMOKE_RB = { life: 4.2, w0: 0.7, w1: 5.4, r: 0.78, g: 0.79, b: 0.82, a: 0.88, rise: 1.15, spread: 1.05, fade: 1.2 };   // b73: thicker cinematic missile smoke
+  const SMOKE_RB = { life: 5.6, w0: 1.35, w1: 9.4, r: 0.78, g: 0.79, b: 0.82, a: 0.96, rise: 1.35, spread: 1.35, fade: 1.08 };
   const FLAME_RB = { life: 0.13, w0: 0.9, w1: 0.12, r: 1, g: 0.6, b: 0.2, a: 0.95, add: true, fade: 0.8 };
   const EMISS_RB = { life: 3.4, w0: 0.5, w1: 4.2, r: 0.78, g: 0.8, b: 0.84, a: 0.7, rise: 1.2, spread: 1.0, fade: 1.2 };
   const BOMB_RB = { life: 2.0, w0: 0.3, w1: 2.0, r: 0.85, g: 0.86, b: 0.88, a: 0.6, rise: 0.6, spread: 0.5, fade: 1.3 };
-  const TIP_RB = { life: 2.15, w0: 0.2, w1: 1.85, r: 0.94, g: 0.96, b: 1, a: 0.84, fade: 1.1 };   // b73: longer wingtip vortices on banks and boosts
+  const TIP_RB = { life: 3.2, w0: 0.42, w1: 3.4, r: 0.92, g: 0.96, b: 1, a: 0.96, fade: 0.95 };
   let wtRb = [null, null], wtOn = false, dbgG = 0, dbgCam = null;
   function spawnDebris(p, n, speed, inherit) {
     let k = 0;
@@ -317,7 +317,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
   }
   function explode(p, size = 12, big = 1) {
-    size *= 1.42;   // b73: larger cinematic blasts
+    size *= 1.38;   // layered fireball, smoke and shockwave
     const e = explosions.find((x) => !x.active) || explosions[0];
     e.active = false; e.g.visible = false;
     const std = WS.kind === "std";
@@ -325,7 +325,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const nf = Math.round(12 + big * 9);
     for (let i = 0; i < nf; i++) {
       tA.set(rng() - 0.5, rng() * 0.8 - 0.05, rng() - 0.5).normalize().multiplyScalar(size * (0.5 + rng() * 2.2));
-      fx(tB.copy(p).addScaledVector(tA, 0.1), tA, size * 0.55, size * (1.0 + rng() * 0.9), 0.45 + rng() * 0.6, std ? null : (rng() < 0.4 ? 0xffffff : WS.fx), -3, 1.8);
+      fx(tB.copy(p).addScaledVector(tA, 0.1), tA, size * 0.7, size * (1.25 + rng() * 1.05), 0.7 + rng() * 0.7, std ? (rng() < 0.35 ? 0xffe0a0 : rng() < 0.6 ? 0xff8a28 : 0xff4a14) : (rng() < 0.4 ? 0xffffff : WS.fx), -3, 1.8);
     }
     // embers / sparks: glowing orange streaks that fall
     const ns = Math.round(24 + big * 16);
@@ -333,9 +333,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tA.set(rng() - 0.5, rng() * 0.9, rng() - 0.5).normalize().multiplyScalar(size * (3 + rng() * 6));
       fx(p, tA, Math.max(0.45, size * 0.06), 0.1, 0.5 + rng() * 0.9, std ? (rng() < 0.5 ? 0xffb040 : 0xff6a20) : (rng() < 0.5 ? 0xffffff : WS.fx), GRAV * 0.6, 0.5);
     }
-    fx(p, null, size * 2.4, size * 3.4, 0.12, std ? 0xb8a070 : WS.fx, 0, 0); // flash
-    shock(p, size * (2.6 + big * 0.8));
-    if (big >= 1) { shock(p, size * (4.2 + big * 1.2)); fx(p, null, size * 3.4, size * 5, 0.09, 0xfff2d0, 0, 0); }
+    fx(p, null, size * 0.85, size * 1.25, 0.09, std ? 0xffb050 : WS.fx, 0, 0);
+    shock(p, size * (2.8 + big * 0.9));
+    if (big >= 1) { shock(p, size * (4.0 + big)); fx(p, null, size * 1.05, size * 1.55, 0.07, 0xffc070, 0, 0); }
     if (!std) { shock(p, size * (1.6 + big * 0.4)); for (let i = 0; i < 6; i++) { tA.set(rng() - 0.5, rng() - 0.3, rng() - 0.5).normalize().multiplyScalar(size * (6 + rng() * 6)); fx(p, tA, size * 0.12, 0.05, 0.25, 0xffffff, 0, 2); } }
     // smoke: dark billowing plume that climbs and lingers
     const sm = std ? 9 + big * 6 : 3;
@@ -346,9 +346,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     if (big >= 1) spawnDebris(p, 8 + Math.round(big * 6), size * 3.6);
     if (std) {   // b73: multi-stage - white-hot core, shock ring, fire/smoke plume, debris sparks
-      fx(p, null, size * 1.25, size * 1.9, 0.08, 0xffffff, 0, 0);
-      fx(p, null, size * 0.7, size * 2.4, 0.16, 0xffe0a0, 0, 0);
-      shock(p, size * (3.4 + big));
+      fx(p, null, size * 0.55, size * 0.95, 0.06, 0xffe0a8, 0, 0);
+      fx(p, null, size * 0.7, size * 1.65, 0.16, 0xff7a22, 0, 0);
+      shock(p, size * (3.8 + big));
       const nd = Math.round(12 + big * 8);
       for (let i = 0; i < nd; i++) { tA.set(rng() - 0.5, rng() * 0.8 + 0.1, rng() - 0.5).normalize().multiplyScalar(size * (7 + rng() * 8)); fx(p, tA, Math.max(0.6, size * 0.1), 0.15, 1.0 + rng() * 0.9, rng() < 0.5 ? 0xffd080 : 0xff8030, GRAV * 0.8, 0.3); }
       for (let i = 0; i < 5 + big * 3; i++) { tA.set((rng() - 0.5) * size * 0.7, size * (1.3 + rng()), (rng() - 0.5) * size * 0.7); puff(tB.copy(p).addScaledVector(tA, 0.2), tA.multiplyScalar(0.55), size * 0.48, size * (1.05 + rng() * 0.55), 1.7 + rng(), rng() < 0.5 ? 0xb0501c : 0x6a3818, true); }
@@ -3155,13 +3155,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     return g;
   }
-  const DUEL_GAP = 560, DUEL_TURN = 0.18;   // b73: chase spawn sits the player behind the boss
+  const DUEL_GAP = 520, DUEL_TURN = 0.52;   // three-quarter chase so decks, wings and turrets read
   function spawnBoss() {
     const plan = bossPlan(L.n || 5) || { kind: "bomber", name: "STRATOFORTRESS", variant: 0 };
     const kind = plan.kind === "seven" ? "form" : plan.kind;
     const rank = Math.max(1, Math.round((L.n || 5) / 5));
     const obj = createBossMesh(plan.kind, plan.variant || 0);
-    const scale = plan.kind === "seven" ? 1.45 : obj.userData.mounts ? 2.95 : plan.kind === "bomber" ? 3.9 : 3.7;
+    const scale = plan.kind === "seven" ? 1.45 : plan.kind === "bomber" ? 2.72 : obj.userData.mounts ? 2.55 : 3.7;
     obj.scale.setScalar(scale);
     obj.userData.radius = 96;
     const p = player.pos.clone().addScaledVector(fwdFrom(player.yaw, 0, V()), DUEL_GAP);
@@ -3187,7 +3187,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     } else {
       slots.forEach((s, i) => {
         let pod;
-        if (s[0] === "gun" || s[0] === "msl" || s[0] === "laser") { pod = createBossTurret(s[0]); pod.scale.setScalar(scale * (obj.userData.mounts ? 1.5 : 1.5)); }   // b68: big visible turrets
+        if (s[0] === "gun" || s[0] === "msl" || s[0] === "laser") { pod = createBossTurret(s[0]); pod.scale.setScalar(Math.max(1.15, scale * 0.62)); }
         else {
         const pod = new THREE.Group(), metal = new THREE.Mesh(new THREE.CylinderGeometry(s[0] === "laser" ? 1.6 : 1.1, 1.4, s[0] === "msl" ? 8 : 5, 8).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: s[0] === "laser" ? 0xff2a20 : 0x3a414c, metalness: 0.7, roughness: 0.35 }));
         pod.add(metal);
@@ -3222,13 +3222,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     b.obj.position.set(A.x + rx * sway, A.y + bob, A.z + rz * sway);
     b.obj.rotation.set(b.pitch, b.yaw, Math.sin(b.clock * 0.62) * 0.07, "YXZ");
     b.obj.userData.burn?.(1);
+    if (b.obj.userData.dish) b.obj.userData.dish.rotation.y += dt * 1.6;
     b.obj.updateMatrixWorld(true);
     const turn = Math.floor(b.clock / 2.8) % 5, order = ["gun", "msl", "flare", "mine", "laser"];
     if (b.pods.length && !b.pods.some((q) => q.role === "flare") && (b.flT = (b.flT ?? 7) - dt) <= 0) { b.flT = 10; enemyFlares(b, null); }   // b68: hull flares
     if (b.scars) for (const sc of b.scars) {   // b68: knocked-out weapons burn and smoke on the hull
       const w = V().copy(sc).multiplyScalar(b.obj.scale.x || 1).applyEuler(b.obj.rotation).add(b.obj.position);
-      if (Math.random() < dt * 9) puff(w, V(0, 14, 0), 5, 26, 2.6, 0x26262a);
-      if (Math.random() < dt * 12) fx(w, V(0, 8, 0), 5, 2, 0.35, 0xff7a22);
+      if (Math.random() < dt * 22) puff(w, V((Math.random() - 0.5) * 8, 18, (Math.random() - 0.5) * 8), 10, 42, 3.6, Math.random() < 0.45 ? 0x1c1c20 : 0x4a4038);
+      if (Math.random() < dt * 24) fx(w, V(0, 12, 0), 10, 3.2, 0.5, Math.random() < 0.5 ? 0xff6a18 : 0xffc060);
+      if (Math.random() < dt * 10) fx(w, V((Math.random() - 0.5) * 4, 6, (Math.random() - 0.5) * 4), 6, 1.4, 0.35, 0xff3a12);
     }
     for (const p of b.pods) if (p.alive) {
       if (b.form) {
@@ -3905,7 +3907,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const F = TS.F, ang = TS.ang + t * (0.074);
     const x = F.x + Math.cos(ang) * TS.R, z = F.z + Math.sin(ang) * TS.R;
     let gy = -1e9; for (const [dx, dz] of [[0, 0], [250, 0], [-250, 0], [0, 250], [0, -250]]) gy = Math.max(gy, groundAt(x + dx, z + dz));
-    const y = Math.max(gy + 150, F.y + 200) + Math.sin(t * 0.33) * 14;
+    const y = Math.max(gy + 240, F.y + 280) + Math.sin(t * 0.33) * 10;
     const yaw = Math.atan2(Math.sin(ang), -Math.cos(ang)) + Math.PI; // tangent of a counter-clockwise circle (heading is -z at yaw 0)
     return { x, y, z, yaw: -(ang + Math.PI / 2) + Math.PI + Math.PI };
   }
@@ -3943,7 +3945,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const yaw = Math.PI - ang;
     TS.hp.set(hp.x, hp.y, hp.z);
     tsFrameQ(yaw, -0.32 + Math.sin(t * 0.5) * 0.06, 0.07, TS.hq);
-    plane.position.copy(TS.hp); plane.quaternion.copy(TS.hq); plane.scale.setScalar(1); plane.visible = true; plane.userData.setGear?.(0);
+    plane.position.copy(TS.hp); plane.quaternion.copy(TS.hq); plane.scale.setScalar(0.86); plane.visible = true; plane.userData.setGear?.(0);
     plane.userData.burn?.(1.5 + Math.sin(t * 9) * 0.07, 1.0);
     if (blobSh) blobSh.visible = false;
     // afterburner light streaks
@@ -4026,20 +4028,19 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     updateFires(dt); updateEffects(dt); rbUpdate(dt);
     if (boomLight.intensity > 0.5) boomLight.intensity *= Math.exp(-dt * 4.5); else if (boomLight.intensity) boomLight.intensity = 0;
     sky.update(dt, camera.position, tA.set(0, 0, 0));
-    // Keep a readable rear-side view. Distance is long enough that the whole jet sits in the open center.
-    const SH = [[158, 16, 34, 1], [-148, 14, 33, 1], [52, 13, 32, 1], [-36, 12, 32, 1]];
-    const per = 26, sI = Math.floor(t / per) % SH.length, f = (t / per) % 1, sm = f < 0.82 ? 0 : (f - 0.82) / 0.18, e = sm * sm * (3 - 2 * sm);
-    const A0 = SH[sI], A1 = SH[(sI + 1) % SH.length];
-    const az = (A0[0] + (A1[0] - A0[0]) * e + Math.sin(t * 0.35) * 8) * Math.PI / 180, el = (A0[1] + (A1[1] - A0[1]) * e) * Math.PI / 180;
-    let dist = A0[2] + (A1[2] - A0[2]) * e; const asp = innerWidth / innerHeight; if (asp < 1) dist *= 1.06;
+    // Same rear three-quarter framing that kept the jet under the title plate.
+    const az = (156 + Math.sin(t * 0.12) * 4) * Math.PI / 180, el = 11 * Math.PI / 180;
+    const dist = innerWidth < innerHeight ? 58 : 44;
     tA.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(dist).applyQuaternion(TS.hq).add(TS.hp);
     TS.cam.lerp(tA, TS.camInit ? Math.min(1, dtr * 2.4) : 1); TS.camInit = true;
     camera.position.copy(TS.cam);
-    tB.set(0, 0.4, -6).applyQuaternion(TS.hq).add(TS.hp);
-    TS.look.lerp(tB, Math.min(1, dtr * 3));
-    camera.up.set(0, 1, 0); camera.lookAt(TS.look); camera.fov = 52; camera.aspect = innerWidth / innerHeight;
-    camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.02, innerWidth, innerHeight); camera.updateProjectionMatrix();
-    camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 8);
+    tB.set(0, 6.5, -2).applyQuaternion(TS.hq).add(TS.hp);
+    TS.look.copy(tB);
+    camera.up.set(0, 1, 0); camera.lookAt(TS.look); camera.fov = 48; camera.aspect = innerWidth / innerHeight;
+    camera.clearViewOffset(); camera.updateProjectionMatrix();
+    camera.position.y = Math.max(camera.position.y, TS.hp.y + 4, groundAt(camera.position.x, camera.position.z) + 48);
+    for (const a of TS.A) if (a.obj && a.obj.position.distanceTo(camera.position) < 70) a.obj.visible = false;
+    else if (a.obj && a.alive && !a.fall) a.obj.visible = true;
   }
   function titleOn() {
     if (TS.on) return;
@@ -4078,7 +4079,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (!postTried) { postTried = true; try { post = /[?&]nopost/.test(location.search) ? null : createPost(renderer, { hi: FXQ.hi }); } catch (e) { post = null; } }
     { const gl = renderer.getContext(); if (gl && gl.isContextLost && gl.isContextLost()) return; }   // b65: context-loss guard
     try { if (post) {
-      const p = { time: elapsed, sunDir: FXQ.sunDir.value, bloom: (L && L.run && L.run.season === "winter" ? 0.20 : 0.32), vig: 0.5, thr: 1.0 };   // b67b: less bloom glare on winter snow
+      const p = { time: elapsed, sunDir: FXQ.sunDir.value, bloom: (L && L.run && L.run.season === "winter" ? 0.14 : 0.18), vig: 0.4, thr: 1.28 };
       const sp = player ? player.speed : 150;
       p.blur = player ? THREE.MathUtils.clamp((sp - 150) / 110, 0, 1) * 0.55 + (controls.boost() ? 0.15 : 0) : 0;
       if (player && plane && viewMode === "chase" && !crashing) {

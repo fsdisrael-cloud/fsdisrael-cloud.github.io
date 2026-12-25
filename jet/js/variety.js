@@ -134,7 +134,7 @@ export const TITLE_ART = {
   tomcat: { img: "title_tomcat.jpg?v=48", biome: "valley",    sea: true, time: "day",   season: "summer", weather: "clear" },
   raptor: { img: "title_raptor.jpg?v=48", biome: "valley",    sea: false, time: "dusk", season: "autumn", weather: "storm" },
   arctic: { img: "title_arctic.jpg?v=48", biome: "desert",    sea: null, time: "dawn",  season: "summer", weather: "clear" },
-  f35:    { img: "title_f35.jpg?v=48",    biome: "snow",      sea: null, time: "night", season: "winter", weather: "clear" },
+  f35:    { img: "title_f35.jpg?v=48",    biome: "valley",    sea: true, time: "dusk",  season: "summer", weather: "clear" },
   b21:    { img: "title_b21.jpg?v=48",    biome: "desert",    sea: null, time: "night", season: "summer", weather: "clear" },
   f47:    { img: "title_f47.jpg?v=48",    biome: "snow",      sea: null, time: "dawn",  season: "winter", weather: "cloudy" },
   tempest:{ img: "title_tempest.jpg?v=48",biome: "valley",    sea: true, time: "dusk",  season: "summer", weather: "cloudy" },
@@ -150,8 +150,8 @@ export function titleRun(jet) {
   R.planetKey = "earth"; R.planet = PLANETS.earth;
   let pool = EARTH_PLACES.filter((p) => p.biome === A.biome && (A.sea == null || !!p.sea === A.sea));
   if (!pool.length) pool = EARTH_PLACES.filter((p) => p.biome === A.biome);
-  R.place = pool[Math.floor(Math.random() * pool.length)] || R.place;
-  R.time = A.time; R.weather = A.weather; R.season = SEASONS[A.season] ? A.season : R.season; R.jet = jet;
+  R.place = (jet === "f35" && EARTH_PLACES.find((p) => p.name === "Kauai coast")) || pool[Math.floor(Math.random() * pool.length)] || R.place;
+  R.time = jet === "f35" ? "dusk" : (A.time === "night" ? "dusk" : A.time); R.weather = "clear"; R.season = jet === "f35" ? "summer" : (SEASONS[A.season] ? A.season : R.season); R.jet = jet;
   R.foe = ["red", "camo", "black", "sand"][Math.floor(Math.random() * 4)];
   R.tgt = R.place.biome === "desert" ? "desert" : R.place.biome === "snow" ? "arctic" : "army";
   return R;

@@ -8,13 +8,13 @@ export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
 
 const TOD = {
-  day: { elev: 55, az: 140, top: 0x2f7fd8, hor: 0xbfe3ff, bot: 0xd9efff, sun: 0xfff4dc, sunI: 2.3, hs: 0xcfe8ff, hg: 0x7a6a50, hI: 1.0, fog: 0xc4dcf0, tint: 0xffffff, cloud: 0xffffff, exp: 1.0, stars: 0 },
-  dawn: { elev: 9, az: 85, top: 0x4060a8, hor: 0xffb27a, bot: 0xffd2a8, sun: 0xffb070, sunI: 1.7, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.8, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.0, stars: 0.15 },
-  dusk: { elev: 15, az: 262, top: 0x2b5c9c, hor: 0xffa648, bot: 0xffcf86, sun: 0xffb866, sunI: 2.1, hs: 0xffd2a0, hg: 0x9a7650, hI: 1.7, fog: 0xe8b07c, tint: 0xffdcae, cloud: 0xffcf9a, exp: 1.0, stars: 0.15 },
-  night: { elev: 28, az: 200, top: 0x10243f, hor: 0x3d8f62, bot: 0x1c3a32, sun: 0xd0ecff, sunI: 1.45, hs: 0x7aab86, hg: 0x2a3830, hI: 1.25, fog: 0x243e36, tint: 0xb7c8b4, cloud: 0x9eb4a4, exp: 1.28, stars: 0.8 },
+  day: { elev: 42, az: 152, top: 0x0d5fbf, hor: 0xb9e4ff, bot: 0xffe2b0, sun: 0xfff4d8, sunI: 2.85, hs: 0xc8e8ff, hg: 0x6d7a52, hI: 1.28, fog: 0xcfe6f6, tint: 0xffffff, cloud: 0xfffaf2, exp: 1.12, stars: 0 },
+  dawn: { elev: 7, az: 78, top: 0x24529c, hor: 0xffb46a, bot: 0xffd2a4, sun: 0xffb878, sunI: 2.05, hs: 0xffe0c8, hg: 0x5a4a48, hI: 1.02, fog: 0xf2c4a4, tint: 0xffe6d0, cloud: 0xffd8c0, exp: 1.08, stars: 0 },
+  dusk: { elev: 18, az: 248, top: 0x0d58b4, hor: 0xffa24a, bot: 0xffcc90, sun: 0xffd0a0, sunI: 3.15, hs: 0xe0f0ff, hg: 0x6a5a40, hI: 2.05, fog: 0xf4d0a4, tint: 0xfff4e4, cloud: 0xffe4c4, exp: 1.18, stars: 0 },
+  night: { elev: 28, az: 200, top: 0x06101f, hor: 0x163056, bot: 0x0a1624, sun: 0xd0ecff, sunI: 1.2, hs: 0x8aa4c4, hg: 0x1a2430, hI: 0.9, fog: 0x142033, tint: 0xb7c4d4, cloud: 0x8a9bb0, exp: 1.05, stars: 0.9 },
 };
 const WX = {
-  clear: { over: 0.0, near: 9000, far: 42000, clouds: 6, sunK: 1, rain: 0, snow: 0, lightning: false },
+  clear: { over: 0.0, near: 9000, far: 42000, clouds: 26, sunK: 1, rain: 0, snow: 0, lightning: false },
   cloudy: { over: 0.06, near: 9000, far: 40000, clouds: 12, sunK: 0.95, rain: 0, snow: 0, lightning: false },
   rain: { over: 0.04, near: 9000, far: 40000, clouds: 10, sunK: 0.92, rain: 0.28, snow: 0, lightning: false },
   fog: { over: 0.02, near: 9000, far: 40000, clouds: 7, sunK: 0.96, rain: 0, snow: 0, lightning: false },
@@ -81,7 +81,7 @@ export function createSky(scene, renderer) {
           float lowSun = (1.0 - smoothstep(0.08, 0.55, sd.y)) * (1.0 - night);
           col = mix(col, col * vec3(0.84, 0.95, 1.14), smoothstep(0.3, 1.0, hh) * (1.0 - night) * 0.8);
           float az = max(dot(normalize(d.xz + 1e-4), normalize(sd.xz + 1e-4)), 0.0);
-          col += sunCol * vec3(1.0, 0.56, 0.26) * exp(-hh * 11.0) * pow(az, 2.2) * 0.32 * lowSun * (1.0 - over * 0.7);
+          col += sunCol * vec3(1.0, 0.56, 0.26) * exp(-hh * 11.0) * pow(az, 2.2) * 0.16 * lowSun * (1.0 - over * 0.7);
           col = mix(col, col * vec3(1.06, 0.9, 1.08), exp(-hh * 5.0) * (1.0 - az) * lowSun * 0.35);
           // soft horizon haze line
           col = mix(col, mix(hor, sunCol, 0.25 * az) * 1.06, exp(-abs(h) * 30.0) * 0.32 * (1.0 - night * 0.7));
@@ -117,9 +117,9 @@ export function createSky(scene, renderer) {
           }
         }
         if (night > 0.5) {
-          float hzBand = exp(-abs(h) * 22.0);
-          col = mix(col, vec3(0.55, 1.0, 0.72), hzBand * 0.62);
-          col = max(col, vec3(0.045, 0.07, 0.05));
+          float hzBand = exp(-abs(h) * 18.0);
+          col = mix(col, vec3(0.18, 0.28, 0.48), hzBand * 0.45);
+          col = max(col, vec3(0.02, 0.03, 0.06));
         }
         // ---- psychedelic signature: slowly shifting iridescent gradient + aurora ribbons (sky only) ----
         {
@@ -141,10 +141,11 @@ export function createSky(scene, renderer) {
         col = mix(col, discCol, disc * (1.0 - over));
         col = mix(col, vec3(0.08), ring * 0.6 * (1.0 - over) * step(0.5, uSur));
         if (stars > 0.0 && h > 0.0) {
-          vec3 g = floor(d * 220.0);
+          vec3 g = floor(d * 520.0);
+          vec3 f = fract(d * 520.0) - 0.5;
           float r = hash(g);
-          float st = step(0.9975, r) * smoothstep(0.0, 0.25, h);
-          col += vec3(st) * stars * (1.0 - over) * (0.6 + 0.4 * hash(g + 3.1));
+          float st = step(0.9962, r) * smoothstep(0.22, 0.02, length(f)) * smoothstep(0.0, 0.22, h);
+          col += vec3(st) * stars * (1.0 - over) * (0.55 + 0.45 * hash(g + 3.1));
         }
         col += vec3(0.8, 0.85, 1.0) * flash;
         if (uSur > 0.5) {
@@ -386,7 +387,7 @@ export function createSky(scene, renderer) {
     if (pl) ct.setHex(pl.cloud).multiplyScalar(nK);
     cloudMat.color.copy(ct); cloudReal.uniforms.uCol.value.copy(ct); cloudReal.uniforms.uDark.value = over > 0.5 ? 1 : 0; cloudReal.uniforms.uAmb.value.copy(hemiSkyColor(T, nK));
     cloudMat.emissive.copy(ct).multiplyScalar(time === "night" ? 0.34 : 0.28);
-    buildClouds(W.clouds, center, half, over > 0.5, seed, W.near < 500 ? 12 : state.weather === "rain" || state.weather === "storm" ? 10 : state.weather === "cloudy" ? 5 : state.weather === "snow" ? 8 : state.weather === "clear" ? 2 : 0);   // b21: flat stratus banks seen edge-on read as thin bright streaks across the sky -> only in fog/rain/snow
+    buildClouds(W.clouds, center, half, over > 0.5, seed, W.near < 500 ? 12 : state.weather === "rain" || state.weather === "storm" ? 10 : state.weather === "cloudy" ? 8 : state.weather === "snow" ? 8 : state.weather === "clear" ? 10 : 0);
     rain.visible = W.rain > 0;
     rainMat.uniforms.uOp.value = 0.32 + 0.18 * Math.min(1, W.rain - 0.5);
     rainMat.uniforms.uCol.value.setHex(time === "night" ? 0x8aa0d0 : 0xd8e4ff);

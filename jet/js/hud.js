@@ -307,7 +307,7 @@ export function createHud() {
     });   // b72: larger nearest-target edge arrows with distance
     /* b21: horizon cue line removed (read as stray streaks across the sky) */
     const boss=s.targets.find(t=>t.alive&&t.kind==="boss");
-    if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));const by=Math.max(H*.16,96),bw=Math.min(W*.72,520),bx=(W-bw)/2;ctx.save();ctx.fillStyle="rgba(8,10,16,.82)";ctx.fillRect(bx,by,bw,34);ctx.strokeStyle="rgba(255,170,90,.55)";ctx.lineWidth=1;ctx.strokeRect(bx,by,bw,34);ctx.fillStyle="#2a1010";ctx.fillRect(bx+6,by+22,bw-12,7);ctx.fillStyle=hp>0.35?"#ff6a3a":"#ff2a22";ctx.fillRect(bx+6,by+22,(bw-12)*Math.max(0,hp),7);label(W*.5,by+13,`${boss.name}   ${pods} WEAPONS`,"#ffd0b0",12);ctx.restore();}
+    if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));const land=W>H,by=land?118:188,bw=Math.min(W*(land?0.28:0.50),land?240:200),bx=(W-bw)/2;ctx.save();ctx.fillStyle="rgba(8,10,16,.82)";ctx.fillRect(bx,by,bw,20);ctx.strokeStyle="rgba(255,170,90,.55)";ctx.lineWidth=1;ctx.strokeRect(bx,by,bw,20);ctx.fillStyle="#2a1010";ctx.fillRect(bx+5,by+13,bw-10,4);ctx.fillStyle=hp>0.35?"#ff6a3a":"#ff2a22";ctx.fillRect(bx+5,by+13,(bw-10)*Math.max(0,hp),4);ctx.font='900 10px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';ctx.textAlign="center";ctx.lineWidth=3;ctx.strokeStyle="rgba(0,0,0,.9)";const cap=`${boss.name}  ${pods} WEAPONS`;ctx.strokeText(cap,W*.5,by+9);ctx.fillStyle="#ffd0b0";ctx.fillText(cap,W*.5,by+9);ctx.restore();}
     if(s.landingGuide){const g=s.landingGuide,cx=W*.5,cy=H*.43;ctx.save();ctx.strokeStyle="rgba(220,245,240,.6)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-42,cy);ctx.lineTo(cx+42,cy);ctx.moveTo(cx,cy-32);ctx.lineTo(cx,cy+32);ctx.stroke();const ex=Math.max(-32,Math.min(32,-g.x*.5)),ey=Math.max(-24,Math.min(24,g.dy*.6));ctx.strokeStyle="#ffb34b";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(cx+ex,cy-25);ctx.lineTo(cx+ex,cy+25);ctx.moveTo(cx-32,cy+ey);ctx.lineTo(cx+32,cy+ey);ctx.stroke();label(cx,cy+48,g.carrier?"CARRIER APPROACH":"RUNWAY APPROACH","#ffce8b",10);ctx.restore();}
     // incoming missiles
     for (const m of s.missiles) if (m.active) {
@@ -404,7 +404,8 @@ export function createHud() {
     let ang = Math.atan2(-v.y, v.x);
     if (v.z > 0 && Math.abs(v.x) < 1e-3) ang = Math.PI / 2;
     const cx = W / 2, cy = H / 2, rx = W / 2 - 46, ry = H / 2 - 56;
-    const x = cx + Math.cos(ang) * rx, y = cy + Math.sin(ang) * ry;
+    const x = cx + Math.cos(ang) * rx;
+    const y = Math.max(H > W ? 138 : 98, Math.min(H - (H > W ? 176 : 86), cy + Math.sin(ang) * ry));
     ctx.save(); ctx.globalAlpha = 0.6; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc * 0.85, sc * 0.85);
     ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.quadraticCurveTo(-2, 0, -8, 11); ctx.closePath();
     ctx.lineWidth = 3.5; ctx.strokeStyle = "#000"; ctx.lineJoin = "round"; ctx.stroke();
