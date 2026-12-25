@@ -1287,3 +1287,150 @@ body.in-game .weapons .wbtn .cnt { position: absolute; left: 50%; right: auto; t
 #btn-shield.w-shield, body.in-game #btn-shield.w-shield { background: radial-gradient(circle at 34% 28%, #d8f2ff 0%, #4fb4ff 24%, #1670d8 54%, #0a3578 82%, #03122e 100%); border: 2.5px solid #03102a; box-shadow: inset 0 2px 3px rgba(235,250,255,.8), inset 0 -5px 9px rgba(0,10,40,.75), 0 0 10px rgba(70,170,255,.9), 0 0 22px rgba(40,130,255,.5), 0 3px 6px rgba(0,0,0,.6); color: #eef8ff; text-shadow: 0 0 6px rgba(150,215,255,.95), 0 1px 2px #03122e; animation: none; }
 #btn-moab.w-moab:active, #btn-moab.w-moab.pressed { transform: translateY(1px) scale(.96); filter: brightness(1.15); }
 #btn-shield.w-shield:active, #btn-shield.w-shield.pressed, #btn-shield.w-shield.on { transform: translateY(1px) scale(.96); filter: brightness(1.2); }
+
+/* =====================================================================
+   b74: holographic fighter HUD — open sky, ghost touch controls
+   ===================================================================== */
+body.in-game #radar,
+body.in-game #wcam,
+body.in-game .stats,
+body.in-game .top-center,
+body.in-game #fuel-dial,
+body.in-game #hud-obj,
+body.in-game #hud-track,
+body.in-game .objectives,
+body.in-game #eject-handles,
+body.in-game #btn-six,
+body.in-game .nv-btn,
+body.in-game .tgt { display: none !important; }
+
+body.in-game .alert {
+  top: 18% !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #ffd2a0 !important;
+  font: 700 13px/1.2 "Share Tech Mono", "Courier New", monospace !important;
+  letter-spacing: .18em !important;
+  text-shadow: 0 0 10px rgba(255,170,80,.55), 0 1px 0 rgba(0,0,0,.7) !important;
+  animation: none !important;
+}
+
+body.in-game .radar-wrap {
+  position: fixed !important;
+  left: calc(env(safe-area-inset-left) + 58px) !important;
+  top: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 118px) !important;
+  width: auto !important;
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 8px !important;
+  z-index: 34;
+}
+body.in-game #btn-view {
+  width: 44px !important; height: 44px !important; padding: 0 !important;
+  border-radius: 50% !important; border: 1.3px solid rgba(120,255,180,.5) !important;
+  background: rgba(4,18,10,.12) !important; color: #9dffc4 !important;
+  box-shadow: 0 0 10px rgba(80,255,160,.16) !important;
+}
+body.in-game #btn-view .vseg { display: none !important; }
+body.in-game #btn-view::after { content: "VIEW"; font: 700 8px/1 "Share Tech Mono", monospace; letter-spacing: .12em; color: #b8ffd4; }
+body.in-game #btn-view .vseg { color: rgba(160,255,200,.55) !important; background: transparent !important; font-size: 9px !important; letter-spacing: .16em; }
+body.in-game #btn-view[data-view="chase"] .vseg[data-v="chase"],
+body.in-game #btn-view[data-view="cockpit"] .vseg[data-v="cockpit"] {
+  color: #d8ffe8 !important; background: transparent !important; text-shadow: 0 0 8px rgba(120,255,180,.7);
+}
+
+body.in-game .weapons {
+  left: calc(var(--safe-l) + 8px) !important;
+  bottom: calc(var(--safe-b) + 8px) !important;
+  gap: 8px !important;
+  z-index: 36;
+}
+body.in-game .wbtn, body.in-game .abtn, body.in-game .tgt-b, body.in-game .orb {
+  width: 44px !important; height: 44px !important;
+  border-radius: 50% !important;
+  border: 1.4px solid rgba(130,255,190,.55) !important;
+  background: rgba(6,22,12,.12) !important;
+  box-shadow: 0 0 12px rgba(80,255,160,.16), inset 0 0 10px rgba(80,255,160,.08) !important;
+  color: #b8ffd4 !important;
+}
+body.in-game .wbtn .cnt, body.in-game .orb .cnt {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  color: #c8ffe0 !important; text-shadow: 0 0 6px rgba(80,255,160,.45); font-size: 9px !important;
+}
+body.in-game .wbtn .ring { filter: drop-shadow(0 0 4px rgba(120,255,180,.45)); }
+body.in-game .weapons .thr {
+  width: 42px !important; height: 108px !important; padding: 6px 4px !important;
+  border: 1.3px solid rgba(130,255,190,.5) !important; border-radius: 18px !important;
+  background: rgba(6,22,12,.12) !important; box-shadow: 0 0 12px rgba(80,255,160,.14) !important;
+}
+body.in-game .thr-track { width: 10px !important; margin-left: 12px !important; background: rgba(8,30,16,.35) !important; box-shadow: none !important; }
+body.in-game .thr-knob { width: 22px !important; height: 10px !important; margin-left: -11px !important; background: rgba(180,255,210,.85) !important; border: 0 !important; box-shadow: 0 0 8px rgba(120,255,180,.6) !important; }
+body.in-game .thr-knob::after { display: none; }
+body.in-game .thr-info { display: none !important; }
+body.in-game .thr-fill { background: linear-gradient(180deg, #b8ffd4, #3dff9a) !important; box-shadow: 0 0 8px rgba(80,255,160,.45) !important; }
+
+body.in-game .stick {
+  width: 92px !important; height: 92px !important;
+  right: calc(var(--safe-r) + 10px) !important;
+  bottom: calc(var(--safe-b) + 10px) !important;
+}
+body.in-game .stick-svg { filter: drop-shadow(0 0 8px rgba(90,255,170,.28)) !important; }
+body.in-game .aux {
+  right: calc(var(--safe-r) + 12px) !important;
+  bottom: calc(var(--safe-b) + 112px) !important;
+  gap: 8px !important;
+}
+body.in-game .abtn { width: 40px !important; height: 40px !important; }
+body.in-game .specials {
+  right: calc(env(safe-area-inset-right) + 112px) !important;
+  bottom: calc(env(safe-area-inset-bottom) + 12px) !important;
+}
+body.in-game #btn-moab.w-moab, body.in-game #btn-shield.w-shield {
+  width: 36px !important; height: 36px !important;
+  background: rgba(8,16,12,.16) !important;
+  border: 1.3px solid rgba(255,196,90,.55) !important;
+  box-shadow: 0 0 10px rgba(255,170,60,.22) !important;
+  color: #ffe2b0 !important;
+}
+body.in-game #btn-shield.w-shield { border-color: rgba(120,200,255,.55) !important; color: #d4f0ff !important; }
+body.in-game #btn-exit {
+  width: 28px !important; height: 28px !important; border-radius: 50% !important;
+  border: 1.2px solid rgba(255,180,90,.5) !important; background: rgba(8,10,12,.18) !important;
+  color: #ffd8a0 !important; font-size: 13px !important;
+}
+body.in-game .settings .gear, body.in-game .settings .tgl {
+  width: 32px !important; height: 32px !important;
+  border: 1.2px solid rgba(160,255,200,.4) !important;
+  background: rgba(6,16,10,.16) !important; color: #b8ffd4 !important;
+  box-shadow: none !important; clip-path: none !important; border-radius: 50% !important;
+}
+body.in-game #btn-autoland.autoland {
+  border: 1.2px solid rgba(130,255,190,.45) !important;
+  background: rgba(6,18,10,.16) !important; color: #b8ffd4 !important;
+  box-shadow: none !important; font-size: 9px !important; letter-spacing: .14em;
+}
+body.in-game .tgt { opacity: .85; }
+body.in-game .tgt small { color: #9dffc4; text-shadow: 0 0 6px rgba(80,255,160,.4); }
+
+@media (orientation: portrait) {
+  body.in-game .weapons { flex-direction: row !important; align-items: flex-end !important; }
+  body.in-game .weapons .thr { width: 36px !important; height: 96px !important; }
+  body.in-game .stick { width: 84px !important; height: 84px !important; }
+  body.in-game .aux { bottom: calc(var(--safe-b) + 102px) !important; }
+  body.in-game .specials { right: calc(env(safe-area-inset-right) + 10px) !important; top: calc(env(safe-area-inset-top) + 78px) !important; bottom: auto !important; }
+  body.in-game .radar-wrap { left: calc(env(safe-area-inset-left) + 8px) !important; top: auto !important; bottom: calc(env(safe-area-inset-bottom) + 168px) !important; }
+  body.in-game #btn-view { width: 40px !important; height: 40px !important; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  body.in-game .weapons { left: calc(var(--safe-l) + 4px) !important; gap: 6px !important; }
+  body.in-game .weapons .wbtn, body.in-game .abtn { width: 34px !important; height: 34px !important; }
+  body.in-game .weapons .thr { width: 30px !important; height: 72px !important; }
+  body.in-game .stick { width: 70px !important; height: 70px !important; right: calc(var(--safe-r) + 6px) !important; }
+  body.in-game .aux { bottom: calc(var(--safe-b) + 82px) !important; right: calc(var(--safe-r) + 8px) !important; }
+  body.in-game .specials { right: calc(env(safe-area-inset-right) + 84px) !important; bottom: calc(env(safe-area-inset-bottom) + 8px) !important; }
+  body.in-game .radar-wrap { left: calc(env(safe-area-inset-left) + 52px) !important; bottom: calc(env(safe-area-inset-bottom) + 86px) !important; }
+  body.in-game #btn-view { width: 34px !important; height: 34px !important; }
+}

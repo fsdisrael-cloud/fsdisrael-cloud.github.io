@@ -1,20 +1,20 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
-import { createPost } from "./post.js?v=68";
+import { createPost } from "./post.js?v=74c";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=48";
-import { createSky } from "./sky.js?v=68";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=68";
+import { buildTerrain } from "./terrain.js?v=74";
+import { createSky } from "./sky.js?v=74";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=74f";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=68";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=48";
 import { setQuality, FX as FXQ } from "./tex.js?v=68";
-import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=68";
+import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=74c";
 import { createGiftObject } from "./giftslook.js?v=72";
 import { giftPoints } from "./giftspawn.js?v=72";
 import { stepBody, coastRates, chaseSlot, frontalMissile } from "./flightstep.js?v=72";
 import { bossPlan } from "./bossplan.js?v=59";
-import { createBossMesh, createBossTurret } from "./bosslook.js?v=68";
+import { createBossMesh, createBossTurret } from "./bosslook.js?v=74g";
 
 const V = () => new THREE.Vector3();
 const tA = V(), tB = V(), tC = V(), tD = V(), tE = V();
@@ -946,6 +946,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     setTargetStyle(level.run?.tgt || "army");
     applyWeaponStyle(level.run?.planet);
     makePlayer(level.run?.jet || "viper");
+    { const env = initEnv(renderer); for (const m of terrain.materials) { m.envMap = env; m.needsUpdate = true; } }
 
     // spawn: south of centre heading north
     const sp = new THREE.Vector3(center.x, 0, center.z + Math.min(4000, half * 0.45));
@@ -1735,14 +1736,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (c.kind === "boss") {
       const b = c.at;
       const back = fwdFrom(player.yaw, 0, tA);
-      camera.position.set(player.pos.x - back.x * 52, player.pos.y + 28, player.pos.z - back.z * 52);
+      const side = tB.set(-back.z, 0, back.x);
+      camera.position.set(player.pos.x - back.x * 64 + side.x * 26, player.pos.y + 34, player.pos.z - back.z * 64 + side.z * 26);
       const gy = groundAt(camera.position.x, camera.position.z) + 8;
       if (camera.position.y < gy) camera.position.y = gy;
       camera.up.set(0, 1, 0);
       const boss = targets.find((t) => t.alive && t.kind === "boss");
       const look = boss && boss.obj ? boss.obj.position : b;
-      camera.lookAt(look.x, look.y + 6, look.z);
-      camera.fov = 66;
+      camera.lookAt(look.x, look.y + 8, look.z);
+      camera.fov = 62;
       camera.updateProjectionMatrix();
       return;
     }
@@ -3153,6 +3155,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const kind = plan.kind === "seven" ? "form" : plan.kind;
     const rank = Math.max(1, Math.round((L.n || 5) / 5));
     const obj = createBossMesh(plan.kind, plan.variant || 0);
+    { const env = initEnv(renderer); obj.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) { o.material.envMap = env; o.material.needsUpdate = true; } }); }
     const scale = plan.kind === "seven" ? 1.35 : obj.userData.mounts ? 2.7 : plan.kind === "bomber" ? 3.7 : 3.5;   // b68: dreadnought sized to fit your view
     obj.scale.setScalar(scale);
     obj.userData.radius = 90;
@@ -4070,7 +4073,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (!postTried) { postTried = true; try { post = /[?&]nopost/.test(location.search) ? null : createPost(renderer, { hi: FXQ.hi }); } catch (e) { post = null; } }
     { const gl = renderer.getContext(); if (gl && gl.isContextLost && gl.isContextLost()) return; }   // b65: context-loss guard
     try { if (post) {
-      const p = { time: elapsed, sunDir: FXQ.sunDir.value, bloom: (L && L.run && L.run.season === "winter" ? 0.20 : 0.32), vig: 0.5, thr: 1.0 };   // b67b: less bloom glare on winter snow
+      const p = { time: elapsed, sunDir: FXQ.sunDir.value, bloom: (L && L.run && L.run.season === "winter" ? 0.20 : 0.30), vig: 0.40, thr: 0.96 };
       const sp = player ? player.speed : 150;
       p.blur = player ? THREE.MathUtils.clamp((sp - 150) / 110, 0, 1) * 0.55 + (controls.boost() ? 0.15 : 0) : 0;
       if (player && plane && viewMode === "chase" && !crashing) {

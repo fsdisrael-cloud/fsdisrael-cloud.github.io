@@ -2,7 +2,7 @@
 import { FX } from "./tex.js?v=68";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
-import { style, skyHueChunk } from "./surreal.js?v=68";
+import { style, skyHueChunk } from "./surreal.js?v=74c";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -10,7 +10,7 @@ export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
 const TOD = {
   day: { elev: 55, az: 140, top: 0x2f7fd8, hor: 0xbfe3ff, bot: 0xd9efff, sun: 0xfff4dc, sunI: 2.3, hs: 0xcfe8ff, hg: 0x7a6a50, hI: 1.0, fog: 0xc4dcf0, tint: 0xffffff, cloud: 0xffffff, exp: 1.0, stars: 0 },
   dawn: { elev: 9, az: 85, top: 0x4060a8, hor: 0xffb27a, bot: 0xffd2a8, sun: 0xffb070, sunI: 1.7, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.8, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.0, stars: 0.15 },
-  dusk: { elev: 15, az: 262, top: 0x2b5c9c, hor: 0xffa648, bot: 0xffcf86, sun: 0xffb866, sunI: 2.1, hs: 0xffd2a0, hg: 0x9a7650, hI: 1.7, fog: 0xe8b07c, tint: 0xffdcae, cloud: 0xffcf9a, exp: 1.0, stars: 0.15 },
+  dusk: { elev: 12, az: 248, top: 0x24508f, hor: 0xffb056, bot: 0xffd090, sun: 0xffc070, sunI: 2.35, hs: 0xffd8a8, hg: 0x8a6840, hI: 1.85, fog: 0xf0b878, tint: 0xffe0b4, cloud: 0xffd4a0, exp: 1.05, stars: 0.12 },
   night: { elev: 28, az: 200, top: 0x10243f, hor: 0x3d8f62, bot: 0x1c3a32, sun: 0xd0ecff, sunI: 1.45, hs: 0x7aab86, hg: 0x2a3830, hI: 1.25, fog: 0x243e36, tint: 0xb7c8b4, cloud: 0x9eb4a4, exp: 1.28, stars: 0.8 },
 };
 const WX = {

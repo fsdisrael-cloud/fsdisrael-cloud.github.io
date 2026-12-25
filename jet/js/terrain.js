@@ -190,7 +190,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
   const tex = new THREE.CanvasTexture(detailCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  const mat = new THREE.MeshLambertMaterial({ map: tex });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.35 });
   const detail = new THREE.Mesh(geo, mat);
   detail.position.set(cx, 0, cz);
 
@@ -212,7 +212,7 @@ export async function buildTerrain(lat, lon, { quality = "high", onProgress } = 
   fgeo.computeVertexNormals();
   const ftex = new THREE.CanvasTexture(img.ok && imgF.ok >= imgF.total * 0.7 ? gradeCrop(imgF, fA, fB, fBot, fTop, 1024) : proceduralCanvas(512, 3));
   ftex.colorSpace = THREE.SRGBColorSpace;
-  const fmat = new THREE.MeshLambertMaterial({ map: ftex });
+  const fmat = new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.9, metalness: 0.02, envMapIntensity: 0.22 });
   const far = new THREE.Mesh(fgeo, fmat);
   far.position.set(fcx, 0, fcz);
 

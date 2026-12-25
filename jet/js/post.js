@@ -35,7 +35,7 @@ export function createPost(renderer, opts = {}) {
   const pre = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float thr;
     void main(){ vec3 a = texture2D(t, vUv + px*vec2(-0.5,-0.5)).rgb + texture2D(t, vUv + px*vec2(0.5,-0.5)).rgb + texture2D(t, vUv + px*vec2(-0.5,0.5)).rgb + texture2D(t, vUv + px*vec2(0.5,0.5)).rgb; a *= 0.25;
       float l = max(a.r, max(a.g, a.b)); float k = clamp((l - thr + 0.35) / 0.7, 0.0, 1.0); k = k*k*(3.0-2.0*k) * max(l - thr*0.5, 0.0) / max(l, 1e-3);
-      gl_FragColor = vec4(min(a * k, vec3(8.0)), 1.0); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: 0.9 } });
+      gl_FragColor = vec4(min(a * k, vec3(8.0)), 1.0); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: 0.82 } });
   const down = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
     void main(){ vec3 a = texture2D(t, vUv + px*vec2(-1.0,-1.0)).rgb + texture2D(t, vUv + px*vec2(1.0,-1.0)).rgb + texture2D(t, vUv + px*vec2(-1.0,1.0)).rgb + texture2D(t, vUv + px*vec2(1.0,1.0)).rgb;
       gl_FragColor = vec4(a * 0.25, 1.0); }`, { t: { value: null }, px: { value: new THREE.Vector2() } });
@@ -116,7 +116,7 @@ export function createPost(renderer, opts = {}) {
     // composite
     const u = comp.uniforms;
     u.tS.value = sceneRT.texture; u.tB.value = mips[0].texture;
-    u.uBloom.value = p.bloom ?? 0.36; u.uBlur.value = p.blur || 0; u.uTime.value = (p.time || 0) % 100; u.uVig.value = p.vig ?? 0.5; u.uAsp.value = W / H; u.uHurt.value = p.hurt || 0;
+    u.uBloom.value = p.bloom ?? 0.42; u.uBlur.value = p.blur || 0; u.uTime.value = (p.time || 0) % 100; u.uVig.value = p.vig ?? 0.42; u.uAsp.value = W / H; u.uHurt.value = p.hurt || 0;
     u.uNV.value = p.nv ? 1 : 0; u.uWhite.value = p.white || 0; if (p.whiteCol) u.uWhiteCol.value.set(p.whiteCol.r, p.whiteCol.g, p.whiteCol.b);
     if (p.haze) u.uHaze.value.set(p.haze.x, p.haze.y, p.haze.z); else u.uHaze.value.z = 0;
     // sun position on screen

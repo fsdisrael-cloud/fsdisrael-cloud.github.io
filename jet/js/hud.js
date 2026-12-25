@@ -63,95 +63,137 @@ export function createHud() {
       ctx.stroke();
     }
   }
+  function caretBox(x, y, w, h, col) {
+    ctx.save(); ctx.lineJoin = "miter";
+    ctx.beginPath();
+    ctx.moveTo(x, y - h / 2); ctx.lineTo(x + w * 0.18, y - h / 2); ctx.lineTo(x + w * 0.18, y - h / 2);
+    ctx.moveTo(x, y - h / 2); ctx.lineTo(x + w, y - h / 2); ctx.lineTo(x + w, y + h / 2); ctx.lineTo(x, y + h / 2); ctx.closePath();
+    ctx.lineWidth = 3.2; ctx.strokeStyle = HK; ctx.stroke();
+    ctx.lineWidth = 1.35; ctx.strokeStyle = col; ctx.stroke();
+    ctx.restore();
+  }
   function drawHMD(s) {
     const P = s.player, cam = s.camera; if (!P || s.crashing) return;
-    hmdK = Math.min(1, hmdK + 0.04);
-    ctx.save(); ctx.globalAlpha = 0.5 + 0.5 * hmdK; ctx.lineCap = "round";
-    ctx.shadowColor = "rgba(120,255,190,0.75)"; ctx.shadowBlur = 5;   // b65: illuminated HMD glow
-    const cx = W / 2, cy = H / 2, sc = Math.min(W, H) / 390;
-    // world-fixed frame: heading vector (level), right vector
+    hmdK = Math.min(1, hmdK + 0.05);
+    ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * hmdK; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.shadowColor = "rgba(90,255,170,0.55)"; ctx.shadowBlur = 4;
+    const cx = W / 2, cy = H / 2, sc = Math.min(W, H) / 420;
+    const land = W > H;
     _hd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
     _hr.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
     const hp = (deg, side = 0) => { const a = deg * Math.PI / 180; _hv.copy(P.pos).addScaledVector(_hd, Math.cos(a) * 1000).addScaledVector(_hu.set(0, 1, 0), Math.sin(a) * 1000).addScaledVector(_hr, side); return project(_hv, cam); };
-    // pitch ladder + horizon (rungs every 5 deg, numbered every 10)
+    // pitch ladder + artificial horizon: screen-locked, rolls with the jet, slides with pitch
     const pitchDeg = P.pitch * 180 / Math.PI;
-    for (let d = -40; d <= 40; d += 5) {
-      if (Math.abs(d - pitchDeg) > 22 || (d % 10 !== 0)) continue;   // b35: lighter ladder (10-deg rungs only)
-      const a = hp(d, -90), b = hp(d, 90), m = hp(d, 0);
-      if (a.behind || b.behind || m.behind) continue;
-      if (d === 0) { hline(a.x - 20 * sc, a.y, a.x + (b.x - a.x) * 0.38, a.y + (b.y - a.y) * 0.38, HG, 1.8); hline(a.x + (b.x - a.x) * 0.62, a.y + (b.y - a.y) * 0.62, b.x + 20 * sc, b.y, HG, 1.8); continue; }
-      if (d % 10 !== 0) {   // 5-degree short rungs
-        const L = 0.2; hline(m.x + (a.x - m.x) * L, m.y + (a.y - m.y) * L, m.x + (a.x - m.x) * 0.1, m.y + (a.y - m.y) * 0.1, HG, 1.2);
-        hline(m.x + (b.x - m.x) * L, m.y + (b.y - m.y) * L, m.x + (b.x - m.x) * 0.1, m.y + (b.y - m.y) * 0.1, HG, 1.2); continue;
+    const roll = P.bank || 0;
+    const ppd = (land ? 6.4 : 7.6) * sc;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-roll);
+    for (const d of [-10, -5, 0, 5, 10]) {
+      const y = (pitchDeg - d) * ppd;
+      if (Math.abs(y) > (land ? 118 : 168) * sc) continue;
+      const half = (d === 0 ? 118 : d % 10 === 0 ? 78 : 52) * sc;
+      const gap = 22 * sc;
+      if (d === 0) {
+        hline(-half - 18 * sc, y, -gap, y, HG, 1.7);
+        hline(gap, y, half + 18 * sc, y, HG, 1.7);
+        continue;
       }
-      const tick = (d > 0 ? 1 : -1) * 7 * sc;
-      for (const e of [a, b]) {
-        const inner = { x: m.x + (e.x - m.x) * 0.3, y: m.y + (e.y - m.y) * 0.3 };
-        if (d < 0) { // dashed negative rungs
-          for (let q = 0; q < 3; q++) { const f0 = 0.3 + q * 0.23, f1 = f0 + 0.13; hline(m.x + (e.x - m.x) * f0, m.y + (e.y - m.y) * f0, m.x + (e.x - m.x) * f1, m.y + (e.y - m.y) * f1, HG, 1.6); }
-        } else hline(inner.x, inner.y, m.x + (e.x - m.x) * 0.96, m.y + (e.y - m.y) * 0.96, HG, 1.6);
-        hline(m.x + (e.x - m.x) * 0.96, m.y + (e.y - m.y) * 0.96, m.x + (e.x - m.x) * 0.96, m.y + (e.y - m.y) * 0.96 + tick, HG, 1.6);
+      const tick = (d > 0 ? 1 : -1) * 9 * sc;
+      if (d < 0) {
+        for (const s of [-1, 1]) {
+          for (let q = 0; q < 3; q++) {
+            const x0 = s * (gap + 8 * sc + q * 18 * sc), x1 = x0 + s * 11 * sc;
+            hline(x0, y, x1, y, HG, 1.35);
+          }
+          hline(s * half, y, s * half, y + tick, HG, 1.4);
+        }
+      } else {
+        hline(-half, y, -gap, y, HG, 1.55);
+        hline(gap, y, half, y, HG, 1.55);
+        hline(-half, y, -half, y + tick, HG, 1.45);
+        hline(half, y, half, y + tick, HG, 1.45);
       }
-      htext(String(Math.abs(d)), a.x - 14 * sc, a.y + (d > 0 ? 4 : -4), HG, 10 * sc);
-      htext(String(Math.abs(d)), b.x + 14 * sc, b.y + (d > 0 ? 4 : -4), HG, 10 * sc);
+      if (d % 10 === 0) {
+        htext((d > 0 ? "+" : "") + d, -half - 16 * sc, y, HG, 12 * sc);
+        htext((d > 0 ? "+" : "") + d, half + 16 * sc, y, HG, 12 * sc);
+      }
     }
-    // heading tape (top) with cardinal letters
-    const hdg = (((-P.yaw * 180 / Math.PI) % 360) + 360) % 360, ty = 26 * sc, tw = Math.min(W * 0.34, 300 * sc);
-    hline(cx - tw / 2, ty + 10 * sc, cx + tw / 2, ty + 10 * sc, HG, 1.2);
-    for (let d = Math.floor((hdg - 30) / 5) * 5; d <= hdg + 30; d += 5) {
-      const x = cx + (d - hdg) / 30 * tw / 2, dd = ((d % 360) + 360) % 360, major = dd % 10 === 0;
-      hline(x, ty + 10 * sc, x, ty + (major ? 3 : 6) * sc, HG, 1.2);
-      if (dd % 30 === 0) htext(dd === 0 ? "N" : dd === 90 ? "E" : dd === 180 ? "S" : dd === 270 ? "W" : String(dd / 10).padStart(2, "0"), x, ty - 4 * sc, HG, 10 * sc);
+    ctx.restore();
+    // heading compass tape
+    const hdg = (((-P.yaw * 180 / Math.PI) % 360) + 360) % 360;
+    const ty = (land ? 28 : 36) * sc, tw = Math.min(W * (land ? 0.34 : 0.56), 320 * sc);
+    hline(cx - tw / 2, ty + 11 * sc, cx + tw / 2, ty + 11 * sc, HG, 1.15);
+    for (let d = Math.floor((hdg - 36) / 5) * 5; d <= hdg + 36; d += 5) {
+      const x = cx + (d - hdg) / 36 * tw / 2, dd = ((d % 360) + 360) % 360, major = dd % 10 === 0;
+      if (x < cx - tw / 2 - 2 || x > cx + tw / 2 + 2) continue;
+      hline(x, ty + 11 * sc, x, ty + (major ? 3 : 7) * sc, HG, 1.15);
+      if (dd % 30 === 0) htext(dd === 0 ? "N" : dd === 90 ? "E" : dd === 180 ? "S" : dd === 270 ? "W" : String(dd).padStart(3, "0"), x, ty - 5 * sc, HG, 10 * sc);
     }
-    ctx.strokeStyle = HG; hline(cx, ty + 12 * sc, cx - 5 * sc, ty + 19 * sc, HG, 1.6); hline(cx, ty + 12 * sc, cx + 5 * sc, ty + 19 * sc, HG, 1.6);
-    htext(String(Math.round(hdg) % 360).padStart(3, "0"), cx, ty + 30 * sc, HG, 13 * sc);
-    // airspeed (left) & altitude (right) scrolling tapes, with boxes
-    const kmh = P.speed * 3.6, alt = P.pos.y, yL = cy, xL = W > H ? W * 0.31 : Math.max(36, W * 0.2), xR = W - xL;
-    const tape = (x, val, step, side, label) => {
-      const hh = 70 * sc;
-      for (let k = -4; k <= 4; k++) {
-        const v0 = Math.round(val / step) * step + k * step, y = yL - (v0 - val) / step * 17 * sc;
-        if (Math.abs(y - yL) > hh) continue;
-        hline(x, y, x + side * 7 * sc, y, HG, 1.3);
-        if (k % 2 === 0 && Math.abs(y - yL) > 12 * sc) htext(String(Math.max(0, Math.round(v0))), x + side * 30 * sc, y, HG, 10 * sc);
+    hline(cx, ty + 13 * sc, cx - 6 * sc, ty + 21 * sc, HA, 1.5); hline(cx, ty + 13 * sc, cx + 6 * sc, ty + 21 * sc, HA, 1.5);
+    htext(String(Math.round(hdg) % 360).padStart(3, "0"), cx, ty + 32 * sc, HG, 13 * sc);
+
+    // scrolling airspeed / Mach tape (left) and altitude tape (right)
+    const kts = P.speed * 1.94384, mach = P.speed / 340.3, alt = P.pos.y;
+    const yL = cy, xL = land ? Math.max(78, W * 0.16) : Math.max(52, W * 0.16), xR = W - xL;
+    const tape = (x, val, step, side, label, fmt) => {
+      const hh = (land ? 78 : 92) * sc, px = 16 * sc;
+      ctx.save(); ctx.beginPath(); ctx.rect(side < 0 ? x - 62 * sc : x - 4 * sc, yL - hh - 4, 66 * sc, hh * 2 + 8); ctx.clip();
+      for (let k = -8; k <= 8; k++) {
+        const v0 = Math.round(val / step) * step + k * step, y = yL - (v0 - val) / step * px;
+        if (Math.abs(y - yL) > hh + 8) continue;
+        const major = Math.abs(v0 / step) % 2 < 0.01 || Math.abs((v0 / step) % 2) > 1.99;
+        hline(x, y, x + side * (major ? 9 : 5) * sc, y, HG, 1.2);
+        if (major && Math.abs(y - yL) > 13 * sc) htext(fmt(v0), x + side * 28 * sc, y, HG, 10 * sc);
       }
-      hline(x, yL - hh, x, yL + hh, HG, 1.2);
-      ctx.lineWidth = 1.6; ctx.strokeStyle = HG; ctx.fillStyle = "rgba(0,18,6,0.55)"; ctx.beginPath(); ctx.rect(side > 0 ? x + 5 * sc : x - 50 * sc, yL - 9 * sc, 45 * sc, 18 * sc); ctx.fill(); ctx.stroke();
-      htext(String(Math.max(0, Math.round(val))), side > 0 ? x + 27 * sc : x - 28 * sc, yL, HG, 13 * sc);
-      htext(label, x + side * 24 * sc, yL - hh - 9 * sc, HG, 9 * sc);
+      ctx.restore();
+      hline(x, yL - hh, x, yL + hh, HG, 1.15);
+      const bw = 52 * sc, bh = 20 * sc, bx = side > 0 ? x + 6 * sc : x - 6 * sc - bw;
+      caretBox(bx, yL, bw, bh, HG);
+      const caretX = side > 0 ? x + 2 * sc : x - 2 * sc;
+      ctx.beginPath(); ctx.moveTo(caretX, yL); ctx.lineTo(caretX + side * 7 * sc, yL - 6 * sc); ctx.lineTo(caretX + side * 7 * sc, yL + 6 * sc); ctx.closePath();
+      ctx.fillStyle = HG; ctx.fill();
+      htext(fmt(val), bx + bw / 2, yL, HG, 13 * sc);
+      htext(label, x + side * 18 * sc, yL - hh - 12 * sc, HG, 9 * sc);
     };
-    tape(xL, kmh, 50, -1, "KM/H"); tape(xR, alt, 25, 1, "ALT M");
-    // flight-path marker (velocity vector) and boresight
+    tape(xL, kts, 20, -1, "KTS", (v) => String(Math.max(0, Math.round(v))));
+    tape(xR, alt, 50, 1, "ALT M", (v) => String(Math.max(0, Math.round(v))));
+    if (mach >= 0.85 || (s.throttle || 0) > 0.92) htext("M " + mach.toFixed(2), xL - 8 * sc, yL + 22 * sc, mach >= 1 ? HA : HG, 11 * sc, "right");
+    // vertical speed caret beside the altitude tape
+    const vs = P.vel ? P.vel.y : 0, vsH = Math.max(-36, Math.min(36, vs * 0.35)) * sc;
+    hline(xR + 10 * sc, yL, xR + 10 * sc, yL - vsH, vs >= 0 ? HG : HA, 1.6);
+    hline(xR + 6 * sc, yL - vsH, xR + 14 * sc, yL - vsH, vs >= 0 ? HG : HA, 1.4);
+
+    // flight-path marker / velocity vector  -(o)-  and boresight
     _hv.copy(P.pos).addScaledVector(P.vel && P.vel.lengthSq() > 1 ? _hu.copy(P.vel).normalize() : s.fwd, 600);
     const fp = project(_hv, cam);
     if (fp.on) {
-      ctx.lineWidth = 1.8; ctx.strokeStyle = HK; for (const pass of [0, 1]) { ctx.lineWidth = pass ? 1.6 : 3.6; ctx.strokeStyle = pass ? HG : HK; ctx.beginPath(); ctx.arc(fp.x, fp.y, 6 * sc, 0, 7); ctx.moveTo(fp.x - 6 * sc, fp.y); ctx.lineTo(fp.x - 16 * sc, fp.y); ctx.moveTo(fp.x + 6 * sc, fp.y); ctx.lineTo(fp.x + 16 * sc, fp.y); ctx.moveTo(fp.x, fp.y - 6 * sc); ctx.lineTo(fp.x, fp.y - 12 * sc); ctx.stroke(); }
+      for (const pass of [0, 1]) {
+        ctx.lineWidth = pass ? 1.55 : 3.4; ctx.strokeStyle = pass ? HG : HK;
+        ctx.beginPath(); ctx.arc(fp.x, fp.y, 7 * sc, 0, 7);
+        ctx.moveTo(fp.x - 7 * sc, fp.y); ctx.lineTo(fp.x - 18 * sc, fp.y);
+        ctx.moveTo(fp.x + 7 * sc, fp.y); ctx.lineTo(fp.x + 18 * sc, fp.y);
+        ctx.moveTo(fp.x, fp.y - 7 * sc); ctx.lineTo(fp.x, fp.y - 14 * sc); ctx.stroke();
+      }
     }
     _hv.copy(P.pos).addScaledVector(s.fwd, 600); const bs = project(_hv, cam);
-    if (bs.on) { hline(bs.x - 5 * sc, bs.y, bs.x + 5 * sc, bs.y, HG, 1.4); hline(bs.x, bs.y - 5 * sc, bs.x, bs.y + 5 * sc, HG, 1.4); }
-    // live target boxes: enemies in brackets with range, locked target in amber with designator diamond + closure
-    let nb = 0;
-    // b66: the yellow lock box (drawn in the target layer) - no HMD range text may sit inside or touch it
-    let LB = null; { const lt = s.lockTime > 0 ? (s.lockCand || s.lockTarget) : null; if (lt && lt.alive) { const q = project(lt.pos, cam); if (q.on) LB = { x: q.x, y: q.y, R: 72 - Math.min(1, s.lockTime) * 54 + 10 }; } }
-    const inLB = (x, y) => LB && Math.abs(x - LB.x) < LB.R + 22 * sc && y > LB.y - LB.R - 6 && y < LB.y + LB.R + 30 * sc;
-    for (const t of s.targets) {
-      if (!t.alive || t.kind === "ally") continue;
-      const d = t.pos.distanceTo(P.pos); if (d > 6000) continue;
-      const pr = project(t.pos, cam); if (!pr.on) continue;
-      const lk = t === s.lockTarget, r = Math.max(9, Math.min(34, 2600 / (d + 60))) * sc;
-      if (!lk && ++nb > 8) continue;
-      const yb = ((t === s.lockCand || t === s.lockTarget) && s.lockTime > 0) ? 72 - Math.min(1, s.lockTime) * 54 : 0;   // b66: yellow lock box half-size (texts stay outside it)
-      const below = Math.max(pr.y + r, pr.y + yb + 4);
-      hbracket(pr.x, pr.y, r, lk ? HA : HG, lk ? 2.2 : 1.5);
-      if (lk) {
-        const cl = s.lockTime > 0 ? Math.round(P.speed * 3.6) : 0;
-        hline(pr.x, pr.y - r - 6 * sc, pr.x + 6 * sc, pr.y - r, HA, 1.6); hline(pr.x, pr.y - r - 6 * sc, pr.x - 6 * sc, pr.y - r, HA, 1.6);
-        if (!LB && !s.lockTarget) htext((d / 1000).toFixed(1) + " KM", pr.x, below + 12 * sc, HA, 11 * sc);   // b66: the lock label below the box already shows range
-        if (!LB && yb < r + 20 * sc) htext("TD", pr.x, pr.y - r - 14 * sc, HA, 10 * sc);
-      } else if (d < 3000 && !inLB(pr.x, below + 10 * sc)) htext((d / 1000).toFixed(1), pr.x, below + 10 * sc, HG, 9 * sc);
+    if (bs.on) {
+      hline(bs.x - 8 * sc, bs.y, bs.x - 3 * sc, bs.y, HG, 1.25);
+      hline(bs.x + 3 * sc, bs.y, bs.x + 8 * sc, bs.y, HG, 1.25);
+      hline(bs.x, bs.y - 8 * sc, bs.x, bs.y - 3 * sc, HG, 1.25);
+      hline(bs.x, bs.y + 3 * sc, bs.x, bs.y + 8 * sc, HG, 1.25);
     }
-    // status block (bottom): weapons, fuel, G, mode - amber when there is something to warn about
-    const fuelK = Math.max(0, Math.min(1, s.fuel ?? 1)), lowF = fuelK < 0.2;
+
+    // box-free corner status
+    const hull = Math.round(Math.max(0, Math.min(100, s.hull ?? 100)));
+    const wave = (document.getElementById("hud-level")?.textContent || "LEVEL").replace("LEVEL ", "W");
+    const rk = s.rockets ?? s.player.rockets ?? 0, rack = s.rack || 10;
+    htext("SCORE  " + (s.score || 0), 12 * sc, (land ? 16 : 20) * sc, HG, 11 * sc, "left");
+    htext(wave, W - 12 * sc, (land ? 16 : 20) * sc, HG, 11 * sc, "right");
+    htext("HULL  " + hull + "%", 14 * sc, H - (land ? 18 : 86) * sc, hull < 30 ? HA : HG, 11 * sc, "left");
+    htext("MSL  " + rk + "/" + rack, W - 14 * sc, H - (land ? 18 : 86) * sc, rk <= 2 ? HA : HG, 11 * sc, "right");
+    const fuelK = Math.max(0, Math.min(1, s.fuel ?? 1));
+    htext("FUEL  " + Math.round(fuelK * 100), cx, H - (land ? 16 : 78) * sc, fuelK < 0.2 ? HA : HG, 10 * sc);
     ctx.restore();
   }
   function paintNV(on) {
@@ -186,18 +228,14 @@ export function createHud() {
     ctx.clearRect(0, 0, W, H);
     const eb = el("btn-eject"); if (eb) { eb.classList.toggle("hidden", !(s.critical > 0)); if (s.critical > 0) el("eject-count").textContent = Math.ceil(s.critical); }
     const cockpitView = s.viewMode === "cockpit";
-    if (cockpitView !== document.body.classList.contains("cockpit")) { document.body.classList.toggle("cockpit", cockpitView); if (!cockpitView) { hmdK = 0; } }
+    if (cockpitView !== document.body.classList.contains("cockpit")) { document.body.classList.toggle("cockpit", cockpitView); }
     paintNV(!!s.night && document.body.classList.contains("in-game"));
     if (!s.player) return;
     const cam = s.camera;
-    if (cockpitView) { try { drawHMD(s); } catch (e) { /* never break the frame */ } }
-    // crosshair: point 500 m ahead of the nose
+    try { drawHMD(s); } catch (e) { /* never break the frame */ }
+    // chase crosshair is replaced by the holographic boresight + flight-path marker
     v.copy(s.player.pos).addScaledVector(s.fwd, 500);
     const ch = project(v, cam);
-    if (ch.on && !cockpitView) {
-      circle(ch.x, ch.y, 13, "#ffffff", 2.5);
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ch.x, ch.y, 2.5, 0, Math.PI * 2); ctx.fill();
-    }
     // targets
     const arrows = [];
     for (const t of s.targets) {
@@ -208,27 +246,35 @@ export function createHud() {
       if (pr.on && d < 9000) {
         const air = t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon";
         if ((t === s.lockCand || t === s.lockTarget) && s.lockTime > 0) {
-          const k = Math.min(1, s.lockTime / 1), R = 72 - k * 54;
-          const col = k >= 1 ? "#b6ff9a" : "#ffe14a";
-          ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = k >= 1 ? 2.8 : 1.8; ctx.strokeRect(pr.x - R, pr.y - R, R * 2, R * 2); ctx.restore();
-          label(pr.x, pr.y - R - 8, k >= 1 ? "LOCKED" : "LOCK", col, 10);
+          const k = Math.min(1, s.lockTime / 1), R = 78 - k * 46;
+          const col = k >= 1 ? "#9dffb8" : "#ffc45a";
+          ctx.save(); ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 8;
+          ctx.lineWidth = 1.35; ctx.beginPath(); ctx.arc(pr.x, pr.y, R, 0, Math.PI * 2); ctx.stroke();
+          ctx.lineWidth = 1.05; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * 0.62, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * 0.28, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+          label(pr.x, pr.y + R + 14, (k >= 1 ? "LOCK  " : "ACQ  ") + (d < 1000 ? Math.round(d) + " m" : (d / 1000).toFixed(1) + " km"), col, 10);
         }
         if (t.kind === "bossweapon" && t.maxHp && d < 6500) {   // b68: each boss weapon shows its own health bar + name
           const w = 34, y = pr.y - Math.max(18, Math.min(40, 2600 / Math.max(d, 1) * 3)), f = Math.max(0, t.hp / t.maxHp);
           ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(pr.x - w / 2 - 1, y - 1, w + 2, 5);
           ctx.fillStyle = f > 0.5 ? "#ffb347" : f > 0.25 ? "#ff7a2e" : "#ff3b30"; ctx.fillRect(pr.x - w / 2, y, w * f, 3); ctx.restore();
-          if (d < 350) label(pr.x, y - 6, ({ gun: "CANNON", msl: "MISSILES", laser: "LASER", flare: "FLARES", mine: "MINES" })[t.role] || "WEAPON", "rgba(255,200,160,0.85)", 9);
+          if (d < 180) label(pr.x, y - 6, ({ gun: "CANNON", msl: "MISSILES", laser: "LASER", flare: "FLARES", mine: "MINES" })[t.role] || "WEAPON", "rgba(255,200,160,0.85)", 9);
         }
-        if (t.kind === "boss") {
-          const R = Math.max(28, Math.min(70, 4200 / Math.max(d, 1)));
-          diamond(pr.x, pr.y, R, "#ff3b3b");
-          label(pr.x, pr.y - R - 12, "BOSS", "#ffb28f", 14);
+        if (t.kind === "boss" && t !== s.lockTarget && t !== s.lockCand) {
+          const R = Math.max(22, Math.min(48, 2800 / Math.max(d, 1)));
+          ctx.save(); ctx.strokeStyle = "rgba(255,170,110,0.7)"; ctx.lineWidth = 1.15;
+          ctx.beginPath(); ctx.arc(pr.x, pr.y, R, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
         }
         if (t === s.lockTarget) {
-          const R = Math.max(16, Math.min(46, 2600 / Math.max(d, 1) * (t.radius / 8) + 10)), pu = 1 + 0.06 * Math.sin(s.elapsed * 8);
-          const lc = air ? "#ff3b3b" : t.kind === "ship" ? "#bd6aff" : "#ff9c35";   // b30: lock = red air / purple sea / orange ground
-          if (air) diamond(pr.x, pr.y, R * pu * 1.15, lc); else brackets(pr.x, pr.y, R * pu * 1.15, lc, 1.1);
-          label(pr.x, Math.max(pr.y + R * pu + 15, pr.y + (s.lockTime > 0 ? 72 - Math.min(1, s.lockTime) * 54 : 0) + 14), `${air ? "AIR" : t.kind === "ship" ? "SEA" : "GND"} ${d < 1000 ? Math.round(d) + "m" : (d / 1000).toFixed(1) + "km"}`, "rgba(255,225,200,0.9)", 11);
+          const R = Math.max(18, Math.min(42, 2400 / Math.max(d, 1) * (t.radius / 8) + 12)), pu = 1 + 0.04 * Math.sin(s.elapsed * 8);
+          const lc = air ? "#ff8a62" : t.kind === "ship" ? "#d2a0ff" : "#ffc45a";
+          ctx.save(); ctx.strokeStyle = lc; ctx.shadowColor = lc; ctx.shadowBlur = 7; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(pr.x, pr.y, R * pu, 0, Math.PI * 2); ctx.stroke();
+          ctx.lineWidth = 1.05; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * pu * 0.58, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+          if (!(s.lockTime > 0)) label(pr.x, pr.y + R * pu + 14, `${air ? "AIR" : t.kind === "ship" ? "SEA" : "GND"} ${d < 1000 ? Math.round(d) + "m" : (d / 1000).toFixed(1) + "km"}`, "rgba(255,225,200,0.9)", 11);
         } else {
           // tiny subtle tick above the model (never covers it): chevron for air, dot for ground
           const ty = pr.y - Math.max(12, Math.min(30, 1800 / Math.max(d, 1) * (t.radius / 8) + 8));
@@ -284,7 +330,7 @@ export function createHud() {
     });   // b72: larger nearest-target edge arrows with distance
     /* b21: horizon cue line removed (read as stray streaks across the sky) */
     const boss=s.targets.find(t=>t.alive&&t.kind==="boss");
-    if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));ctx.save();ctx.fillStyle="rgba(8,12,20,.8)";ctx.fillRect(W*.2,Math.max(H*.18,112),W*.6,30);ctx.fillStyle="#ff593e";ctx.fillRect(W*.2+3,Math.max(H*.18,112)+22,(W*.6-6)*Math.max(0,hp),5);label(W*.5,Math.max(H*.18,112)+14,`${boss.name}  |  ${pods} WEAPONS`,"#ffb28f",11);ctx.restore();}
+    if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));const by=Math.max(H*.11,58);ctx.save();ctx.strokeStyle="rgba(255,180,110,.55)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.66,by);ctx.stroke();ctx.strokeStyle="#ffb060";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.34+(W*.32)*Math.max(0,hp),by);ctx.stroke();htext(`${boss.name}   ${pods} WPNS`, W*.5, by-12, "#ffd2a8", 10);ctx.restore();}
     if(s.landingGuide){const g=s.landingGuide,cx=W*.5,cy=H*.43;ctx.save();ctx.strokeStyle="rgba(220,245,240,.6)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-42,cy);ctx.lineTo(cx+42,cy);ctx.moveTo(cx,cy-32);ctx.lineTo(cx,cy+32);ctx.stroke();const ex=Math.max(-32,Math.min(32,-g.x*.5)),ey=Math.max(-24,Math.min(24,g.dy*.6));ctx.strokeStyle="#ffb34b";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(cx+ex,cy-25);ctx.lineTo(cx+ex,cy+25);ctx.moveTo(cx-32,cy+ey);ctx.lineTo(cx+32,cy+ey);ctx.stroke();label(cx,cy+48,g.carrier?"CARRIER APPROACH":"RUNWAY APPROACH","#ffce8b",10);ctx.restore();}
     // incoming missiles
     for (const m of s.missiles) if (m.active) {
