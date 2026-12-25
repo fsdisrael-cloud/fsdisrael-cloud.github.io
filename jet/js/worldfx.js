@@ -1,7 +1,7 @@
 // Build 78: cinematic Gerstner ocean, sculpted islands with surf, lit fleet wakes and searchlights.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=78";
-import { islandTextures } from "./glworld.js?v=78u";
+import { islandTextures } from "./glworld.js?v=81gl";
 
 const OCEAN_NOISE = `
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -72,13 +72,18 @@ export function createWorldFx(scene) {
         float rip = fbm(warp * 0.028 + vec2(t * 0.11, -t * 0.07));
         float rip2 = fbm(warp * 0.09 - vec2(t * 0.22, t * 0.16));
         float rip3 = n2(warp * 0.31 + vec2(-t * 0.48, t * 0.33));
-        vec3 nOff = vec3((rip - 0.5) * 0.34 + (rip2 - 0.5) * 0.16, 0.0, (rip3 - 0.5) * 0.26 + (rip2 - 0.5) * 0.10);
-        N = normalize(N + nOff * (0.7 + close * 0.9));
+        float nL = fbm(warp * 0.11 + vec2(0.07, 0.0) + t * 0.04);
+        float nR = fbm(warp * 0.11 - vec2(0.07, 0.0) + t * 0.04);
+        float nD = fbm(warp * 0.11 + vec2(0.0, 0.07) - t * 0.03);
+        float nU = fbm(warp * 0.11 - vec2(0.0, 0.07) - t * 0.03);
+        vec3 nMap = vec3((nL - nR) * 1.55, 0.0, (nD - nU) * 1.55);
+        vec3 nOff = vec3((rip - 0.5) * 0.38 + (rip2 - 0.5) * 0.18, 0.0, (rip3 - 0.5) * 0.28 + (rip2 - 0.5) * 0.12) + nMap;
+        N = normalize(N + nOff * (0.78 + close * 1.05));
         vec3 H = normalize(L + V);
         float ndv = max(dot(N, V), 0.0);
-        float fres = pow(1.0 - ndv, 3.6);
-        float spec = pow(max(dot(N, H), 0.0), mix(280.0, 110.0, uStorm));
-        float spark = pow(max(dot(N, H), 0.0), 720.0);
+        float fres = pow(1.0 - ndv, 3.4);
+        float spec = pow(max(dot(N, H), 0.0), mix(340.0, 130.0, uStorm));
+        float spark = pow(max(dot(N, H), 0.0), 860.0);
         float path = pow(max(dot(reflect(-L, N), V), 0.0), 18.0);
         float glitter = pow(max(dot(reflect(-L, N), V), 0.0), 96.0) * (0.45 + 0.55 * rip3);
         float depth = clamp(dist / 9000.0, 0.0, 1.0);
@@ -89,7 +94,7 @@ export function createWorldFx(scene) {
         col = mix(col, deep, depth * 0.78);
         col += (rip2 - 0.5) * 0.05 * close;
         vec3 sunC = mix(uSunC, vec3(1.0, 0.58, 0.22), uStorm * 0.62);
-        col += sunC * (spec * mix(3.4, 1.7, uStorm) + spark * 5.2 + path * mix(1.15, 0.7, uStorm) + glitter * 1.7);
+        col += sunC * (spec * mix(4.1, 1.9, uStorm) + spark * 6.1 + path * mix(1.25, 0.72, uStorm) + glitter * 1.9);
         vec3 skyR = mix(vec3(0.28, 0.52, 0.82), vec3(0.55, 0.32, 0.16), uStorm);
         vec3 horR = mix(vec3(0.62, 0.78, 0.92), vec3(0.95, 0.52, 0.22), uStorm);
         col = mix(col, mix(skyR, horR, pow(1.0 - ndv, 1.4)), fres * mix(0.28, 0.32, uStorm));
@@ -121,9 +126,9 @@ export function createWorldFx(scene) {
   const beams = [];
   const foams = [];
   const tex = islandTextures();
-  const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0xc8b49a, roughness: 0.92, metalness: 0.04 });
-  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x4a5a32, roughness: 0.92, metalness: 0.02 });
-  const sandMat = new THREE.MeshStandardMaterial({ color: 0xcbb892, roughness: 0.95, metalness: 0.02 });
+  const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0x6a6e72, roughness: 0.88, metalness: 0.08 });
+  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x2f4a24, roughness: 0.9, metalness: 0.02 });
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xd8c08a, roughness: 0.94, metalness: 0.02 });
 
   const foamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -137,10 +142,12 @@ export function createWorldFx(scene) {
       void main(){
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
-        float ring = smoothstep(0.62, 0.78, r) * (1.0 - smoothstep(0.86, 1.02, r));
-        float n = n2(vUv * 18.0 + uTime * 0.35) * 0.55 + n2(vUv * 42.0 - uTime * 0.5) * 0.45;
-        float a = ring * (0.35 + 0.65 * n);
-        gl_FragColor = vec4(0.92, 0.96, 0.98, a * 0.85);
+        float pulse = 0.5 + 0.5 * sin(uTime * 1.7 + r * 9.0);
+        float ring = smoothstep(0.52, 0.70, r) * (1.0 - smoothstep(0.84, 1.04, r));
+        float ring2 = smoothstep(0.68, 0.80, r) * (1.0 - smoothstep(0.90, 1.06, r));
+        float n = n2(vUv * 18.0 + uTime * 0.42) * 0.55 + n2(vUv * 42.0 - uTime * 0.62) * 0.45;
+        float a = (ring * 0.72 + ring2 * 0.55 * pulse) * (0.38 + 0.62 * n);
+        gl_FragColor = vec4(0.95, 0.98, 1.0, a * 0.92);
       }`,
   });
 
@@ -178,14 +185,18 @@ export function createWorldFx(scene) {
   }
 
   function cliffMesh(radius, height, seed) {
-    const geo = new THREE.CylinderGeometry(radius * 0.55, radius, height, 10, 5, false);
+    const geo = new THREE.ConeGeometry(radius, height, 11, 7, false);
     const pos = geo.attributes.position;
     let s = seed;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      const k = 0.78 + rnd() * 0.38;
-      pos.setXYZ(i, x * k, y + (rnd() - 0.5) * height * 0.08, z * k);
+      const ang = Math.atan2(z, x);
+      const ridge = Math.abs(Math.sin(ang * 3.0 + seed * 0.01)) * 0.22 + hash(x * 0.08, z * 0.08) * 0.18;
+      const k = 0.62 + ridge + rnd() * 0.16;
+      const yy = y + (hash(x * 0.2, z * 0.2) - 0.45) * height * 0.12;
+      pos.setXYZ(i, x * k, yy, z * k);
     }
     geo.computeVertexNormals();
     return geo;
@@ -235,23 +246,37 @@ export function createWorldFx(scene) {
       const h = heightAt(x, z);
       const wet = isWater(x, z) || h < 3;
       if (!wet && h > 18) continue;
-      const rad = 22 + rnd() * 48;
-      const ht = 18 + rnd() * 46;
-      const rock = new THREE.Mesh(cliffMesh(rad, ht, 90 + i * 17), rnd() > 0.42 ? rockMat : grassMat);
-      rock.position.set(x, Math.max(1.2, h) + ht * 0.28, z);
+      const rad = 26 + rnd() * 54;
+      const ht = 42 + rnd() * 78;
+      const rock = new THREE.Mesh(cliffMesh(rad, ht, 90 + i * 17), rockMat);
+      rock.position.set(x, Math.max(1.2, h) + ht * 0.42, z);
       rock.rotation.y = rnd() * 6.2;
       life.add(rock);
-      const beach = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.15, rad * 1.35, 3.2, 12), sandMat);
-      beach.position.set(x, 1.4, z);
+      const beach = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.18, rad * 1.42, 2.6, 14), sandMat);
+      beach.position.set(x, 1.15, z);
       life.add(beach);
-      if (rnd() > 0.4) {
-        const cap = new THREE.Mesh(cliffMesh(rad * 0.55, ht * 0.35, 40 + i), grassMat);
-        cap.position.set(x + (rnd() - 0.5) * 10, rock.position.y + ht * 0.38, z + (rnd() - 0.5) * 10);
+      if (rnd() > 0.28) {
+        const cap = new THREE.Mesh(cliffMesh(rad * 0.48, ht * 0.32, 40 + i), grassMat);
+        cap.position.set(x + (rnd() - 0.5) * 10, rock.position.y + ht * 0.34, z + (rnd() - 0.5) * 10);
         life.add(cap);
       }
-      const foam = new THREE.Mesh(new THREE.RingGeometry(rad * 1.05, rad * 1.55, 28), foamMat);
+      const foam = new THREE.Mesh(new THREE.RingGeometry(rad * 1.02, rad * 1.62, 32), foamMat);
       foam.rotation.x = -Math.PI / 2;
-      foam.position.set(x, 1.55, z);
+      foam.position.set(x, 1.48, z);
+      foam.renderOrder = 2;
+      life.add(foam);
+      foams.push(foam);
+    }
+    for (let i = 0; i < 36; i++) {
+      const x = center.x + (rnd() * 2 - 1) * half * 0.8;
+      const z = center.z + (rnd() * 2 - 1) * half * 0.8;
+      const h = heightAt(x, z);
+      if (h < 1.2 || h > 14) continue;
+      if (!(isWater(x + 28, z) || isWater(x - 28, z) || isWater(x, z + 28) || isWater(x, z - 28))) continue;
+      const rad = 18 + rnd() * 26;
+      const foam = new THREE.Mesh(new THREE.RingGeometry(rad * 0.92, rad * 1.48, 28), foamMat);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(x, 1.42, z);
       foam.renderOrder = 2;
       life.add(foam);
       foams.push(foam);

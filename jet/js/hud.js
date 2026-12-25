@@ -138,8 +138,9 @@ export function createHud() {
     const SPD = "#3de8ff", ALT = "#ffc45a";
     ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * hmdK; ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.shadowColor = tone.glow; ctx.shadowBlur = 3;
-    const cx = W / 2, cy = H / 2, sc = Math.min(W, H) / 420;
+    const cx = W / 2, sc = Math.min(W, H) / 420;
     const land = W > H;
+    const cy = land ? H / 2 : H / 2 - H * 0.035;
 
     // open center: one razor-thin circle and a tiny dot; locked target zooms inside the circle
     const rT = 16 * sc;
@@ -186,6 +187,12 @@ export function createHud() {
     ctx.fillStyle = HGX;
     ctx.beginPath(); ctx.moveTo(cx, ty + 14 * sc); ctx.lineTo(cx - 5 * sc, ty + 21 * sc); ctx.lineTo(cx + 5 * sc, ty + 21 * sc); ctx.closePath(); ctx.fill();
     htext("SCORE  " + String(Math.max(0, s.score | 0)).padStart(6, "0").replace(/\B(?=(\d{3})+(?!\d))/g, ","), cx, ty + (land ? 40 : 34) * sc, HGX, 11 * sc);
+    {
+      const mission = String(s.missionName || "").toUpperCase();
+      const obj = String(s.missionObj || "").toUpperCase();
+      if (mission) htext(mission, cx, ty + (land ? 54 : 48) * sc, HA, 9 * sc);
+      if (obj) htext(obj, cx, ty + (land ? 66 : 60) * sc, HGX, 8 * sc);
+    }
 
     const spd = P.speed * 3.6, alt = P.pos.y;
     const yL = cy + (land ? -6 : 8), xL = land ? Math.max(188, W * 0.22) : 16, xR = land ? W - Math.max(248, W * 0.29) : W - xL;
@@ -210,8 +217,8 @@ export function createHud() {
       const fuel = Math.max(0, Math.min(1, s.fuel ?? 1));
       const hh = (land ? 92 : 118) * sc;
       const segs = 8, gap = 2 * sc, barW = (land ? 58 : 52) * sc, barH = 8 * sc;
-      const fx = land ? Math.max(8, xR - barW - 78 * sc) : Math.max(8, W * 0.5 - barW * 0.5);
-      const fy = land ? Math.min(H - 268, yL + 54 * sc) : Math.min(H - 368, yL + hh + 18);
+      const fx = Math.max(8, Math.min(W - barW - 8, xR - barW + 6 * sc));
+      const fy = yL + 52 * sc;
       const sw = (barW - gap * (segs - 1)) / segs;
       const lit = Math.round(fuel * segs);
       ctx.save();

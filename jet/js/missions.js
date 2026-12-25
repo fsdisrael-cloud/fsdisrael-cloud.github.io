@@ -1,7 +1,7 @@
 // Shared gameplay constants (Jet). Levels live in levels.js.
-export const LABEL = { jet: "enemy planes", tank: "tanks", flak: "flak guns", sam: "SAM sites", base: "base buildings", land: "landing", ship: "ships" };
-export const LABEL1 = { jet: "Enemy plane", tank: "Tank", flak: "Flak gun", sam: "SAM site", base: "Base", ship: "Ship", land: "Landed" };
-export const POINTS = { jet: 250, tank: 100, flak: 150, sam: 200, base: 120, ship: 300 };
+export const LABEL = { jet: "enemy planes", tank: "tanks", flak: "flak guns", sam: "SAM sites", base: "base buildings", land: "landing", ship: "ships", infantry: "infantry" };
+export const LABEL1 = { jet: "Enemy plane", tank: "Tank", flak: "Flak gun", sam: "SAM site", base: "Base", ship: "Ship", land: "Landed", infantry: "Infantry" };
+export const POINTS = { jet: 250, tank: 100, flak: 150, sam: 200, base: 120, ship: 300, infantry: 40 };
 export function mulberry32(seed) {
   let a = seed >>> 0;
   return function rng() {

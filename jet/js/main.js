@@ -1,7 +1,7 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=80fix";
-import { createHud } from "./hud.js?v=80gl";
+import { createGame } from "./game.js?v=81fix";
+import { createHud } from "./hud.js?v=81gl";
 import { createControls } from "./controls.js?v=80gl";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=75";
@@ -11,7 +11,7 @@ import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=80gl";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=81gl";
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 80;
+const BUILD = 81;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -202,7 +202,7 @@ const SEC_LINKS = [
 ];
 function levelsHtml() {
   const d = buildLevel(Math.max(1, Math.min(999, levelNo)));
-  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. Pick a craft below. Roadster Rocket still appears on missions 20, 40, 60… unless you choose otherwise. Chopper CAS missions arrive every third level.</p><div class="craft-pick" id="craft-pick"><button type="button" data-craft="jet">JET</button><button type="button" data-craft="chopper">CHOPPER</button><button type="button" data-craft="roadster">ROADSTER</button></div>`;
+  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. Pick a craft below. Roadster Rocket still appears on missions 20, 40, 60… unless you choose otherwise. Missions cycle Carrier Defense, Convoy Ambush, Chopper CAS, Deep Strike, and Ace Dogfight.</p><div class="craft-pick" id="craft-pick"><button type="button" data-craft="jet">JET</button><button type="button" data-craft="chopper">CHOPPER</button><button type="button" data-craft="roadster">ROADSTER</button></div>`;
 }
 function starTotal(add = 0) {
   let n = 0; try { n = parseInt(localStorage.getItem("jet-stars") || "0", 10) || 0; } catch { /* ignore */ }
@@ -372,7 +372,7 @@ function onLevelEnd(r) {
   }
   if (won) { $("results").classList.remove("hidden"); let c = 6; cdEl.textContent = `Next level in ${c}`; window.__resCd = setInterval(() => { if (state !== "results") return clearInterval(window.__resCd); if (--c <= 0) { clearInterval(window.__resCd); launch(next); } else cdEl.textContent = `Next level in ${c}`; }, 1000); return; }
   if (!won) {
-    $("results").classList.remove("hidden"); $("res-title").textContent = "GAME OVER";
+    $("results").classList.remove("hidden"); $("res-title").textContent = "SHOT DOWN";
     $("res-btn-label").textContent = "RETRY LEVEL"; carryLives = 5; carryScore = 0;
     $("res-btn").onclick = () => { clearInterval(window.__resCd); saveLevelNo(n); launch(n); };
     try {

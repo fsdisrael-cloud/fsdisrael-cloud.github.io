@@ -2891,3 +2891,35 @@ body.in-game .stick::after { right: 0; background: #121212; }
   }
 }
 
+/* Build 81 fix: landscape BRAKE/FLARES sit flush right above the stick, clear of MSL CAM and Settings. */
+@media (orientation: landscape) {
+  body.in-game .aux {
+    position: fixed !important;
+    right: 0 !important;
+    left: auto !important;
+    top: auto !important;
+    bottom: 242px !important;
+    flex-direction: column !important;
+    align-items: flex-end !important;
+    gap: 5px !important;
+    z-index: 46 !important;
+  }
+  body.in-game .aux .abtn {
+    width: 58px !important;
+    height: 26px !important;
+    min-width: 58px !important;
+    min-height: 26px !important;
+  }
+  body.in-game #wcam.wcam,
+  body.in-game #wcam.wcam.live {
+    right: calc(env(safe-area-inset-right) + 66px) !important;
+    top: calc(env(safe-area-inset-top) + 8px) !important;
+    width: 62px !important;
+    height: 62px !important;
+  }
+  body.in-game .settings {
+    top: calc(env(safe-area-inset-top) + 76px) !important;
+    right: calc(env(safe-area-inset-right) + 72px) !important;
+  }
+}
+
