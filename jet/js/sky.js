@@ -1,15 +1,15 @@
 // Time of day + weather: sky dome, sun/moon, stars, lights, fog, toon clouds, rain/snow, lightning.
-import { FX } from "./tex.js?v=78";
+import { FX } from "./tex.js?v=85a";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
-import { createVolumetricClouds } from "./glworld.js?v=84c";
+import { createVolumetricClouds } from "./glworld.js?v=85g";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
 
 const TOD = {
-  day: { elev: 16, az: 248, top: 0x0a2f78, hor: 0xffc078, bot: 0x1a4a78, sun: 0xffc878, sunI: 3.15, hs: 0xffe0b0, hg: 0x1a3a58, hI: 1.05, fog: 0xd8a060, tint: 0xffe2c0, cloud: 0xffe6c4, exp: 1.08, stars: 0 },
+      day: { elev: 16, az: 248, top: 0x0a2f78, hor: 0xe8b888, bot: 0x1a4a78, sun: 0xffc878, sunI: 2.55, hs: 0xffe0b0, hg: 0x1a3a58, hI: 1.05, fog: 0xc8a878, tint: 0xffe2c0, cloud: 0xffe6c4, exp: 0.94, stars: 0 },
   dawn: { elev: 11, az: 85, top: 0x2a3a78, hor: 0xff9a62, bot: 0xffc090, sun: 0xffb070, sunI: 1.95, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.9, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.02, stars: 0.12 },
   dusk: { elev: 5, az: 252, top: 0x050814, hor: 0xff6e2c, bot: 0x0c1018, sun: 0xff9a48, sunI: 1.85, hs: 0x8aa0b8, hg: 0x1a1814, hI: 1.05, fog: 0x141820, tint: 0xc8b8a8, cloud: 0xc5ced8, exp: 0.98, stars: 0.35 },
   night: { elev: 28, az: 200, top: 0x081428, hor: 0x1a3048, bot: 0x0c1824, sun: 0xd0ecff, sunI: 1.25, hs: 0x4a6a88, hg: 0x1a2830, hI: 0.95, fog: 0x142033, tint: 0x9aadc0, cloud: 0x6a7a88, exp: 1.18, stars: 0.85 },
@@ -96,7 +96,7 @@ export function createSky(scene, renderer) {
           col += sunCol * vec3(1.0, 0.56, 0.26) * exp(-hh * 11.0) * pow(az, 2.2) * 0.16 * lowSun * (1.0 - over * 0.7);
           col = mix(col, col * vec3(1.06, 0.9, 1.08), exp(-hh * 5.0) * (1.0 - az) * lowSun * 0.35);
           // soft horizon haze line
-          col = mix(col, mix(hor, sunCol, 0.34 * az) * 1.02, exp(-abs(h) * 18.0) * 0.22 * (1.0 - night * 0.7));
+          col = mix(col, mix(hor, sunCol, 0.38 * az) * 1.04, exp(-abs(h) * 9.5) * 0.48 * (1.0 - night * 0.7));
           // golden sun shafts radiating from the disc (slowly breathing)
           vec3 t1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0001))); vec3 t2 = cross(sd, t1);
           float ra = atan(dot(d, t2), dot(d, t1));
@@ -123,11 +123,11 @@ export function createSky(scene, renderer) {
             float thick = smoothstep(0.0, 0.5, acS - ac * 0.4);
             accC *= 1.0 - 0.32 * thick * (1.0 - night);
             accC += sunCol * vec3(1.0, 0.82, 0.55) * clamp(ac - acS, 0.0, 1.0) * (0.9 + 1.2 * lowSun) * (1.0 - night);
-            col = mix(col, cirC, ci * 0.62 * k);
-            col = mix(col, accC, ac * 0.86 * k * (1.0 - smoothstep(0.35, 0.8, h)));
-            col = mix(col, mix(shC * 0.88, litC, 0.42 + 0.4 * fbm2(q2 * 3.6) + sl * 0.28), cu * 0.55 * k * (1.0 - smoothstep(0.22, 0.62, h)));
+            col = mix(col, cirC, ci * 0.10 * k);
+            col = mix(col, accC, ac * 0.08 * k * (1.0 - smoothstep(0.35, 0.8, h)));
+            col = mix(col, mix(shC * 0.88, litC, 0.42 + 0.4 * fbm2(q2 * 3.6) + sl * 0.28), cu * 0.06 * k * (1.0 - smoothstep(0.22, 0.62, h)));
             float bank = smoothstep(0.44, 0.72, fbm2(q2 * 0.7 + 9.1));
-            col = mix(col, mix(shC, litC, 0.55), bank * 0.26 * k * (1.0 - smoothstep(0.2, 0.7, h)));
+            col = mix(col, mix(shC, litC, 0.55), bank * 0.04 * k * (1.0 - smoothstep(0.2, 0.7, h)));
           }
         }
         if (night > 0.5) {
@@ -173,6 +173,12 @@ export function createSky(scene, renderer) {
           col = ubuHue(col, sin(uTime * 0.12 + d.x * 1.5 + d.z) * 0.6);
           float sw = sin(d.x * 9.0 + uTime * 0.4) * sin(d.z * 7.0 - uTime * 0.3) * smoothstep(0.0, 0.5, h);
           col += vec3(0.08, 0.05, 0.1) * sw;
+        }
+        if (uPhoto > 0.5) {
+          float uu = atan(d.z, d.x) * 0.15915494 + 0.5;
+          float vv = asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5;
+          vec3 baked = pow(max(texture2D(uSky, vec2(uu, vv)).rgb, vec3(0.0)), vec3(2.2));
+          col = mix(col, baked, 0.97);
         }
         // b76: photo sky disabled — stylized atmospheric dome only
         if (h > 0.02) {
@@ -431,7 +437,12 @@ export function createSky(scene, renderer) {
 
   return {
     apply, update, state: () => state, cloudDensityAt, cloudAt: (i) => CP.length > i * 6 ? [CP[i * 6], CP[i * 6 + 1], CP[i * 6 + 2]] : null, cloudColor: () => cloudReal.uniforms.uCol.value,
-    setPhotoSky() { skyMat.uniforms.uPhoto.value = 0; },
+    setPhotoSky(tex) {
+      if (tex) {
+        skyMat.uniforms.uSky.value = tex;
+        skyMat.uniforms.uPhoto.value = 1;
+      } else skyMat.uniforms.uPhoto.value = 0;
+    },
     reapply() { if (lastArgs) apply(...lastArgs); },
     setThunderHandler(fn) { onThunder = fn; },
     isNight: () => state.time === "night",
@@ -451,5 +462,6 @@ export function createSky(scene, renderer) {
       FX.sunCol.value.setHex(b.sun).multiplyScalar(1.35);
     },
     setSpace(k) { skyMat.uniforms.uSpace.value = Math.max(0, Math.min(1, k || 0)); skyMat.uniforms.stars.value = Math.max(skyMat.uniforms.stars.value, k || 0); },
+    setLandingClear(v) { volClouds.setLandingClear?.(v); },
   };
 }

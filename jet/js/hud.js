@@ -158,11 +158,11 @@ export function createHud() {
     hline(ax + gap, ay, ax + arm, ay, bore, locked ? 1.9 : 1.55);
     hline(ax, ay - arm, ax, ay - gap, bore, locked ? 1.9 : 1.55);
     hline(ax, ay + gap, ax, ay + arm, bore, locked ? 1.9 : 1.55);
-    if (locked || acquiring) {
-      const tg = s.lockTarget || s.lockCand;
+    if (locked) {
+      const tg = s.lockTarget;
       const pr = tg ? project(tg.pos, cam) : null;
       if (pr?.on) {
-        lockReticle(pr.x, pr.y, 18 * sc, locked ? 1 : Math.min(1, (s.lockTime || 0) / 0.42), locked, locked ? "#ff3b3b" : "#ffb52e", s.elapsed || 0);
+        lockReticle(pr.x, pr.y, 18 * sc, 1, true, "#ff3b3b", s.elapsed || 0);
         if (tg.vel) {
           _hr.copy(tg.pos).addScaledVector(tg.vel, Math.min(1.1, tg.pos.distanceTo(P.pos) / Math.max(180, P.speed || 180)));
           const pip = project(_hr, cam);
@@ -201,7 +201,7 @@ export function createHud() {
     }
 
     const spd = P.speed * 3.6, alt = P.pos.y;
-    const yL = cy + (land ? -6 : 8), xL = land ? Math.max(188, W * 0.22) : 16, xR = land ? W - Math.max(248, W * 0.29) : W - xL;
+    const yL = cy + (land ? -6 : 8), xL = land ? Math.max(188, W * 0.22) : 16, xR = land ? W - Math.max(248, W * 0.29) : W - 78;
     const tape = (x, val, step, side, label, fmt, digit) => {
       const hh = (land ? 92 : 118) * sc, px = 14 * sc;
       ctx.save(); ctx.beginPath(); ctx.rect(side < 0 ? x - 8 * sc : x - 46 * sc, yL - hh - 4, 54 * sc, hh * 2 + 8); ctx.clip();
@@ -209,7 +209,7 @@ export function createHud() {
         const v0 = Math.round(val / step) * step + k * step, y = yL - (v0 - val) / step * px;
         if (Math.abs(y - yL) > hh + 8) continue;
         const major = Math.abs((v0 / step) % 2) < 0.01 || Math.abs((v0 / step) % 2) > 1.99;
-        hline(x, y, x + side * (major ? 8 : 4) * sc, y, HGX, 1.05);
+        hline(x, y, x + side * (major ? 8 : 4) * sc, y, HGX, 0.95);
         if (major && Math.abs(y - yL) > 16 * sc) htext(fmt(v0), x + side * 22 * sc, y, HGX, 9 * sc);
       }
       ctx.restore();
@@ -223,8 +223,8 @@ export function createHud() {
       const fuel = Math.max(0, Math.min(1, s.fuel ?? 1));
       const hh = (land ? 92 : 118) * sc;
       const segs = 8, gap = 2 * sc, barW = (land ? 58 : 52) * sc, barH = 8 * sc;
-      const fx = Math.max(8, Math.min(W - barW - 8, xR - barW + 6 * sc));
-      const fy = yL + 52 * sc;
+      const fx = Math.max(8, Math.min(W - barW - (land ? 8 : 86), xR - barW + 6 * sc));
+      const fy = land ? yL + 52 * sc : Math.min(yL + 52 * sc, H - 292);
       const sw = (barW - gap * (segs - 1)) / segs;
       const lit = Math.round(fuel * segs);
       ctx.save();
@@ -298,9 +298,9 @@ export function createHud() {
       const color = COL[t.kind] || "#fff";
       if (pr.on && d < 9000) {
         const air = t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon";
-        if ((t === s.lockCand || t === s.lockTarget) && s.lockTime > 0) {
-          const locked = t === s.lockTarget;
-          const k = locked ? 1 : Math.min(1, s.lockTime / 0.42);
+        if (t === s.lockTarget && s.lockTime > 0) {
+          const locked = true;
+          const k = 1;
           const R = Math.max(16, Math.min(34, 2200 / Math.max(d, 1) * (t.radius / 8) + 10));
           const col = lockKindColor(t);
           const self = project(s.player.pos, cam);
@@ -331,29 +331,8 @@ export function createHud() {
           ctx.beginPath(); ctx.arc(pr.x, pr.y, R, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
-        if (t === s.lockTarget) {
-          // lock reticle already drawn above
-        } else {
-          const col = lockKindColor(t);
-          const ground = !(t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon" || t.heli);
-          const r = ground
-            ? Math.max(9, Math.min(18, 980 / Math.max(d, 1) * ((t.radius || 8) / 8) + 7))
-            : Math.max(13, Math.min(30, 1700 / Math.max(d, 1) * ((t.radius || 8) / 8) + 11));
-          let stacked = false;
-          if (ground) {
-            for (const o of placed) {
-              if (Math.hypot((o.x + (o.w || 0) * 0.5) - pr.x, (o.y + (o.h || 0) * 0.5) - pr.y) < r + 22) { stacked = true; break; }
-            }
-          }
-          if (!stacked) {
-            ctx.save();
-            ctx.shadowColor = col;
-            ctx.shadowBlur = ground ? 3 : 9;
-            ctx.globalAlpha = ground ? 0.78 : 0.88;
-            hbracket(pr.x, pr.y, r, col, ground ? 1.05 : 1.35);
-            ctx.restore();
-            if (ground) placed.push({ x: pr.x - r, y: pr.y - r, w: r * 2, h: r * 2 });
-          }
+        if (t === s.lockTarget || t === s.lockCand) {
+          // lock reticle already drawn above — never stamp a second bracket
         }
       } else if (t.kind === "jet") arrows.push({ t, d: d * 0.6, dist: d, pr });
       else if (t.objective) arrows.push({ t, d, pr });
@@ -365,15 +344,54 @@ export function createHud() {
       const lead = project(v, cam), target = project(pursuit.pos, cam);
       if (lead.on && target.on) { ctx.save(); ctx.strokeStyle = "rgba(160,230,220,.45)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(target.x,target.y); ctx.lineTo(lead.x,lead.y); ctx.stroke(); ctx.beginPath(); ctx.arc(lead.x, lead.y, 5.2, 0, Math.PI * 2); ctx.lineWidth = 1.15; ctx.strokeStyle = "#b8f0e6"; ctx.stroke(); ctx.restore(); }
     }
-    // friendly forces: small green diamond markers (never targetable)
+    // b85: at most 2 subtle 6px diamond pips for the nearest unlocked threats
+    {
+      const locked = s.lockTarget;
+      const cand = s.lockCand;
+      const pips = [];
+      for (const t of s.targets) {
+        if (!t.alive || t === locked || t === cand) continue;
+        const d = t.pos.distanceTo(s.player.pos);
+        if (d > 4200) continue;
+        const pr = project(t.pos, cam);
+        if (!pr.on) continue;
+        pips.push({ t, d, pr });
+      }
+      pips.sort((a, b) => a.d - b.d);
+      for (const pip of pips.slice(0, 2)) {
+        ctx.save();
+        ctx.globalAlpha = 0.82;
+        ctx.strokeStyle = lockKindColor(pip.t);
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.moveTo(pip.pr.x, pip.pr.y - 6);
+        ctx.lineTo(pip.pr.x + 6, pip.pr.y);
+        ctx.lineTo(pip.pr.x, pip.pr.y + 6);
+        ctx.lineTo(pip.pr.x - 6, pip.pr.y);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    // friendly forces: tiny green pips only (never giant brackets)
     for (const a of s.allies || []) {
       if (!a.alive) continue;
       const d = a.pos.distanceTo(s.player.pos);
       if (d > 7000) continue;
       const pr = project(a.pos, cam);
       if (!pr.on) continue;
-      const r = Math.max(10, Math.min(30, 1800 / Math.max(d, 1) * (a.radius / 8)));
-      brackets(pr.x, pr.y, r, "#3dff8b", 1.1);
+      ctx.save();
+      ctx.globalAlpha = 0.7;
+      ctx.strokeStyle = "#3dff8b";
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(pr.x, pr.y - 5);
+      ctx.lineTo(pr.x + 5, pr.y);
+      ctx.lineTo(pr.x, pr.y + 5);
+      ctx.lineTo(pr.x - 5, pr.y);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
     }
     // carrier marker
     if (s.pad) {

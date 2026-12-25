@@ -160,8 +160,8 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
     } else if (raw < 0.2 || h < 0.4) { r = 8; gg = 42 + nse * 5; b = 78 + nse * 8; }
     else if (h < 5.2) { r = 206 + nse * 7; gg = 186 + nse * 5; b = 128 + nse * 4; }
     else if (h < 8) { r = 92 + nse * 5; gg = 78; b = 58; }
-    else if (slope > 11 || h > 128) { r = 38 + slope * 0.32 + nse * 4; gg = 40 + nse * 3; b = 42; }
-    else if (h > 78) { r = 42 + nse * 5; gg = 62; b = 36; }
+    else if (slope > 11 || h > 128) { r = 28 + slope * 0.22 + nse * 3; gg = 30 + nse * 2; b = 32; }
+    else if (h > 78) { r = 26 + nse * 4; gg = 72 + nse * 4; b = 24; }
     else {
       const patch = Math.sin(x * 0.041 + y * 0.027) * 0.5 + Math.sin(x * 0.013 - y * 0.033) * 0.5 + nse * 0.35;
       const strata = Math.sin(h * 0.38 + nse * 2.2);

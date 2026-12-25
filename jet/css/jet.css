@@ -10,7 +10,7 @@
   --gap: 12px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-html, body { margin: 0; height: 100%; height: 100dvh; overflow: hidden; background: #0b0a1f; color: #fff; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; touch-action: none; overscroll-behavior: none; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #070b14; color: #fff; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; touch-action: none; overscroll-behavior: none; }
 canvas#game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; display: block; }
 canvas#hud-canvas { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; pointer-events: none; z-index: 5; }
 .hidden { display: none !important; }
@@ -976,7 +976,8 @@ body.panel-open #tap-fly, body.panel-open #menu-buttons, body.panel-open > .t26-
   body.in-game #wcam.wcam { left:calc(env(safe-area-inset-left) + 14px) !important; top:calc(env(safe-area-inset-top) + 188px) !important; width:76px !important; height:76px !important; }
 }
 #hud .alert, .alert { left:0 !important; right:0 !important; margin:0 auto !important; width:max-content; max-width:88vw; white-space:normal; text-align:center; transform:none !important; box-sizing:border-box; }
-@media (orientation: landscape) { #hud .alert, .alert { top:38% !important; } }
+@media (orientation: landscape) { #hud .alert, .alert { top: calc(env(safe-area-inset-top) + 78px) !important; } }
+#hud .alert, .alert { top: calc(env(safe-area-inset-top) + 86px) !important; }
 /* 1.39: live title scene so the jet can sit inside the clear center area. UI plates stay on top. */
 body.preview.on-title .screen.title, body.preview .screen.title { background: transparent !important; }
 body.preview.on-title #game-canvas { visibility: visible !important; }
@@ -1316,7 +1317,7 @@ body.in-game .nv-btn,
 body.in-game .tgt { display: none !important; }
 
 body.in-game .alert {
-  top: 18% !important;
+  top: calc(env(safe-area-inset-top) + 86px) !important;
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -1803,6 +1804,8 @@ body.in-game #stick, body.in-game .stick, body.in-game #thr, body.in-game .thr {
   background: transparent !important;
   box-shadow: none !important;
   border: 0 !important;
+  touch-action: none !important;
+  pointer-events: auto !important;
 }
 body.on-title #tap-fly.t26-tap,
 body.on-title .t26-langbtn,
@@ -1977,7 +1980,7 @@ body.in-game .stick {
 body.in-game .weapons {
   left: 50% !important;
   right: auto !important;
-  bottom: calc(env(safe-area-inset-bottom) + 156px) !important;
+  bottom: calc(env(safe-area-inset-bottom) + 168px) !important;
   transform: translateX(-50%) !important;
   display: flex !important;
   flex-direction: row !important;
@@ -2071,7 +2074,7 @@ body.in-game .ops {
   body.in-game .thr.hotas-thr { width: 108px !important; height: 136px !important; }
   body.in-game #stick.stick,
   body.in-game .stick { width: 118px !important; height: 136px !important; }
-  body.in-game .weapons { bottom: calc(env(safe-area-inset-bottom) + 12px) !important; }
+  body.in-game .weapons { bottom: calc(env(safe-area-inset-bottom) + 148px) !important; }
   body.in-game .aux {
     flex-direction: row !important;
     bottom: calc(env(safe-area-inset-bottom) + 144px) !important;
@@ -2083,7 +2086,7 @@ body.in-game .ops {
 /* =====================================================================
    b78: GL visual overhaul — live 3D title, full-size HOTAS, no hazard chrome
    ===================================================================== */
-html, body { background: #070d14 !important; }
+html, body { background: #070b14 !important; }
 #loading, .loading { display: none !important; }
 body.on-title #game-canvas { visibility: visible !important; }
 body.tp-a #game-canvas, body.rolling #game-canvas { visibility: visible !important; }
@@ -2314,7 +2317,7 @@ body.in-game .tgt-tally {
 /* =====================================================================
    b79: God Level — fixed cockpit HOTAS, bottom ammo, lit jet, clean boot
    ===================================================================== */
-html, body { background: #4a86b8 !important; }
+html, body { background: #070b14 !important; }
 body:not(.gl-ready) #game-canvas,
 body:not(.gl-ready) #screen-title,
 body:not(.gl-ready) #t32-ver { visibility: hidden !important; }
@@ -2825,7 +2828,7 @@ body.in-game .stick::after { right: 0; background: #121212; }
   body.in-game .thr.hotas-thr { width: 124px !important; height: 198px !important; left: 0 !important; bottom: 0 !important; }
   body.in-game #stick.stick,
   body.in-game .stick { width: 116px !important; height: 198px !important; right: 0 !important; bottom: 0 !important; }
-  body.in-game .aux { right: 0 !important; bottom: 248px !important; }
+  body.in-game .aux { right: 0 !important; bottom: 208px !important; }
   body.in-game #thr .hotas-layer { width: 100% !important; height: 100% !important; left: 0 !important; bottom: 0 !important; }
   body.in-game #stick .hotas-layer { width: 100% !important; height: 100% !important; right: 0 !important; bottom: 0 !important; }
   body.in-game .weapons {
@@ -3091,10 +3094,14 @@ body.in-game #btn-autoland.autoland.urgent {
    Build 84: original logo, iPhone full-bleed title, HUD lanes, no streaks
    ===================================================================== */
 html, body {
-  background: #0a3d6e !important;
+  background: #070b14 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
   min-height: 100dvh !important;
   min-height: -webkit-fill-available !important;
   height: 100dvh !important;
+  overflow: hidden !important;
 }
 canvas#game-canvas,
 canvas#hud-canvas {
@@ -3438,5 +3445,135 @@ body > #t32-ver {
   body.on-title .t35-row { top: calc(env(safe-area-inset-top) + 148px) !important; }
   body.on-title #menu-buttons.menu-buttons { bottom: calc(env(safe-area-inset-bottom) + 78px) !important; }
   body.on-title #tap-fly { bottom: calc(env(safe-area-inset-bottom) + 22px) !important; height: 48px !important; }
+}
+
+/* =====================================================================
+   Build 85: iPhone Safari HOTAS, full-bleed canvas, dark boot, no blue bar
+   ===================================================================== */
+html, body {
+  background: #070b14 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  min-height: -webkit-fill-available !important;
+  overflow: hidden !important;
+}
+canvas#game-canvas,
+canvas#hud-canvas,
+canvas#nv-cv {
+  position: fixed !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  height: 100dvh !important;
+  min-height: 100% !important;
+  min-height: 100dvh !important;
+  min-height: -webkit-fill-available !important;
+}
+body.in-game #stick .stick-persp,
+body.in-game .stick-persp {
+  perspective: none !important;
+  transform: none !important;
+  transform-style: flat !important;
+}
+body.in-game #stick .stk-pivot {
+  transform: none !important;
+  transform-style: flat !important;
+}
+body.in-game #thr .hotas-layer,
+body.in-game #stick .hotas-layer,
+body.in-game .hotas-layer {
+  filter: none !important;
+  -webkit-filter: none !important;
+  mix-blend-mode: normal !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: transparent !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+body.in-game #stick .stk-mover {
+  transform-origin: 50% 82% !important;
+  z-index: 2 !important;
+}
+@media (orientation: portrait) {
+  body.in-game .aux {
+    right: 0 !important;
+    bottom: 208px !important;
+    z-index: 51 !important;
+  }
+}
+
+/* Build 85 playability: HOTAS stays live, weapons sit above it, eject needs a pull */
+body.in-game #thr.hotas-thr,
+body.in-game .thr.hotas-thr,
+body.in-game #stick.stick,
+body.in-game .stick {
+  z-index: 56 !important;
+  pointer-events: auto !important;
+  touch-action: none !important;
+}
+body.in-game .weapons {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: auto !important;
+  max-width: calc(100vw - 20px) !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  z-index: 54 !important;
+  pointer-events: none !important;
+}
+body.in-game .weapons .wbtn,
+body.in-game .weapons button,
+body.in-game .weapons .orb,
+body.in-game .weapons #btn-moab.w-moab,
+body.in-game .weapons #btn-shield.w-shield,
+body.in-game #btn-moab.w-moab,
+body.in-game #btn-shield.w-shield {
+  width: 46px !important;
+  min-width: 46px !important;
+  max-width: 46px !important;
+  height: 54px !important;
+  flex: 0 0 46px !important;
+  pointer-events: auto !important;
+  touch-action: none !important;
+}
+body.in-game #eject-handles.ej-h {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  z-index: 55 !important;
+  pointer-events: auto !important;
+}
+@media (orientation: portrait) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 118px !important; height: 156px !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 118px !important; height: 156px !important; }
+  body.in-game .weapons { bottom: calc(env(safe-area-inset-bottom) + 164px) !important; }
+  body.in-game .aux { bottom: calc(env(safe-area-inset-bottom) + 228px) !important; }
+  body.in-game #eject-handles.ej-h { bottom: calc(env(safe-area-inset-bottom) + 226px) !important; }
+}
+@media (orientation: landscape) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 132px !important; height: 128px !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 132px !important; height: 128px !important; }
+  body.in-game .weapons { bottom: calc(env(safe-area-inset-bottom) + 10px) !important; }
+  body.in-game .aux { bottom: calc(env(safe-area-inset-bottom) + 138px) !important; }
+  body.in-game #eject-handles.ej-h { bottom: calc(env(safe-area-inset-bottom) + 72px) !important; }
 }
 

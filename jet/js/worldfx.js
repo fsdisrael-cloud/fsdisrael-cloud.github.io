@@ -1,7 +1,7 @@
 // Build 78: cinematic Gerstner ocean, sculpted islands with surf, lit fleet wakes and searchlights.
 import * as THREE from "three";
-import { FX } from "./tex.js?v=78";
-import { islandTextures } from "./glworld.js?v=84c";
+import { FX } from "./tex.js?v=85a";
+import { islandTextures } from "./glworld.js?v=85b";
 
 const OCEAN_NOISE = `
 vec2 h22(vec2 p){
@@ -42,7 +42,7 @@ export function createWorldFx(scene) {
       uFogC: { value: new THREE.Color(0xa8cce4) },
       uFogD: { value: 0.000034 },
       uShallow: { value: new THREE.Vector3(0.015, 0.16, 0.34) },
-      uDeep: { value: new THREE.Vector3(0.002, 0.018, 0.09) },
+      uDeep: { value: new THREE.Vector3(0.004, 0.016, 0.11) },
       uFoamC: { value: new THREE.Vector3(0.78, 0.88, 0.94) },
       uNeon: { value: 0 },
     },
@@ -61,9 +61,14 @@ export function createWorldFx(scene) {
       }
       void main(){
         vec4 wp = modelMatrix * vec4(position, 1.0);
+        vec3 n = vec3(0.0, 1.0, 0.0);
+        vec3 d1 = swell(wp.xz, vec2(0.86, 0.51), 0.42 * uAmp, 38.0, 7.4, n);
+        vec3 d2 = swell(wp.xz, vec2(-0.42, 0.91), 0.26 * uAmp, 21.0, 5.1, n);
+        vec3 d3 = swell(wp.xz, vec2(0.18, -0.98), 0.14 * uAmp, 11.5, 3.6, n);
+        wp.xyz += d1 + d2 + d3;
         vWP = wp.xyz;
-        vN = vec3(0.0, 1.0, 0.0);
-        vCrest = 0.0;
+        vN = normalize(n);
+        vCrest = clamp((d1.y + d2.y) * 0.8, 0.0, 1.0);
         vFoam = 0.0;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
@@ -111,7 +116,7 @@ export function createWorldFx(scene) {
         col = mix(col, deep, depth * 0.82);
         vec3 sunC = mix(uSunC, vec3(1.0, 0.62, 0.28), 0.55 + uStorm * 0.35);
         float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 22.0);
-        col += sunC * (spec * mix(6.2, 2.0, uStorm) + glitter * 8.4 + sunPath * 2.8);
+        col += sunC * (spec * mix(8.4, 2.6, uStorm) + glitter * 10.2 + sunPath * 4.6);
         float coastK = 1.0 - smoothstep(220.0, 1600.0, dist);
         col = mix(col, mix(uShallow, vec3(0.03, 0.38, 0.46), 0.42), coastK * 0.20 * (1.0 - uStorm));
         vec3 skyR = mix(vec3(0.22, 0.48, 0.78), vec3(0.55, 0.32, 0.16), uStorm);
@@ -125,9 +130,9 @@ export function createWorldFx(scene) {
           col += vec3(1.0, 0.42, 0.16) * smoothstep(0.62, 0.88, glow) * 0.16;
         }
         float fogF = 1.0 - exp(-dist * uFogD * 0.92);
-        float graze = pow(1.0 - max(V.y, 0.0), 1.85);
-        vec3 hazeC = mix(uFogC, vec3(0.10, 0.28, 0.48), 0.55);
-        col = mix(col, hazeC, clamp(fogF * 0.48 + graze * 0.32, 0.0, 0.78));
+        float graze = pow(1.0 - max(V.y, 0.0), 1.55);
+        vec3 hazeC = mix(uFogC, vec3(0.92, 0.62, 0.32), 0.55);
+        col = mix(col, hazeC, clamp(fogF * 0.62 + graze * 0.58, 0.0, 0.9));
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -147,8 +152,8 @@ export function createWorldFx(scene) {
   const beams = [];
   const foams = [];
   const tex = islandTextures();
-  const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0x3a3c40, roughness: 0.9, metalness: 0.1 });
-  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x243818, roughness: 0.92, metalness: 0.02 });
+  const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0x242628, roughness: 0.92, metalness: 0.08 });
+  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x1a4a18, roughness: 0.9, metalness: 0.02 });
   const sandMat = new THREE.MeshStandardMaterial({ color: 0xc8b07a, roughness: 0.94, metalness: 0.02 });
 
   const foamMat = new THREE.ShaderMaterial({
@@ -260,6 +265,29 @@ export function createWorldFx(scene) {
       tower.position.set(x, h, z);
       life.add(tower);
       lights.push(blink);
+    }
+    // b85: unmistakable volcanic archipelago in the active combat bowl
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.35;
+      const rad = 780 + (i % 4) * 220;
+      const x = center.x + Math.cos(a) * rad;
+      const z = center.z + Math.sin(a) * rad + Math.min(2800, half * 0.28);
+      const h = heightAt(x, z);
+      const radM = 78 + (i % 3) * 28;
+      const ht = 140 + (i % 5) * 28;
+      const rock = new THREE.Mesh(cliffMesh(radM, ht, 140 + i * 19), rockMat);
+      rock.position.set(x, Math.max(2, h) + ht * 0.38, z);
+      rock.rotation.y = a;
+      life.add(rock);
+      const cap = new THREE.Mesh(cliffMesh(radM * 0.52, ht * 0.34, 70 + i), grassMat);
+      cap.position.set(x, rock.position.y + ht * 0.32, z);
+      life.add(cap);
+      const foam = new THREE.Mesh(new THREE.RingGeometry(radM * 1.05, radM * 1.72, 36), foamMat);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(x, 1.52, z);
+      foam.renderOrder = 2;
+      life.add(foam);
+      foams.push(foam);
     }
     for (let i = 0; i < 32; i++) {
       const x = center.x + (rnd() * 2 - 1) * half * 0.78;
@@ -419,7 +447,7 @@ export function createWorldFx(scene) {
           b.mesh.visible = !!storm && !nearShip;
           if (b.mesh.material.uniforms) {
             b.mesh.material.uniforms.uCam.value.copy(cam);
-            b.mesh.material.uniforms.uOp.value = 0.08 + 0.04 * Math.sin(t * 3 + k);
+            b.mesh.material.uniforms.uOp.value = 0.16 + 0.06 * Math.sin(t * 3 + k);
           }
         }
       }
@@ -439,5 +467,26 @@ export function createWorldFx(scene) {
     }
   }
 
-  return { ocean, addIslandLife, update, clearLife, setMood, setFog, setBiome };
+  function addShowcaseIslands(cx, cz) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.35;
+      const dist = 480 + (i % 3) * 220;
+      const x = cx + Math.cos(a) * dist, z = cz + Math.sin(a) * dist;
+      const radM = 90 + (i % 3) * 24;
+      const ht = 150 + (i % 4) * 26;
+      const rock = new THREE.Mesh(cliffMesh(radM, ht, 6100 + i * 19), rockMat);
+      rock.position.set(x, -6, z);
+      rock.castShadow = rock.receiveShadow = true;
+      life.add(rock);
+      const cap = new THREE.Mesh(cliffMesh(radM * 0.62, ht * 0.42, 6200 + i * 11), grassMat);
+      cap.position.set(x, ht * 0.42, z);
+      life.add(cap);
+      const foam = new THREE.Mesh(new THREE.RingGeometry(radM * 0.92, radM * 1.28, 36), foamMat);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(x, 0.55, z);
+      life.add(foam);
+    }
+  }
+
+  return { ocean, addIslandLife, addShowcaseIslands, update, clearLife, setMood, setFog, setBiome };
 }

@@ -2,7 +2,7 @@
 // titanium jet skin and dreadnought armour, then auto-generates Sobel normal
 // and roughness maps. The sky also feeds PMREM so metal reflects real clouds.
 import * as THREE from "three";
-import { buildProceduralEnv } from "./glworld.js?v=78g";
+import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=85g";
 
 const TEX = {
   sky: new URL("../assets/textures/sky_golden_equirect.webp?v=75", import.meta.url).href,
@@ -119,14 +119,17 @@ export function photorealEnv() { return cache.env; }
 export function buildEnvFromSky(renderer, opts = {}) {
   if (cache.env && !opts.force) return cache.env;
   try {
+    cache.skyTex = bakeSkyEquirect(opts);
+    const pm = new THREE.PMREMGenerator(renderer);
+    pm.compileEquirectangularShader();
+    cache.env = pm.fromEquirectangular(cache.skyTex).texture;
+    pm.dispose();
+    return cache.env;
+  } catch (e) { console.warn("baked sky env", e); }
+  try {
     cache.env = buildProceduralEnv(renderer, opts);
     return cache.env;
   } catch (e) { console.warn("procedural env", e); }
-  if (!cache.skyTex) return cache.env;
-  const pm = new THREE.PMREMGenerator(renderer);
-  pm.compileEquirectangularShader();
-  cache.env = pm.fromEquirectangular(cache.skyTex).texture;
-  pm.dispose();
   return cache.env;
 }
 
@@ -194,8 +197,10 @@ export function applyJetSkin(root, env) {
     for (const m of mats) {
       if (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) continue;
       if (m.userData.skipSkin) continue;
-      m.metalness = Math.min(Math.max(m.metalness ?? 0.55, 0.48), 0.62);
-      m.envMapIntensity = 1.35;
+      m.metalness = 0.58;
+      m.roughness = 0.42;
+      m.envMapIntensity = 0.82;
+      if (m.clearcoat != null) m.clearcoat = 0.16;
       if (env) m.envMap = env;
     }
   });
