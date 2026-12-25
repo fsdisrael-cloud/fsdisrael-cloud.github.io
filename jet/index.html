@@ -15,14 +15,15 @@ try{
   }
 }catch(x){}
 </script>
-  <meta name="ubu-build" content="77" />
+  <meta name="ubu-build" content="78" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="X-JET" />
-  <meta name="theme-color" content="#070c12" />
+  <meta name="theme-color" content="#070d14" />
+  <style>html,body{background:#070d14!important;margin:0;color:#d8ffe8}#screen-title{background:transparent!important}#loading{display:none!important}</style>
   <meta name="format-detection" content="telephone=no" />
   <title>X-JET</title>
   <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
@@ -31,8 +32,7 @@ try{
   <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="img/icon-180.png" />
   <link rel="preload" href="fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="css/jet.css?v=77n" />
-  <link rel="stylesheet" href="css/loading.css?v=55" />
+  <link rel="stylesheet" href="css/jet.css?v=78ad" />
   <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
 <script>window.__titleArt=0;</script>
 </head>
@@ -94,9 +94,8 @@ try{
     <div class="sky-fx" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="stars"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="horizon"></i></div>
     <div class="title-inner t26">
       <div class="t26-top">
-        <div class="t26-plate" role="img" aria-label="X-JET">
-          <i class="hz hz-t"></i><i class="hz hz-b"></i><i class="rv r1"></i><i class="rv r2"></i><i class="rv r3"></i><i class="rv r4"></i>
-          <img class="t26-letters" src="img/logo7_letters.webp?v=55" alt="" draggable="false">
+        <div class="t26-plate gl-emblem" role="img" aria-label="X-JET">
+          <span class="gl-word">X-JET</span>
         </div>
         <div class="t26-lang no-i18n">
           <button type="button" id="lang-btn" class="t26-langbtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
@@ -111,7 +110,7 @@ try{
       <div class="sec-links" id="sec-links"></div>
       <button type="button" class="plate reroll" id="btn-reroll" aria-label="Choose scenery"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="8.5" cy="15.5" r="1.5"/></g></svg><span class="no-i18n" id="reroll-lbl">SCENE &amp; JET</span></button>
       <div class="t26-bottom">
-        <button type="button" id="tap-fly" class="t26-tap"><i class="hz hz-t"></i><span class="t26-tapt">TAP TO FLY</span><i class="hz hz-b"></i></button>
+        <button type="button" id="tap-fly" class="t26-tap"><span class="t26-tapt">TAP TO FLY</span></button>
         <div class="t26-by"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M5 6h38L24 44z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 12h18v5h-6.5v14h-5V17H15z" fill="currentColor"/></svg><span>by TESSIE</span></div>
       </div>
       <div class="t32-ver" id="t32-ver">V 1.55</div>
@@ -144,7 +143,7 @@ try{
       </div>
     </div>
     <div class="wcam live" id="wcam" aria-label="Missile camera"><canvas id="wcam-c" width="160" height="160"></canvas><i class="wcam-ring"></i><b class="wcam-lbl">MSL CAM</b></div>
-    <div id="hud-fuelbar" class="hud-fuelbar" aria-label="Fuel"><i id="hud-fuelbar-fill"></i></div>
+    <div id="hud-fuelbar" class="hud-fuelbar" aria-label="Fuel" hidden><i id="hud-fuelbar-fill"></i><b>FUEL</b></div>
     <canvas id="rain-canopy"></canvas>
     <div id="splash" class="splash"></div>
     <div id="hint" class="hint"></div>
@@ -264,6 +263,6 @@ try{
     </div>
   </section>
   <div id="build-tag" class="build-tag"></div>
-  <script type="module" src="js/main.js?v=77n"></script>
+  <script type="module" src="js/main.js?v=78ad"></script>
 </body>
 </html>

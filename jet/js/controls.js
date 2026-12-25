@@ -155,15 +155,16 @@ export function createControls() {
   const say = (name) => { try { window.dispatchEvent(new CustomEvent("jet-ctl", { detail: name })); } catch { /* ignore */ } };
   /** Builds the joystick UI inside `root` (the stick only: no weapon buttons on it). */
   function mountStick(root) {
-    root.innerHTML = `<div class="stick-persp"><div class="stick-3d"><img class="hotas-img hotas-stick" src="assets/hotas_stick_hand.png?v=77a" alt="" draggable="false"></div></div>`;
-    joyEl = root; gripEl = root.querySelector(".hotas-stick"); shadowEl = null;
+    root.innerHTML = `<div class="stick-persp"><div class="stick-3d"><img class="hotas-img hotas-stick" src="assets/hotas_stick_hand.png?v=78" alt="" draggable="false"></div></div>`;
+    joyEl = root; gripEl = root.querySelector(".stick-3d"); shadowEl = null;
 
     // build 23: touches are tracked by identifier (touch events) so the stick thumb and any weapon thumb work at the same time
     bindTP(root, {
       down(e, id, x, y) {
         if (!enabled || joy.active) return;
-        // b29: the stick box overlaps the weapon buttons on small phones -> a touch on a weapon button is never a stick tap
-        for (const wb of document.querySelectorAll(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #eject-handles")) { const r = wb.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) { if (wb.classList.contains("wbtn")) wb.dispatchEvent(new CustomEvent("jet-fwd")); return; } }
+        if (e.target?.closest?.(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #weapons, #aux, #thr")) return;
+        // Weapon and HUD taps never enter stick or barrel-roll detection.
+        for (const wb of document.querySelectorAll(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #eject-handles")) { const r = wb.getBoundingClientRect(); if (r.width && x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) return; }
         joy.active = true; joy.id = id; joy.sx = x; joy.sy = y; joy.px0 = x; joy.py0 = y; joy.maxPx = 0; joy.t0 = performance.now(); joy.maxd = 0; joy.side = 0;
         // b71: long press with no move (>=240 ms, <12 px) = machine gun while held
         joy.dragged = false; joy.lp = false; clearTimeout(holdTO);
@@ -198,15 +199,9 @@ export function createControls() {
           if (joy.side === flickDir && fnow - flickAt < 500) { rollEdge = joy.side * 2; flickAt = -1000; clearTimeout(tapTO); tapN = 0; say("roll"); return; }
           else { flickDir = joy.side; flickAt = fnow; }
         }
-        // b71: firing tap = quick (<=240 ms) AND finger travel < 12 px. 1 tap = missile, 2 quick taps (<=320 ms apart) = bomb.
-        // Measured with performance.now() at both ends (same clock as t0) - event.timeStamp is not reliable on every iOS build.
+        // Barrel rolls come only from two fast side flicks on the stick. A tap never rolls.
         const isTap = enabled && held <= 240 && !joy.dragged && (joy.maxPx || 0) < 12;
         if (isTap) {
-          const box = root.getBoundingClientRect();
-          const edge = box.width ? (joy.px0 - box.left) / box.width : 0.5;
-          if (edge < 0.22 || edge > 0.78) {
-            rollEdge = edge < 0.22 ? -2 : 2; say("roll"); clearTimeout(tapTO); tapN = 0; return;
-          }
           const tnow = performance.now();
           if (tapN >= 1 && tnow - tapLast <= 320) {
             clearTimeout(tapTO); tapN = 0; bombEdge = true; say("bomb");
@@ -237,12 +232,13 @@ export function createControls() {
     const press = (b, on) => b.classList.toggle("pressed", on);
     const bGun = root.querySelector('[data-w="gun"]'), bMsl = root.querySelector('[data-w="missile"]'), bBomb = root.querySelector('[data-w="bomb"]');
     const own = { gun: null, msl: null, bomb: null, up: null, dn: null };
-    bindTP(bGun, { down(e, id) { own.gun = id; gunHeld = true; press(bGun, true); say("gun"); }, up(e, id) { if (id === own.gun) { own.gun = null; gunHeld = false; press(bGun, false); } } });
-    bindTP(bMsl, { down(e, id) { own.msl = id; if (enabled) { rocketEdge = true; mslHeld = true; } press(bMsl, true); say("missile"); }, up(e, id) { if (id === own.msl) { own.msl = null; mslHeld = false; press(bMsl, false); } } });
+    const halt = (e) => { e?.stopPropagation?.(); e?.preventDefault?.(); };
+    bindTP(bGun, { down(e, id) { halt(e); own.gun = id; gunHeld = true; press(bGun, true); say("gun"); }, up(e, id) { halt(e); if (id === own.gun) { own.gun = null; gunHeld = false; press(bGun, false); } } });
+    bindTP(bMsl, { down(e, id) { halt(e); own.msl = id; if (enabled) { rocketEdge = true; mslHeld = true; } press(bMsl, true); say("missile"); }, up(e, id) { halt(e); if (id === own.msl) { own.msl = null; mslHeld = false; press(bMsl, false); } } });
     bMsl.addEventListener("jet-fwd", () => { if (enabled) rocketEdge = true; press(bMsl, true); setTimeout(() => press(bMsl, false), 140); say("missile"); });
     bBomb.addEventListener("jet-fwd", () => { bombEdge = true; press(bBomb, true); setTimeout(() => press(bBomb, false), 140); say("bomb"); });
     bGun.addEventListener("jet-fwd", () => { gunHeld = true; setTimeout(() => { gunHeld = false; }, 250); say("gun"); });
-    bindTP(bBomb, { down(e, id) { own.bomb = id; bombEdge = true; bombHeld = true; press(bBomb, true); say("bomb"); }, up(e, id) { if (id === own.bomb) { own.bomb = null; bombHeld = false; press(bBomb, false); } } });
+    bindTP(bBomb, { down(e, id) { halt(e); own.bomb = id; bombEdge = true; bombHeld = true; press(bBomb, true); say("bomb"); }, up(e, id) { halt(e); if (id === own.bomb) { own.bomb = null; bombHeld = false; press(bBomb, false); } } });
     const bUp = root.querySelector('[data-w="tgt-up"]'), bDn = root.querySelector('[data-w="tgt-dn"]');
     if (bUp) bindTP(bUp, { down(e, id) { tgtEdge = -1; press(bUp, true); say("tgt"); }, up(e, id) { press(bUp, false); } });
     if (bDn) bindTP(bDn, { down(e, id) { tgtEdge = 1; press(bDn, true); say("tgt"); }, up(e, id) { press(bDn, false); } });
@@ -292,12 +288,21 @@ export function createControls() {
     if (!gripEl) return;
     const pv = stick.pitch, rl = stick.roll;
     const pd = invertPitch ? -1 : 1;
-    const gx = rl * 10, gy = pv * 12 * pd, lean = rl * 14 + pv * 4 * pd;
-    gripEl.style.transform = `translate(${gx.toFixed(1)}px, ${gy.toFixed(1)}px) rotate(${lean.toFixed(1)}deg)`;
+    const push = pv * pd;
+    const rx = (-push * 28).toFixed(2);
+    const ry = (rl * 22).toFixed(2);
+    const sc = (1 - push * 0.09).toFixed(3);
+    const ty = (push * 16).toFixed(1);
+    gripEl.style.transform = `perspective(560px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${sc}) translateY(${ty}px)`;
     const thrImg = document.querySelector("#thr .hotas-img");
     const led = document.querySelector("#thr .hotas-led");
     const t = parseFloat(document.getElementById("thr")?.style.getPropertyValue("--t") || "0.35") || 0.35;
-    if (thrImg) thrImg.style.transform = `translateY(${((0.5 - t) * 28).toFixed(1)}px)`;
+    if (thrImg) {
+      const slide = (0.5 - t) * 54;
+      const tsc = 0.93 + (1 - t) * 0.09;
+      const trx = (t - 0.5) * -14;
+      thrImg.style.transform = `perspective(480px) translateY(${slide.toFixed(1)}px) scale(${tsc.toFixed(3)}) rotateX(${trx.toFixed(1)}deg)`;
+    }
     if (led) led.style.opacity = String(0.35 + t * 0.65);
   }
 

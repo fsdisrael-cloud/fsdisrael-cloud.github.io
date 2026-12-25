@@ -23,7 +23,7 @@ export function createHud() {
   let dpr = 1, W = 0, H = 0, domT = 0, radarT = 0, sweep = 0;
 
   function resize() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(1.5, window.devicePixelRatio || 1);
     W = innerWidth; H = innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const rs = radar.getBoundingClientRect().width || 120;
@@ -42,27 +42,58 @@ export function createHud() {
     ctx.lineWidth = lw; ctx.strokeStyle = color; ctx.stroke();
   }
 
-  /** Delicate concentric lock: outer ring closes onto the inner ring. Silhouette stays clear. */
-  function lockReticle(x, y, k, locked, color) {
-    const outer = 22 + (1 - Math.min(1, k)) * 28;
-    const inner = 11;
+  let safeProbe = null;
+  function safeTopPx() {
+    if (!safeProbe) {
+      safeProbe = document.createElement("div");
+      safeProbe.setAttribute("aria-hidden", "true");
+      safeProbe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none;z-index:-1";
+      document.body.appendChild(safeProbe);
+    }
+    const envN = parseFloat(getComputedStyle(safeProbe).paddingTop);
+    const varN = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-t"));
+    return Math.max(Number.isFinite(envN) ? envN : 0, Number.isFinite(varN) ? varN : 0);
+  }
+
+  function lockOuterRing(x, y, r, color) {
     ctx.save();
     ctx.lineCap = "round";
-    ctx.globalAlpha = 0.28;
-    ctx.strokeStyle = "#000";
-    ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.arc(x, y, outer, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y, inner, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = locked ? 0.95 : 0.78;
+    ctx.strokeStyle = "rgba(0,0,0,0.42)";
+    ctx.lineWidth = 2.1;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = color;
-    ctx.lineWidth = locked ? 1.45 : 1.1;
-    ctx.beginPath(); ctx.arc(x, y, outer, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y, inner, 0, Math.PI * 2); ctx.stroke();
-    if (locked) {
-      ctx.globalAlpha = 0.45;
-      ctx.lineWidth = 0.9;
-      ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = 1.05;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  /** One thin empty circle, a tiny center dot, and one outer ring that closes in while locking. */
+  function lockReticle(x, y, inner, k, locked, color, elapsed) {
+    const kk = Math.max(0, Math.min(1, k));
+    const pulse = locked ? 1 + 0.04 * Math.sin((elapsed || 0) * 7.2) : 1;
+    const rIn = inner * pulse;
+    const gap = locked ? 0 : (1 - kk) * Math.max(18, inner * 1.2) + 6;
+    const rOut = rIn + gap;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(0,0,0,0.42)";
+    ctx.lineWidth = 2.1;
+    ctx.beginPath(); ctx.arc(x, y, rIn, 0, Math.PI * 2); ctx.stroke();
+    if (gap > 0.6) { ctx.beginPath(); ctx.arc(x, y, rOut, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = locked ? 0.98 : 0.86;
+    ctx.lineWidth = locked ? 1.2 : 1.05;
+    ctx.beginPath(); ctx.arc(x, y, rIn, 0, Math.PI * 2); ctx.stroke();
+    if (gap > 0.6) {
+      ctx.lineWidth = 1.05;
+      ctx.beginPath(); ctx.arc(x, y, rOut, 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath(); ctx.arc(x, y, 2.15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x, y, 1.35, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -111,23 +142,23 @@ export function createHud() {
     const cx = W / 2, cy = H / 2, sc = Math.min(W, H) / 420;
     const land = W > H;
 
-    // b76: open center — only a delicate target circle with outer ticks
-    const rT = 18 * sc;
+    // open center: one razor-thin circle and a tiny dot
+    const rT = 16 * sc;
     ctx.save();
     ctx.globalAlpha = 0.95;
-    ctx.strokeStyle = "#7dffb4"; ctx.lineWidth = 1.45;
+    ctx.strokeStyle = "rgba(0,0,0,0.38)"; ctx.lineWidth = 2.05;
     ctx.beginPath(); ctx.arc(cx, cy, rT, 0, Math.PI * 2); ctx.stroke();
-    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
-      const c0 = Math.cos(a), s0 = Math.sin(a);
-      hline(cx + c0 * (rT + 3.4 * sc), cy + s0 * (rT + 3.4 * sc), cx + c0 * (rT + 10.5 * sc), cy + s0 * (rT + 10.5 * sc), "#7dffb4", 1.35);
-    }
-    ctx.fillStyle = "#d8ffe8";
-    ctx.beginPath(); ctx.arc(cx, cy, 1.15, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#7dffb4"; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.arc(cx, cy, rT, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "rgba(0,0,0,0.42)";
+    ctx.beginPath(); ctx.arc(cx, cy, 2.15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e8fff4";
+    ctx.beginPath(); ctx.arc(cx, cy, 1.35, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // delicate emerald compass + SCORE
+    // delicate emerald compass + SCORE, kept below the iPhone status bar / Dynamic Island
     const hdg = (((-P.yaw * 180 / Math.PI) % 360) + 360) % 360;
-    const ty = (land ? 16 : 22) * sc, tw = Math.min(W * (land ? 0.26 : 0.38), 220 * sc);
+    const ty = safeTopPx() + (land ? 10 : 14), tw = Math.min(W * (land ? 0.26 : 0.38), 220 * sc);
     hline(cx - tw / 2, ty + 12 * sc, cx + tw / 2, ty + 12 * sc, HGX, 1.05);
     for (let d = Math.floor((hdg - 40) / 5) * 5; d <= hdg + 40; d += 5) {
       const x = cx + (d - hdg) / 40 * tw / 2, dd = ((d % 360) + 360) % 360, major = dd % 15 === 0;
@@ -161,6 +192,35 @@ export function createHud() {
     };
     tape(xL, spd, 50, 1, "SPEED", (v) => String(Math.max(0, Math.round(v))), SPD);
     tape(xR, alt, 250, -1, "ALT", (v) => String(Math.max(0, Math.round(v))) + "M", ALT);
+    {
+      const fuel = Math.max(0, Math.min(1, s.fuel ?? 1));
+      const hh = (land ? 92 : 118) * sc;
+      const segs = 8, gap = 2 * sc, barW = (land ? 58 : 52) * sc, barH = 8 * sc;
+      const clear = land ? 186 : 10;
+      const fx = Math.max(8, W - clear - barW);
+      const fy = Math.min(H - 26 * sc, yL + hh + 46 * sc);
+      const sw = (barW - gap * (segs - 1)) / segs;
+      const lit = Math.round(fuel * segs);
+      ctx.save();
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < segs; i++) {
+        const on = i < lit;
+        ctx.fillStyle = on ? (fuel < 0.25 ? "#ffb84a" : i < segs * 0.45 ? "#ffe08a" : "#3dff9a") : "rgba(8,12,14,0.55)";
+        ctx.strokeStyle = on ? "rgba(255, 220, 140, 0.95)" : "rgba(255, 196, 90, 0.45)";
+        ctx.lineWidth = 1;
+        const x = fx + i * (sw + gap);
+        ctx.fillRect(x, fy, sw, barH);
+        ctx.strokeRect(x, fy, sw, barH);
+      }
+      ctx.fillStyle = "#ffe7a8";
+      ctx.font = `800 ${Math.max(9, 10 * sc)}px "Share Tech Mono", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.shadowColor = "rgba(0,0,0,0.8)";
+      ctx.shadowBlur = 3;
+      ctx.fillText("FUEL", fx + barW / 2, fy + barH + 3 * sc);
+      ctx.restore();
+    }
     ctx.restore();
   }
   function paintNV(on) {
@@ -213,13 +273,17 @@ export function createHud() {
       if (pr.on && d < 9000) {
         const air = t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon";
         if ((t === s.lockCand || t === s.lockTarget) && s.lockTime > 0) {
-          const k = Math.min(1, s.lockTime / 1), R = 78 - k * 46;
-          const col = k >= 1 ? "#9dffb8" : "#ffc45a";
-          ctx.save(); ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 8;
-          ctx.lineWidth = 1.35; ctx.beginPath(); ctx.arc(pr.x, pr.y, R, 0, Math.PI * 2); ctx.stroke();
-          ctx.lineWidth = 1.05; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * 0.62, 0, Math.PI * 2); ctx.stroke();
-          ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * 0.28, 0, Math.PI * 2); ctx.stroke();
-          ctx.restore();
+          const locked = t === s.lockTarget;
+          const k = locked ? 1 : Math.min(1, s.lockTime / 0.42);
+          const R = Math.max(16, Math.min(34, 2200 / Math.max(d, 1) * (t.radius / 8) + 10));
+          const col = locked ? "#9dffb8" : "#ffc45a";
+          const nearBore = Math.hypot(pr.x - W / 2, pr.y - H / 2) < 26;
+          if (nearBore && !locked) {
+            const rOut = 16 * Math.min(W, H) / 420 + (1 - k) * 22 + 6;
+            lockOuterRing(pr.x, pr.y, rOut, col);
+          } else if (!(nearBore && locked)) {
+            lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
+          }
         }
         if (t.kind === "bossweapon" && t.maxHp && d < 6500) {   // b68: each boss weapon shows its own health bar + name
           const w = 34, y = pr.y - Math.max(18, Math.min(40, 2600 / Math.max(d, 1) * 3)), f = Math.max(0, t.hp / t.maxHp);
@@ -234,13 +298,7 @@ export function createHud() {
           ctx.restore();
         }
         if (t === s.lockTarget) {
-          const R = Math.max(18, Math.min(42, 2400 / Math.max(d, 1) * (t.radius / 8) + 12)), pu = 1 + 0.04 * Math.sin(s.elapsed * 8);
-          const lc = air ? "#ff8a62" : t.kind === "ship" ? "#d2a0ff" : "#ffc45a";
-          ctx.save(); ctx.strokeStyle = lc; ctx.shadowColor = lc; ctx.shadowBlur = 7; ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.arc(pr.x, pr.y, R * pu, 0, Math.PI * 2); ctx.stroke();
-          ctx.lineWidth = 1.05; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * pu * 0.58, 0, Math.PI * 2); ctx.stroke();
-          ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(pr.x, pr.y, R * pu * 0.28, 0, Math.PI * 2); ctx.stroke();
-          ctx.restore();
+          // lock reticle already drawn above
         } else {
           // tiny subtle tick above the model (never covers it): chevron for air, dot for ground
           const ty = pr.y - Math.max(12, Math.min(30, 1800 / Math.max(d, 1) * (t.radius / 8) + 8));

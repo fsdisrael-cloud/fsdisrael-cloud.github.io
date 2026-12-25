@@ -1,8 +1,9 @@
 // Time of day + weather: sky dome, sun/moon, stars, lights, fog, toon clouds, rain/snow, lightning.
-import { FX } from "./tex.js?v=77";
+import { FX } from "./tex.js?v=78";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
+import { createVolumetricClouds } from "./glworld.js?v=78v";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -102,7 +103,7 @@ export function createSky(scene, renderer) {
             float ac = smoothstep(0.55, 0.8, fbm2(q2 * 1.4 + 3.7));
             float sl = pow(sdot, 4.0);
             vec3 litC = mix(vec3(1.0), sunCol * 1.15, 0.35 + 0.5 * lowSun);
-            vec3 shC = mix(hor, top, 0.4) * (0.75 + 0.1 * lowSun);
+            vec3 shC = mix(hor, top, 0.28) * (0.92 + 0.08 * lowSun);
             vec3 cirC = mix(shC, litC, 0.65 + 0.35 * sl) + sunCol * sl * 0.45;
             vec3 accC = mix(shC * 0.92, litC, 0.35 + 0.5 * fbm2(q2 * 3.1) + sl * 0.3) + sunCol * pow(sdot, 12.0) * 0.6;
             if (night > 0.5) { cirC = vec3(0.07, 0.09, 0.12); accC = vec3(0.05, 0.065, 0.085); }
@@ -140,12 +141,12 @@ export function createSky(scene, renderer) {
           col += rb * band * 0.55 * uPsyAmt * (1.0 - over * 0.7);
         }
         float s = sdot;
-        float disc = smoothstep(0.9975, 0.9985, s);   // round soft sun/moon disc
-        float ring = smoothstep(0.9965, 0.9975, s) - disc; // Ubu outline ring
-        vec3 glow = sunCol * (pow(s, 12.0) * 0.45 + pow(s, 200.0) * 0.6) * (1.0 - over * 0.8);
+        float disc = smoothstep(0.9982, 0.99915, s);
+        float ring = smoothstep(0.9965, 0.9975, s) - disc;
+        vec3 glow = sunCol * (pow(s, 8.0) * 0.55 + pow(s, 90.0) * 0.85 + pow(s, 420.0) * 1.4) * (1.0 - over * 0.75);
         col += glow;
-        vec3 discCol = night > 0.5 ? vec3(0.92, 0.95, 1.0) : vec3(1.0, 0.97, 0.85);
-        col = mix(col, discCol, disc * (1.0 - over));
+        vec3 discCol = night > 0.5 ? vec3(0.92, 0.95, 1.0) : vec3(1.15, 1.05, 0.82);
+        col = mix(col, discCol * 1.35, disc * (1.0 - over));
         col = mix(col, vec3(0.08), ring * 0.6 * (1.0 - over) * step(0.5, uSur));
         if (stars > 0.0 && h > 0.0) {
           vec3 g = floor(d * 520.0);
@@ -228,57 +229,12 @@ export function createSky(scene, renderer) {
         #include <fog_fragment>
       }`,
   });
-  let cloudGroup = null; let CP = new Float32Array(0);
-  /** 0..1 how deep the point is inside a cloud / fog bank (ellipsoid falloff) */
-  function cloudDensityAt(p) {
-    let m = 0;
-    for (let i = 0; i < CP.length; i += 6) {
-      const dy = (p.y - CP[i + 1]) / CP[i + 4]; if (dy > 1 || dy < -1) continue;
-      const dx = (p.x - CP[i]) / CP[i + 3], dz = (p.z - CP[i + 2]) / CP[i + 5];
-      const q = dx * dx + dy * dy + dz * dz; if (q < 1) { const v = 1 - q; if (v > m) m = v; }
-    }
-    return Math.min(1, m * 1.8);
-  }
+  const volClouds = createVolumetricClouds(scene);
+  let cloudGroup = volClouds.group; let CP = new Float32Array(0);
+  function cloudDensityAt(p) { return volClouds.densityAt(p); }
   function buildClouds(count, center, half, dark, seed, fogBanks = 0) {
-    if (cloudGroup) { scene.remove(cloudGroup); cloudGroup.children[0].geometry.dispose(); }
-    let s = seed;
-    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const b = new PartBuilder(); const cpl = [];
-    for (let i = 0; i < count; i++) {
-      const cx = center.x + (rnd() * 2 - 1) * half * 1.3, cz = center.z + (rnd() * 2 - 1) * half * 1.3;
-      const cy = (dark ? 520 : 780) + rnd() * 420;
-      const n = 10 + Math.floor(rnd() * 6);
-      const size = 180 + rnd() * 170;
-      for (let j = 0; j < n; j++) {
-        const r = size * (0.55 + rnd() * 0.65);
-        const shade = dark ? 0x6a7384 : 0xffffff;
-        b.add(G.sphereLo, j === 0 ? shade : (dark ? 0x7c8696 : 0xf7fbff), {
-          pos: [cx + (rnd() - 0.5) * size * 3.2, cy + (rnd() - 0.3) * size * 0.85, cz + (rnd() - 0.5) * size * 2.2],
-          scale: [r * 1.35, r * 0.92, r * 1.05],
-        });
-        cpl.push(cx, cy, cz, r * 1.35, r * 0.88, r * 1.05);
-      }
-    }
-    // low fog / stratus banks you can fly through: wide volumetric puffs
-    const banks = Math.max(fogBanks, dark ? 16 : 14);
-    for (let i = 0; i < banks; i++) {
-      const cx = center.x + (rnd() * 2 - 1) * half * 0.95, cz = center.z + (rnd() * 2 - 1) * half * 0.95, cy = 280 + rnd() * 420, size = 240 + rnd() * 280;
-      for (let j = 0; j < 6; j++) {
-        const px = cx + (rnd() - 0.5) * size * 2.2, pz = cz + (rnd() - 0.5) * size * 1.6, py = cy + (rnd() - 0.5) * 50;
-        b.add(G.sphereLo, dark ? 0x8a93a2 : 0xf4f8ff, { pos: [px, py, pz], scale: [size * 1.05, size * 0.42, size * 0.82] });
-        cpl.push(px, py, pz, size * 1.0, size * 0.4, size * 0.78);
-      }
-    }
-    CP = new Float32Array(cpl);
-    const geo = b.build();
-    cloudGroup = new THREE.Group();
-    const real = !style.surreal;
-    const body = new THREE.Mesh(geo, real ? cloudReal : cloudMat);
-    const ol = new THREE.Mesh(geo, cloudOutline);
-    ol.visible = !real;
-    body.renderOrder = real ? 2 : 0;
-    cloudGroup.add(body, ol);
-    scene.add(cloudGroup);
+    volClouds.build(Math.max(count, 22) + Math.floor(fogBanks * 0.4), center, half, !!dark, seed);
+    cloudGroup = volClouds.group;
   }
 
   // Rain (GPU-animated line segments)
@@ -401,7 +357,7 @@ export function createSky(scene, renderer) {
     if (pl) ct.setHex(pl.cloud).multiplyScalar(nK);
     cloudMat.color.copy(ct); cloudReal.uniforms.uCol.value.copy(ct); cloudReal.uniforms.uDark.value = over > 0.5 ? 1 : 0; cloudReal.uniforms.uAmb.value.copy(hemiSkyColor(T, nK));
     cloudMat.emissive.copy(ct).multiplyScalar(time === "night" ? 0.34 : 0.28);
-    buildClouds(W.clouds, center, half, weather === "storm" || over > 0.35, seed, W.near < 500 ? 14 : state.weather === "rain" || state.weather === "storm" ? 12 : state.weather === "cloudy" ? 12 : state.weather === "snow" ? 10 : state.weather === "clear" ? 16 : 0);
+    buildClouds(Math.max(W.clouds, 28), center, half, weather === "storm" || over > 0.35 || time === "dusk", seed, 14);
     rain.visible = W.rain > 0;
     rainMat.uniforms.uOp.value = 0.32 + 0.18 * Math.min(1, W.rain - 0.5);
     rainMat.uniforms.uCol.value.setHex(time === "night" ? 0x8aa0d0 : 0xd8e4ff);
@@ -412,12 +368,8 @@ export function createSky(scene, renderer) {
 
   function update(dt, camPos, camVel) {
     sky.position.copy(camPos); skyMat.uniforms.uCam.value.copy(camPos); skyMat.uniforms.uT.value += dt;
-    if (cloudGroup) {
-      cloudGroup.position.x += dt * 11;
-      cloudGroup.position.z += dt * 4.5;
-      const breath = 1 + Math.sin((performance.now() - t0) * 0.00035) * 0.018;
-      cloudGroup.scale.set(breath, 1 + (breath - 1) * 0.6, breath);
-    }
+    volClouds.update(dt, camPos);
+    volClouds.setStorm(state.weather === "storm" || state.time === "dusk");
     const t = (performance.now() - t0) / 1000;
     psy.uPsy.value = t; FX.time.value = t;
     rainMat.uniforms.uTime.value = t; rainMat.uniforms.uCam.value.copy(camPos);

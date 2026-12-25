@@ -1,10 +1,18 @@
-// Build 77: living Gerstner ocean, sculpted island rocks, carrier searchlights, runway strobes.
+// Build 78: cinematic Gerstner ocean, sculpted islands with surf, lit fleet wakes and searchlights.
 import * as THREE from "three";
-import { FX } from "./tex.js?v=77";
+import { FX } from "./tex.js?v=78";
+import { islandTextures } from "./glworld.js?v=78u";
+
+const OCEAN_NOISE = `
+float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = mat2(1.62, 1.18, -1.18, 1.62) * p; a *= 0.5; } return s; }
+`;
 
 export function createWorldFx(scene) {
   const oceanMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false,
+    transparent: true, depthWrite: true, fog: false,
     uniforms: {
       uTime: FX.time,
       uSunD: FX.sunDir,
@@ -12,10 +20,12 @@ export function createWorldFx(scene) {
       uCam: { value: new THREE.Vector3() },
       uStorm: { value: 0 },
       uAmp: { value: 1 },
+      uFogC: { value: new THREE.Color(0xa8cce4) },
+      uFogD: { value: 0.000034 },
     },
     vertexShader: `
       uniform float uTime, uAmp;
-      varying vec3 vWP; varying vec3 vN; varying float vFoam;
+      varying vec3 vWP; varying vec3 vN; varying float vFoam; varying float vCrest;
       vec3 gerst(vec2 xz, vec2 dir, float steep, float waveLen, float speed, inout vec3 n){
         float k = 6.2831853 / waveLen;
         float c = sqrt(9.8 / k);
@@ -29,55 +39,69 @@ export function createWorldFx(scene) {
         return vec3(d.x * a * cf, a * sf, d.y * a * cf);
       }
       void main(){
-        vec3 p = position;
+        vec4 base = modelMatrix * vec4(position, 1.0);
         vec3 n = vec3(0.0, 1.0, 0.0);
-        p += gerst(p.xz, vec2(1.0, 0.28), 0.22, 86.0, 1.05, n);
-        p += gerst(p.xz, vec2(-0.42, 1.0), 0.18, 47.0, 1.22, n);
-        p += gerst(p.xz, vec2(0.72, -0.64), 0.12, 23.0, 1.45, n);
-        p += gerst(p.xz, vec2(-0.9, -0.3), 0.07, 11.0, 1.8, n);
+        vec3 p = position;
+        vec2 xz = base.xz + vec2(sin(base.z * 0.007 + base.x * 0.003), cos(base.x * 0.006 - base.z * 0.004)) * 26.0;
+        p += gerst(xz, vec2(0.92, 0.38), 0.18, 210.0, 0.82, n);
+        p += gerst(xz, vec2(-0.34, 0.94), 0.08, 124.0, 1.04, n);
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWP = wp.xyz;
         vN = normalize(n);
-        vFoam = smoothstep(0.55, 1.35, p.y);
+        vCrest = p.y;
+        vFoam = smoothstep(1.15, 2.6, p.y);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform float uTime, uStorm; uniform vec3 uSunD, uSunC, uCam;
-      varying vec3 vWP; varying vec3 vN; varying float vFoam;
-      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+      uniform float uTime, uStorm, uFogD; uniform vec3 uSunD, uSunC, uCam, uFogC;
+      varying vec3 vWP; varying vec3 vN; varying float vFoam; varying float vCrest;
+      ${OCEAN_NOISE}
       void main(){
         vec3 N = normalize(vN);
         vec3 V = normalize(uCam - vWP);
         vec3 L = normalize(uSunD);
-        vec3 H = normalize(L + V);
         float dist = length(vWP.xz - uCam.xz);
-        float close = 1.0 - smoothstep(40.0, 420.0, dist);
-        float nse = n2(vWP.xz * 0.085 + uTime * 0.18) * 0.55 + n2(vWP.xz * 0.31 - uTime * 0.42) * 0.45;
-        N = normalize(N + vec3((nse - 0.5) * 0.18 * (0.35 + close), 0.0, (n2(vWP.xz * 0.22 + 4.2) - 0.5) * 0.16 * (0.35 + close)));
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+        float close = 1.0 - smoothstep(30.0, 520.0, dist);
+        vec2 uv = vWP.xz;
+        float t = uTime;
+        vec2 warp = uv + vec2(fbm(uv * 0.012 + t * 0.02), fbm(uv * 0.012 - t * 0.015)) * 28.0;
+        float rip = fbm(warp * 0.028 + vec2(t * 0.11, -t * 0.07));
+        float rip2 = fbm(warp * 0.09 - vec2(t * 0.22, t * 0.16));
+        float rip3 = n2(warp * 0.31 + vec2(-t * 0.48, t * 0.33));
+        vec3 nOff = vec3((rip - 0.5) * 0.34 + (rip2 - 0.5) * 0.16, 0.0, (rip3 - 0.5) * 0.26 + (rip2 - 0.5) * 0.10);
+        N = normalize(N + nOff * (0.7 + close * 0.9));
+        vec3 H = normalize(L + V);
+        float ndv = max(dot(N, V), 0.0);
+        float fres = pow(1.0 - ndv, 3.6);
         float spec = pow(max(dot(N, H), 0.0), mix(220.0, 90.0, uStorm));
-        float spark = pow(max(dot(N, H), 0.0), 520.0);
-        float path = pow(max(dot(reflect(-L, N), V), 0.0), 22.0);
+        float spark = pow(max(dot(N, H), 0.0), 480.0);
+        float path = pow(max(dot(reflect(-L, N), V), 0.0), 16.0);
+        float glitter = pow(max(dot(reflect(-L, N), V), 0.0), 64.0) * (0.45 + 0.55 * rip3);
         float depth = clamp(dist / 9000.0, 0.0, 1.0);
-        vec3 shallow = mix(vec3(0.04, 0.48, 0.52), vec3(0.03, 0.10, 0.16), uStorm);
-        vec3 deep = mix(vec3(0.01, 0.08, 0.22), vec3(0.01, 0.03, 0.07), uStorm);
-        vec3 col = mix(shallow, deep, 0.28 + depth * 0.62);
-        col += nse * 0.04 * close;
-        vec3 sunC = mix(uSunC, vec3(1.0, 0.62, 0.28), uStorm * 0.55);
-        col += sunC * (spec * mix(2.6, 1.4, uStorm) + spark * 3.8 + path * mix(0.95, 0.55, uStorm));
-        col = mix(col, mix(vec3(0.55, 0.78, 0.95), vec3(0.42, 0.28, 0.18), uStorm), fres * 0.32);
-        float foamN = n2(vWP.xz * 0.14 + vec2(uTime * 0.35, -uTime * 0.22));
-        float foam = max(vFoam, smoothstep(0.62, 0.92, foamN) * (0.25 + close * 0.55));
-        col = mix(col, vec3(0.90, 0.95, 0.97), foam * mix(0.42, 0.28, uStorm) * (1.0 - depth * 0.55));
-        float fade = 1.0 - smoothstep(7800.0, 15000.0, dist);
-        gl_FragColor = vec4(col, mix(0.94, 0.97, uStorm) * fade);
+        vec3 shallow = mix(vec3(0.015, 0.16, 0.34), vec3(0.025, 0.05, 0.09), uStorm);
+        vec3 mid = mix(vec3(0.006, 0.07, 0.24), vec3(0.015, 0.03, 0.07), uStorm);
+        vec3 deep = mix(vec3(0.002, 0.018, 0.09), vec3(0.006, 0.01, 0.03), uStorm);
+        vec3 col = mix(shallow, mid, 0.42 + depth * 0.28);
+        col = mix(col, deep, depth * 0.78);
+        col += (rip2 - 0.5) * 0.05 * close;
+        vec3 sunC = mix(uSunC, vec3(1.0, 0.58, 0.22), uStorm * 0.62);
+        col += sunC * (spec * mix(2.6, 1.5, uStorm) + spark * 3.8 + path * mix(0.95, 0.62, uStorm) + glitter * 1.2);
+        vec3 skyR = mix(vec3(0.28, 0.52, 0.82), vec3(0.55, 0.32, 0.16), uStorm);
+        vec3 horR = mix(vec3(0.62, 0.78, 0.92), vec3(0.95, 0.52, 0.22), uStorm);
+        col = mix(col, mix(skyR, horR, pow(1.0 - ndv, 1.4)), fres * mix(0.28, 0.32, uStorm));
+        float foamN = fbm(warp * 0.045 + vec2(t * 0.18, -t * 0.12));
+        float foam = smoothstep(0.78, 0.95, foamN) * (0.18 + close * 0.28) * smoothstep(0.4, 1.8, vCrest);
+        col = mix(col, vec3(0.78, 0.88, 0.94), foam * mix(0.38, 0.22, uStorm));
+        float fogF = 1.0 - exp(-dist * uFogD * 1.05);
+        col = mix(col, uFogC, clamp(fogF, 0.0, 0.88));
+        float fade = 1.0 - smoothstep(5000.0, 6800.0, dist);
+        gl_FragColor = vec4(col, fade);
       }`,
   });
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(32000, 32000, 112, 112), oceanMat);
-  ocean.rotation.x = -Math.PI / 2;
-  ocean.position.y = 1.15;
+  const oceanGeo = new THREE.PlaneGeometry(12000, 12000, 180, 180);
+  oceanGeo.rotateX(-Math.PI / 2);
+  const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+  ocean.position.y = 0.42;
   ocean.renderOrder = 1;
   ocean.frustumCulled = false;
   scene.add(ocean);
@@ -87,11 +111,50 @@ export function createWorldFx(scene) {
   const lights = [];
   const wakes = [];
   const beams = [];
-  const wakeMat = new THREE.MeshBasicMaterial({
-    color: 0xd8f4ff, transparent: true, opacity: 0.42, depthWrite: false, fog: false,
+  const foams = [];
+  const tex = islandTextures();
+  const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0xc8b49a, roughness: 0.92, metalness: 0.04 });
+  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x8fbf72, roughness: 0.88, metalness: 0.02 });
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xc2b089, roughness: 0.95, metalness: 0.02 });
+
+  const foamMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    uniforms: { uTime: FX.time },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime;
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
+      void main(){
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float ring = smoothstep(0.62, 0.78, r) * (1.0 - smoothstep(0.86, 1.02, r));
+        float n = n2(vUv * 18.0 + uTime * 0.35) * 0.55 + n2(vUv * 42.0 - uTime * 0.5) * 0.45;
+        float a = ring * (0.35 + 0.65 * n);
+        gl_FragColor = vec4(0.92, 0.96, 0.98, a * 0.85);
+      }`,
   });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 0.92, metalness: 0.04, flatShading: true });
-  const grassMat = new THREE.MeshStandardMaterial({ color: 0x3d6a32, roughness: 0.88, metalness: 0.02, flatShading: true });
+
+  const wakeMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false,
+    uniforms: { uTime: FX.time, uOp: { value: 0.55 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime, uOp;
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
+      void main(){
+        float x = abs(vUv.x - 0.5) * 2.0;
+        float y = vUv.y;
+        float wake = smoothstep(0.0, 0.18, y) * (1.0 - smoothstep(0.72, 1.0, y));
+        float vshape = 1.0 - smoothstep(0.08 + y * 0.55, 0.22 + y * 0.7, x);
+        float n = n2(vec2(vUv.x * 8.0, vUv.y * 14.0 - uTime * 1.4));
+        float a = wake * vshape * (0.35 + 0.65 * n) * uOp;
+        gl_FragColor = vec4(0.90, 0.96, 0.99, a);
+      }`,
+  });
 
   function clearLife() {
     while (life.children.length) {
@@ -99,19 +162,34 @@ export function createWorldFx(scene) {
       o.traverse?.((c) => { c.geometry?.dispose?.(); });
     }
     lights.length = 0;
+    foams.length = 0;
     for (const w of wakes) scene.remove(w.mesh);
     wakes.length = 0;
     for (const b of beams) { scene.remove(b.mesh); b.mesh.geometry?.dispose?.(); }
     beams.length = 0;
   }
 
+  function cliffMesh(radius, height, seed) {
+    const geo = new THREE.CylinderGeometry(radius * 0.55, radius, height, 10, 5, false);
+    const pos = geo.attributes.position;
+    let s = seed;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const k = 0.78 + rnd() * 0.38;
+      pos.setXYZ(i, x * k, y + (rnd() - 0.5) * height * 0.08, z * k);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
   function addIslandLife(terrain) {
     clearLife();
     if (!terrain) return;
     const { center, half, heightAt, isWater } = terrain;
-    let seed = 77;
+    let seed = 78;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, 0.7), fog: false });
+    const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.8, 0.75), fog: false });
     const radarM = new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.6, roughness: 0.35 });
     const blinkM = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.3, 0.2), fog: false });
     for (let i = 0; i < 70; i++) {
@@ -132,9 +210,9 @@ export function createWorldFx(scene) {
       const h = heightAt(x, z);
       if (h < 40) continue;
       const tower = new THREE.Group();
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 28, 6), radarM);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 28, 8), radarM);
       mast.position.y = 14;
-      const dish = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 6), radarM);
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(3.2, 10, 8), radarM);
       dish.position.y = 29;
       const blink = new THREE.Mesh(new THREE.SphereGeometry(1.3, 6, 4), blinkM.clone());
       blink.position.y = 33;
@@ -143,25 +221,32 @@ export function createWorldFx(scene) {
       life.add(tower);
       lights.push(blink);
     }
-    // sculpted rocky islets rising from the water
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 32; i++) {
       const x = center.x + (rnd() * 2 - 1) * half * 0.78;
       const z = center.z + (rnd() * 2 - 1) * half * 0.78;
       const h = heightAt(x, z);
       const wet = isWater(x, z) || h < 3;
       if (!wet && h > 18) continue;
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(18 + rnd() * 42, 0), rnd() > 0.45 ? rockMat : grassMat);
-      rock.position.set(x, Math.max(2, h) + 6 + rnd() * 10, z);
-      rock.scale.set(1.1 + rnd() * 0.8, 0.7 + rnd() * 1.1, 1.0 + rnd() * 0.7);
-      rock.rotation.set(rnd() * 0.4, rnd() * 6.2, rnd() * 0.3);
-      rock.castShadow = false;
+      const rad = 22 + rnd() * 48;
+      const ht = 18 + rnd() * 46;
+      const rock = new THREE.Mesh(cliffMesh(rad, ht, 90 + i * 17), rnd() > 0.42 ? rockMat : grassMat);
+      rock.position.set(x, Math.max(1.2, h) + ht * 0.28, z);
+      rock.rotation.y = rnd() * 6.2;
       life.add(rock);
-      if (rnd() > 0.55) {
-        const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(10 + rnd() * 16, 0), grassMat);
-        cap.position.set(x + (rnd() - 0.5) * 8, rock.position.y + 10 + rnd() * 8, z + (rnd() - 0.5) * 8);
-        cap.scale.set(1.2, 0.55, 1.1);
+      const beach = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.15, rad * 1.35, 3.2, 12), sandMat);
+      beach.position.set(x, 1.4, z);
+      life.add(beach);
+      if (rnd() > 0.4) {
+        const cap = new THREE.Mesh(cliffMesh(rad * 0.55, ht * 0.35, 40 + i), grassMat);
+        cap.position.set(x + (rnd() - 0.5) * 10, rock.position.y + ht * 0.38, z + (rnd() - 0.5) * 10);
         life.add(cap);
       }
+      const foam = new THREE.Mesh(new THREE.RingGeometry(rad * 1.05, rad * 1.55, 28), foamMat);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(x, 1.55, z);
+      foam.renderOrder = 2;
+      life.add(foam);
+      foams.push(foam);
     }
     for (let i = 0; i < 8; i++) {
       const x = center.x + (rnd() * 2 - 1) * half * 0.65;
@@ -171,8 +256,8 @@ export function createWorldFx(scene) {
       const hx = heightAt(x + 18, z), hz = heightAt(x, z + 18);
       if (h < 70 || Math.abs(h - hx) + Math.abs(h - hz) < 18) continue;
       const fall = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.2, 5.5, Math.min(80, h * 0.45), 8, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false, fog: false }),
+        new THREE.CylinderGeometry(2.2, 5.5, Math.min(80, h * 0.45), 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, fog: false }),
       );
       fall.position.set(x, h * 0.55, z);
       life.add(fall);
@@ -182,7 +267,7 @@ export function createWorldFx(scene) {
   function ensureWake(ship) {
     let w = wakes.find((x) => x.ship === ship);
     if (w) return w;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(18, 70), wakeMat.clone());
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(28, 110, 1, 1), wakeMat.clone());
     mesh.rotation.x = -Math.PI / 2;
     mesh.renderOrder = 2;
     scene.add(mesh);
@@ -194,10 +279,21 @@ export function createWorldFx(scene) {
   function ensureBeam(ship, idx) {
     let b = beams.find((x) => x.ship === ship && x.idx === idx);
     if (b) return b;
-    const geo = new THREE.ConeGeometry(18, 420, 10, 1, true);
-    geo.translate(0, -210, 0);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color: 0xfff2c8, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+    const geo = new THREE.ConeGeometry(16, 280, 18, 1, true);
+    geo.translate(0, -140, 0);
+    const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uCam: { value: new THREE.Vector3() }, uOp: { value: 0.12 } },
+      vertexShader: `varying vec3 vWP; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `varying vec3 vWP; uniform vec3 uCam; uniform float uOp;
+        void main(){
+          float d = length(vWP - uCam);
+          float near = smoothstep(28.0, 110.0, d);
+          float far = 1.0 - smoothstep(220.0, 280.0, d);
+          float a = uOp * near * far;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(1.0, 0.94, 0.78, a);
+        }`,
     }));
     mesh.renderOrder = 3;
     scene.add(mesh);
@@ -208,12 +304,19 @@ export function createWorldFx(scene) {
 
   function setMood(storm) {
     oceanMat.uniforms.uStorm.value = storm ? 1 : 0;
-    oceanMat.uniforms.uAmp.value = storm ? 1.55 : 1;
+    oceanMat.uniforms.uAmp.value = storm ? 1.72 : 1.08;
+    oceanMat.uniforms.uFogC.value.setHex(storm ? 0x1a2230 : 0xa8cce4);
+  }
+
+  function setFog(color, density) {
+    if (color) oceanMat.uniforms.uFogC.value.copy(color);
+    if (density != null) oceanMat.uniforms.uFogD.value = density;
   }
 
   function update(dt, cam, ships, strip, elapsed, storm) {
     ocean.position.x = cam.x;
     ocean.position.z = cam.z;
+    ocean.position.y = 0.42;
     oceanMat.uniforms.uCam.value.copy(cam);
     if (storm != null) setMood(!!storm);
     const t = elapsed || FX.time.value;
@@ -230,19 +333,24 @@ export function createWorldFx(scene) {
       live.add(s);
       const w = ensureWake(s);
       const yaw = s.yaw || 0;
-      w.mesh.position.set(s.pos.x + Math.sin(yaw) * 28, 0.7, s.pos.z + Math.cos(yaw) * 28);
+      w.mesh.position.set(s.pos.x + Math.sin(yaw) * 42, 1.35, s.pos.z + Math.cos(yaw) * 42);
       w.mesh.rotation.z = -yaw;
-      w.mesh.material.opacity = 0.28 + 0.16 * Math.sin(t * 6);
+      w.mesh.material.uniforms.uOp.value = 0.42 + 0.16 * Math.sin(t * 5.5);
       w.mesh.visible = true;
-      if (storm) {
+      const beamAlways = storm || true;
+      if (beamAlways) {
         for (let k = 0; k < 2; k++) {
           const b = ensureBeam(s, k);
           liveB.add(b);
-          const sweep = Math.sin(t * (0.35 + k * 0.12) + b.ph) * 0.85;
+          const sweep = Math.sin(t * (0.35 + k * 0.12) + b.ph) * 0.95;
           b.mesh.position.set(s.pos.x, (s.pos.y || 16) + 18, s.pos.z);
-          b.mesh.rotation.set(0.55 + Math.sin(t * 0.4 + k) * 0.12, yaw + sweep + k * 0.7, 0);
-          b.mesh.visible = true;
-          b.mesh.material.opacity = 0.08 + 0.05 * Math.sin(t * 3 + k);
+          b.mesh.rotation.set(0.62 + Math.sin(t * 0.4 + k) * 0.14, yaw + sweep + k * 0.7, 0);
+          const nearShip = cam.distanceTo(b.mesh.position) < 90;
+          b.mesh.visible = !!storm && !nearShip;
+          if (b.mesh.material.uniforms) {
+            b.mesh.material.uniforms.uCam.value.copy(cam);
+            b.mesh.material.uniforms.uOp.value = 0.08 + 0.04 * Math.sin(t * 3 + k);
+          }
         }
       }
     }
@@ -254,12 +362,12 @@ export function createWorldFx(scene) {
       for (let i = 0; i < st.length; i++) {
         const on = ((strip.strobeT * 9 + i) % st.length) < 1.15;
         st[i].visible = true;
-        st[i].material.color.setRGB(on ? 4.2 : 0.25, on ? 4.0 : 0.22, on ? 3.2 : 0.18);
+        st[i].material.color.setRGB(on ? 4.6 : 0.28, on ? 4.2 : 0.24, on ? 3.4 : 0.18);
       }
       const beacon = strip.obj.userData.beacon;
       if (beacon) beacon.visible = Math.sin(t * 7) > 0;
     }
   }
 
-  return { ocean, addIslandLife, update, clearLife, setMood };
+  return { ocean, addIslandLife, update, clearLife, setMood, setFog };
 }

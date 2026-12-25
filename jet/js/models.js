@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=68";
 import { patchDetail, missileTex } from "./tex.js?v=68";
+import { runwayMaps } from "./glworld.js?v=78g";
 
 const PI = Math.PI;
 
@@ -343,23 +344,22 @@ function buildJet(kind, vk = "", variant = null) {
   const bc = pal.burn;
   const flame = new THREE.Group(), core = new THREE.Group(), plasma = [];
   for (const s of [-1, 1]) {
-    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff9a3a : bc[0], kind === "player" ? 0.5 : 0.38)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.82, 0.82, 4.2);
-    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xffc878 : bc[1], kind === "player" ? 0.55 : 0.46)); m.position.copy(o.position); m.scale.set(0.58, 0.58, 2.8);
-    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x5ce8ff : bc[2], kind === "player" ? 0.86 : 0.6)); c.position.copy(o.position); c.scale.set(0.28, 0.28, 2.1);
+    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff7a18 : bc[0], kind === "player" ? 0.62 : 0.34)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.66, 0.66, 1.55);
+    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xffe6b0 : bc[1], kind === "player" ? 0.4 : 0.4)); m.position.copy(o.position); m.scale.set(0.36, 0.36, 1.08);
+    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x7ec8ff : bc[2], kind === "player" ? 0.58 : 0.55)); c.position.copy(o.position); c.scale.set(0.18, 0.18, 0.78);
     // b64: mach diamonds - 4 shock cells, blue-white, shrinking and fading down the plume
     for (const [z, op] of (kind === "player" ? [[0.12, 0.62], [0.3, 0.5], [0.48, 0.38], [0.66, 0.26], [0.84, 0.14]] : [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0xeaf6ff : 0xdff0ff, op)); dmd.scale.set(1.05 * (1 - z * 0.75), 1.05 * (1 - z * 0.75), 0.045); dmd.position.set(0, 0, z); c.add(dmd); }   // b65: 5 crisp blue-white mach diamonds
     // b64: outer orange-violet plasma sheath (faint, longer) for a layered plume
-    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x3ad4ff : bc[0], kind === "player" ? 0.2 : 0.1)); v.position.copy(o.position); v.scale.set(1.05, 1.05, 5.2); plasma.push(v);
-    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xffb04a : bc[0], 0.22)); vr.position.copy(o.position); vr.scale.set(0.92, 0.92, 4.6); vr.userData.rim = 1; plasma.push(vr);
-    if (kind === "player") { o.material.opacity = 0.36; m.material.opacity = 0.42; }
+    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x4ec8ff : bc[0], kind === "player" ? 0.1 : 0.08)); v.position.copy(o.position); v.scale.set(0.66, 0.66, 1.62); plasma.push(v);
+    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff9a3a : bc[0], 0.16)); vr.position.copy(o.position); vr.scale.set(0.56, 0.56, 1.42); vr.userData.rim = 1; plasma.push(vr);
+    if (kind === "player") { o.material.opacity = 0.58; m.material.opacity = 0.36; }
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
   root.add(flame, core);
-  const glow = kind === "player" ? glowSprite(bc[0], 4.6, 0.55) : glowSprite(bc[0], 4.2, 0.4);   // b66: calmer nozzle glow on AI jets, the airframe reads
-  glow.position.set(0, 0, 7.4); root.add(glow);
-  // b75: second nozzle bloom (was referenced as glowB in burn() and crashed iPhone Safari on launch)
-  const glowB = kind === "player" ? glowSprite(0x6ec4ff, 2.6, 0.28) : glowSprite(bc[2] || bc[0], 2.2, 0.18);
-  glowB.position.set(0, 0, 7.05); root.add(glowB);
+  const glow = kind === "player" ? glowSprite(0xff8a32, 1.15, 0.16) : glowSprite(bc[0], 1.5, 0.22);
+  glow.position.set(0, 0, 7.05); root.add(glow);
+  const glowB = kind === "player" ? glowSprite(0x7ec8ff, 0.72, 0.1) : glowSprite(bc[2] || bc[0], 0.9, 0.12);
+  glowB.position.set(0, 0, 6.95); root.add(glowB);
   const navL = new THREE.Object3D(), navR = new THREE.Object3D();
   // b21: wingtip anchors = the real outer tip of the wing mesh (same offset/mirroring as the wing meshes), used by the vapour trails
   { const pa = g.wing.attributes.position; let mx = 0; for (let i = 0; i < pa.count; i++) mx = Math.max(mx, Math.abs(pa.getX(i)));
@@ -521,17 +521,17 @@ function buildJet(kind, vk = "", variant = null) {
   root.userData = {
     flame, core, navL, navR, canopy, pilot, cockpit, hands, radius: lean ? 7 : 6, eye: new THREE.Vector3(0, 1.0, -2.4),
     burn(fl, boost, ax = 0) {
-      const k = Math.min(fl * (1 + boost * 0.9), 1.45);   // b66: tighter full-boost plume   // b65: capped plume length - no laser beams
-      const dim = 1 - 0.55 * ax;   // b65: looking straight up the plume, stacked layers no longer add up to a white blob
+      const k = Math.min(0.58 + fl * 0.32 + boost * 0.18, 1.02);
+      const dim = 1 - 0.62 * ax;
       for (let i = 0; i < burners.length; i += 3) {
-        burners[i].scale.set(1.12, 1.12, 5.6 * k); burners[i + 1].scale.set(0.8, 0.8, 3.8 * k); burners[i + 2].scale.set(0.32, 0.32, 2.7 * k);
-        for (const dm of burners[i + 2].children) { const mt = dm.material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * (1 - 0.65 * ax); }
-        for (let j = 0; j < 3; j++) { const mt = burners[i + j].material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * (j === 2 ? 1 - 0.3 * ax : dim); }
+        burners[i].scale.set(0.6, 0.6, 1.48 * k); burners[i + 1].scale.set(0.36, 0.36, 1.02 * k); burners[i + 2].scale.set(0.18, 0.18, 0.74 * k);
+        for (const dm of burners[i + 2].children) { const mt = dm.material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * (1 - 0.7 * ax); }
+        for (let j = 0; j < 3; j++) { const mt = burners[i + j].material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * (j === 2 ? 1 - 0.28 * ax : dim); }
       }
-      for (const v of plasma) { const r = v.userData.rim ? 0.9 : 1; v.scale.set((1.2 + 0.15 * boost) * r, (1.2 + 0.15 * boost) * r, 4.4 * k * (v.userData.rim ? 0.87 : 1)); v.material.opacity = (v.userData.rim ? 0.05 + 0.07 * boost : 0.05 + 0.06 * boost) * dim; }
-      glow.scale.setScalar(1.8 + 0.9 * k); glow.material.opacity = (0.16 + 0.12 * Math.min(1.4, k)) * (1 - 0.45 * ax);
-      if (glowB) { glowB.scale.setScalar(1.1 + 0.45 * k); glowB.material.opacity = (0.12 + 0.08 * Math.min(1.4, k)) * (1 - 0.4 * ax); }
-      if (light) light.intensity = 1.05 + boost * 1.4;
+      for (const v of plasma) { const r = v.userData.rim ? 0.86 : 1; v.scale.set((0.54 + 0.06 * boost) * r, (0.54 + 0.06 * boost) * r, 1.28 * k * (v.userData.rim ? 0.86 : 1)); v.material.opacity = (v.userData.rim ? 0.05 + 0.03 * boost : 0.03 + 0.025 * boost) * dim; }
+      glow.scale.setScalar(0.48 + 0.1 * k); glow.material.opacity = (0.08 + 0.04 * Math.min(1.1, k)) * (1 - 0.5 * ax);
+      if (glowB) { glowB.scale.setScalar(0.32 + 0.06 * k); glowB.material.opacity = (0.05 + 0.03 * Math.min(1.1, k)) * (1 - 0.45 * ax); }
+      if (light) light.intensity = 0.7 + boost * 0.8;
     },
     bodyMeshes: body0, setGear, gearK: () => gearK, gearLen: 2.15,
     ctl(c) {
@@ -638,9 +638,15 @@ export function createCarrier() {
   const slab = new THREE.Mesh(new THREE.BoxGeometry(68, 1.6, 302), new THREE.MeshLambertMaterial({ color: 0x59616c }));
   slab.position.set(0, CARRIER.deckY - 0.8, 0); root.add(slab);
   // landing lights (glowing strip + beacon)
-  const lamp = new THREE.MeshBasicMaterial({ color: 0x7dff9a, toneMapped: false, fog: false });
-  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(G.sphereLo, lamp); m.position.set(-34, CARRIER.deckY + 0.6, 40 + i * 9); m.scale.setScalar(0.7); root.add(m); const m2 = m.clone(); m2.position.x = 34; root.add(m2); }
-  const beacon = glowSprite(0x7dff9a, 70, 0.8); beacon.position.set(0, CARRIER.deckY + 30, 120); root.add(beacon);
+  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, 0.7), toneMapped: false, fog: false });
+  const lampG = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.6, 0.9), toneMapped: false, fog: false });
+  for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(G.sphereLo, lamp); m.position.set(-34, CARRIER.deckY + 0.6, -80 + i * 12); m.scale.setScalar(0.85); root.add(m); const m2 = m.clone(); m2.position.x = 34; root.add(m2); }
+  for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(G.sphereLo, lampG); m.position.set(-10 + i * 3, CARRIER.deckY + 0.7, 138); m.scale.setScalar(0.7); root.add(m); }
+  const bridge = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 2.1, 1.1), toneMapped: false, fog: false });
+  for (const [px, py, pz] of [[25, 30, -16], [25, 30, -4], [25, 36, -10], [20, 28, -10]]) {
+    const m = new THREE.Mesh(G.sphereLo, bridge); m.position.set(px, py, pz); m.scale.setScalar(0.9); root.add(m);
+  }
+  const beacon = glowSprite(0xffc878, 80, 0.9); beacon.position.set(0, CARRIER.deckY + 30, 120); root.add(beacon);
   root.userData = { radius: 40, beacon };
   return root;
 }
@@ -1062,20 +1068,19 @@ export const STRIP = { len: 1500, w: 64 };
 export function createAirstrip() {
   const g = new THREE.Group();
   const L = STRIP.len, W = STRIP.w;
+  let maps = null;
+  try { maps = runwayMaps(); } catch (e) { maps = null; }
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 4096; const x = cv.getContext("2d");
   x.fillStyle = "#2c2f34"; x.fillRect(0, 0, 512, 4096);
   x.fillStyle = "#3c4046"; x.fillRect(18, 0, 476, 4096);
   for (let i = 0; i < 7000; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? 0 : 255},${Math.random() < 0.5 ? 0 : 255},${Math.random() < 0.5 ? 0 : 255},.03)`; x.fillRect(Math.random() * 512, Math.random() * 4096, 2 + Math.random() * 5, 1 + Math.random() * 2); }
-  for (let i = 0; i < 22; i++) { x.fillStyle = "rgba(10,10,12,.16)"; x.fillRect(210 + Math.random() * 90, Math.random() * 4096, 5 + Math.random() * 12, 40 + Math.random() * 140); }
-  x.fillStyle = "#f3f3ee";
-  x.fillRect(10, 0, 8, 4096); x.fillRect(494, 0, 8, 4096);
-  for (let y = 380; y < 4096 - 380; y += 140) x.fillRect(250, y, 12, 72);
-  for (const base of [28, 4096 - 28 - 260]) for (let i = 0; i < 8; i++) { x.fillRect(48 + i * 52, base, 24, 240); }
-  x.save(); x.font = "bold 148px 'Arial Narrow', Arial"; x.textAlign = "center";
-  x.translate(256, 660); x.scale(1, -1); x.rotate(Math.PI); x.fillText("27", 0, 0); x.restore();
-  x.save(); x.font = "bold 148px 'Arial Narrow', Arial"; x.textAlign = "center"; x.translate(256, 4096 - 660); x.fillText("09", 0, 0); x.restore();
-  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true;
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.18, envMapIntensity: 0.55 }));
+  const tex = maps?.map || new THREE.CanvasTexture(cv);
+  tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true;
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({
+    map: tex, normalMap: maps?.normalMap || null, roughnessMap: maps?.roughnessMap || null,
+    roughness: 0.62, metalness: 0.12, envMapIntensity: 0.7,
+  }));
+  if (road.material.normalScale) road.material.normalScale.set(0.55, 0.55);
   road.position.y = 0.12; g.add(road);
   const skirt = new THREE.Mesh(new THREE.BoxGeometry(W + 26, 80, L + 60), new THREE.MeshStandardMaterial({ color: 0x8a7a5e, roughness: 1 })); skirt.position.y = -40.05; g.add(skirt);
   // lights

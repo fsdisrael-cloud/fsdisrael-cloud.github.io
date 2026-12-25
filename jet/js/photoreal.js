@@ -2,6 +2,7 @@
 // titanium jet skin and dreadnought armour, then auto-generates Sobel normal
 // and roughness maps. The sky also feeds PMREM so metal reflects real clouds.
 import * as THREE from "three";
+import { buildProceduralEnv } from "./glworld.js?v=78g";
 
 const TEX = {
   sky: new URL("../assets/textures/sky_golden_equirect.webp?v=75", import.meta.url).href,
@@ -125,15 +126,21 @@ export function photorealMaps() { return cache.maps; }
 export function photorealSky() { return cache.skyTex; }
 export function photorealEnv() { return cache.env; }
 
-export function buildEnvFromSky(renderer) {
-  if (cache.env) return cache.env;
-  if (!cache.skyTex) return null;
+export function buildEnvFromSky(renderer, opts = {}) {
+  if (cache.env && !opts.force) return cache.env;
+  try {
+    cache.env = buildProceduralEnv(renderer, opts);
+    return cache.env;
+  } catch (e) { console.warn("procedural env", e); }
+  if (!cache.skyTex) return cache.env;
   const pm = new THREE.PMREMGenerator(renderer);
   pm.compileEquirectangularShader();
   cache.env = pm.fromEquirectangular(cache.skyTex).texture;
   pm.dispose();
   return cache.env;
 }
+
+export function setPhotorealEnv(env) { cache.env = env; }
 
 /** Object-space triplanar sample so lofted meshes without UVs still show the photo skin. */
 export function patchTriplanar(mat, maps, opts = {}) {

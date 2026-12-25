@@ -76,7 +76,7 @@ export function createPost(renderer, opts = {}) {
           float rr = length((uv - sp) * vec2(uAsp, 1.0));
           col += gr * 0.072 * uSun.z * vec3(1.0, 0.86, 0.62) * (1.0 - smoothstep(0.2, 1.1, rr)); }
       }
-      col = mix(col, uWhiteCol * (0.85 + 0.15 * hash(floor(uv * 6.0) + floor(uTime * 3.0))), uWhite * 0.9);
+      col = mix(col, uWhiteCol * (0.85 + 0.15 * hash(floor(uv * 6.0) + floor(uTime * 3.0))), min(uWhite, 0.24));
       // grade: gentle filmic contrast, split toning (cool shadows, warm highlights), saturation
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       // b25: cheap unsharp mask (4 taps) for crisp detail, then a darker, cinematic military grade: more contrast, calmer saturation, olive greens
