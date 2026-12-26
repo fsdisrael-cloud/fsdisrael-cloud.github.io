@@ -6,8 +6,15 @@
     sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1, hand: "right",
     strings: 4, strAuto: true, hs: "fender", rings: false, bracelet: false, metal: "silver", tat: null, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
-    mix: 1, overlay: true, latency: 0, bassAudio: true
+    mix: 1, overlay: true, latency: 0, bassAudio: true, bassFinish: "shell"
   };
+  const BASS_FINISH = {
+    shell: { label: "Shell Pink", body: "" },
+    sunburst: { label: "Classic Sunburst", body: "" },
+    jet: { label: "Jet Black", body: "#121418" },
+    olympic: { label: "Olympic White", body: "#f3f1ea" }
+  };
+  function normFinish(v) { return BASS_FINISH[v] ? v : "shell"; }
   /* 3.7: settings are remembered per player ("default" when no player is named); the old global prefs seed them once */
   function curPlayer() { try { const a = JSON.parse(localStorage.getItem("xbass.v1") || "null"); return (a && a.current) || ""; } catch (e) { return ""; } }
   const pkey = (name) => KEY + "@" + (name || "default");
@@ -24,6 +31,7 @@
   if (P.strAuto == null) P.strAuto = +P.strings === 4;   // 3.8: a 3.7 manual 5/6 pick stays locked
   if (!P.tat && window.XBassTat37) P.tat = Object.assign({}, XBassTat37.DEF);
   if (!P.finish) P.finish = P.gloss === false ? "matte" : "gloss";   // 3.6: finish replaces the old gloss toggle
+  P.bassFinish = normFinish(P.bassFinish);
   window.XBassPrefs33 = P;
   const MAKERS = {
     fender: { name: "Fender", sub: "4 in line", body: "", guard: "", neck: "" },
@@ -43,13 +51,14 @@
     if (d && d.strAuto == null) P.strAuto = +P.strings === 4;
     if (!P.tat && window.XBassTat37) P.tat = Object.assign({}, XBassTat37.DEF);
     if (!P.finish) P.finish = P.gloss === false ? "matte" : "gloss";
+    P.bassFinish = normFinish(P.bassFinish);
     const el = $("set33"); if (el) refresh(el);
     apply();
   }
   function $(id) { return document.getElementById(id); }
   function apply() {
     if (window.XBassStage33) XBassStage33.setLook({
-      body: P.body, guard: P.guard, neck: P.neck, theme: P.theme, matchHead: P.matchHead, nail: P.nail, gloss: P.finish !== "matte", finish: P.finish,
+      body: P.body || (BASS_FINISH[normFinish(P.bassFinish)] || {}).body || "", guard: P.guard, neck: P.neck, theme: P.theme, matchHead: P.matchHead, nail: P.nail, gloss: P.finish !== "matte", finish: P.finish, bassFinish: normFinish(P.bassFinish),
       skin: P.skin, numbers: P.numbers, glow: P.glow, slap: P.slap, autoSlap: P.autoSlap, rings: P.rings, bracelet: P.bracelet, metal: P.metal, tat: P.tat,
       sex: P.sex === "male" ? "male" : "female", tats: !!P.tats
     });
@@ -136,6 +145,18 @@
   }
   // 3.6 nail picker: "Natural" (no polish) first, polish presets, full custom colour, then the finish
   const NAILS = ["#d0101c", "#0d0d10", "#d9a08c", "#f3efe8"];
+  function bassFinishRow() {
+    const cur = normFinish(P.bassFinish);
+    const sw = {
+      shell: "#f4a7bf",
+      sunburst: "radial-gradient(circle at 50% 45%, #e8b03e 0 28%, #c45a18 52%, #5a220e 78%, #1a0c08 100%)",
+      jet: "#121418",
+      olympic: "#f3f1ea"
+    };
+    return '<div class="s3-swrow s3-bassfin" data-sr="bassFinish"><b>Bass Finish</b><div class="s3-sw2">' +
+      Object.keys(BASS_FINISH).map((k) => '<button type="button" data-bassfinish="' + k + '" aria-label="' + BASS_FINISH[k].label + '" title="' + BASS_FINISH[k].label + '" style="background:' + sw[k] + '"' + (cur === k ? ' class="on"' : "") + "></button>").join("") +
+      "</div></div>";
+  }
   function nailRow() {
     const cur = (P.nail || "").toLowerCase(), known = cur === "none" || NAILS.indexOf(cur) >= 0;
     return '<div class="s3-swrow s3-nails" data-sr="nail"><b>Nails</b><div class="s3-sw2">' +
@@ -159,7 +180,7 @@
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
       '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.0.5 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.0.6 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="play-go" data-tuner="1">TUNER</button>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
@@ -196,7 +217,7 @@
       "</section>" +
       '<section class="s3-card s3-mid"><h3>Guitar Design</h3>' +
       '<div class="s3-prev"><canvas id="s3-prev" width="640" height="206"></canvas><span class="s3-live">● LIVE PREVIEW</span></div>' +
-      swRow("body", "Body") + swRow("guard", "Pickguard") + swRow("neck", "Neck") + swRow("theme", "Theme / BG") +
+      bassFinishRow() + swRow("body", "Body") + swRow("guard", "Pickguard") + swRow("neck", "Neck") + swRow("theme", "Theme / BG") +
       row("Matching headstock", tog("matchHead", P.matchHead)) +
       '<div class="s3-lbl">Guitar maker</div><div class="s3-makers">' + Object.keys(MAKERS).map((k) => '<button type="button" data-maker="' + k + '"' + (curModel() === k ? ' class="on"' : "") + "><b>" + MAKERS[k].name + "</b><small>" + makerSub(k) + "</small></button>").join("") + "</div>" +
       "</section>" +
@@ -222,11 +243,14 @@
     el.querySelectorAll("[data-skin]").forEach((b) => b.classList.toggle("on", +b.dataset.skin === P.skin));
     el.querySelectorAll("[data-chip]").forEach((b) => b.classList.toggle("on", !!P[b.dataset.chip]));
     el.querySelectorAll("[data-maker]").forEach((b) => { b.classList.toggle("on", b.dataset.maker === curModel()); const sm = b.querySelector("small"); if (sm) sm.textContent = makerSub(b.dataset.maker); });
+    el.querySelectorAll("[data-bassfinish]").forEach((b) => b.classList.toggle("on", b.dataset.bassfinish === normFinish(P.bassFinish)));
     el.querySelectorAll(".s3-col").forEach((l) => { const i = l.querySelector("input"); const k = i.dataset.c; if (P[k]) i.value = P[k]; l.querySelector("em").textContent = P[k] ? P[k].toUpperCase() : "Original"; });
     el.querySelectorAll(".s3-swrow").forEach((r) => {
+      if (r.dataset.sr === "bassFinish") return;
       const k = r.dataset.sr, cur = (P[k] || "").toLowerCase(); let known = false;
       r.querySelectorAll("[data-sw]").forEach((b) => { const on = b.dataset.val === cur; if (on) known = true; b.classList.toggle("on", on); });
-      const cc = r.querySelector(".s3-cc"), inp = cc.querySelector("input"); cc.classList.toggle("on", !!cur && !known); if (cur && cur !== "none") inp.value = cur;
+      const cc = r.querySelector(".s3-cc"); if (!cc) return;
+      const inp = cc.querySelector("input"); cc.classList.toggle("on", !!cur && !known); if (cur && cur !== "none") inp.value = cur;
     });
     const lat = $("s3-lat"); if (lat) lat.textContent = (P.latency > 0 ? "+" : "") + P.latency + " ms";
     const tg = window.XBass && XBass.toggles ? XBass.toggles() : { pick: false, zoom: false, slow: false };
@@ -261,6 +285,12 @@
       refresh(el); return;
     }
     if (b.dataset.chip) { P[b.dataset.chip] = !P[b.dataset.chip]; refresh(el); apply(); return; }
+    if (b.dataset.bassfinish) {
+      P.bassFinish = normFinish(b.dataset.bassfinish);
+      P.body = (BASS_FINISH[P.bassFinish] || {}).body || "";
+      P.maker = "";
+      refresh(el); apply(); return;
+    }
     if (b.parentNode.classList.contains("s3-seg")) {
       const k = b.parentNode.dataset.k; let v = b.dataset.v;
       if (v === "true") v = true; else if (v === "false") v = false; else if (/^\d+$/.test(v)) v = +v;
@@ -269,7 +299,7 @@
       if (k === "notation" && window.XBass && XBass.rerender) XBass.rerender();
     } else if (b.dataset.t) P[b.dataset.t] = !P[b.dataset.t];
     else if (b.dataset.skin != null) P.skin = +b.dataset.skin;
-    else if (b.dataset.sw) { P[b.dataset.sw] = b.dataset.val; if (b.dataset.sw !== "theme" && b.dataset.sw !== "nail") P.maker = ""; }
+    else if (b.dataset.sw) { P[b.dataset.sw] = b.dataset.val; if (b.dataset.sw !== "theme" && b.dataset.sw !== "nail") P.maker = ""; if (b.dataset.sw === "body") P.bassFinish = "shell"; }
     else if (b.dataset.maker) { const m = MAKERS[b.dataset.maker]; P.maker = b.dataset.maker; P.hs = b.dataset.maker; P.body = m.body; P.guard = m.guard; P.neck = m.neck; }
     else if (b.dataset.r) P[b.dataset.r] = b.dataset.r === "nail" ? "#d0101c" : "";
     else if (b.dataset.lat) P.latency = Math.max(-300, Math.min(300, P.latency + +b.dataset.lat));

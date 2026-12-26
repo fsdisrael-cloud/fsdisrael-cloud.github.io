@@ -129,6 +129,10 @@
   #view-play .media-slot { right: 50px; }
 }
 
+/* 5.0.6 Bass Finish swatches live in Settings only */
+.s3-bassfin .s3-sw2 { gap: 7px; }
+.s3-bassfin .s3-sw2 button { width: 22px; height: 22px; }
+
 /* 3.6 nail picker */
 .s3-nails .s3-sw2 { gap: 5px; }
 .s3-nat { width: auto !important; height: 22px !important; border-radius: 11px !important; padding: 0 8px 0 4px !important; display: inline-flex; align-items: center; gap: 4px;

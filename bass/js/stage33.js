@@ -141,7 +141,7 @@
   let bgTop = null, bgBot = null, bgTopB = null, bgBotB = null, tinted = {};
   const look = {
     body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1,
-    numbers: true, glow: true, slap: false, autoSlap: true, rings: false, sex: "female", tats: false
+    numbers: true, glow: true, slap: false, autoSlap: true, rings: false, sex: "female", tats: false, bassFinish: "shell"
   };
   const isMale = () => look.sex === "male";
   /* ---------------- springs ---------------- */
@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.0.5", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.0.6", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -224,7 +224,8 @@
     const Mk = pixels(imgs[maskName]).d.data;
     const Hd = headName && imgs[headName] ? pixels(imgs[headName]).d.data : null;
     const d = P.d.data;
-    const bodyC = hex(look.body), guardC = hex(look.guard), neckC = hex(look.neck);
+    const finishBody = FINISH_BODY[look.bassFinish || "shell"];
+    const bodyC = hex(look.body || (finishBody != null ? finishBody : "")), guardC = hex(look.guard), neckC = hex(look.neck);
     const headC = look.matchHead ? (bodyC || neckC) : neckC;
     const chans = [[0, bodyC], [1, guardC], [2, neckC]];
     if (Hd) chans.push([3, headC]);
@@ -261,7 +262,73 @@
       }
     }
     P.x.putImageData(P.d, 0, 0);
+    paintBassFinish(P, Mk);
     return P.c;
+  }
+  const FINISH_BODY = { shell: "", sunburst: "", jet: "#121418", olympic: "#f3f1ea" };
+  function paintBassFinish(P, Mk) {
+    const fin = look.bassFinish || "shell";
+    if (fin !== "sunburst" || !P || !Mk) return;
+    const d = P.d.data, w = P.c.width, h = P.c.height;
+    let minX = w, minY = h, maxX = 0, maxY = 0, found = false;
+    for (let y = 0; y < h; y += 3) {
+      for (let x = 0; x < w; x += 3) {
+        const i = (y * w + x) * 4;
+        if (Mk[i] < 140) continue;
+        found = true;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+    if (!found) return;
+    const cx = (minX + maxX) * 0.52, cy = (minY + maxY) * 0.48;
+    const rx = Math.max(24, (maxX - minX) * 0.52), ry = Math.max(18, (maxY - minY) * 0.58);
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const i = (y * w + x) * 4;
+        const m = Mk[i] / 255;
+        if (m < 0.04) continue;
+        const nx = (x - cx) / rx, ny = (y - cy) / ry;
+        const r = Math.sqrt(nx * nx + ny * ny);
+        let cr, cg, cb;
+        if (r < 0.26) { cr = 246; cg = 198; cb = 74; }
+        else if (r < 0.50) {
+          const k = (r - 0.26) / 0.24;
+          cr = 246 - 58 * k; cg = 198 - 112 * k; cb = 74 - 40 * k;
+        } else if (r < 0.76) {
+          const k = (r - 0.50) / 0.26;
+          cr = 188 - 118 * k; cg = 86 - 58 * k; cb = 34 - 20 * k;
+        } else {
+          const k = Math.min(1, (r - 0.76) / 0.30);
+          cr = 70 - 48 * k; cg = 28 - 16 * k; cb = 14 - 6 * k;
+        }
+        const L = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+        const shade = clamp(L / 168, 0.42, 1.28);
+        const spec = Math.max(0, L - 188) * 0.55;
+        d[i] = d[i] * (1 - m) + clamp(cr * shade + spec, 0, 255) * m;
+        d[i + 1] = d[i + 1] * (1 - m) + clamp(cg * shade + spec, 0, 255) * m;
+        d[i + 2] = d[i + 2] * (1 - m) + clamp(cb * shade + spec * 0.7, 0, 255) * m;
+      }
+    }
+    /* Catch leftover shell-pink body pixels the mask misses, especially the neck-panel body horn. */
+    for (let i = 0; i < d.length; i += 4) {
+      const r0 = d[i], g0 = d[i + 1], b0 = d[i + 2];
+      if (!(r0 > 168 && g0 > 108 && g0 < 205 && b0 > 118 && r0 > g0 + 16 && r0 > b0 + 4)) continue;
+      const px = (i / 4) % w, py = Math.floor((i / 4) / w);
+      const nx = (px - cx) / rx, ny = (py - cy) / ry;
+      const rr = Math.sqrt(nx * nx + ny * ny);
+      let cr, cg, cb;
+      if (rr < 0.26) { cr = 246; cg = 198; cb = 74; }
+      else if (rr < 0.50) { const k = (rr - 0.26) / 0.24; cr = 246 - 58 * k; cg = 198 - 112 * k; cb = 74 - 40 * k; }
+      else if (rr < 0.76) { const k = (rr - 0.50) / 0.26; cr = 188 - 118 * k; cg = 86 - 58 * k; cb = 34 - 20 * k; }
+      else { const k = Math.min(1, (rr - 0.76) / 0.30); cr = 70 - 48 * k; cg = 28 - 16 * k; cb = 14 - 6 * k; }
+      const L = 0.3 * r0 + 0.59 * g0 + 0.11 * b0;
+      const shade = clamp(L / 168, 0.42, 1.28);
+      d[i] = clamp(cr * shade, 0, 255);
+      d[i + 1] = clamp(cg * shade, 0, 255);
+      d[i + 2] = clamp(cb * shade, 0, 255);
+    }
+    P.x.putImageData(P.d, 0, 0);
   }
   const SKIN = [[1.06, 1.04, 1.04], [1, 1, 1], [0.9, 0.84, 0.8], [0.74, 0.64, 0.58], [0.55, 0.45, 0.4]];
   /* 3.6 nails: polish (gloss / matte / chipped / pattern) or "No polish" natural nails. Natural nails are rebuilt per
@@ -668,11 +735,11 @@
     const botY = topH + gap;
     const botH = h - botY;
     let bw = Math.min(W, Math.max(520, TH * (w / Math.max(1, topH))));
-    /* 5.0.5: keep the larger right plucking hand and pickup inside the portrait body panel. */
+    /* 5.0.6: keep the larger right plucking hand and pickup inside the portrait body panel. */
     const bx = clamp(820 - bw / 2, 0, W - bw);
     fitTop = panelFit(w, topH, 0, bx, 0, bw, TH);
     let nw = Math.min(W, Math.max(400, BH * (w / Math.max(1, botH))));
-    /* 5.0.5: frame the portrait neck around the four fretting fingertips so frets 1–2
+    /* 5.0.6: frame the portrait neck around the four fretting fingertips so frets 1–2
        never push the arched claw off the 390px right edge. */
     const pose = dbg.fretPose;
     const xs = pose && pose.xs && pose.xs.length ? pose.xs : null;
@@ -832,7 +899,7 @@
         if (u <= 0 || u >= 1) continue;
         const gz = (panel === "top" ? G.thT[i] : G.thB[i] / 0.77) || 2;
         const dt = t - e.t0, w = 2 * Math.PI * (24 - 3.2 * gz) * Math.pow(2, e.fret / 24);
-        const ampK = 0.7 + 0.2 * gz;
+        const ampK = 0.92 + 0.28 * gz;
         let disp;
         if (e.c) {
           // modes excited from the exact pluck / slap / pop point
@@ -904,31 +971,36 @@
       poreC = document.createElement("canvas"); poreC.width = Math.ceil(w); poreC.height = Math.ceil(h);
       const x = poreC.getContext("2d"); let sd = 7;
       const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-      // long flowing grain lines
-      for (let k = 0; k < 42; k++) {
-        const yy = rnd() * h, a = 0.05 + rnd() * 0.07;
-        x.strokeStyle = "rgba(20,8,2," + a.toFixed(3) + ")"; x.lineWidth = 0.6 + rnd() * 1.2; x.beginPath();
+      x.fillStyle = "rgba(62,28,16,0.18)";
+      x.fillRect(0, 0, w, h);
+      // long flowing rosewood grain lines
+      for (let k = 0; k < 58; k++) {
+        const yy = rnd() * h, a = 0.08 + rnd() * 0.10;
+        x.strokeStyle = "rgba(28,10,4," + a.toFixed(3) + ")"; x.lineWidth = 0.7 + rnd() * 1.5; x.beginPath();
         for (let xx = 0; xx <= w; xx += 24) x[xx ? "lineTo" : "moveTo"](xx, yy + Math.sin(xx / (90 + k * 7) + k) * 2.4);
         x.stroke();
       }
       // open pores: short dark slits with a lit lower lip (depth)
-      for (let k = 0; k < Math.round(w * h / 60); k++) {
+      for (let k = 0; k < Math.round(w * h / 42); k++) {
         const px = rnd() * w, py = rnd() * h, L = 2 + rnd() * 7;
-        x.fillStyle = "rgba(12,4,0," + (0.18 + rnd() * 0.3).toFixed(3) + ")"; x.fillRect(px, py, L, 0.9);
-        x.fillStyle = "rgba(255,235,210," + (0.05 + rnd() * 0.08).toFixed(3) + ")"; x.fillRect(px, py + 0.9, L, 0.5);
+        x.fillStyle = "rgba(10,3,0," + (0.24 + rnd() * 0.34).toFixed(3) + ")"; x.fillRect(px, py, L, 0.95);
+        x.fillStyle = "rgba(255,228,196," + (0.07 + rnd() * 0.10).toFixed(3) + ")"; x.fillRect(px, py + 0.9, L, 0.5);
       }
       poreKey = key;
     }
-    ctx.save(); ctx.globalAlpha = 0.75; ctx.drawImage(poreC, xs, y0, w, h); ctx.restore();
+    ctx.save(); ctx.globalAlpha = 0.88; ctx.drawImage(poreC, xs, y0, w, h); ctx.restore();
   }
   function bodyGloss(t) {
     const cx = W * (0.38 + 0.05 * Math.sin(t * 0.25));
-    const g = ctx.createLinearGradient(cx - 280, 0, cx + 280, TH);
-    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.42, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,.12)");
-    g.addColorStop(0.53, "rgba(236,244,255,.22)"); g.addColorStop(0.58, "rgba(255,255,255,.08)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    const g = ctx.createLinearGradient(cx - 300, 0, cx + 300, TH);
+    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.38, "rgba(255,255,255,0)"); g.addColorStop(0.48, "rgba(255,255,255,.16)");
+    g.addColorStop(0.52, "rgba(244,248,255,.38)"); g.addColorStop(0.56, "rgba(255,255,255,.18)"); g.addColorStop(0.64, "rgba(255,255,255,.04)"); g.addColorStop(1, "rgba(255,255,255,0)");
     ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = g; ctx.fillRect(0, 0, W, TH);
+    const coat = ctx.createRadialGradient(cx - 40, TH * 0.28, 12, cx, TH * 0.42, 260);
+    coat.addColorStop(0, "rgba(255,255,255,.20)"); coat.addColorStop(0.45, "rgba(236,244,255,.08)"); coat.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = coat; ctx.fillRect(0, 0, W, TH);
     const rim = ctx.createLinearGradient(0, 0, 0, TH);
-    rim.addColorStop(0, "rgba(255,255,255,.10)"); rim.addColorStop(0.18, "rgba(255,255,255,0)"); rim.addColorStop(0.82, "rgba(255,255,255,0)"); rim.addColorStop(1, "rgba(210,222,236,.10)");
+    rim.addColorStop(0, "rgba(255,255,255,.16)"); rim.addColorStop(0.18, "rgba(255,255,255,0)"); rim.addColorStop(0.82, "rgba(255,255,255,0)"); rim.addColorStop(1, "rgba(210,222,236,.16)");
     ctx.fillStyle = rim; ctx.fillRect(0, 0, W, TH);
     ctx.restore();
     chromeHardware(t);
@@ -940,8 +1012,8 @@
       const y = (G.syT[0] + G.syT[G.syT.length - 1]) / 2;
       const h = Math.abs(G.syT[G.syT.length - 1] - G.syT[0]) + 28;
       const cg = ctx.createLinearGradient(x - 5, y, x + 5, y);
-      cg.addColorStop(0, "rgba(90,98,110,.0)"); cg.addColorStop(0.35, "rgba(244,247,251,.55)"); cg.addColorStop(0.55, "rgba(255,255,255,.8)"); cg.addColorStop(1, "rgba(70,78,90,.0)");
-      ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = cg; ctx.fillRect(x - 4, y - h / 2, 8, h); ctx.restore();
+      cg.addColorStop(0, "rgba(90,98,110,.0)"); cg.addColorStop(0.32, "rgba(244,247,251,.72)"); cg.addColorStop(0.52, "rgba(255,255,255,.96)"); cg.addColorStop(1, "rgba(70,78,90,.0)");
+      ctx.save(); ctx.globalAlpha = 0.78; ctx.fillStyle = cg; ctx.fillRect(x - 4, y - h / 2, 8, h); ctx.restore();
     });
     if (G.wiresT) {
       Object.keys(G.wiresT).forEach((n) => {
@@ -1033,10 +1105,10 @@
             const y = y0 + Math.sin(2 * Math.PI * 8 * t + u * Math.PI * 2.2) * 7.2 * Math.sin(Math.PI * u);
             if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y);
           }
-          ctx.strokeStyle = "rgba(255,248,248,.95)";
-          ctx.lineWidth = Math.max(2.2, th * 0.9);
-          ctx.shadowColor = "rgba(255,70,84,.9)";
-          ctx.shadowBlur = 8;
+          ctx.strokeStyle = "rgba(255,236,238,.98)";
+          ctx.lineWidth = Math.max(2.6, th * 1.05);
+          ctx.shadowColor = "rgba(255,70,84,.95)";
+          ctx.shadowBlur = 12;
           ctx.stroke();
           ctx.restore();
           if (fret > 0) {
@@ -1044,7 +1116,11 @@
             const fade = Math.max(0, 1 - ringAge / 1.35);
             const fade2 = fade * fade;
             ctx.save();
-            ctx.strokeStyle = "rgba(255,59,74," + (0.28 + 0.67 * fade2).toFixed(3) + ")";
+            /* Marker sits on the board; the 3D fingertip covers it from above. */
+            ctx.globalCompositeOperation = "source-over";
+            ctx.fillStyle = "rgba(255,59,74," + (0.16 + 0.28 * fade2).toFixed(3) + ")";
+            ctx.beginPath(); ctx.arc(pressX(fret), y0, 8 + 3 * (1 - fade2), 0, 7); ctx.fill();
+            ctx.strokeStyle = "rgba(255,59,74," + (0.32 + 0.62 * fade2).toFixed(3) + ")";
             ctx.lineWidth = 2.2 + 1.4 * fade2;
             ctx.shadowColor = "rgba(225,6,28," + (0.35 + 0.6 * fade2).toFixed(3) + ")";
             ctx.shadowBlur = 8 + 10 * fade2;
@@ -2311,7 +2387,11 @@
     if (alpha >= 0.999) { drawPluck(t, dt, notes, beat); return; }
     baseA = alpha; drawPluck(t, dt, notes, beat); baseA = 1; ctx.globalAlpha = 1;
   }
-  function setLook(o) { Object.assign(look, o || {}); retint(); }
+  function setLook(o) {
+    Object.assign(look, o || {});
+    if (look.bassFinish && FINISH_BODY[look.bassFinish] != null && !look.body) look.body = FINISH_BODY[look.bassFinish];
+    retint();
+  }
   /* 4.0 touch -> string / fret on either panel (left-handed mode mirrors the canvas) */
   function hit(cx, cy) {
     if (!cv) return null;

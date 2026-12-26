@@ -1184,7 +1184,7 @@
     if (!slot) return;
     const face = $("backing-face");
     if (face) face.remove();
-    /* 5.0.5: keep the compact top-right song player visible even if chart fallback starts. */
+    /* 5.0.6: keep the compact top-right song player visible even if chart fallback starts. */
     slot.style.display = "";
     slot.querySelectorAll("iframe").forEach((fr) => { fr.style.visibility = ""; });
   }
