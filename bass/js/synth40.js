@@ -1,6 +1,5 @@
-/* X-BASS 5.0.0 studio bass + drum kit.
-   Fender P-Bass voice: harmonic roundwound wave, resonant low-pass pluck envelope,
-   finger / pick / slap transients, gentle tube warmth, cabinet + glue.
+/* X-BASS 5.0.3 studio bass + drum kit.
+   Distinct FINGER / PICK / SLAP amp profiles, fret-slide noise, tube warmth, cabinet + glue.
    Kit: punchy kick, snare with body + wires, closed hat with metallic partials.
    AudioContext starts inside the first user gesture (iPhone safe). */
 (function () {
@@ -51,9 +50,9 @@
     drumBus.connect(comp);
     comp.connect(out); out.connect(ac.destination);
 
-    waveFinger = harmonicWave(ac, [0, 1, 0.62, 0.38, 0.18, 0.12, 0.07, 0.045, 0.03, 0.02, 0.012]);
-    wavePick = harmonicWave(ac, [0, 1, 0.78, 0.58, 0.4, 0.3, 0.22, 0.16, 0.12, 0.08, 0.055, 0.035]);
-    waveSlap = harmonicWave(ac, [0, 1, 0.7, 0.52, 0.36, 0.28, 0.2, 0.15, 0.11, 0.08, 0.05, 0.03]);
+    waveFinger = harmonicWave(ac, [0, 1, 0.54, 0.28, 0.12, 0.07, 0.038, 0.022, 0.012, 0.007, 0.004]);
+    wavePick = harmonicWave(ac, [0, 1, 0.86, 0.7, 0.54, 0.42, 0.32, 0.24, 0.18, 0.13, 0.09, 0.06, 0.038]);
+    waveSlap = harmonicWave(ac, [0, 1, 0.78, 0.62, 0.5, 0.4, 0.32, 0.26, 0.2, 0.15, 0.11, 0.08, 0.055, 0.035]);
 
     noiseBuf = ac.createBuffer(1, Math.round(ac.sampleRate * 0.08), ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -92,60 +91,88 @@
     if (old) { try { old.g.gain.cancelScheduledValues(t0); old.g.gain.setTargetAtTime(0, t0, 0.01); old.stop(t0 + 0.07); } catch (e) {} }
 
     const lowK = Math.max(0, Math.min(1, (midi - 23) / 30));
-    const tau = (tech === "slap" || tech === "pop" ? 0.72 : 1.28) - 0.48 * lowK;
+    const tau = (tech === "slap" || tech === "pop" ? 0.62 : tech === "pick" ? 0.92 : 1.42) - 0.42 * lowK;
     const dur = Math.max(0.1, Math.min(4, o.dur || 2.2));
 
     const g = ac.createGain(); g.gain.value = 0; g.connect(bassBus);
     const lp = ac.createBiquadFilter(); lp.type = "lowpass";
-    lp.Q.value = tech === "slap" ? 4.4 : tech === "pick" ? 3.1 : 2.6;
+    lp.Q.value = tech === "slap" ? 5.2 : tech === "pick" ? 3.8 : 2.2;
     lp.connect(g);
 
-    const top = Math.min(tech === "pick" ? 8200 : tech === "slap" ? 7600 : 6400, f * (tech === "finger" ? 18 : 26));
-    const floor = Math.max(160, f * (tech === "finger" ? 2.8 : 3.4));
+    const top = Math.min(tech === "pick" ? 9800 : tech === "slap" || tech === "pop" ? 8800 : 5200, f * (tech === "finger" ? 14 : 30));
+    const floor = Math.max(140, f * (tech === "finger" ? 2.2 : 3.6));
     lp.frequency.setValueAtTime(top, t0);
-    lp.frequency.exponentialRampToValueAtTime(floor * (tech === "slap" ? 2.4 : 1.9), t0 + (tech === "pick" ? 0.055 : 0.085));
-    lp.frequency.exponentialRampToValueAtTime(floor, t0 + (tech === "slap" ? 0.38 : 0.62));
+    lp.frequency.exponentialRampToValueAtTime(floor * (tech === "slap" ? 2.8 : tech === "pick" ? 2.3 : 1.55), t0 + (tech === "pick" ? 0.038 : tech === "finger" ? 0.11 : 0.05));
+    lp.frequency.exponentialRampToValueAtTime(floor, t0 + (tech === "slap" ? 0.28 : tech === "pick" ? 0.42 : 0.78));
 
     const osc = ac.createOscillator();
     osc.setPeriodicWave(tech === "pick" ? wavePick : (tech === "slap" || tech === "pop") ? waveSlap : waveFinger);
     osc.frequency.value = f;
-    osc.detune.setValueAtTime(tech === "slap" ? 22 : 12, t0);
+    osc.detune.setValueAtTime(tech === "slap" ? 28 : tech === "pick" ? 16 : 8, t0);
     osc.detune.exponentialRampToValueAtTime(0.4, t0 + 0.045);
 
     const sub = ac.createOscillator(); sub.type = "sine"; sub.frequency.value = f;
-    const sg = ac.createGain(); sg.gain.value = tech === "finger" ? 0.5 : tech === "pick" ? 0.34 : 0.4;
+    const sg = ac.createGain(); sg.gain.value = tech === "finger" ? 0.62 : tech === "pick" ? 0.28 : 0.36;
     sub.connect(sg); sg.connect(g);
     osc.connect(lp);
 
-    const amp = (tech === "slap" ? 0.4 : tech === "pick" ? 0.36 : 0.33) * vel;
-    const atk = tech === "slap" ? 0.002 : tech === "pick" ? 0.003 : 0.006;
+    if (tech === "finger") {
+      const thump = ac.createOscillator(); thump.type = "sine";
+      thump.frequency.setValueAtTime(Math.max(48, f * 0.5), t0);
+      thump.frequency.exponentialRampToValueAtTime(Math.max(36, f * 0.42), t0 + 0.09);
+      const tg = ac.createGain();
+      tg.gain.setValueAtTime(0.0001, t0);
+      tg.gain.exponentialRampToValueAtTime(0.2 * vel, t0 + 0.008);
+      tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+      thump.connect(tg); tg.connect(bassBus);
+      thump.start(t0); thump.stop(t0 + 0.18);
+    }
+
+    if (tech === "pick") {
+      const growl = ac.createBiquadFilter(); growl.type = "peaking";
+      growl.frequency.value = 1450; growl.Q.value = 1.15; growl.gain.value = 4.6;
+      osc.disconnect(); osc.connect(growl); growl.connect(lp);
+    }
+
+    const amp = (tech === "slap" ? 0.44 : tech === "pick" ? 0.38 : 0.35) * vel;
+    const atk = tech === "slap" || tech === "pop" ? 0.0014 : tech === "pick" ? 0.0022 : 0.0075;
     g.gain.setValueAtTime(0, t0);
     g.gain.linearRampToValueAtTime(amp, t0 + atk);
-    g.gain.setTargetAtTime(amp * (tech === "slap" ? 0.48 : 0.64), t0 + atk, tech === "slap" ? 0.035 : 0.055);
+    g.gain.setTargetAtTime(amp * (tech === "slap" ? 0.42 : tech === "pick" ? 0.52 : 0.7), t0 + atk, tech === "slap" ? 0.028 : tech === "pick" ? 0.04 : 0.07);
     g.gain.setTargetAtTime(0.0001, t0 + 0.16, tau);
     g.gain.setTargetAtTime(0, t0 + dur, 0.045);
 
     const nz = ac.createBufferSource(); nz.buffer = noiseBuf;
     const bp = ac.createBiquadFilter();
     bp.type = "bandpass";
-    bp.frequency.value = tech === "pick" ? 2400 + 1100 * lowK : tech === "slap" ? 900 + 700 * lowK : 1400 + 800 * lowK;
-    bp.Q.value = tech === "slap" ? 0.9 : 1.5;
+    bp.frequency.value = tech === "pick" ? 3400 + 1400 * lowK : tech === "slap" || tech === "pop" ? 1800 + 900 * lowK : 620 + 380 * lowK;
+    bp.Q.value = tech === "slap" ? 0.7 : tech === "pick" ? 1.8 : 1.1;
     const ng = ac.createGain();
-    const nPeak = (tech === "slap" ? 0.28 : tech === "pick" ? 0.2 : 0.11) * vel;
+    const nPeak = (tech === "slap" || tech === "pop" ? 0.34 : tech === "pick" ? 0.26 : 0.09) * vel;
     ng.gain.setValueAtTime(nPeak, t0);
-    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + (tech === "slap" ? 0.045 : 0.028));
+    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + (tech === "slap" ? 0.038 : tech === "pick" ? 0.022 : 0.034));
     nz.connect(bp); bp.connect(ng); ng.connect(bassBus);
 
     if (tech === "slap" || tech === "pop") {
       const thump = ac.createOscillator(); thump.type = "sine";
-      thump.frequency.setValueAtTime(tech === "pop" ? 210 : 92, t0);
-      thump.frequency.exponentialRampToValueAtTime(tech === "pop" ? 80 : 42, t0 + 0.07);
+      thump.frequency.setValueAtTime(tech === "pop" ? 240 : 86, t0);
+      thump.frequency.exponentialRampToValueAtTime(tech === "pop" ? 72 : 38, t0 + 0.065);
       const tg = ac.createGain();
       tg.gain.setValueAtTime(0.0001, t0);
-      tg.gain.exponentialRampToValueAtTime(0.22 * vel, t0 + 0.004);
-      tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+      tg.gain.exponentialRampToValueAtTime((tech === "pop" ? 0.18 : 0.28) * vel, t0 + 0.003);
+      tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.085);
       thump.connect(tg); tg.connect(bassBus);
       thump.start(t0); thump.stop(t0 + 0.1);
+
+      [2480, 3720, 4960].forEach((freq, i) => {
+        const m = ac.createOscillator(); m.type = "triangle"; m.frequency.value = freq * (tech === "pop" ? 1.12 : 1);
+        const mg = ac.createGain();
+        mg.gain.setValueAtTime(0.0001, t0);
+        mg.gain.exponentialRampToValueAtTime((0.045 / (i + 1)) * vel, t0 + 0.002);
+        mg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+        m.connect(mg); mg.connect(bassBus);
+        m.start(t0); m.stop(t0 + 0.08);
+      });
     }
 
     const end = t0 + dur + 0.4;
@@ -153,6 +180,41 @@
     const v = { g: g, stop: function (at) { try { osc.stop(at); sub.stop(at); } catch (e) {} } };
     voices[key] = v;
     osc.onended = function () { if (voices[key] === v) delete voices[key]; try { g.disconnect(); } catch (e) {} };
+    return true;
+  }
+
+  function slide(fromMidi, toMidi, o) {
+    o = o || {};
+    if (!ac) return false;
+    if (ac.state !== "running") { try { ac.resume(); } catch (e) {} }
+    const t0 = ac.currentTime + Math.max(0, o.when || 0) + 0.002;
+    const vel = Math.max(0.12, Math.min(1, o.vel == null ? 0.42 : o.vel));
+    const f0 = hz(fromMidi || 28), f1 = hz(toMidi || fromMidi || 28);
+    const span = Math.max(0.04, Math.min(0.22, o.dur || 0.11));
+
+    const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const bp = ac.createBiquadFilter(); bp.type = "bandpass";
+    bp.frequency.setValueAtTime(Math.max(420, f0 * 9), t0);
+    bp.frequency.exponentialRampToValueAtTime(Math.max(420, f1 * 9), t0 + span);
+    bp.Q.value = 2.4;
+    const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 380;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.085 * vel, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + span + 0.04);
+    src.connect(bp); bp.connect(hp); hp.connect(g); g.connect(bassBus);
+    src.start(t0); src.stop(t0 + span + 0.05);
+
+    const scrape = ac.createOscillator(); scrape.type = "sawtooth";
+    scrape.frequency.setValueAtTime(Math.max(70, f0 * 2.02), t0);
+    scrape.frequency.exponentialRampToValueAtTime(Math.max(70, f1 * 2.02), t0 + span);
+    const sg = ac.createGain();
+    sg.gain.setValueAtTime(0.0001, t0);
+    sg.gain.exponentialRampToValueAtTime(0.018 * vel, t0 + 0.01);
+    sg.gain.exponentialRampToValueAtTime(0.0001, t0 + span);
+    const slp = ac.createBiquadFilter(); slp.type = "bandpass"; slp.frequency.value = 1800; slp.Q.value = 1.4;
+    scrape.connect(slp); slp.connect(sg); sg.connect(bassBus);
+    scrape.start(t0); scrape.stop(t0 + span + 0.02);
     return true;
   }
 
@@ -224,7 +286,7 @@
   }
 
   window.XBassSynth40 = {
-    unlock: unlock, pluck: pluck, drum: drum, hz: hz,
+    unlock: unlock, pluck: pluck, slide: slide, drum: drum, hz: hz,
     ready: function () { return !!ac && ac.state === "running"; },
     ctx: function () { return ac; }
   };

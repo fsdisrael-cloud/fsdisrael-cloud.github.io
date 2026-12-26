@@ -1,4 +1,4 @@
-/* X-BASS 5.0.2: anatomical WebGL hands with bass posture, skin, nails, and contact shadows. */
+/* X-BASS 5.0.3: flush natural nails, seamless wrists, arched fretting claw, portrait pluck centering. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -21,7 +21,7 @@
 
   let renderer, scene, camera, canvas, host;
   let left = null, right = null, ready = false, loading = false;
-  let skinMat = null, nailMat = null, keyLight = null;
+  let skinMat = null, nailMat = null, knuckleMat = null, keyLight = null;
   let shadowBody = null, shadowNeck = null;
   const restQ = { left: {}, right: {} };
 
@@ -85,13 +85,27 @@
 
   function makeNail() {
     return new THREE.MeshPhysicalMaterial({
-      color: 0xf4e4d8,
-      roughness: 0.28,
+      color: 0xe6bda6,
+      roughness: 0.46,
       metalness: 0.0,
-      clearcoat: 0.42,
-      clearcoatRoughness: 0.22,
-      sheen: 0.2,
-      sheenColor: new THREE.Color(0xfff4ec)
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.42,
+      sheen: 0.28,
+      sheenColor: new THREE.Color(0xf0c8b4),
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+    });
+  }
+
+  function makeKnuckle() {
+    return new THREE.MeshPhysicalMaterial({
+      color: 0xb56d58,
+      roughness: 0.78,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false
     });
   }
 
@@ -157,8 +171,9 @@
   function addNails(bones, side) {
     const nails = [];
     NAIL_BONES.forEach((name) => {
-      const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), nailMat);
-      nail.castShadow = true;
+      const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), nailMat);
+      nail.castShadow = false;
+      nail.renderOrder = 2;
       nail.name = side + "-nail-" + name;
       nail.userData.tip = name.replace("phalanx-distal", "tip");
       nail.userData.distal = name;
@@ -168,12 +183,35 @@
     return nails;
   }
 
+  function addKnuckles(side) {
+    const knuckles = [];
+    FINGERS.forEach((finger) => {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), knuckleMat);
+      mesh.castShadow = false;
+      mesh.name = side + "-knuckle-" + finger;
+      mesh.userData.bone = finger + "-finger-phalanx-proximal";
+      scene.add(mesh);
+      knuckles.push(mesh);
+    });
+    return knuckles;
+  }
+
   function addForearm(side) {
-    const geo = new THREE.CylinderGeometry(0.023, 0.031, 0.18, 28, 1, false);
+    const geo = new THREE.CapsuleGeometry(0.026, 0.16, 8, 24);
     const mesh = new THREE.Mesh(geo, skinMat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = side + "-forearm";
+    mesh.userData.side = side;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  function addWristBlend(side) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 16), skinMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = side + "-wrist";
     mesh.userData.side = side;
     scene.add(mesh);
     return mesh;
@@ -192,11 +230,28 @@
     if (mesh.userData.side === "right") dir.x += Math.abs(dir.y) * 0.42;
     if (mesh.userData.side === "left") dir.x -= Math.abs(dir.y) * 0.04;
     dir.normalize();
-    const len = Math.max(78, 0.22 * scale);
-    mesh.scale.set(scale * 0.92, len / 0.18, scale * 0.92);
+    const len = Math.max(96, 0.28 * scale);
+    mesh.scale.set(scale * 0.96, len / 0.212, scale * 0.96);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    mesh.position.copy(wrist).addScaledVector(dir, len * 0.46);
+    /* Capsule wrist cap sits inside the palm so the forearm flows off the body with no cut line. */
+    const bury = mesh.userData.side === "left" ? 0.22 : 0.30;
+    mesh.position.copy(wrist).addScaledVector(dir, len * bury);
     mesh.visible = true;
+  }
+
+  function aimWristBlend(mesh, bones, scale) {
+    if (!mesh || !bones || !bones.wrist) return;
+    const wrist = new THREE.Vector3();
+    const knuckle = new THREE.Vector3();
+    bones.wrist.getWorldPosition(wrist);
+    const mid = bones["middle-finger-metacarpal"] || bones["index-finger-metacarpal"];
+    if (mid) mid.getWorldPosition(knuckle);
+    else knuckle.copy(wrist);
+    const intoPalm = knuckle.clone().sub(wrist).normalize();
+    const r = Math.max(11.5, 0.0238 * scale);
+    mesh.visible = true;
+    mesh.position.copy(wrist).addScaledVector(intoPalm, r * 0.22);
+    mesh.scale.set(r * 1.12, r * 0.96, r * 0.90);
   }
 
   function makeCatcher() {
@@ -279,6 +334,7 @@
       scene.add(rim);
       skinMat = makeSkin();
       nailMat = makeNail();
+      knuckleMat = makeKnuckle();
       shadowBody = makeCatcher();
       shadowNeck = makeCatcher();
     }
@@ -299,8 +355,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.0.2"),
-      loader.loadAsync("assets/hands/right.glb?v=5.0.2")
+      loader.loadAsync("assets/hands/left.glb?v=5.0.3"),
+      loader.loadAsync("assets/hands/right.glb?v=5.0.3")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -311,8 +367,11 @@
       storeRest("right", right.bones);
       left.nails = addNails(left.bones, "left");
       right.nails = addNails(right.bones, "right");
+      left.knuckles = addKnuckles("left");
       left.forearm = addForearm("left");
       right.forearm = addForearm("right");
+      left.wristBlend = addWristBlend("left");
+      right.wristBlend = addWristBlend("right");
       scene.add(left.root);
       scene.add(right.root);
       ready = true;
@@ -350,12 +409,27 @@
       const along = tp.clone().sub(dp);
       if (along.lengthSq() < 1e-6) along.set(0, 1, 0);
       along.normalize();
-      const r = Math.max(6.2, 0.0074 * scale);
+      const r = Math.max(3.6, 0.0044 * scale);
       nail.visible = true;
-      nail.scale.set(r * 0.70, r * 1.12, r * 0.16);
-      nail.position.copy(tp).addScaledVector(along, -r * 0.95);
-      nail.position.z += r * 1.35;
+      /* 40% smaller / flatter than v5.0.2 so the plate sits flush in the fingertip. */
+      nail.scale.set(r * 0.62, r * 0.78, r * 0.07);
+      nail.position.copy(tp).addScaledVector(along, -r * 0.42);
+      nail.position.z += r * 0.28;
       nail.rotation.set(0, 0, Math.atan2(along.y, along.x) - Math.PI / 2);
+    });
+  }
+
+  function syncKnuckles(hand, scale) {
+    if (!hand || !hand.knuckles) return;
+    hand.knuckles.forEach((mesh) => {
+      const bone = hand.bones[mesh.userData.bone];
+      if (!bone) { mesh.visible = false; return; }
+      const p = worldOf(bone);
+      const r = Math.max(5.0, 0.0064 * scale);
+      mesh.visible = true;
+      mesh.position.copy(p);
+      mesh.position.z += r * 0.72;
+      mesh.scale.set(r * 1.22, r * 0.78, r * 0.42);
     });
   }
 
@@ -383,10 +457,14 @@
     const still = !!(pose.still || (o && o.rest));
     FINGERS.forEach((finger, i) => {
       const active = i === pressIdx;
-      const hover = still ? 0.22 : 0.28;
-      curlFinger(left.bones, finger, left.sign, active ? 0.42 : hover, active ? 0.34 : hover * 0.7, active ? 0.16 : hover * 0.25);
+      /* Arched bassist claw: proximal, intermediate, and distal joints curl toward the fretboard. */
+      const prox = still ? (active ? 0.72 : 0.58) : (active ? 0.82 : 0.68);
+      const mid = still ? (active ? 0.92 : 0.76) : (active ? 1.04 : 0.86);
+      const dist = still ? (active ? 0.44 : 0.34) : (active ? 0.52 : 0.40);
+      curlFinger(left.bones, finger, left.sign, prox, mid, dist);
       const chain = CHAINS[finger];
-      if (left.bones[chain[1]]) left.bones[chain[1]].rotateZ((i - 1.5) * 0.045);
+      if (left.bones[chain[0]]) left.bones[chain[0]].rotateX(left.sign * (active ? 0.16 : 0.12));
+      if (left.bones[chain[1]]) left.bones[chain[1]].rotateZ((i - 1.5) * 0.038);
     });
     curlFinger(left.bones, "thumb", left.sign, 0.12, 0.08, 0);
     if (left.bones["thumb-metacarpal"]) {
@@ -395,8 +473,8 @@
     }
 
     left.root.scale.setScalar(scale);
-    /* Back of the left hand faces the viewer; wrist/forearm enter from below the neck. */
-    left.root.rotation.set(0.10, Math.PI / 2, Math.PI);
+    /* Back of the left hand faces the viewer, with enough tilt that the arched claw reads in silhouette. */
+    left.root.rotation.set(0.16, Math.PI / 2, Math.PI);
     left.root.position.set(tip.x, tip.y - neckPx * 0.55, 28);
     left.root.updateMatrixWorld(true);
 
@@ -409,7 +487,9 @@
     }
     left.root.visible = true;
     aimForearm(left.forearm, left.bones, scale);
+    aimWristBlend(left.wristBlend, left.bones, scale);
     syncNails(left, scale);
+    syncKnuckles(left, scale);
     window.__handDbg = window.__handDbg || {};
     window.__handDbg.left = { tip: tip, scale: scale, px: tip.px, pressIdx: pressIdx, pxStage: px, sy: sy };
     if (tipBone) {
@@ -427,11 +507,17 @@
     const pose = (XBassStage33.dbg && XBassStage33.dbg.pluckPose) || {};
     const note = o && o.note;
     const string = note && !note.rest ? (note.string | 0) : (pose.string | 0);
+    const portrait = !!(view.portraitSplit || (hostH > hostW + 8));
+    /* Portrait 390px: shift the plucking hand ~18% left so the thumb sits on the P-pickup top-left
+       and both index + middle stay centered over the strings inside the screen. */
+    const shiftX = portrait ? hostW * 0.18 : 0;
     const thumbX = 902;
     const thumbY = G.pickTop - 11;
     const thumb = stageToWorld(fit, dpr, thumbX, thumbY, hostW, hostH);
+    thumb.x -= shiftX;
     const strY = G.syT[clamp(string, 0, G.syT.length - 1)];
     const pluck = stageToWorld(fit, dpr, 1048, strY, hostW, hostH);
+    pluck.x -= shiftX;
     const bodyPx = 90 * thumb.px;
     const scale = Math.max(1280 * thumb.px, bodyPx * 11.8);
     const t = (o && o.t) || 0;
@@ -480,7 +566,14 @@
     }
     right.root.visible = true;
     aimForearm(right.forearm, right.bones, scale);
+    aimWristBlend(right.wristBlend, right.bones, scale);
     syncNails(right, scale);
+    window.__handDbg = window.__handDbg || {};
+    window.__handDbg.right = { thumb: thumb, pluck: pluck, scale: scale, portrait: portrait, shiftX: shiftX };
+    const iTip = right.bones["index-finger-tip"], mTip = right.bones["middle-finger-tip"], tTip = right.bones["thumb-tip"];
+    if (iTip) window.__handDbg.right.index = worldOf(iTip);
+    if (mTip) window.__handDbg.right.middle = worldOf(mTip);
+    if (tTip) window.__handDbg.right.thumbTip = worldOf(tTip);
   }
 
   function frame(o) {

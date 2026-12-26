@@ -1287,6 +1287,7 @@
   /* 4.0 bass synth + touchable fretboard practice */
   const prac = { t: 0, until: -1, notes: [] };
   let synthPrevT = null;
+  const synthLastFret = {};
   function synthPref() { const p = window.XBassPrefs33; return !p || p.bassAudio !== false; }
   function songAudible() {
     if (!state.source) return false;
@@ -1324,7 +1325,14 @@
         const n = all[i]; if (n.t <= synthPrevT || n.t > noteT) continue;
         const nx = all[i + 1], dur = n.d || (nx ? Math.min(2.4, Math.max(0.12, nx.t - n.t)) : 1.2);
         const tech = state.pick48 ? "pick" : (state.slap48 || (n.tech === "slap" || (n.tq && n.tq.k === "slap")) ? "slap" : (n.tq && n.tq.k === "pop" ? "pop" : "finger"));
-        XBassSynth40.pluck(midiOf(n), { string: n.string | 0, dur: dur / (state.speed || 1), vel: n.accent ? 1 : 0.85, tech: tech });
+        const str = n.string | 0, fret = n.fret | 0, midi = midiOf(n);
+        const prevFret = synthLastFret[str];
+        if (XBassSynth40.slide && prevFret != null && prevFret > 0 && fret > 0 && prevFret !== fret) {
+          const open = midi - fret;
+          XBassSynth40.slide(open + prevFret, midi, { string: str, dur: Math.min(0.18, Math.abs(fret - prevFret) * 0.028), vel: n.tq && n.tq.lg === "slide" ? 0.55 : 0.34 });
+        }
+        synthLastFret[str] = fret;
+        XBassSynth40.pluck(midi, { string: str, dur: dur / (state.speed || 1), vel: n.accent ? 1 : 0.85, tech: tech });
       }
     }
     synthPrevT = noteT;
@@ -1362,7 +1370,14 @@
     const midi = (open[h.string] || 28) + h.fret;
     const lead = 0.045;
     const tech = state.pick48 ? "pick" : state.slap48 ? "slap" : "finger";
-    if (window.XBassSynth40 && synthPref()) XBassSynth40.pluck(midi, { string: h.string, when: lead, dur: 2.2, vel: 0.9, tech: tech });
+    if (window.XBassSynth40 && synthPref()) {
+      const prevFret = synthLastFret[h.string];
+      if (XBassSynth40.slide && prevFret != null && prevFret > 0 && h.fret > 0 && prevFret !== h.fret) {
+        XBassSynth40.slide(midi - h.fret + prevFret, midi, { string: h.string, dur: 0.1, vel: 0.32 });
+      }
+      synthLastFret[h.string] = h.fret;
+      XBassSynth40.pluck(midi, { string: h.string, when: lead, dur: 2.2, vel: 0.9, tech: tech });
+    }
     try { if (XBassStage33.pluck) XBassStage33.pluck(h.string, h.fret, tech); } catch (err) {}
     showFretReadout(h.string, h.fret, midi);
     const livePlay = mediaPlaying || freeRun || chartFallback;
