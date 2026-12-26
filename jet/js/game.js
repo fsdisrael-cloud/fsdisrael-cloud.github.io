@@ -3,9 +3,9 @@ import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=89j";
 import { createSky } from "./sky.js?v=88c";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=89a";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=91a";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=88c";
-import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=88d";
+import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=91c";
 import { createWrightFlyer } from "./wright.js?v=88c";
 import { createWarbird } from "./warbird.js?v=88c";
 import { createSpacecraft } from "./spacecraft.js?v=88c";
@@ -26,8 +26,8 @@ import { createSceneDressing } from "./scenes89.js?v=90a";
 import { dressTarget, seatTarget, tickTargetSignature, reseatMoving } from "./targets89.js?v=89p";
 import { attachJetSignature, tickJetSignature, addGiftShaft, tickGiftShaft, corridorGiftPoint } from "./combat89.js?v=89p";
 import { enhanceEjectRig, makeMilitaryChute, setChuteStage, ejectCameraBetweenLegs, ejectCameraChute } from "./eject89.js?v=90c";
-import { createCinemaFx } from "./fx90.js?v=90g";
-import { dressRedAce, tickRedAce, killCallout, showArcadeCallout, showComboHud, wavePlan } from "./combat90.js?v=90d";
+import { createCinemaFx } from "./fx90.js?v=91b";
+import { dressRedAce, tickRedAce, killCallout, showArcadeCallout, showComboHud, wavePlan, rankForWave, saveBestRun, showWaveBanner, hideWaveBanner } from "./combat90.js?v=91a";
 import { noseCamPose, noseCamFov, boomCamPose } from "./mslcam90.js?v=90a";
 import { createJetFx } from "./jetfx.js?v=87a";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=88a";
@@ -99,6 +99,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const jetFx = createJetFx(scene);
   const cinemaFx = createCinemaFx(scene);
   let waveN = 1, aceSpawned = false, waveCool = 0;
+  let waveKills = 0, waveMaxCombo = 1, waveHold = false, waveDmg0 = 0;
   const CRAFT_IDS = ["jet", "wright", "warbird", "chopper", "roadster", "spacecraft"];
   const isCraftId = (id) => CRAFT_IDS.includes(id);
   function craftScale(id = craft) {
@@ -859,6 +860,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const t = addTarget("jet", createEnemyJet(L.run?.foe, FOE_TYPES[L.run?.foe]), p, { yaw: Math.atan2(-(near.x - p.x), -(near.z - p.z)), pitch: 0, bank: 0, speed: (112 + L.difficulty * 40) * (assist ? 0.84 + 0.16 * skill : 1) * (1 - 0.38 * ezv()), burst: 0, mcool: 6 + rng() * 5, flyby: rng() < 0.6, off: (rng() < 0.5 ? -1 : 1) * (55 + rng() * 90), fb: 0, ct: 0 });
     { const nn = (L && L.n) || 1; t.hp = t.maxHp = nn <= 3 ? 3 : nn <= 8 ? 4.6 : 6; }
     t.objective = progress.jet != null;
+    t.waveId = waveN;
     t.mode = mode;
     if (mode === "flee" || mode === "cross" || mode === "head") {
       t.flyby = false; t.baseYaw = baseYaw; t.yaw = baseYaw; t.ph = rng() * 6.28; t.holdY = p.y; t.life = 0;
@@ -1302,7 +1304,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     Object.assign(stats, { shots: 0, hits: 0, rockets: 0, bombs: 0, kills: {}, rings: 0, damage: 0, crashes: 0, loops: 0 });
     criticalUntil = 0; bossSpawned = false; lastDamage = -10; serviceAt = 0; flareAt = -9;
     combo = 0; lastKillT = -99; waveT = -14; fires.length = 0; orbitAccum = 0; lastYaw = 0; lockTarget = null; lockCand = null; lockTime = 0;
-    waveN = 1; aceSpawned = false; waveCool = 0; try { cinemaFx.clear(); } catch { /* ignore */ }
+    waveN = 1; aceSpawned = false; waveCool = 0; waveKills = 0; waveMaxCombo = 1; waveHold = false; waveDmg0 = 0;
+    try { hideWaveBanner(); } catch { /* ignore */ }
+    try { cinemaFx.clear(); } catch { /* ignore */ }
     plane.position.copy(player.pos);
     updatePlaneTransform();
     if (craft === "chopper") {
@@ -1823,6 +1827,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       score += 500;
       progress.land = 1;
       events.toast?.("TRAPPED! +500");
+      try { offerWaveClear(true); } catch { /* ignore */ }
       checkDone();
     }
   }
@@ -2455,14 +2460,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       cinema.hide();
       camera.near = 0.08;
       const boostK = (controls.boost() || throttle > 0.94) ? 1 : 0;
-      camera.fov = (portrait ? 88 : 66) + boostK * (craft === "roadster" || craft === "spacecraft" ? 14 : 8) + Math.max(0, player.speed - 220) * 0.04;
+      camera.fov = (portrait ? 88 : (craft === "roadster" ? 74 : 66)) + boostK * (craft === "roadster" || craft === "spacecraft" ? 14 : 8) + Math.max(0, player.speed - 220) * 0.04;
       const eye = plane.userData.eye || tA.set(0, 1, -2.4);
       plane.updateMatrixWorld(true);
       tA.copy(eye).applyMatrix4(plane.matrixWorld);
       // b75: G-force head lean
       tA.x += controls.stick.roll * 0.08; tA.y -= Math.max(0, gload) * 0.05;
       camera.position.copy(tA);
-      { const ek = cpre ? Math.min(1, crashing.t / (crashing.cp - 0.1)) : 0; const dip = craft === "roadster" ? 0.18 : 0.16; _eu.set(look.pitch - dip - 0.5 * ek * ek * (3 - 2 * ek) + gload * 0.04, look.yaw, -controls.stick.roll * 0.08, "YXZ"); _q.setFromEuler(_eu); }
+      { const ek = cpre ? Math.min(1, crashing.t / (crashing.cp - 0.1)) : 0; const dip = craft === "roadster" ? 0.10 : 0.16; _eu.set(look.pitch - dip - 0.5 * ek * ek * (3 - 2 * ek) + gload * 0.04, look.yaw, -controls.stick.roll * 0.08, "YXZ"); _q.setFromEuler(_eu); }
       camera.quaternion.copy(plane.quaternion).multiply(_q);
       camQ.copy(player.q);
       plane.userData.hands?.update(dt, controls.stick, throttle, controls.gunHeld() ? 1 : 0, cpre ? Math.min(1, crashing.t / (crashing.cp - 0.1)) : 0);
@@ -2649,7 +2654,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (!byAlly) stats.kills[t.kind] = (stats.kills[t.kind] || 0) + 1;
     if (!byAlly) bumpSkill(t.kind === "jet" ? 0.05 : 0.03);
     if (tapTarget === t) { tapTarget = null; tapT = 0; }
-    if (!byAlly) { combo = (elapsed - lastKillT < 4.5) ? combo + 1 : 1; lastKillT = elapsed; }
+    if (!byAlly) { combo = (elapsed - lastKillT < 4.5) ? combo + 1 : 1; lastKillT = elapsed; waveMaxCombo = Math.max(waveMaxCombo, combo); }
+    if (!byAlly && (t.kind === "jet" || t.heli || t.redAce)) { waveKills++; try { offerWaveClear(false); } catch { /* ignore */ } }
     const aceBonus = t.redAce ? 4200 : 0;
     const pts = byAlly ? 0 : Math.round((t.kind === "boss" ? 1500 : t.kind === "bossweapon" ? 180 : POINTS[t.kind] || 50) * Math.min(4, 1 + (combo - 1) * 0.25)) + aceBonus;
     score += pts;
@@ -2681,8 +2687,41 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     return n;
   }
+  function nextWave() {
+    waveHold = false;
+    waveN += 1;
+    waveKills = 0; waveMaxCombo = 1; waveDmg0 = stats.damage || 0;
+    const plan = wavePlan(waveN);
+    if (jetSpawner) {
+      jetSpawner.atOnce = Math.max(jetSpawner.atOnce, plan.atOnce);
+      jetSpawner.remaining = Math.max(jetSpawner.remaining, plan.quota);
+    }
+    try { hideWaveBanner(); } catch { /* ignore */ }
+    events.toast?.(plan.toast, "warn");
+    try { showArcadeCallout(plan.toast, "warn"); } catch { /* ignore */ }
+    if (player) {
+      for (let i = 0; i < Math.min(3, plan.atOnce); i++) spawnJet(player.pos);
+    }
+    saveBestRun(score, waveN);
+  }
+  function offerWaveClear(landed) {
+    if (waveHold || ended || crashing || !player) return null;
+    const plan = wavePlan(waveN);
+    if (!landed && waveKills < plan.quota) return null;
+    waveHold = true;
+    const dmg = Math.max(0, (stats.damage || 0) - waveDmg0);
+    const rank = rankForWave({ kills: Math.max(waveKills, landed ? 1 : 0), maxCombo: waveMaxCombo, damage: dmg, landed: !!landed });
+    const bonus = plan.bonus + (landed ? 500 : 0);
+    score += bonus;
+    saveBestRun(score, waveN);
+    showWaveBanner({
+      wave: waveN, rank, kills: waveKills, maxCombo: waveMaxCombo, score, bonus, landed: !!landed,
+    }, () => nextWave());
+    return { rank, bonus, wave: waveN };
+  }
   function checkDone() {
     if (ended || !L) return;
+    if (waveHold) return;
     const more = !!(jetSpawner && jetSpawner.remaining > 0);
     if (!more && enemiesAlive() === 0 && elapsed > 2.5) {
       if (!aceSpawned) { aceSpawned = true; spawnRedAce(); return; }
@@ -3646,16 +3685,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     // jet waves
     if (jetSpawner) {
       waveCool -= dt;
-      const plan = wavePlan(1 + Math.floor(elapsed / 26));
-      if (plan.wave > waveN && waveCool <= 0) {
-        waveN = plan.wave;
-        jetSpawner.atOnce = Math.max(jetSpawner.atOnce, plan.atOnce);
+      const plan = wavePlan(waveN);
+      if (!waveHold && waveCool <= 0 && waveKills === 0 && elapsed > 1.2 && waveN === 1 && !targets.some((t) => t.alive && t.kind === "jet")) {
         waveCool = 8;
-        events.toast?.(plan.toast, "warn");
-        try { showArcadeCallout(plan.toast, "warn"); } catch { /* ignore */ }
       }
       const alive = targets.filter((t) => t.kind === "jet" && t.alive).length;
-      if (alive < jetSpawner.atOnce && jetSpawner.remaining > 0) {
+      if (!waveHold && alive < jetSpawner.atOnce && jetSpawner.remaining > 0) {
         const first = jetSpawner.n < jetSpawner.atOnce, k = jetSpawner.n++ % 3;
         // opening group: right ahead (one is a chase target); every replacement: random 360 deg bearing at the radar edge, flying in
         if (!first && ((L && L.n) || 1) >= 6 && jetSpawner.n % 5 === 0 && spawnQuotaShip()) { /* b32: a warship joins the mix */ }
@@ -4299,15 +4334,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function previewTarget() {
     const ok = (t) => t && t.alive && !t.submerged && t.kind !== "ally" && t.kind !== "balloon" && t.pos.distanceTo(player.pos) < 14000;
     if (ok(lockTarget)) return lockTarget;
+    if (ok(lockCand)) return lockCand;
     if (ok(selTgt)) return selTgt;
     if (ok(bombLock)) return bombLock;
-    let best = null, bd = 1e9;
-    for (const t of targets) {
-      if (!t.alive || t.submerged || t.kind === "ally" || t.kind === "balloon") continue;
-      const d = t.pos.distanceTo(player.pos);
-      if (d < bd && d < 9000) { bd = d; best = t; }
-    }
-    return best;
+    return null;
   }
   function camTarget(o) {
     if (o?.target && o.target.alive) return o.target;
@@ -4373,7 +4403,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (!WC.canvas) return;
     if (WC.state === "idle") { wcStandby(); return; }
     const now = performance.now(), pre = WC.state === "pre";
-    if (pre) { WC.preSkip = (WC.preSkip || 0) + 1; if (WC.preSkip % 3 !== 1) return; }
+    if (pre) { WC.preSkip = (WC.preSkip || 0) + 1; if (WC.preSkip % 6 !== 1) return; }
     WC.lastDraw = now;
     const cam = WC.cam;
     cam.position.copy(WC.camP);
@@ -4419,22 +4449,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const rect = host.getBoundingClientRect();
     try {
       renderInset(cam, rect.left, rect.top, rect.width, rect.height, 0x4dff84);
-      if (BLIT.rt && WC.ctx) {
-        const rw = BLIT.rt.width, rh = BLIT.rt.height;
-        if (!WC.buf || WC.buf.length !== rw * rh * 4) WC.buf = new Uint8Array(rw * rh * 4);
-        renderer.readRenderTargetPixels(BLIT.rt, 0, 0, rw, rh, WC.buf);
-        if (!WC.img || WC.img.width !== rw) WC.img = WC.ctx.createImageData(rw, rh);
-        for (let y = 0; y < rh; y++) {
-          const src = (rh - 1 - y) * rw * 4, dst = y * rw * 4;
-          WC.img.data.set(WC.buf.subarray(src, src + rw * 4), dst);
-        }
-        if (WC.canvas.width !== WCS) WC.canvas.width = WC.canvas.height = WCS;
-        const tmp = WC._tmp || (WC._tmp = document.createElement("canvas"));
-        tmp.width = rw; tmp.height = rh;
-        tmp.getContext("2d").putImageData(WC.img, 0, 0);
-        WC.ctx.clearRect(0, 0, WCS, WCS);
-        WC.ctx.drawImage(tmp, 0, 0, WCS, WCS);
-      }
+      if (WC.canvas.width !== WCS) WC.canvas.width = WC.canvas.height = WCS;
     }
     finally {
       camFill.intensity = 0;
@@ -5290,8 +5305,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         if (js[0]) { js[0].pos.copy(player.pos).addScaledVector(f, 210).addScaledVector(r, 36); js[0].pos.y += 10; js[0].obj.position.copy(js[0].pos); lockTarget = js[0]; lockCand = js[0]; lockTime = 1.6; }
         combo = 3; lastKillT = elapsed;
         try { showComboHud(3); showArcadeCallout("SPLASH ONE", "good"); } catch { /* ignore */ }
-        const boomP = player.pos.clone().addScaledVector(f, 170).addScaledVector(r, -78); boomP.y -= 10;
-        cinemaFx.spawnBoom(boomP, 12, 1.8, true);
+        const boomP = player.pos.clone().addScaledVector(f, 92).addScaledVector(r, -28); boomP.y += 4;
+        cinemaFx.spawnBoom(boomP, 26, 2.4, true);
         try { cinemaFx.tickBooms(0.05, camera); } catch { /* ignore */ }
         try { fireRocket(); } catch { /* ignore */ }
         const live = rockets.find((x) => x.active);
@@ -5321,12 +5336,40 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         const w = waterSpot(player.pos.x, player.pos.z, 2800) || waterSpot(center.x, center.z, half * 0.55);
         if (w) { player.pos.x = w.x; player.pos.z = w.z; }
         player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z) + 210, 240);
-        player.yaw = 0.55; player.pitch = -0.06; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.12, "YXZ"));
+        player.yaw = 1.05; player.pitch = -0.04; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.18, "YXZ"));
         player.speed = 310; throttle = 0.98;
         lowAlt = false;
         updatePlaneTransform(); snapCamera();
         try { cinemaFx.tickMach(0.2, { plane, player, throttle: 0.98, boost: 1, craft, crashing: false, audio }); } catch { /* ignore */ }
         return { throttle, speed: player.speed, craft, water: !!(w) };
+      },
+      b91Cockpit: () => {
+        if (!player) return null;
+        ops = null;
+        try { setCraft("roadster"); } catch { /* ignore */ }
+        setView("cockpit");
+        player.pitch = -0.02; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.22, "YXZ"));
+        player.speed = 210; throttle = 0.92;
+        try { controls.stick.roll = 0.38; controls.stick.pitch = -0.12; } catch { /* ignore */ }
+        updatePlaneTransform(); snapCamera();
+        try { plane.userData.hands?.update(0.016, { roll: 0.42, pitch: -0.18, yaw: 0 }, 0.92, 0, 0); } catch { /* ignore */ }
+        return { craft, view: viewMode, yoke: !!plane?.userData?.cockpit };
+      },
+      b91Wave: () => {
+        if (!player) return null;
+        ops = null;
+        waveKills = Math.max(waveKills, 6, wavePlan(waveN).quota);
+        waveMaxCombo = Math.max(waveMaxCombo, 4);
+        combo = Math.max(combo, 4);
+        score = Math.max(score, 4200);
+        try { showComboHud(combo); } catch { /* ignore */ }
+        if (waveHold) {
+          const plan = wavePlan(waveN);
+          const rank = rankForWave({ kills: waveKills, maxCombo: waveMaxCombo, damage: 0 });
+          showWaveBanner({ wave: waveN, rank, kills: waveKills, maxCombo: waveMaxCombo, score, bonus: plan.bonus, landed: false }, () => nextWave());
+        }
+        const s = waveHold ? { rank: rankForWave({ kills: waveKills, maxCombo: waveMaxCombo, damage: 0 }), bonus: wavePlan(waveN).bonus, wave: waveN } : offerWaveClear(false);
+        return { ...(s || {}), hold: waveHold, best: (() => { try { return localStorage.getItem("jet-best"); } catch { return null; } })(), waveBest: (() => { try { return localStorage.getItem("jet-best-wave"); } catch { return null; } })() };
       },
       b90City: () => {
         if (!player) return null;

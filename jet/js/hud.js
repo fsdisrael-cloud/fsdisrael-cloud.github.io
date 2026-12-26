@@ -1,6 +1,7 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
 import { placeLabel } from "./labelplace.js?v=68";
+import { paintAceBar, showComboHud } from "./combat90.js?v=91a";
 
 // b73: concentric lock reticle replaces square boxes and X marks
 const placed = [], obs = []; let obsT = -1e9;
@@ -158,6 +159,33 @@ export function createHud() {
     hline(ax + gap, ay, ax + arm, ay, bore, locked ? 1.9 : 1.55);
     hline(ax, ay - arm, ax, ay - gap, bore, locked ? 1.9 : 1.55);
     hline(ax, ay + gap, ax, ay + arm, bore, locked ? 1.9 : 1.55);
+    if (s.viewMode === "cockpit") {
+      const pitch = (P.pitch || 0) * 180 / Math.PI;
+      const bank = P.bank || 0;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-bank);
+      for (let p = -30; p <= 30; p += 10) {
+        if (p === 0) continue;
+        const y = (pitch - p) * 3.1 * sc;
+        if (Math.abs(y) > 78 * sc) continue;
+        const w = (p % 20 === 0 ? 34 : 22) * sc;
+        hline(-w, y, -8 * sc, y, HGX, 1.05);
+        hline(8 * sc, y, w, y, HGX, 1.05);
+        htext(String(Math.abs(p)), w + 12 * sc, y, HGX, 8 * sc);
+      }
+      hline(-42 * sc, (pitch) * 3.1 * sc, 42 * sc, (pitch) * 3.1 * sc, HGX, 1.2);
+      ctx.restore();
+      if (locked) {
+        const dmd = 11 * sc;
+        ctx.save();
+        ctx.strokeStyle = "#ff4a3a"; ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - dmd); ctx.lineTo(cx + dmd, cy); ctx.lineTo(cx, cy + dmd); ctx.lineTo(cx - dmd, cy); ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
     if (locked) {
       const tg = s.lockTarget;
       const pr = tg ? project(tg.pos, cam) : null;
@@ -282,6 +310,12 @@ export function createHud() {
     const eb = el("btn-eject"); if (eb) { eb.classList.toggle("hidden", !(s.critical > 0)); if (s.critical > 0) el("eject-count").textContent = Math.ceil(s.critical); }
     const cockpitView = s.viewMode === "cockpit";
     if (cockpitView !== document.body.classList.contains("cockpit")) { document.body.classList.toggle("cockpit", cockpitView); }
+    document.body.classList.toggle("roadster", s.craft === "roadster");
+    const camBtn = document.getElementById("btn-cam");
+    if (camBtn) {
+      const lab = cockpitView ? "CHASE" : "CAM";
+      if (camBtn.textContent !== lab) camBtn.textContent = lab;
+    }
     paintNV(!!s.night && document.body.classList.contains("in-game"));
     if (!s.player) return;
     const cam = s.camera;
@@ -443,17 +477,8 @@ export function createHud() {
     /* b21: horizon cue line removed (read as stray streaks across the sky) */
     const boss=s.targets.find(t=>t.alive&&t.kind==="boss");
     if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));const by=Math.max(H*.11,58);ctx.save();ctx.strokeStyle="rgba(255,180,110,.55)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.66,by);ctx.stroke();ctx.strokeStyle="#ffb060";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.34+(W*.32)*Math.max(0,hp),by);ctx.stroke();htext(`${boss.name}   ${pods} WPNS`, W*.5, by-12, "#ffd2a8", 10);ctx.restore();}
-    const ace = s.redAce || s.targets.find((t) => t.alive && t.redAce);
-    if (ace) {
-      const by = Math.max(H * 0.11, 58) + (boss ? 22 : 0);
-      const hp = Math.max(0, ace.hp / Math.max(1, ace.maxHp || 14));
-      ctx.save();
-      ctx.fillStyle = "rgba(20,4,6,0.55)"; ctx.fillRect(W * 0.32, by - 5, W * 0.36, 10);
-      ctx.fillStyle = "#ff2a22"; ctx.fillRect(W * 0.32, by - 3, W * 0.36 * hp, 6);
-      htext("RED ACE", W * 0.5, by - 14, "#ff8a78", 11);
-      ctx.restore();
-    }
-    if ((s.combo || 0) >= 2) htext("COMBO x" + s.combo, W * 0.5, H * 0.22, "#ffe27a", 13);
+    try { paintAceBar(s.redAce || null); } catch { /* ignore */ }
+    try { showComboHud(s.combo || 0); } catch { /* ignore */ }
     if(s.landingGuide){const g=s.landingGuide,cx=W*.5,cy=H*.43;ctx.save();ctx.strokeStyle="rgba(220,245,240,.6)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-42,cy);ctx.lineTo(cx+42,cy);ctx.moveTo(cx,cy-32);ctx.lineTo(cx,cy+32);ctx.stroke();const ex=Math.max(-32,Math.min(32,-g.x*.5)),ey=Math.max(-24,Math.min(24,g.dy*.6));ctx.strokeStyle="#ffb34b";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(cx+ex,cy-25);ctx.lineTo(cx+ex,cy+25);ctx.moveTo(cx-32,cy+ey);ctx.lineTo(cx+32,cy+ey);ctx.stroke();label(cx,cy+48,g.carrier?"CARRIER APPROACH":"RUNWAY APPROACH","#ffce8b",10);ctx.restore();}
     // incoming missiles + directional warning arc
     for (const m of s.missiles) if (m.active) {
