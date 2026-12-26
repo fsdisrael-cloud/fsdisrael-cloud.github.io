@@ -78,10 +78,13 @@ function windowTexture(night) {
 function makeBuilding(w, h, d, mat, kind = "tower") {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  body.userData.cinemaBuilding = true;
+  g.userData.cinemaBuilding = true;
   body.position.y = h * 0.5;
   g.add(body);
   if (kind === "tower" && h > 70) {
     const step = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, h * 0.28, d * 0.72), mat);
+    step.userData.cinemaBuilding = true;
     step.position.y = h + h * 0.12;
     g.add(step);
     const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.38, 6, d * 0.38), new THREE.MeshStandardMaterial({ color: 0x3a424c, metalness: 0.4, roughness: 0.35 }));
@@ -89,6 +92,7 @@ function makeBuilding(w, h, d, mat, kind = "tower") {
     g.add(crown);
   } else if (kind === "mid") {
     const wing = new THREE.Mesh(new THREE.BoxGeometry(w * 1.15, h * 0.55, d * 0.7), mat);
+    wing.userData.cinemaBuilding = true;
     wing.position.set(w * 0.2, h * 0.28, 0);
     g.add(wing);
   }
@@ -362,17 +366,17 @@ export function createSceneDressing(scene) {
       new THREE.MeshStandardMaterial({ map: tex, color: 0xe8e2d4, roughness: 0.48, metalness: 0.12, emissive: 0x3a3428, emissiveIntensity: 0.04 }),
       new THREE.MeshStandardMaterial({ map: tex, color: 0xddd6c6, roughness: 0.46, metalness: 0.14, emissive: 0x2e2a22, emissiveIntensity: 0.03 }),
     ];
-    mats.forEach((m) => { m.userData.own = 1; });
+    mats.forEach((m, i) => { m.userData.own = 1; m.userData.cinemaTint = [0.9, 0.15, 0.48][i]; });
     const streetM = new THREE.MeshStandardMaterial({ color: night ? 0x0a0c10 : 0x2a2e34, roughness: 0.92, metalness: 0.06, emissive: night ? 0x1a140c : 0x000000, emissiveIntensity: night ? 0.05 : 0 });
     streetM.userData.own = 1;
     const lots = [];
-    const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x0c0e12 : 0x2c3036, roughness: 0.96, metalness: 0.05 });
+    const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x0c0e12 : 0x777365, roughness: 0.96, metalness: 0.05 });
     asphalt.userData.own = 1;
     const poolM = night ? new THREE.MeshBasicMaterial({ color: 0xffc878, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }) : null;
     if (poolM) poolM.userData = { own: 1 };
     const laneM = new THREE.MeshBasicMaterial({ color: night ? 0xd8dce0 : 0xf2f4f6, fog: false });
     laneM.userData = { own: 1 };
-    const gridSpan = 8, block = 86;
+    const gridSpan = 12, block = 86;
     if (night) {
       const groundM = new THREE.MeshStandardMaterial({ color: 0x090b0e, roughness: 0.97, metalness: 0.04, emissive: 0x050608, emissiveIntensity: 0.04 });
       groundM.userData.own = 1;
@@ -395,13 +399,60 @@ export function createSceneDressing(scene) {
         const kind = kindN > 0.72 ? "tower" : kindN > 0.38 ? "mid" : "ware";
         const w = kind === "tower" ? 28 + hash(ix, iz) * 22 : kind === "mid" ? 34 + hash(iz, ix) * 18 : 42 + hash(ix, iz + 2) * 16;
         const d = kind === "tower" ? 26 + hash(iz, ix) * 18 : kind === "mid" ? 28 + hash(ix, iz) * 14 : 24 + hash(iz, ix + 1) * 12;
-        const ht = kind === "tower" ? 88 + hash(ix, iz + 4) * 120 : kind === "mid" ? 36 + hash(iz, ix + 3) * 42 : 16 + hash(ix, iz) * 14;
+        const downtown = 0.55 + 0.65 * Math.exp(-((ix - 2) ** 2 + (iz + 1) ** 2) / 65);
+        const ht = (kind === "tower" ? 88 + hash(ix, iz + 4) * 150 : kind === "mid" ? 36 + hash(iz, ix + 3) * 42 : 16 + hash(ix, iz) * 14) * downtown;
         const b = makeBuilding(w, ht, d, mats[(ix + iz + 20) % mats.length], kind);
         b.position.set(x, h, z);
         b.rotation.y = (hash(ix, iz) - 0.5) * 0.18;
         root.add(b);
         lots.push({ x, z, h, ht, w, d });
       }
+    }
+    {
+      const infill = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mats[1], lots.length * 2);
+      const trees = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: night ? 0x10251b : 0x315b2b, roughness: 0.95 }), lots.length * 3);
+      const mat4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3();
+      let ni = 0, nt = 0;
+      lots.forEach((lot, i) => {
+        for (let k = 0; k < 2; k++) {
+          const r = hash(i + 11, k + 71);
+          const h = 12 + r * r * 48;
+          const side = k === 0 ? -1 : 1;
+          pos.set(lot.x + side * 27, lot.h + h / 2, lot.z + (k === 0 ? 21 : -21));
+          sc.set(13 + r * 7, h, 20 + hash(i, k + 9) * 10);
+          mat4.compose(pos, q, sc); infill.setMatrixAt(ni++, mat4);
+        }
+        for (let k = 0; k < 3; k++) {
+          const r = hash(i + 31, k + 17);
+          pos.set(lot.x - 25 + k * 23, lot.h + 4, lot.z - 32);
+          sc.set(3.5 + r * 2, 4.5 + r * 2, 3.5 + r * 2);
+          mat4.compose(pos, q, sc); trees.setMatrixAt(nt++, mat4);
+        }
+      });
+      infill.userData.cinemaBuilding = true;
+      infill.computeBoundingSphere(); trees.computeBoundingSphere();
+      root.add(infill, trees);
+      const outer = [];
+      const outerSpan = 34;
+      for (let ix = -outerSpan; ix <= outerSpan; ix++) {
+        for (let iz = -outerSpan; iz <= outerSpan; iz++) {
+          if (Math.abs(ix) <= gridSpan && Math.abs(iz) <= gridSpan) continue;
+          const ox = center.x + ix * block, oz = center.z + iz * block;
+          if (isWater(ox, oz)) continue;
+          const oy = heightAt(ox, oz);
+          if (oy < 2) continue;
+          const r = hash(ix + 101, iz - 37);
+          const oh = 10 + r * r * 65;
+          pos.set(ox, oy + oh / 2, oz);
+          sc.set(30 + r * 25, oh, 28 + hash(iz, ix + 83) * 26);
+          outer.push(new THREE.Matrix4().compose(pos, q, sc));
+        }
+      }
+      const outskirts = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mats[2], outer.length);
+      outer.forEach((m, i) => outskirts.setMatrixAt(i, m));
+      outskirts.userData.cinemaBuilding = true;
+      outskirts.computeBoundingSphere();
+      root.add(outskirts);
     }
     for (let i = -gridSpan; i <= gridSpan; i++) {
       const h = heightAt(center.x, center.z);
@@ -423,7 +474,7 @@ export function createSceneDressing(scene) {
         root.add(lamp);
         if (night) {
           const glow = new THREE.PointLight(0xffd090, 1.7, 42, 2);
-          glow.position.copy(lamp.position); root.add(glow);
+          glow.position.copy(lamp.position); glow.visible = false; root.add(glow);
           if (poolM) {
             const pool = new THREE.Mesh(new THREE.CircleGeometry(9.5, 14), poolM);
             pool.rotation.x = -Math.PI / 2;
@@ -486,7 +537,7 @@ export function createSceneDressing(scene) {
         beacon.userData.blink = i * 0.37;
         root.add(beacon); beacons.push(beacon);
         const halo = new THREE.PointLight(i % 2 ? 0xff4a30 : 0x66e8ff, 1.6, 28, 2);
-        halo.position.copy(beacon.position); root.add(halo);
+        halo.position.copy(beacon.position); halo.visible = false; root.add(halo);
       }
     }
     // AA tracer streaks

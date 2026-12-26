@@ -1,0 +1,69 @@
+
+/* Local visual preview: cleaner flight HUD, bronze and gold controls. */
+body.in-game #tgt-tally {
+  top: auto !important;
+  bottom: auto !important;
+  opacity: 0.82;
+  transform-origin: center top;
+  scale: 0.82;
+}
+body.in-game #radar {
+  border: 1.5px solid #d7b56c !important;
+  box-shadow: 0 2px 8px rgba(20,12,5,.45), inset 0 0 0 2px rgba(75,48,24,.8) !important;
+  filter: saturate(.65);
+}
+body.in-game #wcam {
+  border: 1.5px solid #c9a85e !important;
+  box-shadow: 0 2px 8px rgba(20,12,5,.4) !important;
+  opacity: .88;
+}
+body.in-game :is(.wbtn,.abtn,#btn-cam,#btn-autoland,#btn-settings,#btn-exit) {
+  background:
+    repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0px,rgba(255,255,255,.035) 1px,rgba(0,0,0,.035) 1px,rgba(0,0,0,.035) 3px),
+    linear-gradient(180deg,#795638 0%,#4c301d 46%,#2d1c12 52%,#5c3d25 100%) !important;
+  border: 1px solid #d8b66e !important;
+  color: #ffe9b5 !important;
+  text-shadow: 0 -1px 0 #211208,0 1px 1px rgba(255,226,160,.35) !important;
+  box-shadow: inset 0 1px 0 rgba(255,231,177,.45),inset 0 -2px 2px rgba(0,0,0,.5),0 2px 5px rgba(0,0,0,.35) !important;
+}
+body.in-game .wbtn.sel {
+  border-color: #ffe29a !important;
+  box-shadow: inset 0 0 0 1px rgba(255,224,151,.55),0 0 7px rgba(255,207,112,.45) !important;
+}
+@media (orientation:landscape) {
+  body.in-game #weapons {
+    left: 112px !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: calc(env(safe-area-inset-bottom) + 12px) !important;
+    transform: none !important;
+    transform-origin: left bottom !important;
+    scale: .88;
+    margin: 0 !important;
+  }
+  body.in-game #eject-handles.ej-h {
+    left: 50% !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: calc(env(safe-area-inset-bottom) + 8px) !important;
+    transform: translateX(-50%) !important;
+  }
+  body.in-game #tgt-tally {
+    left: 94px !important;
+    top: 12px !important;
+    transform: none !important;
+    transform-origin: left top !important;
+    scale: .78;
+  }
+}
+
+@media (orientation:landscape) {
+  body.in-game #eject-handles.ej-h {
+    left: auto !important;
+    right: 132px !important;
+    bottom: calc(env(safe-area-inset-bottom) + 12px) !important;
+    transform: none !important;
+    scale: .78;
+    transform-origin: right bottom !important;
+  }
+}

@@ -1,3 +1,4 @@
+import { ATM, SKY_FRAGMENT } from "./cinema206.js?v=206";
 // Time of day + weather: sky dome, sun/moon, stars, lights, fog, toon clouds, rain/snow, lightning.
 import { FX } from "./tex.js?v=85a";
 import * as THREE from "three";
@@ -249,6 +250,8 @@ export function createSky(scene, renderer) {
         #include <colorspace_fragment>
       }`,
   });
+  Object.assign(skyMat.uniforms, ATM);
+  skyMat.fragmentShader = SKY_FRAGMENT;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(20000, 32, 16), skyMat);
   sky.renderOrder = -10;
   sky.frustumCulled = false;
@@ -474,8 +477,23 @@ export function createSky(scene, renderer) {
     }
   }
 
+  function cinema(night, storm) {
+    const dir = ATM.aSun.value;
+    skyMat.uniforms.sunDir.value.copy(dir);
+    FX.sunDir.value.copy(dir);
+    sun.position.copy(sky.position).addScaledVector(dir, 5000);
+    sun.target.position.copy(sky.position);
+    sun.color.setHex(night ? 0x9bb8ff : storm ? 0xb8c4d0 : 0xffe2b8);
+    sun.intensity = night ? 0.65 : storm ? 1.1 : 3.5;
+    hemi.color.setHex(night ? 0x7896d8 : 0xb9dcff);
+    hemi.groundColor.setHex(night ? 0x182033 : 0x6b6250);
+    hemi.intensity = night ? 0.40 : 0.85;
+    amb.intensity = night ? 0.16 : 0.12;
+    baseSun = sun.intensity; baseHemi = hemi.intensity; baseAmb = amb.intensity;
+    volClouds.group.visible = false;
+  }
   return {
-    apply, update, state: () => state, cloudDensityAt, cloudAt: (i) => CP.length > i * 6 ? [CP[i * 6], CP[i * 6 + 1], CP[i * 6 + 2]] : null, cloudColor: () => cloudReal.uniforms.uCol.value,
+    cinema, apply, update, state: () => state, cloudDensityAt, cloudAt: (i) => CP.length > i * 6 ? [CP[i * 6], CP[i * 6 + 1], CP[i * 6 + 2]] : null, cloudColor: () => cloudReal.uniforms.uCol.value,
     setPhotoSky(tex) {
       if (tex) {
         tex.mapping = THREE.EquirectangularReflectionMapping;

@@ -361,6 +361,7 @@ function buildJet(kind, vk = "", variant = null) {
   const stabs = [], flps = [], ails = [], ruds = [], petalsL = [];
   let brake = null;
   const ctlM = pbr({ color: new THREE.Color(pal.wing).multiplyScalar(0.92), metalness: 0.35, roughness: 0.46, emissive: 0x161c25, emissiveIntensity: 0.5, envMapIntensity: eK });
+  ctlM.userData.cinemaControl = hero;
   for (const s of [-1, 1]) {
     add(g.wing, wingM, { pos: [0, pal.flat ? -0.05 : -0.2, 0], scale: [s * (pal.wingSpan || 1), pal.flat ? 0.45 : 1, pal.flat ? 1.2 : 1] });
     { const sg = new THREE.Group(); sg.position.set(0, -0.02, 4.9); root.add(sg); stabs.push([sg, s]); add(g.stab, wingM, { pos: [0, 0, -4.9], scale: [s, 1, 1], parent: sg });
@@ -690,10 +691,11 @@ function buildJet(kind, vk = "", variant = null) {
     },
     bodyMeshes: body0, setGear, gearK: () => gearK, gearLen: 2.15,
     ctl(c) {
-      const L = (o, key, v) => { o.rotation[key] += (v - o.rotation[key]) * 0.55; };
+      const response = c.dt != null ? 1 - Math.exp(-Math.max(0, c.dt) * 10) : 0.55;
+      const L = (o, key, v) => { if (!Number.isFinite(v)) v = 0; if (!Number.isFinite(o.rotation[key])) o.rotation[key] = 0; o.rotation[key] += (v - o.rotation[key]) * response; };
       for (const [o, sd] of stabs) L(o, "x", -c.pitch * 1.45 - sd * c.roll * 0.7);
-      for (const [o, sd] of flps) L(o, "x", -sd * c.roll * 1.05 + c.flap * 1.0);
-      for (const [o, sd] of ails) L(o, "x", -sd * c.roll * 1.65 + c.flap * 0.32 - (pal.tailless ? c.pitch * 1.15 : 0));
+      for (const [o, sd] of flps) L(o, "x", -sd * (c.roll || 0) * 1.05 + (c.flap || 0) * 1.0);
+      for (const [o, sd] of ails) L(o, "x", -sd * (c.roll || 0) * 1.65 + (c.flap || 0) * 0.32 - (pal.tailless ? (c.pitch || 0) * 1.15 : 0));
       for (const o of ruds) L(o, "y", -c.yaw * 1.2 + c.roll * 0.55);
       if (brake) { L(brake, "x", -c.brake * 1.25); if (brake.userData.bp && kind === "player") brake.userData.bp.visible = (c.brake || 0) > 0.05 || Math.abs(brake.rotation.x) > 0.06; }   // b67: show only while deployed
       for (const o of petalsL) o.scale.setScalar(1 + c.burn * 0.16);
