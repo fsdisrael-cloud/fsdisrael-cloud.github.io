@@ -3,7 +3,7 @@ import { FX } from "./tex.js?v=85a";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
-import { createVolumetricClouds } from "./glworld.js?v=86f";
+import { createVolumetricClouds } from "./glworld.js?v=87a";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -72,6 +72,11 @@ export function createSky(scene, renderer) {
           float lum = dot(photo, vec3(0.30, 0.59, 0.11));
           photo *= mix(1.85, 1.06, smoothstep(0.08, 0.42, lum));
           photo += vec3(0.03, 0.025, 0.02) * (1.0 - smoothstep(0.05, 0.28, lum));
+          vec3 horSample = texture2D(uSky, vec2(uu, 0.56)).rgb;
+          float horLum = dot(horSample, vec3(0.30, 0.59, 0.11));
+          horSample *= mix(1.85, 1.06, smoothstep(0.08, 0.42, horLum));
+          float horizonBand = 1.0 - smoothstep(-0.02, 0.16, d.y);
+          photo = mix(photo, horSample, horizonBand * 0.88);
           photo += vec3(0.85, 0.9, 1.0) * flash;
           gl_FragColor = vec4(photo, 1.0);
           #include <tonemapping_fragment>

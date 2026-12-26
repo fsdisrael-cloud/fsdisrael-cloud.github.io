@@ -1,8 +1,8 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=86g";
+import { createGame } from "./game.js?v=87j";
 import { createHud } from "./hud.js?v=85e";
-import { createControls } from "./controls.js?v=86a";
+import { createControls } from "./controls.js?v=87c";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=85a";
 import { createHaptics } from "./haptics.js?v=48";
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 86;
+const BUILD = 87;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -497,7 +497,17 @@ function showHighScores(score, done, lv = 1) {
   for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) thrEl.addEventListener(t, (e) => { if (e.pointerType === "touch") return; endThr("p" + e.pointerId); });
   thrEl.addEventListener("touchstart", (e) => { for (const t of e.changedTouches) beginThr("t" + t.identifier, t.clientY); if (e.cancelable) e.preventDefault(); e.stopPropagation(); }, { passive: false });
   window.addEventListener("touchmove", (e) => { if (!drag) return; for (const t of e.changedTouches) if ("t" + t.identifier === dragId) { moveThr(dragId, t.clientY); if (e.cancelable) e.preventDefault(); } }, { passive: false });
-  for (const n of ["touchend", "touchcancel"]) window.addEventListener(n, (e) => { for (const t of e.changedTouches) endThr("t" + t.identifier); }, { passive: false });
+  for (const n of ["touchend", "touchcancel"]) window.addEventListener(n, (e) => {
+    for (const t of e.changedTouches) endThr("t" + t.identifier);
+    if (drag && dragId && String(dragId).startsWith("t")) {
+      const want = String(dragId).slice(1);
+      let alive = false;
+      for (const t of e.touches || []) if (String(t.identifier) === want) alive = true;
+      if (!alive || !e.touches || e.touches.length === 0) endThr(dragId);
+    }
+  }, { passive: false, capture: true });
+  window.addEventListener("blur", () => { if (drag) endThr(dragId); });
+  window.addEventListener("pointercancel", (e) => { if (drag && e.pointerType === "touch") endThr(dragId); }, true);
   window.addEventListener("keydown", (e) => { if (e.key === "w" || e.key === "W") apply(thr + 0.08, true); if (e.key === "q" || e.key === "Q") apply(thr - 0.08, true); });
   window.__applyThrottle = apply;
   apply(thr);

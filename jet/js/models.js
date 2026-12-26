@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=68";
 import { patchDetail, missileTex } from "./tex.js?v=85b";
-import { runwayMaps } from "./glworld.js?v=86a";
+import { runwayMaps } from "./glworld.js?v=87a";
 
 const PI = Math.PI;
 
@@ -180,9 +180,9 @@ function volFlameMat(kind) {
         float flick = 0.82 + 0.18 * sin(uT * 28.0 + z * 18.0 + hash(vUv * 12.0) * 6.0);
         float core = pow(max(rad, 0.0), 2.4);
         float sheath = pow(max(rad, 0.0), 0.85);
-        vec3 blue = vec3(0.18, 0.48, 1.55);
-        vec3 gold = vec3(1.55, 0.48, 0.08);
-        vec3 hot = vec3(1.35, 0.78, 0.22);
+        vec3 blue = vec3(0.22, 0.62, 1.85);
+        vec3 gold = vec3(1.85, 0.62, 0.10);
+        vec3 hot = vec3(1.65, 0.92, 0.28);
         float diamond = 0.0;
         float cells = 5.0;
         float cz = fract(z * cells);
@@ -191,14 +191,14 @@ function volFlameMat(kind) {
         vec3 col;
         float alpha;
         if (uKind < 0.5) {
-          col = mix(gold, hot, core * 0.65) * flick;
-          alpha = sheath * (1.0 - z) * (0.16 + 0.38 * uK);
+          col = mix(gold, hot, core * 0.72) * flick;
+          alpha = sheath * (1.0 - z) * (0.38 + 0.52 * uK);
         } else if (uKind < 1.5) {
-          col = mix(blue, vec3(0.55, 0.82, 1.6), diamond) * flick;
-          alpha = core * (1.0 - z * 0.9) * (0.42 + 0.55 * uK);
+          col = mix(blue, vec3(0.72, 0.92, 1.85), diamond) * flick;
+          alpha = core * (1.0 - z * 0.82) * (0.62 + 0.48 * uK);
         } else {
-          col = mix(gold * 0.85, blue, 0.18 + diamond * 0.35) * flick;
-          alpha = sheath * (1.0 - smoothstep(0.45, 1.0, z)) * 0.12 * uK;
+          col = mix(gold * 0.95, blue, 0.22 + diamond * 0.42) * flick;
+          alpha = sheath * (1.0 - smoothstep(0.42, 1.0, z)) * (0.28 + 0.22 * uK);
         }
         gl_FragColor = vec4(col, alpha);
       }`,
@@ -400,22 +400,22 @@ function buildJet(kind, vk = "", variant = null) {
     const midM = kind === "player" ? volFlameMat(2) : addMat(bc[1], 0.4);
     const coreM = kind === "player" ? volFlameMat(1) : addMat(bc[2], 0.55);
     if (kind === "player") volMats.push(outerM, midM, coreM);
-    const o = new THREE.Mesh(flameGeo, outerM); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.58, 0.58, 7.2);
-    const m = new THREE.Mesh(flameGeo, midM); m.position.copy(o.position); m.scale.set(0.30, 0.30, 5.0);
-    const c = new THREE.Mesh(flameGeo, coreM); c.position.copy(o.position); c.scale.set(0.16, 0.16, 3.4);
+    const o = new THREE.Mesh(flameGeo, outerM); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.72, 0.72, 9.4);
+    const m = new THREE.Mesh(flameGeo, midM); m.position.copy(o.position); m.scale.set(0.38, 0.38, 6.6);
+    const c = new THREE.Mesh(flameGeo, coreM); c.position.copy(o.position); c.scale.set(0.20, 0.20, 4.6);
     if (kind !== "player") {
       for (const [z, op] of [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]]) { const dmd = new THREE.Mesh(G.sphere, addMat(0xdff0ff, op)); dmd.scale.set(0.86 * (1 - z * 0.7), 0.86 * (1 - z * 0.7), 0.05); dmd.position.set(0, 0, z); c.add(dmd); }
     }
-    const v = new THREE.Mesh(flameGeo, kind === "player" ? volFlameMat(0) : addMat(bc[0], 0.08)); v.position.copy(o.position); v.scale.set(kind === "player" ? 0.62 : 0.82, kind === "player" ? 0.62 : 0.82, 5.6); plasma.push(v);
-    const vr = new THREE.Mesh(flameGeo, kind === "player" ? volFlameMat(1) : addMat(bc[0], 0.5)); vr.position.copy(o.position); vr.scale.set(kind === "player" ? 0.2 : 0.68, kind === "player" ? 0.2 : 0.68, 2.8); vr.userData.rim = 1; plasma.push(vr);
+    const v = new THREE.Mesh(flameGeo, kind === "player" ? volFlameMat(0) : addMat(bc[0], 0.08)); v.position.copy(o.position); v.scale.set(kind === "player" ? 0.78 : 0.82, kind === "player" ? 0.78 : 0.82, 8.4); plasma.push(v);
+    const vr = new THREE.Mesh(flameGeo, kind === "player" ? volFlameMat(1) : addMat(bc[0], 0.5)); vr.position.copy(o.position); vr.scale.set(kind === "player" ? 0.26 : 0.68, kind === "player" ? 0.26 : 0.68, 4.2); vr.userData.rim = 1; plasma.push(vr);
     if (kind === "player") volMats.push(v.material, vr.material);
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
   root.add(flame, core);
-  const glow = kind === "player" ? glowSprite(0xff8a28, 1.15, 0.22) : glowSprite(bc[0], 1.5, 0.22);
-  glow.position.set(0, -0.05, 9.6); glow.visible = true; root.add(glow);
-  const glowB = kind === "player" ? glowSprite(0x4aa0ff, 0.62, 0.16) : glowSprite(bc[2] || bc[0], 0.9, 0.12);
-  glowB.position.set(0, -0.02, 8.3); glowB.visible = true; root.add(glowB);
+  const glow = kind === "player" ? glowSprite(0xff8a28, 1.85, 0.42) : glowSprite(bc[0], 1.5, 0.22);
+  glow.position.set(0, -0.05, 10.4); glow.visible = true; root.add(glow);
+  const glowB = kind === "player" ? glowSprite(0x4aa0ff, 1.05, 0.38) : glowSprite(bc[2] || bc[0], 0.9, 0.12);
+  glowB.position.set(0, -0.02, 8.6); glowB.visible = true; root.add(glowB);
   const navL = new THREE.Object3D(), navR = new THREE.Object3D();
   // b21: wingtip anchors = the real outer tip of the wing mesh (same offset/mirroring as the wing meshes), used by the vapour trails
   { const pa = g.wing.attributes.position; let mx = 0; for (let i = 0; i < pa.count; i++) mx = Math.max(mx, Math.abs(pa.getX(i)));
@@ -581,11 +581,11 @@ function buildJet(kind, vk = "", variant = null) {
   root.userData = {
     flame, core, navL, navR, canopy, pilot, cockpit, hands, radius: lean ? 7 : 6, eye: new THREE.Vector3(0, 1.0, -2.4),
     burn(fl, boost, ax = 0) {
-      const k = Math.min(0.22 + fl * 0.95 + boost * 0.28, 1.55);
-      const dim = 1 - 0.62 * ax;
+      const k = Math.min(0.55 + fl * 0.95 + boost * 0.38, 1.85);
+      const dim = 1;
       for (let i = 0; i < burners.length; i += 3) {
-        const pk = kind === "player" ? 1.28 : 1;
-        burners[i].scale.set(0.38 + 0.1 * k, 0.38 + 0.1 * k, (0.85 + 2.15 * k) * pk); burners[i + 1].scale.set(0.2 + 0.06 * k, 0.2 + 0.06 * k, (0.55 + 1.55 * k) * pk); burners[i + 2].scale.set(0.11 + 0.04 * k, 0.11 + 0.04 * k, (0.4 + 1.25 * k) * pk);
+        const pk = kind === "player" ? 1.55 : 1;
+        burners[i].scale.set(0.48 + 0.16 * k, 0.48 + 0.16 * k, (1.35 + 3.15 * k) * pk); burners[i + 1].scale.set(0.26 + 0.10 * k, 0.26 + 0.10 * k, (0.95 + 2.25 * k) * pk); burners[i + 2].scale.set(0.14 + 0.06 * k, 0.14 + 0.06 * k, (0.7 + 1.85 * k) * pk);
         for (const dm of burners[i + 2].children) { const mt = dm.material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * (1 - 0.7 * ax); }
         for (let j = 0; j < 3; j++) {
           const mt = burners[i + j].material;
@@ -594,13 +594,13 @@ function buildJet(kind, vk = "", variant = null) {
         }
       }
       for (const v of plasma) {
-        const r = v.userData.rim ? 0.78 : 0.9; const len = kind === "player" ? (1.15 + 2.45 * k) : (0.5 + 1.35 * k);
-        v.scale.set((0.32 + 0.12 * k) * r, (0.32 + 0.12 * k) * r, len * (v.userData.rim ? 0.86 : 1));
+        const r = v.userData.rim ? 0.82 : 0.96; const len = kind === "player" ? (2.05 + 3.35 * k) : (0.5 + 1.35 * k);
+        v.scale.set((0.40 + 0.16 * k) * r, (0.40 + 0.16 * k) * r, len * (v.userData.rim ? 0.86 : 1));
         if (v.material.uniforms && v.material.uniforms.uK) { v.material.uniforms.uK.value = k * dim; v.material.uniforms.uT.value = performance.now() * 0.001; }
         else { const op = kind === "player" ? (v.userData.rim ? 0.3 + 0.22 * k : 0.24 + 0.2 * k) : (v.userData.rim ? 0.08 + 0.08 * k : 0.05 + 0.06 * k); v.material.opacity = op * dim; }
       }
-      glow.scale.setScalar(kind === "player" ? 0.85 + 0.7 * k : 0.18 + 0.16 * k); glow.material.opacity = kind === "player" ? (0.16 + 0.18 * Math.min(1.2, k)) * (1 - 0.35 * ax) : (0.04 + 0.08 * Math.min(1.2, k)) * (1 - 0.5 * ax);
-      if (glowB) { glowB.scale.setScalar(kind === "player" ? 0.42 + 0.32 * k : 0.12 + 0.1 * k); glowB.material.opacity = kind === "player" ? (0.12 + 0.14 * Math.min(1.2, k)) * (1 - 0.3 * ax) : (0.03 + 0.06 * Math.min(1.2, k)) * (1 - 0.45 * ax); }
+      glow.scale.setScalar(kind === "player" ? 1.05 + 0.7 * k : 0.18 + 0.16 * k); glow.material.opacity = kind === "player" ? (0.26 + 0.2 * Math.min(1.2, k)) : (0.04 + 0.08 * Math.min(1.2, k)) * (1 - 0.5 * ax);
+      if (glowB) { glowB.scale.setScalar(kind === "player" ? 0.72 + 0.48 * k : 0.12 + 0.1 * k); glowB.material.opacity = kind === "player" ? (0.28 + 0.22 * Math.min(1.2, k)) : (0.03 + 0.06 * Math.min(1.2, k)) * (1 - 0.45 * ax); }
       if (light) light.intensity = 0.45 + k * 0.9;
     },
     bodyMeshes: body0, setGear, gearK: () => gearK, gearLen: 2.15,

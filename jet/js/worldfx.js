@@ -1,7 +1,7 @@
-// Build 78: cinematic Gerstner ocean, sculpted islands with surf, lit fleet wakes and searchlights.
+// Build 87: non-periodic rotated Gerstner/FBM ocean, horizon haze, dark-rock island rims.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=85a";
-import { islandTextures } from "./glworld.js?v=86a";
+import { islandTextures } from "./glworld.js?v=87a";
 
 const OCEAN_NOISE = `
 vec2 h22(vec2 p){
@@ -40,7 +40,9 @@ export function createWorldFx(scene) {
       uStorm: { value: 0 },
       uAmp: { value: 1 },
       uFogC: { value: new THREE.Color(0xa8cce4) },
+      uHorC: { value: new THREE.Color(0xe8c48a) },
       uFogD: { value: 0.000034 },
+      uOceanR: { value: 12000 },
       uShallow: { value: new THREE.Vector3(0.024, 0.102, 0.220) },
       uDeep: { value: new THREE.Vector3(0.012, 0.055, 0.145) },
       uFoamC: { value: new THREE.Vector3(0.86, 0.93, 0.98) },
@@ -49,60 +51,81 @@ export function createWorldFx(scene) {
       uHasSky: { value: 0 },
     },
     vertexShader: `
-      uniform float uTime, uAmp;
+      uniform float uTime, uAmp; uniform vec3 uCam;
       varying vec3 vWP; varying vec3 vN; varying float vFoam; varying float vCrest;
-      vec3 swell(vec2 xz, vec2 dir, float amp, float waveLen, float speed, inout vec3 n){
+      vec3 swell(vec2 xz, vec2 dir, float amp, float waveLen, float speed, float fade, inout vec3 n){
         float k = 6.2831853 / waveLen;
         vec2 d = normalize(dir);
         float f = k * (dot(d, xz) - speed * uTime);
         float sf = sin(f), cf = cos(f);
-        n.x -= d.x * amp * k * cf;
-        n.z -= d.y * amp * k * cf;
-        n.y -= amp * k * sf * 0.35;
-        return vec3(d.x * amp * cf * 0.18, amp * sf, d.y * amp * cf * 0.18);
+        float a = amp * fade;
+        n.x -= d.x * a * k * cf;
+        n.z -= d.y * a * k * cf;
+        n.y -= a * k * sf * 0.35;
+        return vec3(d.x * a * cf * 0.18, a * sf, d.y * a * cf * 0.18);
       }
       void main(){
         vec4 wp = modelMatrix * vec4(position, 1.0);
+        float dist = length(wp.xz - uCam.xz);
+        float fadeLo = 1.0 - smoothstep(900.0, 6200.0, dist);
+        float fadeHi = 1.0 - smoothstep(280.0, 2400.0, dist);
         vec3 n = vec3(0.0, 1.0, 0.0);
-        vec3 d1 = swell(wp.xz, vec2(0.86, 0.51), 0.48 * uAmp, 42.0, 7.6, n);
-        vec3 d2 = swell(wp.xz, vec2(-0.42, 0.91), 0.28 * uAmp, 23.0, 5.4, n);
-        vec3 d3 = swell(wp.xz, vec2(0.18, -0.98), 0.16 * uAmp, 12.2, 3.8, n);
-        vec3 d4 = swell(wp.xz, vec2(-0.78, -0.42), 0.09 * uAmp, 7.4, 2.6, n);
-        wp.xyz += d1 + d2 + d3 + d4;
+        // Irrational headings (23/67/113/158/201 deg) + prime wavelengths kill periodic polka-dot interference.
+        vec3 d1 = swell(wp.xz, vec2(0.9205, 0.3907), 0.52 * uAmp, 47.0, 7.1, fadeLo, n);
+        vec3 d2 = swell(wp.xz, vec2(0.3907, 0.9205), 0.31 * uAmp, 29.0, 5.3, fadeLo, n);
+        vec3 d3 = swell(wp.xz, vec2(-0.3907, 0.9205), 0.18 * uAmp, 17.0, 3.9, mix(fadeHi, fadeLo, 0.45), n);
+        vec3 d4 = swell(wp.xz, vec2(-0.9272, 0.3746), 0.11 * uAmp, 11.0, 2.7, fadeHi, n);
+        vec3 d5 = swell(wp.xz, vec2(-0.9336, -0.3584), 0.06 * uAmp, 7.0, 2.1, fadeHi * fadeHi, n);
+        wp.xyz += d1 + d2 + d3 + d4 + d5;
         vWP = wp.xyz;
         vN = normalize(n);
-        vCrest = clamp((d1.y + d2.y) * 0.8, 0.0, 1.0);
+        vCrest = clamp((d1.y + d2.y) * 0.72, 0.0, 1.0);
         vFoam = 0.0;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform float uTime, uStorm, uFogD, uNeon, uHasSky; uniform vec3 uSunD, uSunC, uCam, uFogC, uShallow, uDeep, uFoamC;
+      uniform float uTime, uStorm, uFogD, uNeon, uHasSky, uOceanR; uniform vec3 uSunD, uSunC, uCam, uFogC, uHorC, uShallow, uDeep, uFoamC;
       uniform sampler2D uSky;
       varying vec3 vWP; varying vec3 vN; varying float vFoam; varying float vCrest;
       ${OCEAN_NOISE}
-      vec3 waveNormal(vec2 xz, float t, float close){
+      vec3 waveNormal(vec2 xz, float t, float close, float dist){
         vec2 n = vec2(0.0);
         float amp = 1.0;
-        vec2 dirs[4];
-        dirs[0] = vec2(0.86, 0.51); dirs[1] = vec2(-0.42, 0.91); dirs[2] = vec2(0.18, -0.98); dirs[3] = vec2(-0.78, -0.42);
-        float freq = 0.014;
-        for (int i = 0; i < 4; i++) {
-          vec2 dir = normalize(dirs[i]);
-          vec2 p = xz * freq + dir * t * (0.31 + float(i) * 0.11);
-          float e = 0.38;
+        float angs[5];
+        angs[0] = 0.401426; angs[1] = 1.169371; angs[2] = 1.972222; angs[3] = 2.757620; angs[4] = 3.508112;
+        float freqs[5];
+        freqs[0] = 0.0113; freqs[1] = 0.0197; freqs[2] = 0.0311; freqs[3] = 0.0473; freqs[4] = 0.0719;
+        float fadeHi = 1.0 - smoothstep(220.0, 1800.0, dist);
+        float fadeMid = 1.0 - smoothstep(700.0, 4200.0, dist);
+        for (int i = 0; i < 5; i++) {
+          float octFade = i < 2 ? 1.0 : (i < 4 ? fadeMid : fadeHi);
+          vec2 dir = vec2(cos(angs[i]), sin(angs[i]));
+          vec2 p = rot2(angs[i]) * xz * freqs[i] + dir * t * (0.27 + float(i) * 0.073);
+          p += vec2(float(i) * 13.17, float(i) * -9.41);
+          float e = 0.42;
           float h = gnoise(p);
           float hx = gnoise(p + vec2(e, 0.0));
           float hz = gnoise(p + vec2(0.0, e));
-          n += vec2(h - hx, h - hz) * amp * mix(0.42, 1.05, close);
-          amp *= 0.52;
-          freq *= 2.05;
+          n += vec2(h - hx, h - hz) * amp * mix(0.22, 0.92, close) * octFade;
+          amp *= 0.49;
         }
-        return normalize(vec3(n.x * 1.35, 1.0, n.y * 1.35));
+        vec2 warp = vec2(fbm(rot2(0.401) * xz * 0.0071 + t * 0.03), fbm(rot2(1.169) * xz * 0.0063 - t * 0.025));
+        n += (warp - 0.5) * 0.18 * fadeMid;
+        return normalize(vec3(n.x * 1.22, 1.0, n.y * 1.22));
       }
       vec3 sampleSky(vec3 dir){
         float uu = atan(dir.z, dir.x) * 0.15915494 + 0.5;
         float vv = asin(clamp(dir.y, -1.0, 1.0)) * 0.31830989 + 0.5;
-        return texture2D(uSky, vec2(uu, vv)).rgb;
+        vec3 photo = texture2D(uSky, vec2(uu, vv)).rgb;
+        float lum = dot(photo, vec3(0.30, 0.59, 0.11));
+        photo *= mix(1.85, 1.06, smoothstep(0.08, 0.42, lum));
+        photo += vec3(0.03, 0.025, 0.02) * (1.0 - smoothstep(0.05, 0.28, lum));
+        vec3 horSample = texture2D(uSky, vec2(uu, 0.56)).rgb;
+        float horLum = dot(horSample, vec3(0.30, 0.59, 0.11));
+        horSample *= mix(1.85, 1.06, smoothstep(0.08, 0.42, horLum));
+        float horizonBand = 1.0 - smoothstep(-0.02, 0.16, dir.y);
+        photo = mix(photo, horSample, horizonBand * 0.88);
+        return photo;
       }
       void main(){
         vec3 V = normalize(uCam - vWP);
@@ -110,36 +133,46 @@ export function createWorldFx(scene) {
         float dist = length(vWP.xz - uCam.xz);
         float close = 1.0 - smoothstep(40.0, 820.0, dist);
         float t = uTime;
-        vec3 N = waveNormal(vWP.xz, t, close);
-        N = normalize(mix(vec3(0.0, 1.0, 0.0), N, mix(0.28, 0.86, close)));
+        vec3 N = waveNormal(vWP.xz, t, close, dist);
+        N = normalize(mix(vec3(0.0, 1.0, 0.0), N, mix(0.18, 0.82, close)));
         vec3 H = normalize(L + V);
         float ndv = max(dot(N, V), 0.0);
         float fres = pow(1.0 - ndv, 3.4);
         float spec = pow(max(dot(N, H), 0.0), mix(520.0, 180.0, uStorm));
         float spark = pow(max(dot(N, H), 0.0), 1100.0);
-        float glitterN = gnoise(rot2(1.17) * vWP.xz * 0.24 + vec2(t * 0.21, -t * 0.15));
-        float glitter = spark * smoothstep(0.58, 0.9, glitterN);
+        float glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.19 + vec2(t * 0.21, -t * 0.15));
+        float glitter = spark * smoothstep(0.62, 0.92, glitterN) * close;
         vec3 body = mix(uDeep, uShallow, 0.22 + close * 0.18);
         body = mix(body, vec3(0.0196, 0.047, 0.094), uStorm);
         vec3 col = body;
         vec3 R = reflect(-V, N);
         R.y = abs(R.y);
-        vec3 skyR = uHasSky > 0.5 ? sampleSky(R) : mix(uFogC, vec3(0.18, 0.38, 0.68), 0.55);
-        col = mix(col, skyR, clamp(fres * mix(0.52, 0.44, uStorm), 0.0, 0.72));
+        vec3 skyR = mix(uHorC, uHasSky > 0.5 ? sampleSky(R) : uFogC, 0.28);
+        col = mix(col, skyR, clamp(fres * mix(0.22, 0.18, uStorm), 0.0, 0.34));
         vec3 sunC = mix(uSunC, vec3(1.0, 0.62, 0.28), 0.42 + uStorm * 0.4);
         float sunAlign = pow(max(dot(normalize(V.xz + 1e-4), normalize(L.xz + 1e-4)), 0.0), 6.0);
         float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 28.0) * (0.35 + 0.65 * sunAlign);
         col += sunC * (spec * mix(9.6, 3.2, uStorm) + glitter * 12.4 + sunPath * 6.8);
-        float crest = smoothstep(0.42, 0.92, vCrest + gnoise(vWP.xz * 0.08 + t * 0.2) * 0.25);
-        float foamN = fbm(rot2(0.73) * vWP.xz * 0.022 + vec2(t * 0.08, -t * 0.05));
-        float foam = max(crest * 0.55, smoothstep(0.76, 0.94, foamN) * (0.08 + close * 0.2));
-        col = mix(col, uFoamC, foam * mix(0.48, 0.26, uStorm));
+        float streak = fbm(rot2(0.401426) * vec2(vWP.x * 0.018, vWP.z * 0.006) + vec2(t * 0.05, -t * 0.03));
+        float foamN = fbm(rot2(1.972222) * vWP.xz * 0.017 + vec2(t * 0.07, -t * 0.04));
+        float foam = smoothstep(0.78, 0.95, foamN) * streak * close * 0.22;
+        foam += smoothstep(0.55, 0.95, vCrest) * close * 0.12;
+        col = mix(col, uFoamC, foam * mix(0.42, 0.22, uStorm));
         if (uNeon > 0.5) {
           float glow = gnoise(rot2(0.9) * vWP.xz * 0.012 + vec2(t * 0.05, -t * 0.04));
           col += vec3(1.0, 0.42, 0.16) * smoothstep(0.62, 0.88, glow) * 0.16;
         }
-        float fogF = 1.0 - exp(-dist * uFogD * 0.72);
-        col = mix(col, mix(uFogC, skyR, 0.35), clamp(fogF * 0.42, 0.0, 0.55));
+        vec3 ray = normalize(vWP - uCam);
+        vec3 skyRay = normalize(vec3(ray.x, 0.028, ray.z));
+        vec3 horSky = uHasSky > 0.5 ? sampleSky(skyRay) : uHorC;
+        horSky = mix(uHorC, horSky, 0.94);
+        float distN = dist / max(uOceanR, 1.0);
+        float hazeR = smoothstep(0.22, 0.70, distN);
+        float hazeV = smoothstep(1400.0, 4800.0, dist);
+        float graze = 1.0 - smoothstep(0.02, 0.22, abs(ray.y));
+        float haze = clamp(max(hazeR * 0.55, hazeV) * mix(0.42, 1.0, graze), 0.0, 0.92);
+        float rim = smoothstep(6200.0, 11200.0, dist);
+        col = mix(col, horSky, max(haze, rim));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -163,7 +196,7 @@ export function createWorldFx(scene) {
   const tex = islandTextures();
   const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0x4a4038, roughness: 0.88, metalness: 0.06, vertexColors: true, emissive: 0x1a1410, emissiveIntensity: 0.18 });
   const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x2f8a32, roughness: 0.86, metalness: 0.02, emissive: 0x0c220c, emissiveIntensity: 0.16 });
-  const sandMat = new THREE.MeshStandardMaterial({ map: tex.sand, color: 0xe0c890, roughness: 0.94, metalness: 0.02 });
+  const sandMat = new THREE.MeshStandardMaterial({ map: tex.sand, color: 0x3a342c, roughness: 0.92, metalness: 0.04 });
 
   const foamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -234,9 +267,9 @@ export function createWorldFx(scene) {
       const yy = y + (hash(x * 0.18, z * 0.18) - 0.42) * height * 0.16;
       pos.setXYZ(i, x * k, yy, z * k);
       const hN = THREE.MathUtils.clamp((yy + height * 0.5) / height, 0, 1);
-      if (hN < 0.16) col.push(0.86, 0.76, 0.52);
-      else if (hN < 0.62) col.push(0.28, 0.25, 0.22);
-      else col.push(0.18, 0.46, 0.2);
+      if (hN < 0.16) col.push(0.22, 0.20, 0.18);
+      else if (hN < 0.62) col.push(0.26, 0.24, 0.21);
+      else col.push(0.16, 0.48, 0.22);
     }
     geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
@@ -417,6 +450,10 @@ export function createWorldFx(scene) {
     if (density != null) oceanMat.uniforms.uFogD.value = density;
   }
 
+  function setHorizon(color) {
+    if (color) oceanMat.uniforms.uHorC.value.copy(color);
+  }
+
   function setBiome(b) {
     if (!b) return;
     oceanMat.uniforms.uFoamC.value.set(b.foam[0], b.foam[1], b.foam[2]);
@@ -432,9 +469,9 @@ export function createWorldFx(scene) {
     if (b.id === "desert") {
       rockMat.color.setHex(0x8a3e22); grassMat.color.setHex(0x6a4a28); sandMat.color.setHex(0xc45a28);
     } else if (b.id === "tropical") {
-      rockMat.color.setHex(0x3a342e); grassMat.color.setHex(0x2f8a32); sandMat.color.setHex(0xe0c890);
+      rockMat.color.setHex(0x3a342e); grassMat.color.setHex(0x2f8a32); sandMat.color.setHex(0x3a342c);
     } else {
-      rockMat.color.setHex(0x3a3c40); grassMat.color.setHex(0x2a6a28); sandMat.color.setHex(0xd8c090);
+      rockMat.color.setHex(0x3a3c40); grassMat.color.setHex(0x2a6a28); sandMat.color.setHex(0x34322e);
     }
   }
 
@@ -521,5 +558,5 @@ export function createWorldFx(scene) {
     }
   }
 
-  return { ocean, addIslandLife, addShowcaseIslands, update, clearLife, setMood, setFog, setBiome, setSkyTex };
+  return { ocean, addIslandLife, addShowcaseIslands, update, clearLife, setMood, setFog, setHorizon, setBiome, setSkyTex };
 }

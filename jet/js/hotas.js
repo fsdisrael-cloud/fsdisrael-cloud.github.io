@@ -11,6 +11,7 @@ const STK_HTML = `
 <div class="hotas-stk-rig" aria-hidden="true">
   <img class="hotas-layer hotas-base stk-base" src="assets/hotas_right_base.png?v=86a" alt="" draggable="false" />
   <img class="hotas-layer hotas-sleeve stk-sleeve" src="assets/hotas_right_sleeve.png?v=86a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-full stk-mover-fallback" src="assets/hotas_right_mover.png?v=86a" alt="" draggable="false" />
   <img class="hotas-layer hotas-full stk-mover" src="assets/hotas_right_mover.png?v=86a" alt="" draggable="false" />
 </div>`;
 
@@ -47,12 +48,15 @@ function sealCorner(side) {
   }
 }
 
+function finite(v, fallback = 0) { return Number.isFinite(v) ? v : fallback; }
+
 function springTo(cur, vel, target, dt, omega = 18) {
+  cur = finite(cur); vel = finite(vel); target = finite(target); dt = finite(dt, 0.016);
   const x = cur - target;
   const acc = -2 * omega * vel - omega * omega * x;
   vel += acc * dt;
   cur += vel * dt;
-  return [cur, vel];
+  return [finite(cur), finite(vel)];
 }
 
 export function mountThrottle(root) {
@@ -79,47 +83,63 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
   [spring.p, spring.pv] = springTo(spring.p, spring.pv, pitch, dt, 18);
   [spring.r, spring.rv] = springTo(spring.r, spring.rv, roll, dt, 18);
 
-  const t = spring.t;
+  const t = Math.max(0, Math.min(1, finite(spring.t, 0.35)));
   const mover = document.querySelector("#thr .thr-mover");
   const thrSleeve = document.querySelector("#thr .thr-sleeve");
   if (mover) {
-    const y = (0.5 - t) * 78;
-    const rot = (t - 0.5) * 6;
-    const sc = 0.98 + t * 0.04;
+    const y = finite((0.5 - t) * 78);
+    const rot = finite((t - 0.5) * 6);
+    const sc = finite(0.98 + t * 0.04, 1);
     mover.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
     mover.style.visibility = "visible";
     mover.style.opacity = "1";
+    mover.style.display = "block";
   }
   if (thrSleeve) {
     const lift = Math.max(0, t - 0.38);
-    thrSleeve.style.transform = `translate3d(0, 0, 0) scaleY(${(1 + lift * 0.32).toFixed(3)})`;
+    thrSleeve.style.transform = `translate3d(0, 0, 0) scaleY(${finite(1 + lift * 0.32, 1).toFixed(3)})`;
     thrSleeve.style.opacity = "1";
+    thrSleeve.style.visibility = "visible";
   }
 
   const pd = invertPitch ? -1 : 1;
-  const pull = spring.p * pd;
+  const pull = finite(spring.p) * pd;
+  const rollN = Math.max(-1, Math.min(1, finite(spring.r)));
   const moverR = document.querySelector("#stick .stk-mover");
-  if (moverR) {
-    const y = pull * 22;
-    const rz = spring.r * 22;
-    const sy = 1 - Math.max(0, -pull) * 0.05 + Math.max(0, pull) * 0.04;
-    const tx = spring.r * 24;
-    moverR.style.transform = `translate3d(${tx.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rz.toFixed(2)}deg) scaleY(${sy.toFixed(3)})`;
-    moverR.style.visibility = "visible";
-    moverR.style.opacity = "1";
+  const moverFallback = document.querySelector("#stick .stk-mover-fallback");
+  const y = finite(pull * 22);
+  const rz = finite(rollN * 22);
+  const sy = finite(1 - Math.max(0, -pull) * 0.05 + Math.max(0, pull) * 0.04, 1);
+  const tx = finite(rollN * 24);
+  const stickTf = `translate3d(${tx.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rz.toFixed(2)}deg) scaleY(${sy.toFixed(3)})`;
+  for (const node of [moverR, moverFallback]) {
+    if (!node) continue;
+    node.style.transform = stickTf;
+    node.style.visibility = "visible";
+    node.style.opacity = "1";
+    node.style.display = "block";
   }
   const stkSleeve = document.querySelector("#stick .stk-sleeve");
   if (stkSleeve) {
     const fwd = Math.max(0, -pull);
-    stkSleeve.style.transform = `translate3d(${(spring.r * 4).toFixed(2)}px, 0, 0) scaleY(${(1 + fwd * 0.26).toFixed(3)})`;
+    stkSleeve.style.transform = `translate3d(${finite(rollN * 4).toFixed(2)}px, 0, 0) scaleY(${finite(1 + fwd * 0.26, 1).toFixed(3)})`;
     stkSleeve.style.opacity = "1";
+    stkSleeve.style.visibility = "visible";
   }
 
   const pose = gun ? "gun" : missile ? "missile" : bomb ? "bomb" : "rest";
   const img = document.querySelector("#stick .stk-mover");
-  if (img && pose !== rightPose) {
-    img.src = RIGHT_SRC[pose];
-    rightPose = pose;
+  if (img) {
+    if (img.complete && img.naturalWidth === 0) {
+      img.src = RIGHT_SRC.rest;
+      rightPose = "rest";
+    }
+    if (pose !== rightPose) {
+      const next = RIGHT_SRC[pose] || RIGHT_SRC.rest;
+      img.onerror = () => { img.src = RIGHT_SRC.rest; rightPose = "rest"; img.style.visibility = "visible"; img.style.opacity = "1"; };
+      img.src = next;
+      rightPose = pose;
+    }
   }
   const rig = document.querySelector("#stick .hotas-stk-rig");
   if (rig) {
@@ -128,9 +148,11 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
     rig.classList.toggle("bomb-fire", !!bomb);
   }
 
-  document.querySelectorAll("#thr .hotas-layer, #stick .hotas-layer").forEach((el) => {
+  document.querySelectorAll("#thr .hotas-layer, #stick .hotas-layer, #thr, #stick").forEach((el) => {
     el.style.filter = "none";
     el.style.webkitFilter = "none";
     el.style.mixBlendMode = "normal";
+    el.style.visibility = "visible";
+    el.style.opacity = "1";
   });
 }

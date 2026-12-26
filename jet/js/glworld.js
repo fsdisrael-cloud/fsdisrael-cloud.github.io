@@ -584,10 +584,10 @@ export function islandTextures() {
     }
   });
   const sand = mk((g, S) => {
-    g.fillStyle = "#d2bc86"; g.fillRect(0, 0, S, S);
+    g.fillStyle = "#3a342c"; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 2600; i++) {
-      const v = 168 + Math.random() * 52;
-      g.fillStyle = `rgba(${v},${v * 0.9},${v * 0.62},${0.22})`;
+      const v = 48 + Math.random() * 42;
+      g.fillStyle = `rgba(${v},${v * 0.92},${v * 0.78},${0.22})`;
       g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 8, 1 + Math.random() * 4);
     }
   });

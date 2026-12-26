@@ -1,4 +1,4 @@
-// Build 79: luminous crystal-glass gift spheres with camera-facing 3D inner emblems.
+// Build 87: compact holographic military supply beacons with hex/diamond reticles.
 import * as THREE from "three";
 
 const COL = {
@@ -467,35 +467,55 @@ function markSprite(kind, col) {
   return sp;
 }
 
-/** Glass gift sphere. `opt.color` overrides the type colour. */
+function beaconRingMat(col, opacity) {
+  const m = new THREE.MeshBasicMaterial({
+    color: col, transparent: true, opacity, depthWrite: false, fog: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  m.userData.own = 1;
+  m.userData.baseOp = opacity;
+  return m;
+}
+
+function hexRing(radius, tube, col, opacity) {
+  const mesh = new THREE.Mesh(shared("hex" + radius + tube, () => new THREE.TorusGeometry(radius, tube, 5, 6)), beaconRingMat(col, opacity));
+  mesh.rotation.x = Math.PI / 2;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** Compact holographic supply beacon. `opt.color` overrides the type colour. */
 export function createGiftObject(kind, opt = {}) {
   const k = kind === "bombs" ? "bomb" : kind;
-  const col = opt.color != null ? opt.color : (COL[k] || 0xfff2c4);
+  const warm = k === "fuel" || k === "cash" || k === "flares" || k === "moab" || k === "rapid";
+  const col = opt.color != null ? opt.color : (warm ? 0xffc24a : 0x3ce8ff);
   const g = new THREE.Group();
   g.frustumCulled = false;
-  const opacity = k === "life" ? 0.36 : k === "bomb" || k === "stealth" ? 0.42 : 0.4;
-  const shell = new THREE.Mesh(shared("giftSphere", () => new THREE.SphereGeometry(16.5, 22, 16)), glassMat(col, opacity));
-  shell.frustumCulled = false;
+  const shell = hexRing(5.4, 0.22, col, 0.92);
   g.add(shell);
-  const rimMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.14, side: THREE.BackSide, depthWrite: false, fog: false });
-  rimMat.userData.own = 1;
-  rimMat.userData.baseOp = 0.14;
-  const rim = new THREE.Mesh(shared("giftRim", () => new THREE.SphereGeometry(17.15, 22, 16)), rimMat);
-  rim.frustumCulled = false;
+  const rim = hexRing(4.15, 0.09, warm ? 0xffe2a0 : 0xb8f6ff, 0.55);
+  rim.rotation.z = Math.PI / 6;
   g.add(rim);
-  const spec = new THREE.Mesh(shared("giftSpec", () => new THREE.SphereGeometry(2.6, 10, 8)), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false, fog: false }));
-  spec.position.set(-5.2, 6.4, 11.2);
-  spec.userData.noFace = true;
-  g.add(spec);
+  const diamond = new THREE.Mesh(shared("giftDia", () => new THREE.TorusGeometry(3.15, 0.08, 4, 4)), beaconRingMat(col, 0.62));
+  diamond.rotation.x = Math.PI / 2;
+  diamond.rotation.z = Math.PI / 4;
+  diamond.frustumCulled = false;
+  g.add(diamond);
+  const discMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.10, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  discMat.userData.own = 1;
+  discMat.userData.baseOp = 0.10;
+  const disc = new THREE.Mesh(shared("giftDisc", () => new THREE.CircleGeometry(3.6, 6)), discMat);
+  disc.rotation.x = -Math.PI / 2;
+  g.add(disc);
   const emblem = makeEmblem(k);
-  emblem.scale.setScalar(1.18);
+  emblem.scale.setScalar(0.28);
   g.add(emblem);
   const mark = markSprite(k, col);
   mark.visible = false;
+  mark.scale.set(7.2, 7.2, 1);
   g.add(mark);
   if (k === "life") {
-    const halo = new THREE.Mesh(shared("lifeHalo", () => new THREE.SphereGeometry(19.8, 18, 14)), glassMat(0xf7fbff, 0.14));
-    halo.frustumCulled = false;
+    const halo = hexRing(6.3, 0.08, 0xf7fbff, 0.34);
     g.add(halo);
     g.userData.halo = halo;
   }
@@ -504,7 +524,7 @@ export function createGiftObject(kind, opt = {}) {
   g.userData.mark = mark;
   g.userData.col = col;
   g.traverse((o) => { o.frustumCulled = false; });
-  g.scale.setScalar(1.12);
+  g.scale.setScalar(2.55);
   return g;
 }
 
