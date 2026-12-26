@@ -1,13 +1,77 @@
-/* X-BASS 5.0.8 studio bass + drum kit.
+/* X-BASS 5.0.9 studio bass + drum kit.
    Distinct FINGER / PICK / SLAP amp profiles, fret-slide noise, tube warmth, cabinet + glue.
    Kit: punchy kick, snare with body + wires, closed hat with metallic partials.
-   AudioContext starts inside the first user gesture (iPhone safe). */
+   iPhone: playback audio session + silent media unlock so the Ring/Silent switch cannot mute Web Audio. */
 (function () {
   "use strict";
   let ac = null, out = null, bassBus = null, drumBus = null;
   let waveFinger = null, wavePick = null, waveSlap = null;
   let noiseBuf = null, tube = null;
+  let silentEl = null, silentArmed = false;
   const voices = {};
+
+  /* 1-sample silent WAV. Playing it from a user gesture flips iOS onto the media playback channel. */
+  const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQEAAAAA";
+
+  function setPlaybackSession() {
+    try {
+      if ("audioSession" in navigator) {
+        try { navigator.audioSession.type = "playback"; } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  function ensureSilentEl() {
+    if (silentEl) return silentEl;
+    try {
+      silentEl = document.createElement("audio");
+      silentEl.setAttribute("playsinline", "");
+      silentEl.setAttribute("webkit-playsinline", "");
+      silentEl.playsInline = true;
+      silentEl.preload = "auto";
+      silentEl.src = SILENT_WAV;
+      silentEl.volume = 0.01;
+      silentEl.setAttribute("aria-hidden", "true");
+      silentEl.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;pointer-events:none";
+      (document.body || document.documentElement).appendChild(silentEl);
+    } catch (e) { silentEl = null; }
+    return silentEl;
+  }
+
+  function playSilentMedia() {
+    const el = ensureSilentEl();
+    if (!el) return;
+    try {
+      el.currentTime = 0;
+      const p = el.play();
+      if (p && p.catch) p.catch(function () {});
+      silentArmed = true;
+    } catch (e) {}
+  }
+
+  function resumeCtx(ctx) {
+    if (!ctx) return;
+    try {
+      if (ctx.state === "suspended" || ctx.state === "interrupted") {
+        const p = ctx.resume();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function pingSilent(ctx) {
+    if (!ctx) return;
+    try {
+      const b = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+      const s = ctx.createBufferSource();
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      s.buffer = b;
+      s.connect(g);
+      g.connect(ctx.destination);
+      s.start(0);
+    } catch (e) {}
+  }
 
   function makeTube(ctx) {
     const shaper = ctx.createWaveShaper();
@@ -28,24 +92,29 @@
   }
 
   function build() {
+    setPlaybackSession();
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
     try { try { ac = new AC({ latencyHint: "interactive" }); } catch (e) { ac = new AC(); } } catch (e) { ac = null; return null; }
 
-    out = ac.createGain(); out.gain.value = 0.9;
-    bassBus = ac.createGain(); bassBus.gain.value = 1;
-    drumBus = ac.createGain(); drumBus.gain.value = 0.92;
+    out = ac.createGain(); out.gain.value = 1.18;
+    bassBus = ac.createGain(); bassBus.gain.value = 1.12;
+    drumBus = ac.createGain(); drumBus.gain.value = 1.05;
 
-    const low = ac.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 95; low.gain.value = 5.2;
-    const body = ac.createBiquadFilter(); body.type = "peaking"; body.frequency.value = 220; body.Q.value = 0.85; body.gain.value = 2.4;
-    const mid = ac.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 720; mid.Q.value = 0.9; mid.gain.value = -1.8;
-    const pres = ac.createBiquadFilter(); pres.type = "peaking"; pres.frequency.value = 1650; pres.Q.value = 1.05; pres.gain.value = 2.1;
-    const cab = ac.createBiquadFilter(); cab.type = "lowpass"; cab.frequency.value = 4200; cab.Q.value = 0.62;
+    /* Phone speakers cannot reproduce sub-50 Hz rumble. Keep the punch in the 110–450 Hz low-mids. */
+    const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 72; hp.Q.value = 0.7;
+    const low = ac.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 140; low.gain.value = 3.4;
+    const punch = ac.createBiquadFilter(); punch.type = "peaking"; punch.frequency.value = 185; punch.Q.value = 0.78; punch.gain.value = 6.4;
+    const body = ac.createBiquadFilter(); body.type = "peaking"; body.frequency.value = 280; body.Q.value = 0.82; body.gain.value = 5.1;
+    const warm = ac.createBiquadFilter(); warm.type = "peaking"; warm.frequency.value = 420; warm.Q.value = 0.9; warm.gain.value = 3.2;
+    const mid = ac.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 720; mid.Q.value = 0.9; mid.gain.value = -1.2;
+    const pres = ac.createBiquadFilter(); pres.type = "peaking"; pres.frequency.value = 1650; pres.Q.value = 1.05; pres.gain.value = 2.4;
+    const cab = ac.createBiquadFilter(); cab.type = "lowpass"; cab.frequency.value = 4600; cab.Q.value = 0.62;
     tube = makeTube(ac);
-    const tubeGain = ac.createGain(); tubeGain.gain.value = 0.78;
+    const tubeGain = ac.createGain(); tubeGain.gain.value = 0.86;
     const comp = ac.createDynamicsCompressor();
-    comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 3.6; comp.attack.value = 0.004; comp.release.value = 0.18;
+    comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 3.2; comp.attack.value = 0.003; comp.release.value = 0.16;
 
-    bassBus.connect(low); low.connect(body); body.connect(mid); mid.connect(pres); pres.connect(tube);
+    bassBus.connect(hp); hp.connect(low); low.connect(punch); punch.connect(body); body.connect(warm); warm.connect(mid); mid.connect(pres); pres.connect(tube);
     tube.connect(tubeGain); tubeGain.connect(cab); cab.connect(comp);
     drumBus.connect(comp);
     comp.connect(out); out.connect(ac.destination);
@@ -62,13 +131,20 @@
 
   function unlock() {
     try {
+      setPlaybackSession();
+      playSilentMedia();
       if (!ac && !build()) return false;
-      if (ac && ac.state !== "running") { try { const p = ac.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
-      if (!unlock.done) { try { const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); unlock.done = true; } catch (e) {} }
+      resumeCtx(ac);
+      pingSilent(ac);
+      unlock.done = true;
       return true;
     } catch (e) { return false; }
   }
-  ["touchend", "pointerup", "keydown", "click"].forEach((ev) => window.addEventListener(ev, function () { unlock(); }, { passive: true }));
+  ["pointerdown", "touchstart", "touchend", "pointerup", "keydown", "click"].forEach((ev) => window.addEventListener(ev, function () { unlock(); }, { passive: true, capture: true }));
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") { setPlaybackSession(); resumeCtx(ac); }
+  });
+  window.addEventListener("pageshow", function () { setPlaybackSession(); resumeCtx(ac); });
 
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -82,7 +158,8 @@
   function pluck(midi, o) {
     o = o || {};
     if (!ac) return false;
-    if (ac.state !== "running") { try { ac.resume(); } catch (e) {} }
+    setPlaybackSession();
+    if (ac.state !== "running") resumeCtx(ac);
     const tech = techOf(o);
     const t0 = ac.currentTime + Math.max(0, o.when || 0) + 0.004;
     const f = hz(midi), vel = Math.max(0.15, Math.min(1, o.vel == null ? 0.85 : o.vel));
@@ -118,8 +195,8 @@
 
     if (tech === "finger") {
       const thump = ac.createOscillator(); thump.type = "sine";
-      thump.frequency.setValueAtTime(Math.max(48, f * 0.5), t0);
-      thump.frequency.exponentialRampToValueAtTime(Math.max(36, f * 0.42), t0 + 0.09);
+      thump.frequency.setValueAtTime(Math.max(118, f * 0.92), t0);
+      thump.frequency.exponentialRampToValueAtTime(Math.max(110, f * 0.72), t0 + 0.09);
       const tg = ac.createGain();
       tg.gain.setValueAtTime(0.0001, t0);
       tg.gain.exponentialRampToValueAtTime(0.28 * vel, t0 + 0.012);
@@ -134,7 +211,7 @@
       osc.disconnect(); osc.connect(growl); growl.connect(lp);
     }
 
-    const amp = (tech === "slap" ? 0.50 : tech === "pick" ? 0.42 : 0.38) * vel;
+    const amp = (tech === "slap" ? 0.62 : tech === "pick" ? 0.54 : 0.50) * vel;
     const atk = tech === "slap" || tech === "pop" ? 0.0009 : tech === "pick" ? 0.0014 : 0.011;
     g.gain.setValueAtTime(0, t0);
     g.gain.linearRampToValueAtTime(amp, t0 + atk);
@@ -155,8 +232,8 @@
 
     if (tech === "slap" || tech === "pop") {
       const thump = ac.createOscillator(); thump.type = "sine";
-      thump.frequency.setValueAtTime(tech === "pop" ? 260 : 78, t0);
-      thump.frequency.exponentialRampToValueAtTime(tech === "pop" ? 68 : 34, t0 + 0.058);
+      thump.frequency.setValueAtTime(tech === "pop" ? 280 : 148, t0);
+      thump.frequency.exponentialRampToValueAtTime(tech === "pop" ? 132 : 112, t0 + 0.058);
       const tg = ac.createGain();
       tg.gain.setValueAtTime(0.0001, t0);
       tg.gain.exponentialRampToValueAtTime((tech === "pop" ? 0.22 : 0.38) * vel, t0 + 0.002);
@@ -186,7 +263,8 @@
   function slide(fromMidi, toMidi, o) {
     o = o || {};
     if (!ac) return false;
-    if (ac.state !== "running") { try { ac.resume(); } catch (e) {} }
+    setPlaybackSession();
+    if (ac.state !== "running") resumeCtx(ac);
     const t0 = ac.currentTime + Math.max(0, o.when || 0) + 0.002;
     const vel = Math.max(0.12, Math.min(1, o.vel == null ? 0.42 : o.vel));
     const f0 = hz(fromMidi || 28), f1 = hz(toMidi || fromMidi || 28);
@@ -235,16 +313,23 @@
 
   function drum(kind, when) {
     if (!ac && !build()) return false;
-    if (ac.state !== "running") { try { ac.resume(); } catch (e) {} }
+    setPlaybackSession();
+    if (ac.state !== "running") resumeCtx(ac);
     const t0 = ac.currentTime + Math.max(0, when || 0) + 0.002;
 
     if (kind === "kick") {
       const o = ac.createOscillator(); o.type = "sine";
-      o.frequency.setValueAtTime(148, t0);
-      o.frequency.exponentialRampToValueAtTime(46, t0 + 0.09);
-      o.frequency.exponentialRampToValueAtTime(36, t0 + 0.22);
-      const g = ac.createGain(); envHit(g, t0, 0.95, 0.003, 0.28);
+      o.frequency.setValueAtTime(168, t0);
+      o.frequency.exponentialRampToValueAtTime(92, t0 + 0.09);
+      o.frequency.exponentialRampToValueAtTime(68, t0 + 0.22);
+      const g = ac.createGain(); envHit(g, t0, 1.05, 0.003, 0.28);
       o.connect(g); g.connect(drumBus); o.start(t0); o.stop(t0 + 0.3);
+
+      const body = ac.createOscillator(); body.type = "triangle";
+      body.frequency.setValueAtTime(196, t0);
+      body.frequency.exponentialRampToValueAtTime(128, t0 + 0.12);
+      const bg = ac.createGain(); envHit(bg, t0, 0.42, 0.004, 0.18);
+      body.connect(bg); bg.connect(drumBus); body.start(t0); body.stop(t0 + 0.2);
 
       const click = noiseBurst(0.018, 3.2);
       const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1800;
@@ -287,7 +372,8 @@
 
   function clickDrum(when, accent) {
     if (!ac && !build()) return false;
-    if (ac.state !== "running") { try { ac.resume(); } catch (e) {} }
+    setPlaybackSession();
+    if (ac.state !== "running") resumeCtx(ac);
     const t0 = ac.currentTime + Math.max(0, when || 0) + 0.002;
     const o = ac.createOscillator(); o.type = "triangle";
     o.frequency.value = accent ? 1680 : 1120;
@@ -304,6 +390,14 @@
   window.XBassSynth40 = {
     unlock: unlock, pluck: pluck, slide: slide, drum: drum, click: clickDrum, hz: hz,
     ready: function () { return !!ac && ac.state === "running"; },
-    ctx: function () { return ac; }
+    ctx: function () { return ac; },
+    session: function () { try { return navigator.audioSession ? navigator.audioSession.type : null; } catch (e) { return null; } },
+    silentArmed: function () { return !!silentArmed; },
+    master: function () { return out; }
+  };
+  window.XBassAudioUnlock = {
+    session: setPlaybackSession,
+    unlock: unlock,
+    resume: resumeCtx
   };
 })();

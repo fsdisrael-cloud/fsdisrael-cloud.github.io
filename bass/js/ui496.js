@@ -6,7 +6,9 @@
 
   function safeResume(ctx) {
     try {
-      if (ctx && ctx.state === "suspended") {
+      if (window.XBassAudioUnlock && XBassAudioUnlock.session) XBassAudioUnlock.session();
+      else if ("audioSession" in navigator) { try { navigator.audioSession.type = "playback"; } catch (e) {} }
+      if (ctx && (ctx.state === "suspended" || ctx.state === "interrupted")) {
         var p = ctx.resume();
         if (p && p.catch) p.catch(function () {});
       }
@@ -15,8 +17,11 @@
 
   function clickSound() {
     try {
+      if (window.XBassSynth40 && XBassSynth40.unlock) try { XBassSynth40.unlock(); } catch (e) {}
       var Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
+      if (window.XBassAudioUnlock && XBassAudioUnlock.session) XBassAudioUnlock.session();
+      else if ("audioSession" in navigator) { try { navigator.audioSession.type = "playback"; } catch (err) {} }
       if (!clickCtx) clickCtx = new Ctx();
       var ctx = clickCtx;
       safeResume(ctx);

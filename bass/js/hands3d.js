@@ -1,4 +1,4 @@
-/* X-BASS 5.0.8: taut steel-string vibration, under-finger fret glow, studio screens. */
+/* X-BASS 5.0.9: larger plucking hand, fingers above the strings, sealed wrists, visible fretting thumb, natural nails. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -28,89 +28,93 @@
   let lastNoteKey = "", lastOnsetT = -1e9;
   const restQ = { left: {}, right: {} };
   const FRETBOARD_TOP_Y = 4;
+  const STRING_PLANE_Z = 18;
+  const HAND_CLEAR_Z = 38;
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
   function makeSkinTexture() {
+    const S = 1024;
     const c = document.createElement("canvas");
-    c.width = 512; c.height = 512;
+    c.width = S; c.height = S;
     const x = c.getContext("2d");
-    x.fillStyle = "#dfa88a";
-    x.fillRect(0, 0, 512, 512);
+    x.fillStyle = "#e0b094";
+    x.fillRect(0, 0, S, S);
     let sd = 19;
     const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-    for (let i = 0; i < 90; i++) {
-      const px = rnd() * 512, py = rnd() * 512, r = 18 + rnd() * 70;
+    for (let i = 0; i < 160; i++) {
+      const px = rnd() * S, py = rnd() * S, r = 28 + rnd() * 120;
       const g = x.createRadialGradient(px, py, 2, px, py, r);
-      const warm = rnd() > 0.45;
-      g.addColorStop(0, warm ? "rgba(206,118,92,0.28)" : "rgba(242,196,168,0.24)");
-      g.addColorStop(1, "rgba(223,168,138,0)");
+      const warm = rnd() > 0.42;
+      g.addColorStop(0, warm ? "rgba(198,112,88,0.30)" : "rgba(246,206,180,0.26)");
+      g.addColorStop(1, "rgba(224,176,148,0)");
       x.fillStyle = g;
       x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
     }
-    for (let i = 0; i < 4200; i++) {
-      const px = rnd() * 512, py = rnd() * 512;
-      x.fillStyle = rnd() > 0.5 ? "rgba(156,92,72,0.16)" : "rgba(255,230,210,0.16)";
-      x.fillRect(px, py, 1.1, 1.1);
+    for (let i = 0; i < 14000; i++) {
+      const px = rnd() * S, py = rnd() * S;
+      x.fillStyle = rnd() > 0.5 ? "rgba(150,88,70,0.14)" : "rgba(255,232,214,0.15)";
+      x.fillRect(px, py, 1.15, 1.15);
     }
-    for (let i = 0; i < 28; i++) {
-      const px = rnd() * 512, py = rnd() * 512;
-      x.strokeStyle = "rgba(176,108,86,0.10)";
-      x.lineWidth = 1;
+    for (let i = 0; i < 48; i++) {
+      const px = rnd() * S, py = rnd() * S;
+      x.strokeStyle = "rgba(176,108,86,0.11)";
+      x.lineWidth = 1.2;
       x.beginPath();
-      x.arc(px, py, 6 + rnd() * 10, 0.2, 2.4);
+      x.arc(px, py, 8 + rnd() * 16, 0.2, 2.4);
       x.stroke();
     }
     /* Soft tendon ridges and knuckle wells so the normal/bump map reads as living skin. */
-    for (let i = 0; i < 9; i++) {
-      const x0 = 48 + i * 48;
-      x.strokeStyle = "rgba(168,96,78,0.13)";
-      x.lineWidth = 7;
+    for (let i = 0; i < 14; i++) {
+      const x0 = 40 + i * 70;
+      x.strokeStyle = "rgba(168,96,78,0.14)";
+      x.lineWidth = 9;
       x.beginPath();
       x.moveTo(x0, 40);
-      x.bezierCurveTo(x0 + 10, 170, x0 - 8, 320, x0 + 6, 490);
+      x.bezierCurveTo(x0 + 14, 340, x0 - 10, 680, x0 + 8, 1000);
       x.stroke();
-      x.strokeStyle = "rgba(255,226,206,0.10)";
-      x.lineWidth = 2.2;
+      x.strokeStyle = "rgba(255,226,206,0.11)";
+      x.lineWidth = 2.6;
       x.beginPath();
-      x.moveTo(x0 + 4, 46);
-      x.bezierCurveTo(x0 + 12, 176, x0 - 4, 326, x0 + 8, 486);
+      x.moveTo(x0 + 5, 46);
+      x.bezierCurveTo(x0 + 16, 346, x0 - 6, 686, x0 + 10, 996);
       x.stroke();
     }
-    for (let i = 0; i < 12; i++) {
-      const px = 70 + (i % 4) * 110, py = 90 + Math.floor(i / 4) * 140;
-      const g = x.createRadialGradient(px, py, 2, px, py, 22);
-      g.addColorStop(0, "rgba(154,86,70,0.22)");
-      g.addColorStop(1, "rgba(223,168,138,0)");
+    for (let i = 0; i < 20; i++) {
+      const px = 90 + (i % 5) * 180, py = 120 + Math.floor(i / 5) * 220;
+      const g = x.createRadialGradient(px, py, 3, px, py, 36);
+      g.addColorStop(0, "rgba(168,92,74,0.26)");
+      g.addColorStop(1, "rgba(224,176,148,0)");
       x.fillStyle = g;
-      x.beginPath(); x.arc(px, py, 22, 0, Math.PI * 2); x.fill();
+      x.beginPath(); x.arc(px, py, 36, 0, Math.PI * 2); x.fill();
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2.4, 2.4);
-    tex.anisotropy = 4;
+    tex.repeat.set(2.2, 2.2);
+    tex.anisotropy = 8;
     return tex;
   }
 
   function makeNormalTexture(srcCanvas) {
+    const S = srcCanvas.width || 1024;
     const c = document.createElement("canvas");
-    c.width = 512; c.height = 512;
+    c.width = S; c.height = S;
     const x = c.getContext("2d");
-    const src = srcCanvas.getContext("2d").getImageData(0, 0, 512, 512).data;
-    const out = x.createImageData(512, 512);
+    const src = srcCanvas.getContext("2d").getImageData(0, 0, S, S).data;
+    const out = x.createImageData(S, S);
     const h = (ix, iy) => {
-      const px = ((ix + 512) % 512), py = ((iy + 512) % 512);
-      const i = (py * 512 + px) * 4;
+      const px = ((ix + S) % S), py = ((iy + S) % S);
+      const i = (py * S + px) * 4;
       return (src[i] * 0.3 + src[i + 1] * 0.5 + src[i + 2] * 0.2) / 255;
     };
-    for (let y = 0; y < 512; y++) {
-      for (let x0 = 0; x0 < 512; x0++) {
+    for (let y = 0; y < S; y++) {
+      for (let x0 = 0; x0 < S; x0++) {
         const dx = h(x0 + 1, y) - h(x0 - 1, y);
         const dy = h(x0, y + 1) - h(x0, y - 1);
-        const i = (y * 512 + x0) * 4;
-        out.data[i] = Math.max(0, Math.min(255, 128 - dx * 220));
-        out.data[i + 1] = Math.max(0, Math.min(255, 128 - dy * 220));
+        const i = (y * S + x0) * 4;
+        out.data[i] = Math.max(0, Math.min(255, 128 - dx * 240));
+        out.data[i + 1] = Math.max(0, Math.min(255, 128 - dy * 240));
         out.data[i + 2] = 255;
         out.data[i + 3] = 255;
       }
@@ -118,7 +122,28 @@
     x.putImageData(out, 0, 0);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2.4, 2.4);
+    tex.repeat.set(2.2, 2.2);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  function makeRoughTexture(srcCanvas) {
+    const S = srcCanvas.width || 1024;
+    const c = document.createElement("canvas");
+    c.width = S; c.height = S;
+    const x = c.getContext("2d");
+    const src = srcCanvas.getContext("2d").getImageData(0, 0, S, S).data;
+    const out = x.createImageData(S, S);
+    for (let i = 0; i < src.length; i += 4) {
+      const lum = (src[i] * 0.3 + src[i + 1] * 0.5 + src[i + 2] * 0.2) / 255;
+      const rough = Math.max(90, Math.min(210, 168 - (lum - 0.55) * 90));
+      out.data[i] = out.data[i + 1] = out.data[i + 2] = rough;
+      out.data[i + 3] = 255;
+    }
+    x.putImageData(out, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2.2, 2.2);
     tex.anisotropy = 4;
     return tex;
   }
@@ -126,36 +151,40 @@
   function makeSkin() {
     const map = makeSkinTexture();
     const nrm = makeNormalTexture(map.image);
+    const rough = makeRoughTexture(map.image);
     return new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       map: map,
       bumpMap: map,
-      bumpScale: 0.028,
+      bumpScale: 0.034,
       normalMap: nrm,
-      normalScale: new THREE.Vector2(0.72, 0.72),
+      normalScale: new THREE.Vector2(0.78, 0.78),
+      roughnessMap: rough,
       roughness: 0.52,
       metalness: 0.0,
-      sheen: 0.56,
-      sheenRoughness: 0.48,
-      sheenColor: new THREE.Color(0xffc4a4),
-      clearcoat: 0.11,
-      clearcoatRoughness: 0.62,
-      reflectivity: 0.24
+      sheen: 0.28,
+      sheenRoughness: 0.52,
+      sheenColor: new THREE.Color(0xffd5c2),
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.58,
+      ior: 1.4,
+      reflectivity: 0.22
     });
   }
 
   function makeNail() {
     return new THREE.MeshPhysicalMaterial({
-      color: 0xe6bda6,
-      roughness: 0.46,
+      color: 0xf3d2c4,
+      roughness: 0.18,
       metalness: 0.0,
-      clearcoat: 0.18,
-      clearcoatRoughness: 0.42,
-      sheen: 0.28,
-      sheenColor: new THREE.Color(0xf0c8b4),
-      transparent: true,
-      opacity: 0.58,
-      depthWrite: false,
+      clearcoat: 0.62,
+      clearcoatRoughness: 0.16,
+      sheen: 0.12,
+      sheenColor: new THREE.Color(0xffe4d8),
+      ior: 1.38,
+      transparent: false,
+      opacity: 1,
+      depthWrite: true
     });
   }
 
@@ -253,6 +282,34 @@
     return mesh;
   }
 
+  function addNails(side) {
+    const nails = [];
+    NAIL_BONES.forEach((boneName) => {
+      const geo = new THREE.SphereGeometry(1, 14, 10);
+      const mesh = new THREE.Mesh(geo, nailMat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.name = side + "-nail-" + boneName;
+      mesh.userData.bone = boneName;
+      mesh.userData.tip = boneName.replace("phalanx-distal", "tip");
+      mesh.renderOrder = 7;
+      const lunula = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshPhysicalMaterial({
+        color: 0xf7e6dc,
+        roughness: 0.28,
+        metalness: 0,
+        clearcoat: 0.22,
+        transparent: true,
+        opacity: 0.78
+      }));
+      lunula.name = mesh.name + "-lunula";
+      mesh.add(lunula);
+      mesh.userData.lunula = lunula;
+      scene.add(mesh);
+      nails.push(mesh);
+    });
+    return nails;
+  }
+
   function addKnuckles(side) {
     const knuckles = [];
     FINGERS.forEach((finger) => {
@@ -269,8 +326,8 @@
   function addForearm(side) {
     /* Wrist-end radius is smaller so the forearm tapers into the wrist pivot instead of a hard cylinder step. */
     const geo = THREE.CylinderGeometry
-      ? new THREE.CylinderGeometry(0.0215, 0.0295, 0.22, 28, 6, false)
-      : new THREE.CapsuleGeometry(0.026, 0.16, 8, 24);
+      ? new THREE.CylinderGeometry(0.0235, 0.0315, 0.24, 32, 8, false)
+      : new THREE.CylinderGeometry(0.026, 0.03, 0.22, 28, 6, false);
     const mesh = new THREE.Mesh(geo, skinMat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -301,6 +358,16 @@
       sheen: 0.12,
       sheenColor: new THREE.Color(0x2a2e34)
     });
+  }
+
+  function addWristPlug(side) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), skinMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = side + "-wrist-plug";
+    mesh.userData.side = side;
+    scene.add(mesh);
+    return mesh;
   }
 
   function addWristCuff(side) {
@@ -348,9 +415,6 @@
       const bury = mesh.userData.side === "left" ? 0.50 : 0.30;
       mesh.position.copy(aim.wrist).addScaledVector(aim.dir, len * bury);
     }
-    if (mesh.userData.side === "left") {
-      mesh.position.z -= Math.max(14, 0.022 * scale);
-    }
     mesh.visible = true;
   }
 
@@ -363,14 +427,19 @@
     const r = Math.max(11.5, 0.0238 * scale);
     mesh.visible = true;
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
-    if (mesh.userData.side === "left") {
-      mesh.position.copy(aim.wrist).addScaledVector(intoPalm, r * 0.04);
-      mesh.position.z -= r * 0.55;
-      mesh.scale.set(r * 0.98, r * 0.86, r * 0.70);
-    } else {
-      mesh.position.copy(aim.wrist).addScaledVector(intoPalm, r * 0.10);
-      mesh.scale.set(r * 1.08, r * 1.02, r * 0.96);
-    }
+    mesh.position.copy(aim.wrist).addScaledVector(intoPalm, r * 0.08);
+    mesh.scale.set(r * 1.18, r * 1.12, r * 1.08);
+  }
+
+  function aimWristPlug(mesh, bones, scale) {
+    if (!mesh || !bones || !bones.wrist) return;
+    const aim = wristDir(mesh, bones);
+    const r = Math.max(13.2, 0.0274 * scale);
+    mesh.visible = true;
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
+    mesh.position.copy(aim.wrist).addScaledVector(aim.dir, r * 0.02);
+    mesh.position.z += r * 0.18;
+    mesh.scale.set(r * 1.38, r * 1.12, r * 1.32);
   }
 
   function aimWristCuff(mesh, bones, scale) {
@@ -378,8 +447,7 @@
     const aim = wristDir(mesh, bones);
     const r = Math.max(12.4, 0.0256 * scale);
     mesh.visible = true;
-    mesh.position.copy(aim.wrist).addScaledVector(aim.dir, r * 0.18);
-    if (mesh.userData.side === "left") mesh.position.z -= r * 0.22;
+    mesh.position.copy(aim.wrist).addScaledVector(aim.dir, r * 0.22);
     if (mesh.userData.torus) {
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), aim.dir);
       mesh.scale.set(r * 1.02, r * 1.02, r * 0.92);
@@ -721,8 +789,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.0.8"),
-      loader.loadAsync("assets/hands/right.glb?v=5.0.8")
+      loader.loadAsync("assets/hands/left.glb?v=5.0.9"),
+      loader.loadAsync("assets/hands/right.glb?v=5.0.9")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -731,14 +799,16 @@
       right.bones = reparent(right.root);
       storeRest("left", left.bones);
       storeRest("right", right.bones);
-      left.nails = [];
-      right.nails = [];
+      left.nails = addNails("left");
+      right.nails = addNails("right");
       left.knuckles = addKnuckles("left");
       right.knuckles = addKnuckles("right");
       left.forearm = addForearm("left");
       right.forearm = addForearm("right");
       left.wristBlend = addWristBlend("left");
       right.wristBlend = addWristBlend("right");
+      left.wristPlug = addWristPlug("left");
+      right.wristPlug = addWristPlug("right");
       left.cuff = addWristCuff("left");
       right.cuff = addWristCuff("right");
       scene.add(left.root);
@@ -767,9 +837,59 @@
     return p;
   }
 
-  function syncNails(hand) {
+  function syncNails(hand, scale) {
     if (!hand || !hand.nails) return;
-    hand.nails.forEach((nail) => { nail.visible = false; });
+    hand.nails.forEach((nail) => {
+      const bone = hand.bones[nail.userData.bone];
+      const tipBone = hand.bones[nail.userData.tip];
+      if (!bone || !tipBone) { nail.visible = false; return; }
+      const a = worldOf(bone), b = worldOf(tipBone);
+      const dir = b.clone().sub(a);
+      if (dir.lengthSq() < 1e-8) { nail.visible = false; return; }
+      dir.normalize();
+      const dorsal = new THREE.Vector3(0, 0, 1);
+      const side = new THREE.Vector3().crossVectors(dir, dorsal);
+      if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+      side.normalize();
+      const up = new THREE.Vector3().crossVectors(side, dir).normalize();
+      if (up.z < 0) up.negate();
+      const len = Math.max(4.6, 0.0092 * (scale || 900));
+      const wid = len * 0.58;
+      const thick = len * 0.18;
+      nail.visible = true;
+      nail.position.copy(a).lerp(b, 0.64).addScaledVector(up, thick * 2.4 + 3.2);
+      const m = new THREE.Matrix4().makeBasis(side, dir, up);
+      nail.quaternion.setFromRotationMatrix(m);
+      nail.scale.set(wid, len, thick);
+      const lunula = nail.userData.lunula;
+      if (lunula) {
+        lunula.position.set(0, -0.42, 0.18);
+        lunula.scale.set(0.62, 0.28, 0.55);
+      }
+    });
+  }
+
+  function minFingerZ(hand) {
+    let minZ = 1e9;
+    if (!hand || !hand.bones) return minZ;
+    Object.keys(CHAINS).forEach((finger) => {
+      CHAINS[finger].forEach((name) => {
+        const bone = hand.bones[name];
+        if (!bone) return;
+        const z = worldOf(bone).z;
+        if (z < minZ) minZ = z;
+      });
+    });
+    return minZ;
+  }
+
+  function liftAboveStrings(hand) {
+    if (!hand || !hand.root) return;
+    const minZ = minFingerZ(hand);
+    if (minZ < HAND_CLEAR_Z) {
+      hand.root.position.z += (HAND_CLEAR_Z - minZ);
+      hand.root.updateMatrixWorld(true);
+    }
   }
 
   function pickupAnchor() {
@@ -801,7 +921,7 @@
       const r = Math.max(5.0, 0.0064 * scale);
       mesh.visible = true;
       mesh.position.copy(p);
-      mesh.position.z += r * 0.72;
+      mesh.position.z += r * 0.92;
       mesh.scale.set(r * 1.22, r * 0.78, r * 0.42);
     });
   }
@@ -842,22 +962,21 @@
       if (left.bones[chain[0]]) left.bones[chain[0]].rotateX(left.sign * (active ? 0.16 : 0.12));
       if (left.bones[chain[1]]) left.bones[chain[1]].rotateZ((i - 1.5) * 0.038);
     });
-    /* Tuck the left thumb inward and behind the neck: fold the three thumb bones
-       so the tip sits behind the palm / fretboard plane instead of sticking sideways. */
-    curlFinger(left.bones, "thumb", left.sign, 0.58, 0.46, 0);
+    /* Authentic bassist grip: thumb wraps the back/top edge of the neck so the pad and knuckle peek over the top. */
+    curlFinger(left.bones, "thumb", left.sign, 0.18, 0.12, 0);
     if (left.bones["thumb-metacarpal"]) {
-      left.bones["thumb-metacarpal"].rotateZ(-1.42);
-      left.bones["thumb-metacarpal"].rotateX(left.sign * 1.28);
-      left.bones["thumb-metacarpal"].rotateY(0.08);
+      left.bones["thumb-metacarpal"].rotateZ(1.35);
+      left.bones["thumb-metacarpal"].rotateX(left.sign * -0.72);
+      left.bones["thumb-metacarpal"].rotateY(-0.12);
     }
     if (left.bones["thumb-phalanx-proximal"]) {
-      left.bones["thumb-phalanx-proximal"].rotateZ(-0.52);
-      left.bones["thumb-phalanx-proximal"].rotateX(left.sign * 0.74);
-      left.bones["thumb-phalanx-proximal"].rotateY(0.12);
+      left.bones["thumb-phalanx-proximal"].rotateZ(0.36);
+      left.bones["thumb-phalanx-proximal"].rotateX(left.sign * -0.22);
+      left.bones["thumb-phalanx-proximal"].rotateY(0.08);
     }
     if (left.bones["thumb-phalanx-distal"]) {
-      left.bones["thumb-phalanx-distal"].rotateX(left.sign * 0.48);
-      left.bones["thumb-phalanx-distal"].rotateZ(-0.18);
+      left.bones["thumb-phalanx-distal"].rotateX(left.sign * 0.10);
+      left.bones["thumb-phalanx-distal"].rotateZ(0.06);
     }
 
     left.root.scale.setScalar(scale);
@@ -874,15 +993,17 @@
       /* Seat the visual pad on the fret marker so the glow sits under the fingertip. */
       left.root.position.x += portrait ? 0 : 2;
       left.root.position.y += portrait ? 0 : 0;
-      /* Keep the pressing pad in front of the board so the fret glow cannot paint over the fingertip. */
-      left.root.position.z += (FRETBOARD_TOP_Y + 9.5) - wp.z;
+      /* Keep the pressing pad in front of the strings so the fingertip never sinks under the steel. */
+      left.root.position.z += HAND_CLEAR_Z - wp.z;
       left.root.updateMatrixWorld(true);
     }
+    liftAboveStrings(left);
     left.root.visible = true;
     aimForearm(left.forearm, left.bones, scale);
     aimWristBlend(left.wristBlend, left.bones, scale);
+    aimWristPlug(left.wristPlug, left.bones, scale);
     aimWristCuff(left.cuff, left.bones, scale);
-    syncNails(left);
+    syncNails(left, scale);
     syncKnuckles(left, scale);
     window.__handDbg = window.__handDbg || {};
     window.__handDbg.left = { tip: tip, scale: scale, px: tip.px, pressIdx: pressIdx, pxStage: px, sy: sy };
@@ -918,8 +1039,8 @@
     const pluck = stageToWorld(fit, dpr, pluckX, strY, hostW, hostH);
     pluck.x -= shiftX;
     const bodyPx = 90 * thumb.px;
-    /* 35% larger than v5.0.3 so the plucking hand matches the strings and pickups. */
-    const scale = Math.max(1280 * thumb.px, bodyPx * 11.8) * 1.35;
+    /* 5.0.9: +38% over 5.0.8 so the plucking hand fills the top close-up over the P-bass pickup. */
+    const scale = Math.max(1280 * thumb.px, bodyPx * 11.8) * 1.35 * 1.38;
     const t = (o && o.t) || 0;
     const playing = !!(o && o.playing && note && !note.rest);
     const phase = playing ? Math.sin(t * 18) : 0;
@@ -942,8 +1063,9 @@
       curlFinger(right.bones, "ring", right.sign, 0.88, 0.74, 0.42);
       curlFinger(right.bones, "pinky", right.sign, 0.94, 0.80, 0.46);
     } else {
-      curlFinger(right.bones, "index", right.sign, iStroke ? 0.28 + 0.16 * Math.abs(phase) : 0.10, iStroke ? 0.22 : 0.08, 0.05);
-      curlFinger(right.bones, "middle", right.sign, !iStroke && playing ? 0.28 + 0.16 * Math.abs(phase) : 0.12, !iStroke && playing ? 0.22 : 0.08, 0.05);
+      const hook = portrait ? 0.18 : 0;
+      curlFinger(right.bones, "index", right.sign, (iStroke ? 0.92 + 0.12 * Math.abs(phase) : 0.78) + hook, (iStroke ? 0.78 : 0.66) + hook, 0.42 + hook * 0.4);
+      curlFinger(right.bones, "middle", right.sign, (!iStroke && playing ? 0.92 + 0.12 * Math.abs(phase) : 0.80) + hook, (!iStroke && playing ? 0.78 : 0.68) + hook, 0.44 + hook * 0.4);
       curlFinger(right.bones, "ring", right.sign, 0.78, 0.68, 0.40);
       curlFinger(right.bones, "pinky", right.sign, 0.86, 0.74, 0.44);
       curlFinger(right.bones, "thumb", right.sign, 0.02, 0.01, 0);
@@ -972,7 +1094,7 @@
     if (slapMode) right.root.rotation.set(1.02, -Math.PI / 2, 0.58);
     else if (pickMode) right.root.rotation.set(0.04, -Math.PI / 2, -0.02);
     else right.root.rotation.set(0.04, -Math.PI / 2, -0.02);
-    right.root.position.set(thumb.x - 18, thumb.y + 36, 30);
+    right.root.position.set(thumb.x - 18, thumb.y + 36, 42);
     right.root.updateMatrixWorld(true);
 
     const thumbTip = right.bones["thumb-tip"];
@@ -1052,11 +1174,13 @@
         right.root.updateMatrixWorld(true);
       }
     }
+    liftAboveStrings(right);
     right.root.visible = true;
     aimForearm(right.forearm, right.bones, scale);
     aimWristBlend(right.wristBlend, right.bones, scale);
+    aimWristPlug(right.wristPlug, right.bones, scale);
     aimWristCuff(right.cuff, right.bones, scale);
-    syncNails(right);
+    syncNails(right, scale);
     syncKnuckles(right, scale);
     placePick(scale, pickMode);
     window.__handDbg = window.__handDbg || {};
@@ -1078,6 +1202,14 @@
       stringMeshes.forEach((m) => { m.visible = false; });
       if (left && left.cuff) left.cuff.visible = false;
       if (right && right.cuff) right.cuff.visible = false;
+      if (left && left.wristPlug) left.wristPlug.visible = false;
+      if (right && right.wristPlug) right.wristPlug.visible = false;
+      if (left && left.forearm) left.forearm.visible = false;
+      if (right && right.forearm) right.forearm.visible = false;
+      if (left && left.wristBlend) left.wristBlend.visible = false;
+      if (right && right.wristBlend) right.wristBlend.visible = false;
+      if (left && left.nails) left.nails.forEach((n) => { n.visible = false; });
+      if (right && right.nails) right.nails.forEach((n) => { n.visible = false; });
       if (renderer) renderer.clear();
       return;
     }
