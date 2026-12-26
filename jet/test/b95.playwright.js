@@ -106,7 +106,7 @@ async function main() {
         innerW: innerWidth,
       };
     });
-    assert.ok(/V 2\.00/.test(opening.ver), "badge " + opening.ver);
+    assert.ok(/V 2\.01/.test(opening.ver), "badge " + opening.ver);
     assert.ok(opening.lang && opening.how, "English/HOW TO missing");
     assert.ok(opening.how.left - opening.lang.right >= 6, `English/HOW TO gap ${opening.how.left - opening.lang.right}`);
     assert.ok(opening.levels && opening.settings, "LEVELS/SETTINGS missing");

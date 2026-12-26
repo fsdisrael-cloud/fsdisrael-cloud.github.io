@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=68";
 import { patchDetail, missileTex } from "./tex.js?v=85b";
-import { runwayMaps } from "./glworld.js?v=200a";
+import { runwayMaps } from "./glworld.js?v=201a";
 
 const PI = Math.PI;
 
@@ -471,6 +471,15 @@ function buildJet(kind, vk = "", variant = null) {
     const tx = n ? sx / n : 5, ty = n ? sy / n : 0, tz = n ? sz / n : 1;
     navL.position.set(-tx, ty - 0.2, tz); navR.position.set(tx, ty - 0.2, tz); }
   root.add(navL, navR);
+  if (kind === "player") {
+    const ledMat = (hex) => new THREE.MeshBasicMaterial({ color: hex, toneMapped: false, fog: false });
+    const ledL = new THREE.Mesh(G.sphereLo, ledMat(0xff2418));
+    const ledR = new THREE.Mesh(G.sphereLo, ledMat(0x2dff6a));
+    ledL.scale.setScalar(0.046); ledR.scale.setScalar(0.046);
+    ledL.name = "navLedL"; ledR.name = "navLedR";
+    ledL.userData.navLed = true; ledR.userData.navLed = true;
+    navL.add(ledL); navR.add(ledR);
+  }
   // cockpit (first-person) extras — camera eye is at (0, 1.0, -2.4) looking -Z, so interior sits in front of the lens
   const cockpit = new THREE.Group();
   const frameM = pbr({ color: 0x12151a, metalness: 0.72, roughness: 0.42, envMapIntensity: 0.9 });
@@ -729,7 +738,11 @@ export function setCockpitMode(plane, on) {
   if (u.hardMissiles) for (const m of u.hardMissiles) if (m.parent) m.parent.visible = true;
   if (u.flame) u.flame.visible = true;
   if (u.core) u.core.visible = true;
-  plane.traverse((o) => { if (o.isMesh) o.visible = true; });
+  plane.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.userData?.muzzleFlash) { o.visible = false; return; }
+    o.visible = true;
+  });
 }
 export function createEnemyJet(vk = "red", variant = null) {
   const g = buildJet("enemy", vk, variant);

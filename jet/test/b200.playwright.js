@@ -1,4 +1,4 @@
-// Build 200 verification: thin wisps, retracted gear, bronze-gold menus, eject, V 2.00.
+// Build 200 verification: thin wisps, retracted gear, bronze-gold menus, eject, V 2.01.
 import { spawn } from "child_process";
 import http from "http";
 import fs from "fs";
@@ -35,7 +35,7 @@ async function ensureServer() {
 }
 
 async function boot(page, scene, extra = "") {
-  await page.goto(`http://127.0.0.1:8765/jet/index.html?scene=${scene}&v=200a&nocache=${Date.now()}${extra}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.goto(`http://127.0.0.1:8765/jet/index.html?scene=${scene}&v=201a&nocache=${Date.now()}${extra}`, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForFunction(() => window.__jet?.game && document.body.classList.contains("gl-ready"), null, { timeout: 90000 });
   await page.evaluate(() => window.__ubu.play());
   await page.waitForFunction(() => window.__ubu.state() === "playing", null, { timeout: 60000 });
@@ -108,7 +108,7 @@ async function main() {
   {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     attachErrors(page, pageErrors, consoleErrors);
-    await page.goto(`http://127.0.0.1:8765/jet/index.html?v=200a&nocache=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.goto(`http://127.0.0.1:8765/jet/index.html?v=201a&nocache=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForFunction(() => window.__jet?.game && document.body.classList.contains("gl-ready"), null, { timeout: 90000 });
     await page.waitForTimeout(1200);
     const opening = await page.evaluate(() => ({
@@ -116,7 +116,7 @@ async function main() {
       scrollW: document.documentElement.scrollWidth,
       innerW: innerWidth,
     }));
-    assert.ok(/V 2\.00/.test(opening.ver), "badge " + opening.ver);
+    assert.ok(/V 2\.01/.test(opening.ver), "badge " + opening.ver);
     assert.ok(opening.scrollW <= opening.innerW + 0.5, "right-edge overflow");
     report.opening = opening;
     await page.screenshot({ path: "/tmp/b200_opening_v200.png", type: "png", timeout: 90000 });
@@ -127,7 +127,7 @@ async function main() {
   for (const vp of [{ w: 844, h: 390, tag: "l" }, { w: 390, h: 844, tag: "p" }]) {
     const page = await browser.newPage({ viewport: { width: vp.w, height: vp.h }, isMobile: true, hasTouch: true });
     attachErrors(page, pageErrors, consoleErrors);
-    await page.goto(`http://127.0.0.1:8765/jet/index.html?v=200a&nocache=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.goto(`http://127.0.0.1:8765/jet/index.html?v=201a&nocache=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForFunction(() => window.__jet?.game && document.body.classList.contains("gl-ready"), null, { timeout: 90000 });
     await page.waitForTimeout(600);
 

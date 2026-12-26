@@ -1,19 +1,19 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=200a";
-import { createHud } from "./hud.js?v=200a";
+import { createGame } from "./game.js?v=201a";
+import { createHud } from "./hud.js?v=201a";
 import { createControls } from "./controls.js?v=95f";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=96a";
+import { createAudio, trackFor } from "./audio.js?v=201a";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
-import { readTod, writeTod } from "./tod93.js?v=200a";
+import { readTod, writeTod } from "./tod93.js?v=201a";
 import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
-import { setSurreal, tickStyle } from "./surreal.js?v=74c";
+import { setSurreal, tickStyle } from "./surreal.js?v=201a";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
 import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=94a";
-import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=200a";
+import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=201a";
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 100;
+const BUILD = 101;
 function verLabel(n) {
   const b = +n || 0;
   if (b >= 100) return "V 2." + String(b - 100).padStart(2, "0");
@@ -788,9 +788,8 @@ requestAnimationFrame(frame);
     const scenes = SCENE_PRESETS.map((s) => `<button type="button" class="era-terrain${s.id === curScene ? " on" : ""}" data-scene="${s.id}">${s.name}</button>`).join("");
     const tod = readTod();
     const roadThumb = `<svg class="era-road-thumb" viewBox="0 0 120 64" aria-hidden="true"><path d="M8 40 L28 28 L78 24 L108 34 L112 42 L18 46 Z" fill="#f3f1ea"/><path d="M34 28 C48 16 78 16 90 28 L86 34 L40 34 Z" fill="#c8922a"/><rect x="86" y="36" width="24" height="3" fill="#ff2030"/><circle cx="36" cy="46" r="7" fill="#1a1d22"/><circle cx="92" cy="46" r="7" fill="#1a1d22"/><rect x="96" y="40" width="3" height="3" fill="#8ad4ff"/><rect x="101" y="40" width="3" height="3" fill="#8ad4ff"/><rect x="106" y="40" width="3" height="3" fill="#8ad4ff"/></svg>`;
-    showPanel("SCENE & JET", `<div class="era-pick" id="era-pick"><div class="era-head"><button type="button" id="era-back" class="era-back">← BACK</button><b>SCENE &amp; JET</b></div><div class="era-tod"><button type="button" data-tod="day" class="${tod === "day" ? "on" : ""}">DAY</button><button type="button" data-tod="night" class="${tod === "night" ? "on" : ""}">NIGHT</button></div><div class="era-terrains" id="era-terrains">${scenes}</div><div class="era-grid">${cards.replace('data-craft="roadster"', 'data-craft="roadster"')}</div><div class="era-road-preview">${roadThumb}<span>2026 ROADSTER 2 · ROCKET</span></div><div class="era-favs" id="era-favs">${jets}</div><div class="era-scene"><button type="button" id="era-prev">PREV SCENE</button><button type="button" id="era-next">NEW SCENE</button></div></div>`);
+    showPanel("SCENE & JET", `<div class="era-pick" id="era-pick"><div class="era-head"><b>SCENE &amp; JET</b></div><div class="era-tod"><button type="button" data-tod="day" class="${tod === "day" ? "on" : ""}">DAY</button><button type="button" data-tod="night" class="${tod === "night" ? "on" : ""}">NIGHT</button></div><div class="era-terrains" id="era-terrains">${scenes}</div><div class="era-grid">${cards.replace('data-craft="roadster"', 'data-craft="roadster"')}</div><div class="era-road-preview">${roadThumb}<span>2026 ROADSTER 2 · ROCKET</span></div><div class="era-favs" id="era-favs">${jets}</div><div class="era-scene"><button type="button" id="era-prev">PREV SCENE</button><button type="button" id="era-next">NEW SCENE</button></div></div>`);
     const close = () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); syncMenuNav(); };
-    document.getElementById("era-back")?.addEventListener("click", (ev) => { ev.stopPropagation(); close(); });
     document.getElementById("era-pick")?.addEventListener("click", (ev) => {
       const todBtn = ev.target.closest("button[data-tod]");
       const sceneBtn = ev.target.closest("button[data-scene]");

@@ -649,7 +649,20 @@ export function createAudio() {
     flyby(gain = 0.7) { play("pass", { gain, rate: 1.28, rate2: 0.72, lp: 14000, lp2: 3000, prio: 2 }); },
     bomb() { if (titleMix) return; play("bomb", { gain: 0.55, rate: 0.96, rate2: 0.8, lp: 4800, lp2: 1800, prio: 2 }); },
     /** release: heavy clunk of the rack, then the falling whistle */
-    bombRelease() { if (titleMix) return; play("clunk", { gain: 0.95, prio: 2, lp: 4200 }); play("bomb", { gain: 0.55, rate: 0.96, rate2: 0.8, lp: 4800, lp2: 1800, delay: 0.28, prio: 2 }); },
+    bombRelease() { if (titleMix) return; play("clunk", { gain: 0.95, prio: 2, lp: 4200 }); play("bomb", { gain: 0.62, rate: 1.02, rate2: 0.74, lp: 5200, lp2: 1600, delay: 0.18, prio: 2 }); },
+    moabBoom() {
+      if (titleMix) return;
+      try { duck(0.22, 1.6); } catch { /* ignore */ }
+      tone({ f0: 28, f1: 12, dur: 1.55, peak: 0.62, type: "sine", a: 0.012, prio: 2 });
+      tone({ f0: 46, f1: 18, dur: 1.15, peak: 0.38, type: "sine", a: 0.008, delay: 0.04, prio: 2 });
+      noise({ dur: 0.55, peak: 0.42, type: "lowpass", f0: 220, f1: 36, a: 0.004, prio: 2 });
+      play("boomA", { gain: 1.05, rate: 0.62, lp: 2400, lp2: 280, prio: 2 });
+    },
+    shieldOn() {
+      if (titleMix) return;
+      tone({ f0: 420, f1: 980, dur: 0.22, peak: 0.16, type: "sine", a: 0.01, prio: 2 });
+      tone({ f0: 880, f1: 1480, dur: 0.28, peak: 0.10, type: "triangle", a: 0.012, delay: 0.04, prio: 2 });
+    },
     explosion(big = 1, dist = 0) {
       if (titleMix) return;
       if (dist < 1800 && big >= 0.9) duck(big >= 1.5 ? 0.3 : 0.55, big >= 1.5 ? 1.2 : 0.7);
