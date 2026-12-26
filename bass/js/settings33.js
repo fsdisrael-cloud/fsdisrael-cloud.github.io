@@ -125,14 +125,33 @@
     lastBeat = b;
   }
   let counting = false;
+  function hatAt(delay, accent) {
+    try {
+      if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock();
+      if (window.XBassSynth40 && XBassSynth40.drum) { XBassSynth40.drum("hat", delay); return; }
+    } catch (e) {}
+    const a = audio(); if (!a) return;
+    const at = a.currentTime + Math.max(0, delay || 0);
+    const n = Math.max(1, Math.floor(a.sampleRate * 0.05));
+    const buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const hp = a.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 7200;
+    const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 9800; bp.Q.value = 1.1;
+    const g = a.createGain();
+    g.gain.setValueAtTime(accent ? 0.28 : 0.18, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+    src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(a.destination);
+    src.start(at); src.stop(at + 0.055);
+  }
   function countIn(bpm, cb) {
-    const bars = P.countIn | 0;
-    if (!bars || counting) return false;
+    const on = (P.countIn | 0) > 0;
+    if (!on || counting) return false;
     const a = audio(); if (!a) return false;
     counting = true;
-    const beat = 60 / bpm, n = bars * 4, t0 = a.currentTime + 0.08;
-    for (let i = 0; i < n; i++) click(t0 + i * beat, i % 4 === 0);
-    setTimeout(() => { counting = false; cb(); }, (0.08 + n * beat) * 1000 - 20);
+    const beat = 60 / (bpm || 96), n = 4, t0 = 0.08;
+    for (let i = 0; i < n; i++) hatAt(t0 + i * beat, i === 0);
+    setTimeout(() => { counting = false; cb(); }, (t0 + n * beat) * 1000 - 20);
     return true;
   }
   /* ---------- UI ---------- */
@@ -181,7 +200,7 @@
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
       '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.0.9 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.1.0 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="play-go" data-tuner="1">TUNER</button>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
@@ -227,7 +246,7 @@
       row("Notation", seg("notation", [["std", "Std"], ["tab", "Tab"], ["both", "Both"]], P.notation)) +
       '<div class="s3-tri">' + mini("Lyrics", "lyrics") + mini("Fingers", "numbers") + mini("Glow", "glow") + "</div>" +
       '<div class="s3-tri">' + mini("Metronome", "metronome") + mini("Video", "overlay") + mini("Bass synth", "bassAudio") + "</div>" +
-      row("Count-in", seg("countIn", [[0, "Off"], [1, "1 bar"], [2, "2 bars"]], P.countIn)) +
+      row("4-Beat Count-In", seg("countIn", [[0, "OFF"], [1, "ON"]], (P.countIn | 0) > 0 ? 1 : 0), "Hi-hat count before bar 1 in Learn") +
       row("Music volume", '<input type="range" min="0" max="1" step="0.05" data-n="mix" value="' + P.mix + '">') +
       row("Sync &amp; latency", '<div class="s3-step"><button type="button" data-lat="-10">−</button><span id="s3-lat">' + (P.latency > 0 ? "+" : "") + P.latency + ' ms</span><button type="button" data-lat="10">+</button></div>') +
       "</section></div>";
@@ -237,7 +256,7 @@
     return el;
   }
   function refresh(el) {
-    el.querySelectorAll(".s3-seg").forEach((s) => { const k = s.dataset.k, cur = k === "strings" && P.strAuto !== false ? "auto" : String(P[k]); s.querySelectorAll("button").forEach((b) => b.classList.toggle("on", cur === b.dataset.v)); });
+    el.querySelectorAll(".s3-seg").forEach((s) => { const k = s.dataset.k, cur = k === "strings" && P.strAuto !== false ? "auto" : k === "countIn" ? String((P.countIn | 0) > 0 ? 1 : 0) : String(P[k]); s.querySelectorAll("button").forEach((b) => b.classList.toggle("on", cur === b.dataset.v)); });
     const ss = $("s3-strsub"); if (ss) ss.textContent = strSub();
     const ab = el.querySelector('.s3-seg[data-k="strings"] [data-v="auto"]'); if (ab) ab.innerHTML = autoLbl();
     el.querySelectorAll(".s3-tog").forEach((b) => { b.classList.toggle("on", !!P[b.dataset.t]); b.setAttribute("aria-pressed", P[b.dataset.t] ? "true" : "false"); });
@@ -296,6 +315,7 @@
       const k = b.parentNode.dataset.k; let v = b.dataset.v;
       if (v === "true") v = true; else if (v === "false") v = false; else if (/^\d+$/.test(v)) v = +v;
       if (k === "strings" && window.XBass && XBass.setStrings) { XBass.setStrings(v); refresh(el); return; }
+      if (k === "countIn") v = (v | 0) > 0 ? 1 : 0;
       P[k] = v;
       if (k === "notation" && window.XBass && XBass.rerender) XBass.rerender();
     } else if (b.dataset.t) P[b.dataset.t] = !P[b.dataset.t];

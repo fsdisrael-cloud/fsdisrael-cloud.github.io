@@ -167,6 +167,14 @@
   }
   function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 
+  function paintSongSelectLabel() {
+    const pack = I18N[state.lang] || I18N.en;
+    const narrow = window.innerWidth < 520;
+    const songBtn = $("btn-song");
+    if (songBtn) songBtn.textContent = narrow ? (pack.songs || "SONGS") : (pack.song || "SONG SELECT");
+    const songHead = document.querySelector("#view-song h1[data-i='song']");
+    if (songHead) songHead.textContent = pack.song || "SONG SELECT";
+  }
   function applyI18n() {
     const pack = I18N[state.lang] || I18N.en;
     document.documentElement.lang = state.lang === "he" ? "he" : "en";
@@ -177,6 +185,7 @@
     $("lang-en").classList.toggle("on", state.lang === "en");
     $("lang-he").classList.toggle("on", state.lang === "he");
     $("btn-loop").setAttribute("aria-pressed", state.loop ? "true" : "false");
+    paintSongSelectLabel();
   }
 
   function svg(name, attrs) {
@@ -863,6 +872,7 @@
     state.jam50 = false;
     const playView = $("view-play"); if (playView) playView.classList.remove("jam-mode");
     paintJamDrums();
+    paintJamScale();
     loadSongTiming("lib37:" + song.id);   // 3.7 notes are new - old manual offsets for the old riffs no longer apply
     autoSyncSong(song);
     if (song.bpm) setBpm(song.bpm);
@@ -1464,7 +1474,7 @@
   }
   function togglePlay() {
     const starting = state.source ? !mediaPlaying : !freeRun;
-    if (starting && window.XBassSettings33 && XBassSettings33.countIn(state.bpm || 96, togglePlayRaw)) return;
+    if (starting && !state.jam50 && window.XBassSettings33 && XBassSettings33.countIn(state.bpm || 96, togglePlayRaw)) return;
     togglePlayRaw();
   }
   function togglePlayRaw() {
@@ -1551,6 +1561,7 @@
   }
   let drumPrevT = null;
   const JAM_DRUMS = ["ROCK", "FUNK", "CLICK", "OFF"];
+  const JAM_SCALES = ["OFF", "E MINOR", "E BLUES", "A MINOR", "G MAJOR"];
   function paintJamDrums() {
     const b = $("btn-drums");
     if (!b) return;
@@ -1559,7 +1570,9 @@
     const mode = JAM_DRUMS.indexOf(state.jamDrums) >= 0 ? state.jamDrums : "ROCK";
     state.jamDrums = mode;
     const label = b.querySelector("span") || b;
-    label.textContent = "DRUMS " + mode;
+    const narrow = window.innerWidth < 520;
+    label.textContent = narrow ? mode : ("DRUMS " + mode);
+    b.setAttribute("aria-label", "Jam drum groove " + mode);
     b.classList.toggle("on", on && mode !== "OFF");
     b.setAttribute("aria-pressed", on && mode !== "OFF" ? "true" : "false");
   }
@@ -1568,6 +1581,27 @@
     state.jamDrums = JAM_DRUMS[(i + 1) % JAM_DRUMS.length];
     paintJamDrums();
     drumPrevT = null;
+  }
+  function paintJamScale() {
+    const b = $("btn-scale");
+    if (!b) return;
+    const on = !!state.jam50;
+    b.hidden = !on;
+    const mode = JAM_SCALES.indexOf(state.jamScale) >= 0 ? state.jamScale : "OFF";
+    state.jamScale = mode;
+    const label = b.querySelector("span") || b;
+    const narrow = window.innerWidth < 520;
+    const compact = { OFF: "SCALE", "E MINOR": "Em", "E BLUES": "Blues", "A MINOR": "Am", "G MAJOR": "G" };
+    label.textContent = narrow ? (compact[mode] || mode) : (mode === "OFF" ? "SCALE OFF" : mode);
+    b.setAttribute("aria-label", "Jam fretboard scale guide " + (mode === "OFF" ? "SCALE OFF" : mode));
+    b.classList.toggle("on", on && mode !== "OFF");
+    b.setAttribute("aria-pressed", on && mode !== "OFF" ? "true" : "false");
+    window.__xbassJamScale = on ? mode : "OFF";
+  }
+  function cycleJamScale() {
+    const i = Math.max(0, JAM_SCALES.indexOf(state.jamScale || "OFF"));
+    state.jamScale = JAM_SCALES[(i + 1) % JAM_SCALES.length];
+    paintJamScale();
   }
   function drumTick(noteT, playing) {
     const jamGroove = !!(state.jam50 && playing);
@@ -1685,6 +1719,7 @@
   function startJam() {
     state.jam50 = true;
     state.jamDrums = state.jamDrums && JAM_DRUMS.indexOf(state.jamDrums) >= 0 ? state.jamDrums : "ROCK";
+    state.jamScale = state.jamScale && JAM_SCALES.indexOf(state.jamScale) >= 0 ? state.jamScale : "OFF";
     state.source = null;
     state.track = null;
     state.lyricQuery = null;
@@ -1700,6 +1735,7 @@
     go("play");
     const playView = $("view-play"); if (playView) playView.classList.add("jam-mode");
     paintJamDrums();
+    paintJamScale();
     paintLive({ rest: true }, 0, true);
     const pill = $("live-pill"); if (pill) pill.textContent = "JAM · tap any fret · " + state.jamDrums;
     const badge = $("note-badge"); if (badge) badge.textContent = "JAM · tap any fret";
@@ -1710,7 +1746,7 @@
     const shape = pracShape(cur), shapeAhead = ahead && ahead !== cur ? pracShape(ahead) : shape;
     if (cur && cur.fret > 0) vis.shape = shape;
     const note = cur ? { string: cur.string, fret: cur.fret, key: cur.key } : { string: 0, fret: 0, key: "rest", rest: true };
-      XBassStage33.frame({ zoom: !!state.zoom47, pick: !!state.pick48, slap: !!state.slap48, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, keepVib: true, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
+      XBassStage33.frame({ zoom: !!state.zoom47, pick: !!state.pick48, slap: !!state.slap48, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, keepVib: true, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96), jam: !!state.jam50, scale: state.jam50 ? (state.jamScale || "OFF") : "OFF" });
   }
   function chartLive(noteT) {
     if (freeRun || mediaPlaying || chartFallback || clockOverride != null) return true;
@@ -1812,7 +1848,7 @@
         if (n.t > noteT + 3) break;
         win.push(n);
       }
-      XBassStage33.frame({ zoom: zoomWanted(noteT), pick: !!state.pick48, slap: !!state.slap48, t: noteT, dt: dt, note: note, rest: !!note.rest, playing: live || !!state.jam50, keepVib: true, shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
+      XBassStage33.frame({ zoom: zoomWanted(noteT), pick: !!state.pick48, slap: !!state.slap48, t: noteT, dt: dt, note: note, rest: !!note.rest, playing: live || !!state.jam50, keepVib: true, shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96), jam: !!state.jam50, scale: state.jam50 ? (state.jamScale || "OFF") : "OFF" });
     }
     paintLive(note, noteT, live);
     if (window.XBassSettings33) XBassSettings33.tick(noteT, live, 60 / (state.bpm || 96), firstBeatT());
@@ -3658,7 +3694,9 @@
     const jamSong = $("btn-jam-song"); if (jamSong) jamSong.addEventListener("click", startJam);
     bindSyncTap("btn-jam", startJam);
     bindSyncTap("btn-drums", cycleJamDrums);
+    bindSyncTap("btn-scale", cycleJamScale);
     paintJamDrums();
+    paintJamScale();
     bindSyncTap("btn-metro", function () {
       const P = window.XBassPrefs33; if (!P) return;
       P.metronome = !P.metronome;
@@ -3689,7 +3727,7 @@
     $("lang-he").addEventListener("click", () => { state.lang = "he"; persist(); applyI18n(); });
     $("mic-btn").addEventListener("click", () => { tunerLeave(); tunerOn = true; tunerEnter(); });
 
-    window.addEventListener("resize", () => { if (current === "home") layoutHome(); });
+    window.addEventListener("resize", () => { paintSongSelectLabel(); paintJamDrums(); paintJamScale(); if (current === "home") layoutHome(); });
     window.addEventListener("orientationchange", () => { setTimeout(() => { if (current === "home") layoutHome(); }, 80); });
     if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (current === "home") layoutHome(); });
     window.__xbassBooted = true;

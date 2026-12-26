@@ -595,17 +595,32 @@ html.portrait #view-play .lyric-word, html.portrait #view-play .lyric-ph { font-
 }
 html.portrait #view-play .play-title { max-width: 28vw; }
 html.portrait #view-play .transport.slim-bot {
-  gap: 1px;
-  padding: 0 max(5px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left));
+  gap: 2px;
+  justify-content: space-between;
+  padding: 0 max(6px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
 }
-html.portrait #view-play .slim-bot { gap: 1px; }
+html.portrait #view-play .slim-bot { gap: 2px; }
 html.portrait #view-play .slim-bot .pill,
-html.portrait #view-play .slim-bot .learn-tog { padding: 0 3px; font-size: 9px; }
-html.portrait #view-play .mode-pill { gap: 2px; }
-html.portrait #view-play .mode-pill .learn-tog { min-width: 36px; padding: 0 4px; }
+html.portrait #view-play .slim-bot .learn-tog { padding: 0 4px; font-size: 8px; letter-spacing: .02em; }
+html.portrait #view-play .mode-pill { gap: 1px; padding: 1px; }
+html.portrait #view-play .mode-pill .learn-tog { min-width: 34px; padding: 0 3px; font-size: 8px; }
+html.portrait #view-play .slim-bot .bpm { gap: 2px; }
 html.portrait #view-play .slim-bot .bpm button { width: 20px; height: 20px; }
+html.portrait #view-play .slim-bot .bpm-read { min-width: 28px; }
+html.portrait #view-play .slim-bot .bpm-read b { font-size: 11px; }
 html.portrait #view-play .slim-bot #bpm-tap { display: none; }
-html.portrait #view-play #btn-jam { min-width: 42px; }
+html.portrait #view-play #btn-jam { min-width: 36px; }
+html.portrait #view-play #btn-song { min-width: 46px; max-width: 54px; }
+@media (max-width: 519px) {
+  #view-play .transport.slim-bot {
+    gap: 2px;
+    padding-left: max(6px, env(safe-area-inset-left));
+    padding-right: max(6px, env(safe-area-inset-right));
+  }
+  #view-play .slim-bot .pill,
+  #view-play .slim-bot .learn-tog { font-size: 8px; padding: 0 4px; }
+  #view-play #btn-song { min-width: 46px; }
+}
 @media (max-height: 430px) {
   #view-play .top-band.slim-top { height: 26px; min-height: 26px; max-height: 26px; }
   #view-play .slim-rail { height: 24px; min-height: 24px; max-height: 24px; }
@@ -886,12 +901,21 @@ html.portrait #song-list .song-card span { font-size: 11px; padding: 5px 6px 0; 
 html.portrait #song-list .song-card small { padding: 1px 6px 4px; font-size: 9px; }
 html:not(.portrait) #song-list .song-card img { height: 58px; }
 html:not(.portrait) #song-list .song-card span { font-size: 11px; padding: 5px 7px 0; }
-#btn-drums { display: none !important; }
-#view-play.jam-mode #btn-drums {
+#btn-drums, #btn-scale { display: none !important; }
+#view-play.jam-mode #btn-drums,
+#view-play.jam-mode #btn-scale {
   display: inline-flex !important;
   min-width: 72px;
 }
 #view-play.jam-mode #btn-metro { display: none !important; }
-html.portrait #view-play.jam-mode #btn-drums { min-width: 64px; font-size: 8px; padding: 0 4px; }
+html.portrait #view-play.jam-mode #btn-drums,
+html.portrait #view-play.jam-mode #btn-scale { min-width: 34px; max-width: 46px; font-size: 7px; padding: 0 3px; }
 html.portrait #view-play.jam-mode #btn-tuner-bot { display: none; }
+html.portrait #view-play.jam-mode #btn-song { min-width: 42px; max-width: 48px; }
+html.portrait #view-play.jam-mode #btn-jam { min-width: 32px; }
+@media (max-width: 519px) {
+  #view-play.jam-mode #btn-drums,
+  #view-play.jam-mode #btn-scale { min-width: 34px; max-width: 46px; font-size: 7px; padding: 0 3px; }
+  #view-play.jam-mode #btn-tuner-bot { display: none; }
+}
 
