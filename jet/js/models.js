@@ -717,10 +717,11 @@ export function createCarrier() {
   for (const sx of [-28, 28]) { const strip = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 286), stripM); strip.position.set(sx, CARRIER.deckY + 0.22, 0); root.add(strip); }
   slab.position.set(0, CARRIER.deckY - 0.8, 0); root.add(slab);
   // landing lights (glowing strip + beacon)
-  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, 0.7), toneMapped: false, fog: false });
-  const lampG = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.6, 0.9), toneMapped: false, fog: false });
-  for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(G.sphereLo, lamp); m.position.set(-34, CARRIER.deckY + 0.6, -80 + i * 12); m.scale.setScalar(0.85); root.add(m); const m2 = m.clone(); m2.position.x = 34; root.add(m2); }
-  for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(G.sphereLo, lampG); m.position.set(-10 + i * 3, CARRIER.deckY + 0.7, 138); m.scale.setScalar(0.7); root.add(m); }
+  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 1.55, 0.35), toneMapped: false, fog: false });
+  const lampG = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 2.8, 0.85), toneMapped: false, fog: false });
+  const lampR = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.9, 0.28, 0.22), toneMapped: false, fog: false });
+  for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(G.sphereLo, lampR); m.position.set(-34, CARRIER.deckY + 0.6, -80 + i * 12); m.scale.setScalar(0.95); root.add(m); const m2 = new THREE.Mesh(G.sphereLo, lampG); m2.position.set(34, CARRIER.deckY + 0.6, -80 + i * 12); m2.scale.setScalar(0.95); root.add(m2); }
+  for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(G.sphereLo, lamp); m.position.set(-10 + i * 3, CARRIER.deckY + 0.7, 138); m.scale.setScalar(0.78); root.add(m); }
   const bridge = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 2.1, 1.1), toneMapped: false, fog: false });
   for (const [px, py, pz] of [[25, 30, -16], [25, 30, -4], [25, 36, -10], [20, 28, -10]]) {
     const m = new THREE.Mesh(G.sphereLo, bridge); m.position.set(px, py, pz); m.scale.setScalar(0.9); root.add(m);

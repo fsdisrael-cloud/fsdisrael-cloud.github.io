@@ -28,16 +28,20 @@ export function createRain2D(canvas) {
       }
       streaks.length = 0;
     } else {
-      const n = Math.round(70 * level);
-      while (streaks.length < n) streaks.push({ a: Math.random() * 6.283, r: 0.05 + Math.random() * 0.5, v: 0.5 + Math.random() });
-      ctx.lineWidth = Math.max(1, dpr * 0.8); ctx.strokeStyle = "rgba(225,238,255,0.5)";
-      const cx = w / 2, cy = h * 0.45, R = Math.hypot(w, h) * 0.6;
+      const n = Math.round((level > 0.7 ? 118 : 70) * level);
+      while (streaks.length < n) streaks.push({ x: Math.random() * w, y: Math.random() * h, v: 0.7 + Math.random() * 0.9, len: 10 + Math.random() * 18 });
+      ctx.lineWidth = Math.max(1.1, dpr * 0.95); ctx.strokeStyle = "rgba(220,236,255,0.62)";
+      const slant = 0.38 + 0.22 * sp;
       for (let i = streaks.length - 1; i >= 0; i--) {
-        const s = streaks[i]; const r0 = s.r; s.r += dt * (0.9 + 1.6 * sp) * s.v * (0.4 + s.r * 2.2);
-        if (s.r > 1.1 || i >= n) { if (i >= n) { streaks.splice(i, 1); continue; } s.r = 0.04 + Math.random() * 0.1; s.a = Math.random() * 6.283; continue; }
-        ctx.globalAlpha = Math.min(1, s.r * 3) * 0.6 * level;
-        const c = Math.cos(s.a), sn = Math.sin(s.a);
-        ctx.beginPath(); ctx.moveTo(cx + c * r0 * R * 0.9, cy + sn * r0 * R * 0.9); ctx.lineTo(cx + c * s.r * R, cy + sn * s.r * R); ctx.stroke();
+        const s = streaks[i];
+        s.y += dt * (420 + 380 * sp) * s.v;
+        s.x += dt * (160 + 140 * sp) * s.v * slant;
+        if (s.y > h + 20 || s.x > w + 20 || i >= n) {
+          if (i >= n) { streaks.splice(i, 1); continue; }
+          s.x = Math.random() * w - 20; s.y = -10 - Math.random() * 40; s.v = 0.7 + Math.random() * 0.9; s.len = 10 + Math.random() * 18;
+        }
+        ctx.globalAlpha = (0.28 + 0.5 * s.v) * level;
+        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + s.len * slant, s.y + s.len); ctx.stroke();
       }
       drops.length = 0;
     }

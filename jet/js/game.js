@@ -2,8 +2,8 @@
 import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=89j";
-import { createSky } from "./sky.js?v=88c";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=91a";
+import { createSky } from "./sky.js?v=92a";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=92a";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=88c";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=91c";
 import { createWrightFlyer } from "./wright.js?v=88c";
@@ -30,6 +30,7 @@ import { createCinemaFx } from "./fx90.js?v=91b";
 import { dressRedAce, tickRedAce, killCallout, showArcadeCallout, showComboHud, wavePlan, rankForWave, saveBestRun, showWaveBanner, hideWaveBanner } from "./combat90.js?v=91a";
 import { noseCamPose, noseCamFov, boomCamPose } from "./mslcam90.js?v=90a";
 import { createJetFx } from "./jetfx.js?v=87a";
+import { createStormCarrierFx } from "./storm92.js?v=92e";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=88a";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
@@ -93,6 +94,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     camFill.distance = TS.on ? 140 : 120;
   }
   sky.setThunderHandler(() => audio.thunder());
+  const stormFx = createStormCarrierFx(scene);
+  sky.setBoltHandler?.((camPos) => { try { stormFx.spawnBolt(camPos || camera.position); } catch { /* ignore */ } });
   const cinema = createCinema(scene);
   const worldFx = createWorldFx(scene);
   const sceneDress = createSceneDressing(scene);
@@ -828,6 +831,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       obj.rotation.y = hd + Math.PI;
       scene.add(obj);
       pad = { obj, pos: obj.position, heading: hd, speed: 5, deckTop: CARRIER.deckY + 0.4, t: 0 };
+      try { stormFx.attach(obj); } catch (e) { console.warn("storm92", e); }
       for (const [ex, ez] of [[-90, 80], [95, -70], [-70, -160], [110, 150]]) {
         const sx = cx + Math.sin(hd) * ez + Math.cos(hd) * ex;
         const sz = cz + Math.cos(hd) * ez - Math.sin(hd) * ex;
@@ -1176,7 +1180,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const biome80 = level.biome80 || biomeForLevel(level.n);
     level.biome80 = biome80;
     style.uDesert.value = biome80?.id === "desert" ? 1 : 0;
-    if (!/[?&](time|weather)=/.test(location.search) && biome80) {
+    if (!/[?&](time|weather)=/.test(location.search) && biome80 && !level.scenePreset) {
       level.time = biome80.time;
       level.weather = biome80.weather;
       if (level.run) { level.run.time = level.time; level.run.weather = level.weather; }
@@ -1345,6 +1349,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const r of rings) scene.remove(r.obj);
     rings.length = 0;
     if (pad) { scene.remove(pad.obj); pad = null; }
+    try { stormFx.clear(); } catch { /* ignore */ }
     if (strip) { scene.remove(strip.obj); strip = null; } ops = null; camCut = null;
     fxs.length = 0; for (const sh of shocks) { sh.active = false; sh.m.visible = false; }
     for (const k of Object.keys(progress)) delete progress[k];
@@ -2714,6 +2719,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const bonus = plan.bonus + (landed ? 500 : 0);
     score += bonus;
     saveBestRun(score, waveN);
+    try { audio.chime?.(); } catch { /* ignore */ }
     showWaveBanner({
       wave: waveN, rank, kills: waveKills, maxCombo: waveMaxCombo, score, bonus, landed: !!landed,
     }, () => nextWave());
@@ -3451,6 +3457,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (fight && ops && !crashing) landCombat(dt);
       updateEffects(dt); updateCamera(dt); sky.update(dt, camera.position, player.vel);
       try { const fleet = targets.filter((t) => t.alive && t.kind === "ship"); if (pad?.obj) fleet.push({ alive: true, pos: pad.pos, yaw: pad.heading || 0 }); worldFx.update(dt, camera.position, fleet, strip || pad, elapsed, L?.weather === "storm" || L?.time === "dusk"); } catch (e) { /* keep flying */ }
+      try { stormFx.update(dt, camera.position, elapsed, L?.weather === "storm" || !!pad); } catch { /* ignore */ }
       return;
     }
     if (!bossSpawned && L && (L.n || 0) % 5 === 0 && elapsed > 0.6) {
@@ -3630,6 +3637,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     sky.update(dt, camera.position, player.vel);
     tickJetLights();
     try { const fleet = targets.filter((t) => t.alive && t.kind === "ship"); if (pad?.obj) fleet.push({ alive: true, pos: pad.pos, yaw: pad.heading || 0 }); worldFx.update(dt, camera.position, fleet, strip || pad, elapsed, L?.weather === "storm" || L?.time === "dusk"); } catch (e) { /* keep flying */ }
+    try { stormFx.update(dt, camera.position, elapsed, L?.weather === "storm" || !!pad); } catch { /* ignore */ }
     try { sceneDress.update(dt, elapsed, camera); } catch { /* ignore */ }
     if (scene.fog && L) {
       const stormMood = L.weather === "storm" || L.time === "dusk";
@@ -5354,6 +5362,51 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         updatePlaneTransform(); snapCamera();
         try { plane.userData.hands?.update(0.016, { roll: 0.42, pitch: -0.18, yaw: 0 }, 0.92, 0, 0); } catch { /* ignore */ }
         return { craft, view: viewMode, yoke: !!plane?.userData?.cockpit };
+      },
+      b92Storm: () => {
+        if (!player) return null;
+        ops = null;
+        try { setCraft("jet"); } catch { /* ignore */ }
+        setView("chase");
+        if (L) {
+          L.time = "dusk"; L.weather = "storm";
+          if (L.run) { L.run.time = "dusk"; L.run.weather = "storm"; }
+          try { sky.apply("dusk", "storm", { center, half, seed: (L.seed % 100000) + 1, terrain: terrain?.materials || [] }); } catch { /* ignore */ }
+          try { worldFx.setMood?.(true); } catch { /* ignore */ }
+        }
+        if (pad?.obj) {
+          try { stormFx.attach(pad.obj); } catch { /* ignore */ }
+          const hd = pad.heading || 0;
+          const back = 470;
+          player.pos.set(pad.pos.x + Math.sin(hd) * back, (pad.deckTop || 16) + 132, pad.pos.z + Math.cos(hd) * back);
+          player.yaw = hd; player.pitch = -0.08;
+          player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.05, "YXZ"));
+        } else {
+          player.pos.y = Math.max(player.pos.y, 120);
+          player.pitch = -0.12; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0, "YXZ"));
+        }
+        player.speed = 168; throttle = 0.72;
+        inspectDist = 16;
+        updatePlaneTransform(); snapCamera();
+        try {
+          const skyP = (pad?.pos || camera.position).clone();
+          skyP.y += 40;
+          stormFx.spawnBolt(skyP, true);
+          stormFx.spawnBolt(skyP.clone().add(V(80, 10, -40)), true);
+          sky.forceFlash?.();
+        } catch { /* ignore */ }
+        try { stormFx.update(0.05, camera.position, elapsed, true); } catch { /* ignore */ }
+        return { carrier: !!pad, lights: stormFx.lightCount(), bolts: stormFx.liveBolts(), meatball: stormFx.hasMeatball(), weather: L?.weather, sky: sky.state?.().weather };
+      },
+      b92Cockpit: () => {
+        if (!player) return null;
+        ops = null;
+        try { setCraft("jet"); } catch { /* ignore */ }
+        setView("cockpit");
+        player.pitch = -0.04; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.04, "YXZ"));
+        player.speed = 196; throttle = 0.78;
+        updatePlaneTransform(); snapCamera();
+        return { craft, view: viewMode, canopy: true };
       },
       b91Wave: () => {
         if (!player) return null;

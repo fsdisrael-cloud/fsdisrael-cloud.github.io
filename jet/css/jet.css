@@ -3776,3 +3776,59 @@ body.on-title .btn-cam, body.on-title .b91-ace, body.on-title .b91-wave { displa
 .hitmark i { background: #fffef6; box-shadow: 0 0 10px rgba(255, 230, 140, 1), 0 0 4px #000; }
 .hitmark.on { animation: hmk .18s ease-out; }
 
+/* Build 92: left HUD stack — radar, circular X, then CAM with a 12px gap. */
+body.in-game #btn-exit {
+  left: calc(var(--safe-l) + 10px) !important;
+  top: calc(var(--safe-t) + 104px) !important;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
+  z-index: 47 !important;
+}
+body.in-game .btn-cam {
+  display: flex !important;
+  left: calc(var(--safe-l) + 8px) !important;
+  top: calc(var(--safe-t) + 144px) !important;
+  width: 48px !important;
+  height: 36px !important;
+  z-index: 46 !important;
+}
+body.in-game #btn-autoland.autoland,
+body.in-game #btn-autoland.autoland:not(.hidden) {
+  left: calc(var(--safe-l) + 8px) !important;
+  right: auto !important;
+  top: calc(var(--safe-t) + 192px) !important;
+  bottom: auto !important;
+  transform: none !important;
+}
+@media (orientation: landscape) {
+  body.in-game #btn-exit {
+    left: calc(var(--safe-l) + 10px) !important;
+    top: calc(var(--safe-t) + 96px) !important;
+  }
+  body.in-game .btn-cam {
+    top: calc(var(--safe-t) + 136px) !important;
+  }
+  body.in-game #btn-autoland.autoland,
+  body.in-game #btn-autoland.autoland:not(.hidden) {
+    left: calc(var(--safe-l) + 64px) !important;
+    top: calc(var(--safe-t) + 136px) !important;
+    bottom: auto !important;
+  }
+}
+@media (orientation: portrait) {
+  body.in-game #btn-exit {
+    left: calc(var(--safe-l) + 10px) !important;
+    top: calc(var(--safe-t) + 104px) !important;
+  }
+  body.in-game .btn-cam {
+    top: calc(var(--safe-t) + 144px) !important;
+  }
+  body.in-game #btn-autoland.autoland,
+  body.in-game #btn-autoland.autoland:not(.hidden) {
+    left: calc(var(--safe-l) + 8px) !important;
+    top: calc(var(--safe-t) + 192px) !important;
+    bottom: auto !important;
+  }
+}
+
