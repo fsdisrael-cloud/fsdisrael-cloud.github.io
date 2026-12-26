@@ -1,0 +1,452 @@
+// Build 89: selectable terrains — City Bombing, Desert Oasis, Island Archipelago, Storm Carrier.
+import * as THREE from "three";
+
+export const SCENE_PRESETS = [
+  { id: "island", name: "ISLAND ARCHIPELAGO", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
+  { id: "carrier", name: "STORM CARRIER", biome: "night", carrier: true, time: "dusk", weather: "storm", place: { name: "Hawaii open ocean", lat: 20.8, lon: -156.4, sea: true, biome: "valley" } },
+  { id: "city", name: "CITY BOMBING", biome: "city", carrier: false, time: "dusk", weather: "clear", place: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
+  { id: "desert", name: "DESERT OASIS", biome: "oasis", carrier: false, time: "day", weather: "clear", place: { name: "Wadi Rum", lat: 29.58, lon: 35.42, biome: "desert" } },
+];
+
+const PRESET_KEY = "jet-scene-preset-v89";
+
+export function scenePresetById(id) {
+  return SCENE_PRESETS.find((p) => p.id === id) || null;
+}
+
+export function readScenePreset() {
+  try {
+    const q = new URLSearchParams(location.search).get("scene");
+    if (q && scenePresetById(q)) return q;
+  } catch { /* ignore */ }
+  try {
+    const s = sessionStorage.getItem(PRESET_KEY);
+    if (s && scenePresetById(s)) return s;
+  } catch { /* ignore */ }
+  return null;
+}
+
+export function writeScenePreset(id) {
+  try { if (id) sessionStorage.setItem(PRESET_KEY, id); else sessionStorage.removeItem(PRESET_KEY); } catch { /* ignore */ }
+}
+
+export function applyScenePreset(run, presetId) {
+  const p = scenePresetById(presetId);
+  if (!p || !run) return run;
+  run.place = { ...p.place };
+  run.time = p.time;
+  run.weather = p.weather;
+  run.scenePreset = p.id;
+  run.tgt = p.id === "desert" ? "desert" : p.id === "city" ? "navy" : run.tgt;
+  return run;
+}
+
+function hash(x, z) {
+  const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function windowTexture(night) {
+  const c = document.createElement("canvas");
+  c.width = 128; c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = night ? "#12161c" : "#2a3138";
+  g.fillRect(0, 0, 128, 256);
+  for (let y = 6; y < 250; y += 10) {
+    for (let x = 6; x < 122; x += 10) {
+      const lit = hash(x * 0.17, y * 0.11) > (night ? 0.28 : 0.55);
+      g.fillStyle = lit ? (hash(x, y) > 0.5 ? "#ffe7a0" : "#9ad8ff") : "#1a222c";
+      g.fillRect(x, y, 6, 6);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+function makeBuilding(w, h, d, mat, kind = "tower") {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  body.position.y = h * 0.5;
+  g.add(body);
+  if (kind === "tower" && h > 70) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, h * 0.28, d * 0.72), mat);
+    step.position.y = h + h * 0.12;
+    g.add(step);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.38, 6, d * 0.38), new THREE.MeshStandardMaterial({ color: 0x3a424c, metalness: 0.4, roughness: 0.35 }));
+    crown.position.y = h + h * 0.28;
+    g.add(crown);
+  } else if (kind === "mid") {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(w * 1.15, h * 0.55, d * 0.7), mat);
+    wing.position.set(w * 0.2, h * 0.28, 0);
+    g.add(wing);
+  }
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 1.1, d * 1.02), new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.7, metalness: 0.25 }));
+  roof.position.y = h + 0.5;
+  g.add(roof);
+  return g;
+}
+
+function palmTree() {
+  const g = new THREE.Group();
+  const trunkM = new THREE.MeshStandardMaterial({ color: 0x6a4a28, roughness: 0.9 });
+  for (let i = 0; i < 5; i++) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.38 - i * 0.03, 0.5 - i * 0.03, 2.4, 7), trunkM);
+    seg.position.set(Math.sin(i * 0.18) * 0.35, 1.2 + i * 2.2, 0);
+    seg.rotation.z = 0.08;
+    g.add(seg);
+  }
+  const leafM = new THREE.MeshStandardMaterial({ color: 0x2f8a32, roughness: 0.65, side: THREE.DoubleSide });
+  for (let i = 0; i < 10; i++) {
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.42, 7.2, 5), leafM);
+    const a = (i / 10) * Math.PI * 2;
+    leaf.position.set(Math.cos(a) * 2.4, 12.2, Math.sin(a) * 2.4);
+    leaf.rotation.z = Math.cos(a) * 1.05;
+    leaf.rotation.x = Math.sin(a) * 1.05;
+    g.add(leaf);
+  }
+  return g;
+}
+
+function camelMesh() {
+  const g = new THREE.Group();
+  const hide = new THREE.MeshStandardMaterial({ color: 0xc4a06a, roughness: 0.85 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.8 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(1.15, 2.6, 4, 8), hide);
+  body.rotation.z = Math.PI / 2; body.position.y = 2.3; g.add(body);
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 6), hide);
+  hump.position.set(0, 3.35, 0.15); g.add(hump);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.8, 6), hide);
+  neck.position.set(0, 3.3, -1.7); neck.rotation.x = 0.7; g.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), hide);
+  head.position.set(0, 4.15, -2.45); g.add(head);
+  for (const [x, z] of [[-0.55, -0.9], [0.55, -0.9], [-0.55, 0.95], [0.55, 0.95]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 2.1, 5), dark);
+    leg.position.set(x, 1.05, z); g.add(leg);
+  }
+  g.scale.setScalar(2.4);
+  return g;
+}
+
+function gazelleMesh() {
+  const g = new THREE.Group();
+  const hide = new THREE.MeshStandardMaterial({ color: 0xd8b070, roughness: 0.8 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 1.1, 3, 6), hide);
+  body.rotation.z = Math.PI / 2; body.position.y = 1.15; g.add(body);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 5), hide);
+  neck.position.set(0, 1.55, -0.7); neck.rotation.x = 0.6; g.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 5), hide);
+  head.position.set(0, 1.9, -1.05); g.add(head);
+  for (const s of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.45, 4), new THREE.MeshStandardMaterial({ color: 0x3a2a18 }));
+    horn.position.set(s * 0.08, 2.15, -1.02); horn.rotation.z = s * 0.25; g.add(horn);
+  }
+  g.scale.setScalar(2.1);
+  return g;
+}
+
+function birdMesh() {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: 0.7 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), m);
+  g.add(body);
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.45), m);
+    wing.position.set(s * 0.85, 0.05, 0); wing.name = s < 0 ? "wingL" : "wingR"; g.add(wing);
+  }
+  g.scale.setScalar(3.2);
+  return g;
+}
+
+function craneMesh() {
+  const g = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc45a18, metalness: 0.45, roughness: 0.4 });
+  const mast = new THREE.Mesh(new THREE.BoxGeometry(2.2, 38, 2.2), steel);
+  mast.position.y = 19; g.add(mast);
+  const boom = new THREE.Mesh(new THREE.BoxGeometry(42, 1.6, 1.6), steel);
+  boom.position.set(16, 37, 0); g.add(boom);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 3.4), new THREE.MeshStandardMaterial({ color: 0x2a3038 }));
+  cab.position.set(0, 36, 0); g.add(cab);
+  return g;
+}
+
+function mesaMesh(r, h) {
+  const g = new THREE.Group();
+  const layers = [
+    { w: r * 2.55, d: r * 2.05, ht: h * 0.36, y: 0, col: 0xa87848, yaw: 0.08 },
+    { w: r * 2.05, d: r * 1.62, ht: h * 0.30, y: h * 0.34, col: 0xc4a06a, yaw: -0.12 },
+    { w: r * 1.52, d: r * 1.22, ht: h * 0.26, y: h * 0.62, col: 0xb88858, yaw: 0.18 },
+  ];
+  for (const L of layers) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(L.w, L.ht, L.d),
+      new THREE.MeshStandardMaterial({ color: L.col, roughness: 0.95, metalness: 0.02 })
+    );
+    m.position.y = L.y + L.ht * 0.5;
+    m.rotation.y = L.yaw;
+    g.add(m);
+    const cliff = new THREE.Mesh(
+      new THREE.BoxGeometry(L.w * 0.22, L.ht * 0.92, L.d * 0.18),
+      new THREE.MeshStandardMaterial({ color: 0x8d6840, roughness: 0.96 })
+    );
+    cliff.position.set(L.w * 0.42, L.y + L.ht * 0.46, L.d * 0.38);
+    cliff.rotation.y = L.yaw;
+    g.add(cliff);
+  }
+  const cap = new THREE.Mesh(
+    new THREE.BoxGeometry(r * 1.42, 2.2, r * 1.12),
+    new THREE.MeshStandardMaterial({ color: 0xc9a06e, roughness: 0.93 })
+  );
+  cap.position.y = h * 0.90;
+  g.add(cap);
+  return g;
+}
+
+export function createSceneDressing(scene) {
+  const root = new THREE.Group();
+  root.name = "scene89";
+  scene.add(root);
+  const animals = [];
+  const tracers = [];
+  let oasis = null;
+  let biomeId = "";
+
+  function clear() {
+    while (root.children.length) {
+      const o = root.children.pop();
+      o.traverse?.((m) => { m.geometry?.dispose?.(); if (m.material && m.material.userData?.own) m.material.dispose?.(); });
+    }
+    animals.length = 0; tracers.length = 0; oasis = null;
+  }
+
+  function addCity(terrain) {
+    const { center, half, heightAt, isWater } = terrain;
+    const night = true;
+    const tex = windowTexture(night);
+    const mats = [
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x8a9098, roughness: 0.55, metalness: 0.28, emissive: 0x221808, emissiveIntensity: 0.35 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x6a727c, roughness: 0.5, metalness: 0.32, emissive: 0x181410, emissiveIntensity: 0.3 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x9aa0a4, roughness: 0.48, metalness: 0.22, emissive: 0x201808, emissiveIntensity: 0.28 }),
+    ];
+    mats.forEach((m) => { m.userData.own = 1; });
+    const streetM = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.85, metalness: 0.1, emissive: 0x3a2a10, emissiveIntensity: 0.18 });
+    streetM.userData.own = 1;
+    const lots = [];
+    const asphalt = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.92, metalness: 0.08 });
+    asphalt.userData.own = 1;
+    const gridSpan = 8, block = 86;
+    for (let ix = -gridSpan; ix <= gridSpan; ix++) {
+      for (let iz = -gridSpan; iz <= gridSpan; iz++) {
+        const x = center.x + ix * block + (hash(ix + 20, iz) - 0.5) * 8;
+        const z = center.z + iz * block + (hash(ix, iz + 9) - 0.5) * 8;
+        if (isWater(x, z)) continue;
+        const h = heightAt(x, z);
+        if (h < 2) continue;
+        const plaza = new THREE.Mesh(new THREE.BoxGeometry(block * 0.78, 0.35, block * 0.78), asphalt);
+        plaza.position.set(x, h + 0.18, z);
+        root.add(plaza);
+        const kindN = hash(ix + 3, iz + 5);
+        const kind = kindN > 0.72 ? "tower" : kindN > 0.38 ? "mid" : "ware";
+        const w = kind === "tower" ? 28 + hash(ix, iz) * 22 : kind === "mid" ? 34 + hash(iz, ix) * 18 : 42 + hash(ix, iz + 2) * 16;
+        const d = kind === "tower" ? 26 + hash(iz, ix) * 18 : kind === "mid" ? 28 + hash(ix, iz) * 14 : 24 + hash(iz, ix + 1) * 12;
+        const ht = kind === "tower" ? 88 + hash(ix, iz + 4) * 120 : kind === "mid" ? 36 + hash(iz, ix + 3) * 42 : 16 + hash(ix, iz) * 14;
+        const b = makeBuilding(w, ht, d, mats[(ix + iz + 20) % mats.length], kind);
+        b.position.set(x, h, z);
+        b.rotation.y = (hash(ix, iz) - 0.5) * 0.18;
+        root.add(b);
+        lots.push({ x, z, h, ht, w, d });
+      }
+    }
+    for (let i = -gridSpan; i <= gridSpan; i++) {
+      const h = heightAt(center.x, center.z);
+      const roadX = new THREE.Mesh(new THREE.BoxGeometry(16, 0.28, gridSpan * block * 2.1), streetM);
+      roadX.position.set(center.x + i * block - block * 0.5, h + 0.22, center.z);
+      root.add(roadX);
+      const roadZ = new THREE.Mesh(new THREE.BoxGeometry(gridSpan * block * 2.1, 0.28, 16), streetM);
+      roadZ.position.set(center.x, h + 0.22, center.z + i * block - block * 0.5);
+      root.add(roadZ);
+      for (let k = -gridSpan; k <= gridSpan; k += 2) {
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffd27a, fog: false }));
+        lamp.position.set(center.x + i * block - block * 0.5 + 7, h + 6.4, center.z + k * block);
+        root.add(lamp);
+      }
+    }
+    const quay = new THREE.Mesh(new THREE.BoxGeometry(half * 0.7, 2.2, 28), new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.8 }));
+    quay.position.set(center.x, 2.4, center.z + half * 0.34);
+    root.add(quay);
+    // elevated highway
+    const hwY = 28;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(28, 2.2, half * 0.7), new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.7 }));
+    deck.position.set(center.x + 180, hwY, center.z);
+    root.add(deck);
+    for (let i = -6; i <= 6; i++) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(3.2, hwY, 3.2), new THREE.MeshStandardMaterial({ color: 0x4a5058 }));
+      pier.position.set(center.x + 180, hwY * 0.5, center.z + i * 90);
+      root.add(pier);
+    }
+    // docks + cranes along water
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const x = center.x + Math.cos(a) * half * 0.38, z = center.z + Math.sin(a) * half * 0.38;
+      if (!isWater(x, z) && !isWater(x + 40, z) && !isWater(x, z + 40)) continue;
+      const dock = new THREE.Mesh(new THREE.BoxGeometry(70, 2.4, 22), new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 0.8 }));
+      dock.position.set(x, 2.2, z); root.add(dock);
+      const crane = craneMesh(); crane.position.set(x + 10, 2.4, z); crane.rotation.y = a; root.add(crane);
+    }
+    // rooftop SAM / radar scenery
+    for (let i = 0; i < Math.min(10, lots.length); i++) {
+      const lot = lots[i * 7 % lots.length];
+      const sam = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 1.4, 8), new THREE.MeshStandardMaterial({ color: 0x2a3034, metalness: 0.4, roughness: 0.45 }));
+      base.position.y = 0.7; sam.add(base);
+      const tube = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 6.5), new THREE.MeshStandardMaterial({ color: 0x3a4038, metalness: 0.5 }));
+      tube.position.set(0, 2.2, 0); tube.rotation.x = -0.45; sam.add(tube);
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.6, roughness: 0.3 }));
+      dish.position.set(3.2, 3.4, 0); sam.add(dish);
+      sam.position.set(lot.x, lot.h + lot.ht + 1.4, lot.z);
+      root.add(sam);
+    }
+    // AA tracer streaks
+    const trM = new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: 0.85, fog: false });
+    for (let i = 0; i < 14; i++) {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.05, 90, 5), trM.clone());
+      tr.userData = { t: i * 0.4, ox: center.x + (hash(i, 21) * 2 - 1) * 900, oz: center.z + (hash(i, 23) * 2 - 1) * 900 };
+      root.add(tr); tracers.push(tr);
+    }
+    return lots;
+  }
+
+  function addDesert(terrain) {
+    const { center, half, heightAt, isWater } = terrain;
+    const oasisR = 320;
+    const ox = center.x + 80, oz = center.z - 40;
+    const lake = new THREE.Mesh(
+      new THREE.CircleGeometry(oasisR, 56),
+      new THREE.MeshStandardMaterial({ color: 0x14d4cc, roughness: 0.12, metalness: 0.42, emissive: 0x0a6a64, emissiveIntensity: 0.38, transparent: true, opacity: 0.94 })
+    );
+    lake.rotation.x = -Math.PI / 2;
+    lake.position.set(ox, 1.45, oz);
+    root.add(lake);
+    oasis = { x: ox, z: oz, r: oasisR };
+    const shore = new THREE.Mesh(new THREE.RingGeometry(oasisR * 0.9, oasisR * 1.22, 56), new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: 0.82 }));
+    shore.rotation.x = -Math.PI / 2; shore.position.set(ox, 1.55, oz); root.add(shore);
+    for (let i = 0; i < 42; i++) {
+      const a = (i / 42) * Math.PI * 2 + hash(i, 2) * 0.2;
+      const r = oasisR * (0.96 + hash(i, 4) * 0.18);
+      const x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
+      const palm = palmTree();
+      palm.position.set(x, Math.max(1.4, heightAt(x, z)), z);
+      palm.rotation.y = a;
+      palm.scale.setScalar(2.15 + hash(i, 6) * 0.85);
+      root.add(palm);
+    }
+    for (let i = 0; i < 40; i++) {
+      const a = hash(i, 8) * Math.PI * 2, r = oasisR * (0.7 + hash(i, 9) * 0.28);
+      const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3.4 + hash(i, 10) * 1.6, 4), new THREE.MeshStandardMaterial({ color: 0x4a8a32 }));
+      reed.position.set(ox + Math.cos(a) * r, 2.6, oz + Math.sin(a) * r);
+      root.add(reed);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.35;
+      const rad = 560 + (i % 3) * 150;
+      const x = center.x + Math.cos(a) * rad, z = center.z + Math.sin(a) * rad;
+      if (isWater(x, z)) continue;
+      const mesa = mesaMesh(118 + (i % 3) * 28, 36 + (i % 4) * 10);
+      mesa.position.set(x, heightAt(x, z), z);
+      mesa.rotation.y = a * 0.4;
+      root.add(mesa);
+    }
+    // fortified desert airbase
+    const bx = center.x - 520, bz = center.z + 380, bh = heightAt(bx, bz);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(180, 1.2, 90), new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 0.8 }));
+    pad.position.set(bx, bh + 0.6, bz); root.add(pad);
+    const hang = new THREE.Mesh(new THREE.BoxGeometry(48, 16, 28), new THREE.MeshStandardMaterial({ color: 0x6a5a40, roughness: 0.7 }));
+    hang.position.set(bx - 30, bh + 8, bz); root.add(hang);
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(8, 22, 8), new THREE.MeshStandardMaterial({ color: 0x5a5040 }));
+    tower.position.set(bx + 50, bh + 11, bz + 20); root.add(tower);
+
+    for (let i = 0; i < 5; i++) {
+      const c = camelMesh();
+      const a = (i / 5) * Math.PI * 2;
+      c.position.set(ox + Math.cos(a) * (oasisR + 22), 1.6, oz + Math.sin(a) * (oasisR + 22));
+      c.scale.multiplyScalar(2.6);
+      root.add(c);
+      animals.push({ obj: c, kind: "camel", a, r: oasisR + 20 + i * 5, spd: 0.08 + i * 0.01, ox, oz });
+    }
+    const shoreCamels = [
+      [ox - 150, oz + 150],
+      [ox - 95, oz + 118],
+      [ox + 130, oz + 132],
+      [ox + 175, oz + 168],
+    ];
+    for (const [cx, cz] of shoreCamels) {
+      const c = camelMesh();
+      c.position.set(cx, Math.max(1.6, heightAt(cx, cz)), cz);
+      c.scale.multiplyScalar(6.2);
+      c.rotation.y = 1.1;
+      root.add(c);
+    }
+    for (const [gx, gz] of [[ox - 175, oz + 175], [ox + 155, oz + 190]]) {
+      const gzMesh = gazelleMesh();
+      gzMesh.position.set(gx, Math.max(1.6, heightAt(gx, gz)), gz);
+      gzMesh.scale.multiplyScalar(5.4);
+      root.add(gzMesh);
+    }
+    for (let i = 0; i < 3; i++) {
+      const gz = gazelleMesh();
+      gz.scale.multiplyScalar(3.6);
+      root.add(gz);
+      animals.push({ obj: gz, kind: "gazelle", a: 1.55 + i * 0.18, r: oasisR + 10, spd: 0.07, ox, oz });
+    }
+    for (let i = 0; i < 6; i++) {
+      const gz = gazelleMesh();
+      const a = (i / 6) * Math.PI * 2 + 0.5;
+      gz.position.set(ox + Math.cos(a) * (oasisR + 48), 1.6, oz + Math.sin(a) * (oasisR + 48));
+      gz.scale.multiplyScalar(2.8);
+      root.add(gz);
+      animals.push({ obj: gz, kind: "gazelle", a, r: oasisR + 44 + i * 6, spd: 0.16 + i * 0.02, ox, oz });
+    }
+    for (let i = 0; i < 8; i++) {
+      const b = birdMesh();
+      root.add(b);
+      animals.push({ obj: b, kind: "bird", a: i, r: 90 + i * 18, spd: 0.35 + i * 0.04, ox, oz, y: 38 + i * 4 });
+    }
+  }
+
+  function build(terrain, id) {
+    clear();
+    biomeId = id || "";
+    if (!terrain) return;
+    if (id === "city") addCity(terrain);
+    else if (id === "oasis" || id === "desert") addDesert(terrain);
+  }
+
+  function update(dt, elapsed) {
+    for (const a of animals) {
+      a.a += a.spd * dt;
+      if (a.kind === "bird") {
+        a.obj.position.set(a.ox + Math.cos(a.a) * a.r, a.y + Math.sin(elapsed * 2 + a.a) * 3, a.oz + Math.sin(a.a) * a.r);
+        a.obj.rotation.y = a.a + Math.PI / 2;
+        const flap = Math.sin(elapsed * 10 + a.a) * 0.55;
+        const wL = a.obj.getObjectByName("wingL"), wR = a.obj.getObjectByName("wingR");
+        if (wL) wL.rotation.z = flap; if (wR) wR.rotation.z = -flap;
+      } else {
+        a.obj.position.set(a.ox + Math.cos(a.a) * a.r, 1.5, a.oz + Math.sin(a.a) * a.r);
+        a.obj.rotation.y = a.a + Math.PI / 2;
+        a.obj.position.y = 1.5 + Math.abs(Math.sin(elapsed * (a.kind === "camel" ? 3 : 6))) * 0.15;
+      }
+    }
+    for (const tr of tracers) {
+      tr.userData.t += dt;
+      const k = (tr.userData.t % 2.4) / 2.4;
+      tr.visible = k < 0.72;
+      tr.position.set(tr.userData.ox, 20 + k * 420, tr.userData.oz);
+      tr.rotation.z = 0.18;
+      tr.material.opacity = 0.9 * (1 - k);
+    }
+  }
+
+  return { root, build, update, clear, oasis: () => oasis, biome: () => biomeId };
+}

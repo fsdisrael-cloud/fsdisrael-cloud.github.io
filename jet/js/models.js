@@ -1122,17 +1122,19 @@ export function createSeat() {
 }
 export function createChute() {
   const g = new THREE.Group();
-  const cols = [0xf25a18, 0xf4efe4, 0x1c2430];   // tactical orange / white / navy stripes
-  const N = 12, R = 7.4, H = 3.4;
-  const mats = cols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72, metalness: 0.04, side: THREE.DoubleSide, envMapIntensity: 0.7, emissive: c, emissiveIntensity: 0.04 }));
+  const cols = [0xf4f1e6, 0xe6e0cc, 0xfaf7ee, 0xd4ceba];
+  const N = 16, R = 8.4, H = 3.7;
+  const mats = cols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0.03, side: THREE.DoubleSide, envMapIntensity: 0.7, emissive: c, emissiveIntensity: 0.03 }));
   for (let i = 0; i < N; i++) {
-    const geo = new THREE.SphereGeometry(R, 6, 8, (i / N) * PI * 2, PI * 2 / N, 0, PI * 0.43);
+    const geo = new THREE.SphereGeometry(R, 8, 10, (i / N) * PI * 2, PI * 2 / N, 0, PI * 0.46);
     const m = new THREE.Mesh(geo, mats[i % cols.length]); m.scale.y = H / R; g.add(m);
   }
-  const pts = [], top = Math.cos(PI * 0.43) * R * (H / R) * 0 + 0;
-  const lineM = new THREE.LineBasicMaterial({ color: 0xdedbd0, transparent: true, opacity: 0.8 });
-  const base = R * Math.sin(PI * 0.43), by = R * Math.cos(PI * 0.43) * (H / R);
-  for (let i = 0; i < N; i++) { const a = (i / N) * PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3(0, -7.0, 0)); }
+  const vent = new THREE.Mesh(new THREE.CircleGeometry(1.1, 14), new THREE.MeshBasicMaterial({ color: 0x16181c, side: THREE.DoubleSide }));
+  vent.rotation.x = -PI / 2; vent.position.y = H * 0.9; g.add(vent);
+  const pts = [];
+  const lineM = new THREE.LineBasicMaterial({ color: 0xeeeae0, transparent: true, opacity: 0.9 });
+  const base = R * Math.sin(PI * 0.46), by = R * Math.cos(PI * 0.46) * (H / R);
+  for (let i = 0; i < N; i++) { const a = (i / N) * PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.16 : -0.16), -8.0, 0)); }
   const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineM); lines.frustumCulled = false; g.add(lines);
   g.userData = { lines };
   return g;

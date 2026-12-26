@@ -147,7 +147,16 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
     const slope = Math.abs(sample(grid, Math.min(SEG, fx + 1), fz) - h) + Math.abs(sample(grid, fx, Math.min(SEG, fz + 1)) - h);
     const nse = Math.sin(x * 0.071 + y * 0.053) * 0.5 + Math.sin(x * 0.019 - y * 0.027) * 0.5;
     let r, gg, b;
-    if (biome === "desert") {
+    if (biome === "city") {
+      const gx = Math.abs(((x * 0.085) % 1 + 1) % 1 - 0.5);
+      const gz = Math.abs(((y * 0.085) % 1 + 1) % 1 - 0.5);
+      const avenue = gx < 0.07 || gz < 0.07;
+      const block = gx > 0.12 && gz > 0.12;
+      if (raw < 0.2 || h < 0.4) { r = 8; gg = 22 + nse * 3; b = 38 + nse * 5; }
+      else if (avenue) { r = 28 + nse * 3; gg = 30 + nse * 2; b = 34; }
+      else if (block) { r = 46 + nse * 4; gg = 48 + nse * 3; b = 52; }
+      else { r = 36 + nse * 3; gg = 38; b = 42; }
+    } else if (biome === "oasis" || biome === "desert") {
       const strata = Math.sin(h * 0.28 + nse * 3.1);
       const scrub = Math.sin(x * 0.037 + y * 0.029) * 0.5 + Math.sin(x * 0.011 - y * 0.041) * 0.5;
       if (raw < 0.2 || h < 0.4) { r = 42; gg = 24 + nse * 3; b = 16; }
@@ -157,6 +166,12 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
       else if (h < 8) { r = 186 + nse * 6; gg = 92 + nse * 4; b = 40; }
       else { r = 174 + nse * 7 + strata * 18; gg = 82 + nse * 4; b = 36 + strata * 6; }
       if (slope > 6) { r *= 0.52; gg *= 0.46; b *= 0.40; }
+      if (biome === "oasis") {
+        const dOasis = Math.hypot((fx / SEG - 0.5) * 2, (fz / SEG - 0.5) * 2);
+        if (dOasis < 0.12) { r = 18; gg = 150 + nse * 8; b = 148 + nse * 6; }
+        else if (dOasis < 0.16) { r = 46; gg = 110; b = 48; }
+        else { r = 196 + nse * 8; gg = 148 + nse * 5; b = 72 + nse * 4; }
+      }
     } else if (raw < 0.2 || h < 0.4) { r = 8; gg = 42 + nse * 5; b = 78 + nse * 8; }
     else if (h < 5.2) { r = 206 + nse * 7; gg = 186 + nse * 5; b = 128 + nse * 4; }
     else if (h < 8) { r = 92 + nse * 5; gg = 78; b = 58; }
@@ -346,6 +361,41 @@ export async function buildTerrain(lat, lon, { quality = "high", biome = "tropic
       }
     }
     for (let i = 0; i < pos.count; i++) pos.setY(i, grid[i]);
+  }
+  // Build 89: sculpt City Bombing waterfront plateau and Desert Oasis dunes + lake
+  if (biome === "city" || biome === "oasis") {
+    const N = SEG + 1;
+    const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return n - Math.floor(n); };
+    const noise = (x, z) => {
+      const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+      const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+      const a = hash(ix, iz), b0 = hash(ix + 1, iz), c0 = hash(ix, iz + 1), d0 = hash(ix + 1, iz + 1);
+      return a + (b0 - a) * ux + (c0 - a) * uz + (a - b0 - c0 + d0) * ux * uz;
+    };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i;
+      const x = pos.getX(k), z = pos.getZ(k);
+      const d = Math.hypot(x, z) / (W * 0.5);
+      if (biome === "city") {
+        const coast = x + W * 0.08 + Math.sin(z * 0.0007) * 420;
+        if (coast < 0 || d > 0.78) { rawGrid[k] = -14; grid[k] = 0; pos.setY(k, 0); }
+        else {
+          const urban = 10 + noise(i * 0.04, j * 0.04) * 8 + Math.max(0, 0.55 - d) * 10;
+          grid[k] = urban; rawGrid[k] = urban; pos.setY(k, urban);
+        }
+      } else {
+        const oasisD = Math.hypot(x - 80, z + 40);
+        if (d > 0.92) { rawGrid[k] = -10; grid[k] = 0; pos.setY(k, 0); }
+        else if (oasisD < 310) { rawGrid[k] = -2.6; grid[k] = 0; pos.setY(k, 0); }
+        else if (oasisD < 370) { const h = 2.0; grid[k] = h; rawGrid[k] = h; pos.setY(k, h); }
+        else {
+          const dune = 8 + 16 * Math.abs(Math.sin(x * 0.0032 + z * 0.0014)) + 10 * noise(i * 0.035, j * 0.03) + 18 * Math.max(0, noise(i * 0.012, j * 0.011) - 0.55);
+          const mesa = noise(i * 0.018 + 3, j * 0.016) > 0.72 ? 38 + noise(i * 0.05, j * 0.04) * 22 : 0;
+          const h = dune + mesa;
+          grid[k] = h; rawGrid[k] = h; pos.setY(k, h);
+        }
+      }
+    }
   }
   geo.computeVertexNormals();
   const texSize = quality === "low" ? 1024 : 2048;
