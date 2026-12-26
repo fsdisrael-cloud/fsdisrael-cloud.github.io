@@ -1,19 +1,19 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=202a";
-import { createHud } from "./hud.js?v=202a";
+import { createGame } from "./game.js?v=203d";
+import { createHud } from "./hud.js?v=203b";
 import { createControls } from "./controls.js?v=95f";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=202a";
+import { createAudio, trackFor } from "./audio.js?v=203a";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
-import { readTod, writeTod } from "./tod93.js?v=202a";
+import { readTod, writeTod } from "./tod93.js?v=203a";
 import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
-import { setSurreal, tickStyle } from "./surreal.js?v=202a";
+import { setSurreal, tickStyle } from "./surreal.js?v=203a";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
 import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=94a";
-import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=202a";
+import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=203a";
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 102;
+const BUILD = 103;
 function verLabel(n) {
   const b = +n || 0;
   if (b >= 100) return "V 2." + String(b - 100).padStart(2, "0");
@@ -162,8 +162,12 @@ function startPreload(n, run0) {
 }
 
 // ---------- audio / input unlock ----------
-const unlock = () => { if (audio.isHeld() && state !== "paused") audio.release(); audio.unlock(); };
-for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, unlock, { capture: true });
+const unlock = () => {
+  try { if ("audioSession" in navigator) navigator.audioSession.type = "playback"; } catch { /* ignore */ }
+  if (audio.isHeld() && state !== "paused") audio.release();
+  audio.unlock();
+};
+for (const ev of ["pointerdown", "touchstart", "touchend", "click", "keydown"]) window.addEventListener(ev, unlock, { capture: true, passive: true });
 audio.playTrack("menu");
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("touchmove", (e) => { if (e.target.closest?.(".hs-wrap, #lang-list, #panel-body, .toggles")) return; e.preventDefault(); }, { passive: false });
@@ -205,6 +209,8 @@ function closeMenusHome() {
 document.addEventListener("pointerdown", (e) => {
   const b = e.target.closest?.("button");
   if (!b || b.disabled) return;
+  try { if ("audioSession" in navigator) navigator.audioSession.type = "playback"; } catch { /* ignore */ }
+  try { audio.unlock(); } catch { /* ignore */ }
   try { audio.click(); } catch { /* iOS Safari */ }
   if (b.classList.contains("metal-btn")) { b.classList.add("pressed"); setTimeout(() => b.classList.remove("pressed"), 140); }
   const navish = b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.id === "btn-cam" || b.dataset.tod || b.dataset.set;

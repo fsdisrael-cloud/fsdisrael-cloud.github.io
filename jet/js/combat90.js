@@ -12,10 +12,12 @@ export function missionForScene(presetId) {
   return SCENE_MISSIONS[presetId] || null;
 }
 
-export function killCallout(kind, ace) {
-  if (ace) return "ACE DOWN";
-  if (kind === "jet") return "SPLASH ONE";
-  return "TARGET DESTROYED";
+export function killCallout(kind, ace, combo = 1, pts = 0) {
+  if (ace) return "ACE STREAK";
+  if (combo >= 3) return "ACE STREAK";
+  if (combo === 2) return "DOUBLE KILL";
+  const n = Math.max(0, pts | 0);
+  return n ? `TARGET DESTROYED +${n}` : "TARGET DESTROYED";
 }
 
 export function showArcadeCallout(text, kind = "good") {
@@ -31,6 +33,8 @@ export function showArcadeCallout(text, kind = "good") {
   el.classList.remove("on");
   void el.offsetWidth;
   el.classList.add("on");
+  clearTimeout(el._fade);
+  el._fade = setTimeout(() => { el.classList.remove("on"); }, 1600);
 }
 
 export function showComboHud(combo) {

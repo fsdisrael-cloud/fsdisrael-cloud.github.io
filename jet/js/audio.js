@@ -15,6 +15,14 @@ const GAME_TRACKS = ["afterburn", "vector", "redline", "skyline", "nightfall", "
 export function createAudio() {
   let ctx = null, master, musicGain, musicLP = null, sfxGain, noiseBuf = null, rwrN = null, intensity = 0;
   let musicOn = true, sfxOn = true, titleMix = false;
+  // V 2.03: iOS Safari defaults Web Audio to the ambient channel, which the Ring/Silent switch mutes.
+  // Force the playback session BEFORE any AudioContext is created or resumed, and re-assert on every gesture.
+  function assertPlayback() {
+    if ("audioSession" in navigator) {
+      try { navigator.audioSession.type = "playback"; } catch (e) { /* ignore */ }
+    }
+  }
+  assertPlayback();
   try {
     const s = JSON.parse(localStorage.getItem("jet-audio") || "{}");
     if (typeof s.music === "boolean") musicOn = s.music;
@@ -43,6 +51,7 @@ export function createAudio() {
   function ensure() {
     if (ctx && ctx.state !== "closed") return ctx;
     if (ctx && ctx.state === "closed") { ctx = null; current = null; engine = null; }
+    assertPlayback();
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     try { ctx = new AC(); } catch { ctx = null; return null; }
@@ -52,13 +61,14 @@ export function createAudio() {
         if (held && ctx.state === "running") { try { ctx.suspend(); } catch { /* ignore */ } return; }
         if (ctx.state !== "running" && wantRunning && !document.hidden && !held) kick();
       };
-      master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = 0.96; master.connect(ctx.destination);
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
+      // iPhone speakers: keep punch without clipping; lift the quiet combat bed.
+      comp.threshold.value = -16; try { comp.knee.value = 8; } catch { /* ignore */ } comp.ratio.value = 3.2; comp.attack.value = 0.004; comp.release.value = 0.18; comp.connect(master);
       rwrN = null; intensity = 0;
       musicLP = ctx.createBiquadFilter(); musicLP.type = "lowpass"; musicLP.frequency.value = 2600; musicLP.Q.value = 0.7; musicLP.connect(master);   // b24: music opens up in fights
       musicGain = ctx.createGain(); musicGain.gain.value = musicOn ? 0.55 : 0; musicGain.connect(musicLP);
-      sfxGain = ctx.createGain(); sfxGain.gain.value = sfxOn ? 0.9 : 0; sfxGain.connect(comp);
+      sfxGain = ctx.createGain(); sfxGain.gain.value = sfxOn ? 1.08 : 0; sfxGain.connect(comp);
       noiseBuf = ctx.createBuffer(1, Math.max(1, ctx.sampleRate * 2), ctx.sampleRate || 22050);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -72,13 +82,19 @@ export function createAudio() {
 
   /** Try to get the context running again (works without a gesture after an iOS interruption ends). */
   function kick() {
-    try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch { /* ignore */ }   /* b37: iOS ring switch */
+    assertPlayback();
     if (!ctx || held) return;
     if (ctx.state === "closed") { ensure(); tech = null; if (wanted) playTrack(wanted, { ...(wantedOpts || {}), again: true }); return; }
     if (ctx.state !== "running") { try { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch { /* ignore */ } }
   }
-  // resume on every touch / visibility change + a light watchdog while the page is visible
-  for (const ev of ["touchstart", "touchend", "pointerdown", "click", "keydown"]) window.addEventListener(ev, () => { if (ctx) kick(); }, { capture: true, passive: true });
+  function gestureUnlock() {
+    assertPlayback();
+    keepAlive(true);
+    if (!ctx) ensure();
+    kick();
+  }
+  // resume synchronously on every touch / click / visibility change + a light watchdog while the page is visible
+  for (const ev of ["touchstart", "touchend", "pointerdown", "click", "keydown"]) window.addEventListener(ev, gestureUnlock, { capture: true, passive: true });
   // leaving the app (home button, app switch, lock, tab change, window blur, page exit): silence everything NOW
   // iOS: a silent looping <audio> element switches the page to the "playback" audio category (ringer switch no longer mutes WebAudio)
   let keep = null;
@@ -86,7 +102,14 @@ export function createAudio() {
   function keepAlive(on) {
     try {
       if (on) {
-        if (!keep) { keep = new Audio(SILENT); keep.loop = true; keep.setAttribute("playsinline", ""); keep.volume = 0.01; }
+        if (!keep) {
+          keep = new Audio(SILENT);
+          keep.loop = true;
+          keep.setAttribute("playsinline", "");
+          keep.setAttribute("webkit-playsinline", "");
+          keep.playsInline = true;
+          keep.volume = 0.01;
+        }
         keep.muted = false; const r = keep.play(); if (r && r.catch) r.catch(() => {});
       } else if (keep) { keep.pause(); keep.muted = true; }
     } catch { /* ignore */ }
@@ -112,7 +135,7 @@ export function createAudio() {
     for (const el of document.querySelectorAll("audio,video")) { try { el.muted = false; } catch { /* ignore */ } }
     if (!ctx) return;
     if (ctx.state === "closed" || ctx.state === "suspended") { if (ctx.state === "closed") { ensure(); if (wanted) playTrack(wanted, { ...(wantedOpts || {}), again: true }); } }
-    else { try { master.gain.cancelScheduledValues(0); master.gain.setValueAtTime(0.9, ctx.currentTime); } catch { /* ignore */ } }
+    else { try { master.gain.cancelScheduledValues(0); master.gain.setValueAtTime(0.96, ctx.currentTime); } catch { /* ignore */ } }
     kick();
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden) hold(); });
@@ -433,19 +456,23 @@ export function createAudio() {
     async unlock() {
       try {
       if (held) return;
+      assertPlayback();
       const c = ensure();
       if (!c) return;
       keepAlive(true);
       wantRunning = true;
-      if (!sessionSet) { sessionSet = true; try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch { /* ignore */ } }
+      sessionSet = true;
+      assertPlayback();
       if (c.state !== "running") {
-        try { await c.resume(); } catch { /* ignore */ }
+        try { const r = c.resume(); if (r && r.catch) r.catch(() => {}); } catch { /* ignore */ }
         // iOS: play a silent buffer inside the gesture
         try { const b = c.createBuffer(1, 1, 22050); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch { /* ignore */ }
       }
       if (!held && wanted && !tech && (!current || current.name !== wanted)) playTrack(wanted, { ...(wantedOpts || {}), again: true });
       } catch (e) { console.warn("audio unlock", e); }
     },
+    sessionType: () => { try { return navigator.audioSession?.type || "none"; } catch { return "none"; } },
+    silentEl: () => !!(keep && !keep.paused),
     unlocked: () => !!ctx && ctx.state === "running",
     state: () => (ctx ? ctx.state : "none"),
     voices: () => active,
@@ -467,7 +494,7 @@ export function createAudio() {
     },
     /** Logo / title: missile, bomb and blast cues stay silent. Engine is driven separately, very quiet. */
     setTitle(on) { titleMix = !!on; },
-    setSfx(v) { sfxOn = !!v; save(); if (sfxGain) sfxGain.gain.setTargetAtTime(sfxOn ? 0.9 : 0, ctx.currentTime, 0.05); },
+    setSfx(v) { sfxOn = !!v; save(); if (sfxGain) sfxGain.gain.setTargetAtTime(sfxOn ? 1.08 : 0, ctx.currentTime, 0.05); },
     musicOn: () => musicOn, sfxOn: () => sfxOn,
     startEngine() {
       if (!ctx || engine) return;
@@ -607,7 +634,7 @@ export function createAudio() {
         if (engine.o3) set(engine.o3.frequency, 31 + thr * 70 + thr * thr * 96 + abK * 30, 0.15);
         set(engine.nf.frequency, 140 + thr * 500 + thr * thr * 620 + abK * 320, 0.14);
         set(engine.of.frequency, (cockpit ? 110 : 160) + thr * 290 + thr * thr * 240 + abK * 180, 0.16);
-        set(engine.g.gain, ((cockpit ? 0.054 : 0.080) + thr * 0.11 + thr * thr * 0.14 + abK * 0.12) * gK * 0.78, 0.12);
+        set(engine.g.gain, ((cockpit ? 0.068 : 0.098) + thr * 0.13 + thr * thr * 0.16 + abK * 0.15) * gK * 0.92, 0.12);
         set(engine.nf.Q, 0.3 + thr * 0.58 + abK * 0.4, 0.18);
         set(engine.wh.frequency, 150 + thr * 280 + thr * thr * 250, 0.12);
         if (engine.wh2) set(engine.wh2.frequency, (220 + thr * 400 + thr * thr * 360) * 1.5, 0.12);
@@ -623,7 +650,7 @@ export function createAudio() {
         set(engine.bg.gain, (0.02 + sk * 0.05 + ld * 0.12) * gK, 0.15);
         set(engine.lg.gain, ld * 0.12 + sk * 0.02, 0.15);
         set(engine.lfo.frequency, 7 + sk * 6 + ld * 5, 0.2);
-        if (engine.crg) { set(engine.crf.frequency, 1400 + abK * 1200, 0.12); set(engine.crg.gain, (0.008 + thr * 0.02 + abK * 0.07) * gK, 0.12); }
+        if (engine.crg) { set(engine.crf.frequency, 1400 + abK * 1200, 0.12); set(engine.crg.gain, (0.014 + thr * 0.028 + abK * 0.10) * gK, 0.12); }
         if (thr >= 0.9 && (engine.lastThr || 0) < 0.9) this.sonicBoom?.();
         engine.lastThr = thr;
       } catch { /* ignore */ }
@@ -639,12 +666,12 @@ export function createAudio() {
       if (!gunV) {
         const chop = craft === "chopper";
         gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: chop ? 2400 : 9800, rate: chop ? 0.62 : 1.38 });
-        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.88 : 0.96, now + 0.006); }
-        if (!chop) { noise({ dur: 0.09, peak: 0.30, type: "lowpass", f0: 220, f1: 80, a: 0.002, prio: 2 }); tone({ f0: 140, f1: 70, dur: 0.05, peak: 0.10, type: "square", a: 0.002, prio: 2 }); }
+        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.96 : 1.12, now + 0.006); }
+        if (!chop) { noise({ dur: 0.09, peak: 0.38, type: "lowpass", f0: 280, f1: 90, a: 0.002, prio: 2 }); tone({ f0: 168, f1: 78, dur: 0.06, peak: 0.16, type: "square", a: 0.002, prio: 2 }); }
       }
       if (!gunTimer) { const chk = () => { if (!ctx || ctx.currentTime - gunT > 0.14) gunStop(); else gunTimer = setTimeout(chk, 50); }; gunTimer = setTimeout(chk, 90); }
     },
-    rocket() { if (titleMix) return; noise({ dur: 0.16, peak: 0.58, type: "bandpass", f0: 3200, f1: 480, q: 1.05, a: 0.002, prio: 2 }); noise({ dur: 0.42, peak: 0.28, type: "lowpass", f0: 900, f1: 180, a: 0.01, prio: 2 }); play("rocket", { gain: 1.16, rate: 1.06, rate2: 0.72, lp: 7600, lp2: 1500, prio: 2 }); tone({ f0: 78, f1: 28, dur: 0.28, peak: 0.24, type: "sine", a: 0.004, prio: 2 }); },
+    rocket() { if (titleMix) return; noise({ dur: 0.18, peak: 0.72, type: "bandpass", f0: 2800, f1: 420, q: 1.05, a: 0.002, prio: 2 }); noise({ dur: 0.48, peak: 0.38, type: "lowpass", f0: 980, f1: 160, a: 0.01, prio: 2 }); play("rocket", { gain: 1.28, rate: 1.06, rate2: 0.72, lp: 8200, lp2: 1600, prio: 2 }); tone({ f0: 92, f1: 32, dur: 0.32, peak: 0.34, type: "sine", a: 0.004, prio: 2 }); },
     /** enemy jet streaking past: doppler roar (pitch falls as it passes); gain by closeness */
     flyby(gain = 0.7) { play("pass", { gain, rate: 1.28, rate2: 0.72, lp: 14000, lp2: 3000, prio: 2 }); },
     bomb() { if (titleMix) return; play("bomb", { gain: 0.55, rate: 0.96, rate2: 0.8, lp: 4800, lp2: 1800, prio: 2 }); },
@@ -668,10 +695,11 @@ export function createAudio() {
       if (dist < 1800 && big >= 0.9) duck(big >= 1.5 ? 0.3 : 0.55, big >= 1.5 ? 1.2 : 0.7);
       const d = Math.max(0, dist), v = Math.max(0.12, 1 - d / 3500), lpf = Math.max(900, 17000 * Math.exp(-d / 1100));
       const rate = Math.max(0.62, 1.12 - 0.22 * Math.min(2.5, big));
-      play(Math.random() < 0.5 ? "boomA" : "boomB", { gain: Math.min(1.0, (0.40 + 0.52 * Math.min(2, big)) * v * 1.5), rate: rate * (0.88 + Math.random() * 0.1), lp: lpf, lp2: lpf * 0.32, delay: Math.min(1.4, d / 2600), prio: 2 });
-      if (big >= 0.8) tone({ f0: 36, f1: 14, dur: 0.95, peak: 0.42 * v, type: "sine", a: 0.006, delay: Math.min(1.4, d / 2600), prio: 2 });
-      if (big >= 1) tone({ f0: 22, f1: 12, dur: 1.28, peak: 0.30 * v, type: "sine", a: 0.016, delay: Math.min(1.4, d / 2600) + 0.04, prio: 2 });
-      if (big >= 1) noise({ dur: 0.22, peak: 0.28 * v, type: "lowpass", f0: 180, f1: 40, a: 0.002, delay: Math.min(1.4, d / 2600), prio: 2 });
+      play(Math.random() < 0.5 ? "boomA" : "boomB", { gain: Math.min(1.12, (0.46 + 0.56 * Math.min(2, big)) * v * 1.55), rate: rate * (0.88 + Math.random() * 0.1), lp: lpf, lp2: lpf * 0.32, delay: Math.min(1.4, d / 2600), prio: 2 });
+      if (big >= 0.8) tone({ f0: 78, f1: 28, dur: 0.72, peak: 0.48 * v, type: "sine", a: 0.006, delay: Math.min(1.4, d / 2600), prio: 2 });
+      if (big >= 0.8) tone({ f0: 42, f1: 18, dur: 0.95, peak: 0.40 * v, type: "sine", a: 0.006, delay: Math.min(1.4, d / 2600), prio: 2 });
+      if (big >= 1) tone({ f0: 28, f1: 14, dur: 1.28, peak: 0.34 * v, type: "sine", a: 0.016, delay: Math.min(1.4, d / 2600) + 0.04, prio: 2 });
+      if (big >= 1) noise({ dur: 0.26, peak: 0.36 * v, type: "lowpass", f0: 240, f1: 48, a: 0.002, delay: Math.min(1.4, d / 2600), prio: 2 });
       if (big >= 1.2 && d < 2500) play(Math.random() < 0.5 ? "boomB" : "boomA", { gain: 0.5 * v, rate: rate * 0.7, lp: lpf * 0.6, delay: 0.05 + Math.min(1.4, d / 2600), prio: 2 });
     },
     /** enemy rounds striking you: quieter, more distant, rate-limited */
@@ -686,7 +714,7 @@ export function createAudio() {
       seekerNode.o.frequency.setTargetAtTime(on ? 740 + 180 * (0.5 + 0.5 * Math.sin(ctx.currentTime * 11)) : 740, ctx.currentTime, 0.04);
       seekerNode.g.gain.setTargetAtTime(pulse, ctx.currentTime, 0.02);
     },
-    lock() { if (!gate("lock", 700)) return; tone({ f0: 620, dur: 0.05, peak: 0.12, type: "square", a: 0.003 }); tone({ f0: 980, dur: 0.06, peak: 0.13, type: "square", a: 0.003, delay: 0.06 }); tone({ f0: 1480, dur: 0.08, peak: 0.14, type: "triangle", a: 0.004, delay: 0.13 }); tone({ f0: 1960, dur: 0.22, peak: 0.12, type: "sine", a: 0.006, delay: 0.20 }); },
+    lock() { if (!gate("lock", 700)) return; tone({ f0: 740, dur: 0.055, peak: 0.20, type: "square", a: 0.003 }); tone({ f0: 1180, dur: 0.065, peak: 0.22, type: "square", a: 0.003, delay: 0.06 }); tone({ f0: 1680, dur: 0.09, peak: 0.20, type: "triangle", a: 0.004, delay: 0.13 }); tone({ f0: 2140, dur: 0.24, peak: 0.18, type: "sine", a: 0.006, delay: 0.20 }); },
     rwr(v = 0.2, f = 980) {
       if (!ctx || !sfxOn || held || ctx.state !== "running") return;
       const peak = Math.min(0.22, Math.max(0.18, v || 0.2));
@@ -716,7 +744,7 @@ export function createAudio() {
       if (!engine || !ctx) return;
       try {
         if (!engine.ab) { const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; n.playbackRate.value = 0.6; const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 520; const g = ctx.createGain(); g.gain.value = 0; n.connect(f); f.connect(g); g.connect(sfxGain); n.start(); engine.ab = { n, g }; }
-        engine.ab.g.gain.setTargetAtTime(on ? 0.62 : 0, ctx.currentTime, on ? 0.1 : 0.32); if (on && !engine.abKick) { engine.abKick = true; try { const n2 = ctx.currentTime; const k = ctx.createOscillator(); k.type = 'sine'; k.frequency.setValueAtTime(62, n2); k.frequency.exponentialRampToValueAtTime(22, n2 + 0.78); const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, n2); kg.gain.exponentialRampToValueAtTime(0.50, n2 + 0.05); kg.gain.exponentialRampToValueAtTime(0.0001, n2 + 0.82); k.connect(kg); kg.connect(sfxGain); k.start(n2); k.stop(n2 + 0.9); } catch {} } if (!on) engine.abKick = false;
+        engine.ab.g.gain.setTargetAtTime(on ? 0.74 : 0, ctx.currentTime, on ? 0.1 : 0.32); if (on && !engine.abKick) { engine.abKick = true; try { const n2 = ctx.currentTime; const k = ctx.createOscillator(); k.type = 'sine'; k.frequency.setValueAtTime(78, n2); k.frequency.exponentialRampToValueAtTime(28, n2 + 0.78); const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, n2); kg.gain.exponentialRampToValueAtTime(0.58, n2 + 0.05); kg.gain.exponentialRampToValueAtTime(0.0001, n2 + 0.82); k.connect(kg); kg.connect(sfxGain); k.start(n2); k.stop(n2 + 0.9); } catch {} } if (!on) engine.abKick = false;
       } catch { /* ignore */ }
     },
     /** b24: cockpit voice: "MISSILE" and wingman callouts (speech synthesis; cancelled when you leave the app) */
@@ -777,6 +805,14 @@ export function createAudio() {
       tone({ f0: 1175, dur: 0.28, peak: 0.08, type: "sine", a: 0.01, delay: 0.09, prio: 1 });
       tone({ f0: 1568, dur: 0.36, peak: 0.06, type: "sine", a: 0.012, delay: 0.18, prio: 1 });
     },
+    killConfirm(kind = "kill") {
+      if (!gate("killcfm", 180)) return;
+      const ace = kind === "ace" || kind === "streak";
+      tone({ f0: ace ? 988 : 880, dur: 0.09, peak: 0.22, type: "sine", a: 0.004, prio: 2 });
+      tone({ f0: ace ? 1480 : 1318, dur: 0.14, peak: 0.18, type: "triangle", a: 0.005, delay: 0.07, prio: 2 });
+      tone({ f0: ace ? 1976 : 1760, dur: 0.22, peak: 0.14, type: "sine", a: 0.006, delay: 0.14, prio: 2 });
+      noise({ dur: 0.05, peak: 0.16, type: "highpass", f0: 2400, a: 0.001, prio: 2 });
+    },
     rcsPuff() {
       if (!gate("rcs", 90)) return;
       noise({ dur: 0.045, peak: 0.28, type: "highpass", f0: 2800, f1: 1400, a: 0.001, prio: 1 });
@@ -813,10 +849,10 @@ export function createAudio() {
     click() {
       try {
         if (!gate("click", 70)) return;
-        noise({ dur: 0.022, peak: 0.40, type: "highpass", f0: 2800, f1: 1500, a: 0.001, prio: 2 });
-        tone({ f0: 2140, f1: 380, dur: 0.038, peak: 0.18, type: "square", a: 0.001, prio: 2 });
-        tone({ f0: 280, f1: 78, dur: 0.048, peak: 0.16, type: "triangle", a: 0.001, delay: 0.006, prio: 2 });
-        noise({ dur: 0.018, peak: 0.18, type: "bandpass", f0: 1600, q: 2.2, a: 0.001, delay: 0.012, prio: 2 });
+        noise({ dur: 0.024, peak: 0.52, type: "highpass", f0: 2600, f1: 1400, a: 0.001, prio: 2 });
+        tone({ f0: 1980, f1: 360, dur: 0.042, peak: 0.24, type: "square", a: 0.001, prio: 2 });
+        tone({ f0: 320, f1: 86, dur: 0.052, peak: 0.22, type: "triangle", a: 0.001, delay: 0.006, prio: 2 });
+        noise({ dur: 0.02, peak: 0.24, type: "bandpass", f0: 1500, q: 2.2, a: 0.001, delay: 0.012, prio: 2 });
       } catch { /* iOS Safari may reject a click transient */ }
     },
     win() { [0, 4, 7, 12, 16].forEach((s, i) => tone({ f0: 523.25 * 2 ** (s / 12), dur: 0.35, peak: 0.13, type: "sine", delay: i * 0.11 })); this.chime?.(); },

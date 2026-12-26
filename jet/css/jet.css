@@ -3709,11 +3709,15 @@ body.in-game #thr .thr-mover {
 }
 .b90-combo.on { opacity: 1; }
 .b90-callout {
-  position: absolute; left: 50%; top: calc(var(--safe-t) + 158px); transform: translate(-50%, 8px);
-  pointer-events: none; opacity: 0; z-index: 8;
-  font: 800 clamp(12px, 2.6vmin, 16px)/1 "Rajdhani", Impact, sans-serif;
-  letter-spacing: .22em; color: #f4fff8;
-  text-shadow: 0 0 12px rgba(80, 255, 170, .55), 0 2px 0 #000;
+  position: absolute; left: 50%; top: calc(var(--safe-t) + 52px); transform: translate(-50%, 6px);
+  pointer-events: none; opacity: 0; z-index: 38;
+  font: 800 clamp(13px, 2.8vmin, 18px)/1 "Rajdhani", Impact, sans-serif;
+  letter-spacing: .16em; color: #b6ffc8;
+  text-shadow: 0 0 10px rgba(70, 255, 150, .85), 0 1px 0 #000, 0 0 2px #000;
+  white-space: nowrap;
+  padding: 4px 10px 5px;
+  border-radius: 6px;
+  background: rgba(4, 16, 10, 0.55);
 }
 .btn-cam { display: none; }
 body.in-game .btn-cam {
@@ -3757,23 +3761,24 @@ body.on-title .btn-cam, body.on-title .b91-ace, body.on-title .b91-wave { displa
 @media (orientation: landscape) {
   .b91-ace { top: calc(var(--safe-t) + 122px); }
   .b90-combo { top: calc(var(--safe-t) + 140px); }
-  .b90-callout { top: calc(var(--safe-t) + 158px); }
+  .b90-callout { top: calc(var(--safe-t) + 46px); }
   body.in-game .btn-cam { top: calc(var(--safe-t) + 104px) !important; }
   .b91-wave { top: 30%; }
 }
 @media (orientation: portrait) {
   .b91-ace { top: calc(var(--safe-t) + 116px); }
   .b90-combo { top: calc(var(--safe-t) + 136px); }
-  .b90-callout { top: calc(var(--safe-t) + 156px); }
+  .b90-callout { top: calc(var(--safe-t) + 50px); }
 }
-.b90-callout[data-kind="ace"] { color: #ff8a78; text-shadow: 0 0 14px rgba(255, 50, 30, .8), 0 2px 0 #000; }
+.b90-callout[data-kind="ace"] { color: #ffd27a; text-shadow: 0 0 12px rgba(255, 190, 70, .8), 0 1px 0 #000; }
+.b90-callout[data-kind="double"] { color: #ffe08a; text-shadow: 0 0 12px rgba(255, 196, 70, .75), 0 1px 0 #000; }
 .b90-callout[data-kind="warn"] { color: #ffd27a; }
-.b90-callout.on { animation: b90Call 1.35s ease-out both; }
+.b90-callout.on { animation: b90Call 1.6s ease-out both; }
 @keyframes b90Call {
-  0% { opacity: 0; transform: translate(-50%, 10px) scale(1.12); }
-  14% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  0% { opacity: 1; transform: translate(-50%, 4px) scale(1.04); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1); }
   72% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, -10px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(1); }
 }
 .hitmark i { background: #fffef6; box-shadow: 0 0 10px rgba(255, 230, 140, 1), 0 0 4px #000; }
 .hitmark.on { animation: hmk .18s ease-out; }
@@ -4440,5 +4445,22 @@ body.on-title.menu-sub .settings .toggles {
 @media (orientation: portrait) {
   .era-card { min-height: 50px !important; }
   .era-jet { min-height: 32px !important; }
+}
+
+/* V 2.03: keep AIR / GROUND / SEA on one row, and park kill flashes above the reticle. */
+body.in-game .tgt-tally,
+body.in-game #tgt-tally.tgt-tally {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: max-content !important;
+  max-width: none !important;
+  white-space: nowrap !important;
+}
+body.in-game .b90-callout {
+  top: calc(var(--safe-t) + 118px) !important;
 }
 

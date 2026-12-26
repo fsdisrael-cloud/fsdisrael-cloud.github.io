@@ -1,9 +1,9 @@
 // Build 202: selectable terrains — sculpted Desert Oasis cliffs, clean lake shore, City / Island / Carrier.
 import * as THREE from "three";
-import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=202a";
+import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=203a";
 import { makeTree, pickTreeKind, dryLand } from "./trees93.js?v=93e";
-import { applyTodToRun } from "./tod93.js?v=202a";
-import { createTank, createSamSite } from "./models.js?v=202a";
+import { applyTodToRun } from "./tod93.js?v=203a";
+import { createTank, createSamSite } from "./models.js?v=203a";
 
 export const SCENE_PRESETS = [
   { id: "island", name: "ISLAND ARCHIPELAGO", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
@@ -351,13 +351,13 @@ export function createSceneDressing(scene) {
     const { center, half, heightAt, isWater } = terrain;
     const tex = windowTexture(night);
     const mats = night ? [
-      new THREE.MeshStandardMaterial({ map: tex, color: 0x121820, roughness: 0.62, metalness: 0.28, emissive: 0xffc060, emissiveIntensity: 1.15, emissiveMap: tex }),
-      new THREE.MeshStandardMaterial({ map: tex, color: 0x10161e, roughness: 0.58, metalness: 0.32, emissive: 0xd8ecff, emissiveIntensity: 0.95, emissiveMap: tex }),
-      new THREE.MeshStandardMaterial({ map: tex, color: 0x16140f, roughness: 0.70, metalness: 0.12, emissive: 0xffd090, emissiveIntensity: 0.82, emissiveMap: tex }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x121820, roughness: 0.52, metalness: 0.34, emissive: 0xffc868, emissiveIntensity: 1.55, emissiveMap: tex }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x10161e, roughness: 0.48, metalness: 0.38, emissive: 0x9fe8ff, emissiveIntensity: 1.35, emissiveMap: tex }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x16140f, roughness: 0.62, metalness: 0.16, emissive: 0xffd090, emissiveIntensity: 1.18, emissiveMap: tex }),
     ] : [
-      new THREE.MeshStandardMaterial({ map: tex, color: 0xb8c8d4, roughness: 0.18, metalness: 0.72, emissive: 0x1a2834, emissiveIntensity: 0.08 }),
-      new THREE.MeshStandardMaterial({ map: tex, color: 0xd4d0c6, roughness: 0.62, metalness: 0.08, emissive: 0x000000, emissiveIntensity: 0 }),
-      new THREE.MeshStandardMaterial({ map: tex, color: 0xc8c2b4, roughness: 0.58, metalness: 0.1, emissive: 0x000000, emissiveIntensity: 0 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0xd4e4f0, roughness: 0.12, metalness: 0.78, emissive: 0x2a4054, emissiveIntensity: 0.12 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0xe8e2d4, roughness: 0.48, metalness: 0.12, emissive: 0x3a3428, emissiveIntensity: 0.04 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0xddd6c6, roughness: 0.46, metalness: 0.14, emissive: 0x2e2a22, emissiveIntensity: 0.03 }),
     ];
     mats.forEach((m) => { m.userData.own = 1; });
     const streetM = new THREE.MeshStandardMaterial({ color: night ? 0x0a0c10 : 0x2a2e34, roughness: 0.92, metalness: 0.06, emissive: night ? 0x1a140c : 0x000000, emissiveIntensity: night ? 0.05 : 0 });
@@ -478,10 +478,12 @@ export function createSceneDressing(scene) {
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 8, 6), new THREE.MeshStandardMaterial({ color: 0x6a7078, metalness: 0.6 }));
       mast.position.set(lot.x + lot.w * 0.2, lot.h + lot.ht + 5, lot.z); root.add(mast);
       if (night) {
-        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a22, fog: false }));
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.62, 8, 6), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff3a28 : 0x5ce8ff, fog: false }));
         beacon.position.set(lot.x + lot.w * 0.2, lot.h + lot.ht + 9.2, lot.z);
         beacon.userData.blink = i * 0.37;
         root.add(beacon); beacons.push(beacon);
+        const halo = new THREE.PointLight(i % 2 ? 0xff4a30 : 0x66e8ff, 1.6, 28, 2);
+        halo.position.copy(beacon.position); root.add(halo);
       }
     }
     // AA tracer streaks

@@ -1,7 +1,7 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
-import { placeLabel } from "./labelplace.js?v=202a";
-import { paintAceBar, showComboHud } from "./combat90.js?v=91a";
+import { placeLabel } from "./labelplace.js?v=203b";
+import { paintAceBar, showComboHud } from "./combat90.js?v=203a";
 
 // b73: concentric lock reticle replaces square boxes and X marks
 const placed = [], obs = []; let obsT = -1e9;
@@ -311,7 +311,7 @@ export function createHud() {
 
   function draw(s, dt) {
     placed.length = 0;   // b65: per-frame label layout (tags never stack)
-    { const now = performance.now(); if (now - obsT > 500) { obsT = now; obs.length = 0; for (const e of document.querySelectorAll("#hud-level, .top-row > *, #fuel-dial")) { const r = e.getBoundingClientRect(); if (r.width > 2 && r.height > 2 && e.offsetParent !== null) obs.push({ x: r.left, y: r.top, w: r.width, h: r.height }); } } for (const o of obs) placed.push(o); }   // DOM pills are obstacles too
+    { const now = performance.now(); if (now - obsT > 500) { obsT = now; obs.length = 0; for (const e of document.querySelectorAll("#hud-level, .top-row > *, #fuel-dial, #b90-callout, #btn-cam, #radar")) { const r = e.getBoundingClientRect(); if (r.width > 2 && r.height > 2 && e.offsetParent !== null) obs.push({ x: r.left, y: r.top, w: r.width, h: r.height }); } } for (const o of obs) placed.push(o); }   // DOM pills are obstacles too
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const eb = el("btn-eject"); if (eb) { eb.classList.toggle("hidden", !(s.critical > 0)); if (s.critical > 0) el("eject-count").textContent = Math.ceil(s.critical); }
@@ -347,7 +347,7 @@ export function createHud() {
           const self = project(s.player.pos, cam);
           const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 54 : 46);
           if (!overJet) lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
-          if (!overJet) label(pr.x, pr.y + R + 12, Math.round(d) + "M", col, 11, true);
+          if (!overJet && d < 900) label(pr.x, pr.y + R + 12, Math.round(d) + "M", col, 11, true);
           if (!overJet && (locked || k > 0.35) && ch.on) {
             ctx.save();
             const dx = pr.x - ch.x, dy = pr.y - ch.y, len = Math.hypot(dx, dy) || 1;
@@ -409,10 +409,11 @@ export function createHud() {
         }
         ctx.stroke();
         ctx.restore();
-        if (d <= 2500) near.push({ t, d, pr, col, R });
+        if (d <= 1400) near.push({ t, d, pr, col, R });
       }
       near.sort((a, b) => a.d - b.d);
-      for (const n of near.slice(0, 6)) {
+      const dense = near.length > 4;
+      for (const n of near.slice(0, dense ? 1 : 3)) {
         label(n.pr.x, n.pr.y + n.R + 11, Math.round(n.d) + "M", n.col, 11, true);
       }
     }
@@ -573,9 +574,11 @@ export function createHud() {
   }
 
   function label(x, y, text, color, size = 13, skipIfBlocked = false) {
+    if (Math.hypot(x - W * 0.5, y - H * 0.48) < 36) return;   // never stamp tags over the aiming reticle
+    if (y < (H > W ? 128 : 108) && Math.abs(x - W * 0.5) < 168) return;   // keep the top tally / kill flash clear
     ctx.font = `900 ${size}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`;
     const w = ctx.measureText(text).width + 6, h = size + 4;
-    const p = placeLabel(placed, x, y - size * 0.8, w, h, 10, skipIfBlocked);   // b65: nudge away from tags already drawn this frame
+    const p = placeLabel(placed, x, y - size * 0.8, w, h, 10, true);   // skip rather than stack overlapping tags
     if (!p) return;
     const ny = p.y + size * 0.8;
     if (Math.abs(ny - y) > 1) { ctx.save(); ctx.shadowBlur = 0; ctx.strokeStyle = color; ctx.globalAlpha = 0.45; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - size * 0.35); ctx.lineTo(p.x, ny - size * 0.35 + (ny < y ? size * 0.55 : -size * 0.9)); ctx.stroke(); ctx.restore(); }

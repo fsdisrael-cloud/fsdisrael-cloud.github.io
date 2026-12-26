@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=68";
 import { patchDetail, missileTex } from "./tex.js?v=85b";
-import { runwayMaps } from "./glworld.js?v=202a";
+import { runwayMaps } from "./glworld.js?v=203a";
 
 const PI = Math.PI;
 
@@ -176,7 +176,7 @@ function enemyFlameMat(kind) {
       void main(){
         float z = clamp(vUv.y, 0.0, 1.0);
         float rad = 1.0 - abs(vUv.x - 0.5) * 2.0;
-        float flick = 0.82 + 0.18 * sin(uT * 28.0 + z * 18.0);
+        float flick = 0.88 + 0.22 * sin(uT * 28.0 + z * 18.0);
         float core = pow(max(rad, 0.0), 2.6);
         float sheath = pow(max(rad, 0.0), 0.85);
         vec3 crimson = vec3(1.72, 0.18, 0.06);
@@ -186,13 +186,13 @@ function enemyFlameMat(kind) {
         vec3 col; float alpha;
         if (uKind < 0.5) {
           col = mix(crimson, orange, core * 0.55) * flick;
-          alpha = sheath * tip * (0.55 + 0.28 * uK);
+          alpha = sheath * tip * (0.72 + 0.26 * uK);
         } else if (uKind < 1.5) {
           col = mix(orange, hot, 0.42 + core * 0.5) * flick;
-          alpha = core * tip * (0.82 + 0.18 * uK);
+          alpha = core * tip * (0.92 + 0.08 * uK);
         } else {
           col = mix(crimson, orange, 0.35) * flick;
-          alpha = sheath * tip * (0.22 + 0.16 * uK);
+          alpha = sheath * tip * (0.34 + 0.18 * uK);
         }
         gl_FragColor = vec4(col, alpha);
       }`,
@@ -684,8 +684,8 @@ function buildJet(kind, vk = "", variant = null) {
           const op = v.userData.rim ? 0.08 + 0.08 * k : 0.05 + 0.06 * k; v.material.opacity = op * dim;
         }
       }
-      glow.scale.setScalar(kind === "player" ? 0.72 + 0.38 * k : kind === "enemy" ? 1.15 + 0.55 * k : 0.18 + 0.16 * k); glow.material.opacity = kind === "player" ? (0.16 + 0.12 * Math.min(1.2, k)) : kind === "enemy" ? (0.42 + 0.22 * Math.min(1.2, k)) : (0.04 + 0.08 * Math.min(1.2, k)) * (1 - 0.5 * ax);
-      if (glowB) { glowB.scale.setScalar(kind === "player" ? 0.42 + 0.22 * k : kind === "enemy" ? 0.72 + 0.28 * k : 0.12 + 0.1 * k); glowB.material.opacity = kind === "player" ? (0.18 + 0.12 * Math.min(1.2, k)) : kind === "enemy" ? (0.32 + 0.16 * Math.min(1.2, k)) : (0.03 + 0.06 * Math.min(1.2, k)) * (1 - 0.45 * ax); }
+      glow.scale.setScalar(kind === "player" ? 0.72 + 0.38 * k : kind === "enemy" ? 1.45 + 0.7 * k : 0.18 + 0.16 * k); glow.material.opacity = kind === "player" ? (0.16 + 0.12 * Math.min(1.2, k)) : kind === "enemy" ? (0.58 + 0.28 * Math.min(1.2, k)) : (0.04 + 0.08 * Math.min(1.2, k)) * (1 - 0.5 * ax);
+      if (glowB) { glowB.scale.setScalar(kind === "player" ? 0.42 + 0.22 * k : kind === "enemy" ? 0.92 + 0.36 * k : 0.12 + 0.1 * k); glowB.material.opacity = kind === "player" ? (0.18 + 0.12 * Math.min(1.2, k)) : kind === "enemy" ? (0.46 + 0.22 * Math.min(1.2, k)) : (0.03 + 0.06 * Math.min(1.2, k)) * (1 - 0.45 * ax); }
       if (light) light.intensity = 0.45 + k * 0.9;
     },
     bodyMeshes: body0, setGear, gearK: () => gearK, gearLen: 2.15,

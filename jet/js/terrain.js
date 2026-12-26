@@ -152,7 +152,7 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
       const gz = Math.abs(((y * 0.085) % 1 + 1) % 1 - 0.5);
       const avenue = gx < 0.07 || gz < 0.07;
       const block = gx > 0.12 && gz > 0.12;
-      if (raw < 0.2 || h < 0.4) { r = 8; gg = 22 + nse * 3; b = 38 + nse * 5; }
+      if (raw < 0.2 || h < 0.4) { r = 18; gg = 78 + nse * 6; b = 148 + nse * 8; }
       else if (avenue) { r = 28 + nse * 3; gg = 30 + nse * 2; b = 34; }
       else if (block) { r = 46 + nse * 4; gg = 48 + nse * 3; b = 52; }
       else { r = 36 + nse * 3; gg = 38; b = 42; }
