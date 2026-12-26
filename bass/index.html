@@ -15,9 +15,9 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 5.0.6: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 5.0.7: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '5.0.6', KEY = 'xbass.reloadGuard';
+      var cur = '5.0.7', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -54,9 +54,9 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=5.0.6">
-<link rel="stylesheet" href="css/studio33.css?v=5.0.6">
-<link rel="stylesheet" href="css/amp500.css?v=5.0.6">
+  <link rel="stylesheet" href="css/app.css?v=5.0.7">
+<link rel="stylesheet" href="css/studio33.css?v=5.0.7">
+<link rel="stylesheet" href="css/amp500.css?v=5.0.7">
 <script>
 (function () {
   function fit() {
@@ -72,7 +72,7 @@
 <main id="app">
 
   <section id="view-home" class="view on">
-    <img class="home-bg" src="img/home.jpg?v=5.0.6" alt="X-BASS" decoding="async">
+    <img class="home-bg" src="img/home.jpg?v=5.0.7" alt="X-BASS" decoding="async">
     <div class="home-btn-hide" id="home-btn-hide" aria-hidden="true"></div>
     <div class="home-hero-blend" id="home-hero-blend" aria-hidden="true"></div>
     <div class="home-chrome">
@@ -83,7 +83,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
     <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
     <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
-    <div class="ver">v5.0.6</div>
+    <div class="ver">v5.0.7</div>
   </section>
 
   <section id="view-players" class="view">
@@ -252,6 +252,7 @@
             <div class="cents-word" data-i="cents">CENTS</div>
           </div>
         </div>
+        <div class="tune-meter" id="tune-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="tune-leds" id="tune-leds" role="group" aria-label="Bass string targets">
           <button type="button" data-led="0" data-string="0"><i></i>E1</button>
           <button type="button" data-led="1" data-string="1"><i></i>A1</button>
@@ -377,7 +378,7 @@
       var bw = Math.min(320, Math.max(220, vw - 36));
       var bh = 52;
       var left = Math.round((vw - bw) / 2);
-      var top0 = Math.round(Math.max(fit.oy + fit.dh + 16, vh * 0.56));
+      var top0 = Math.round(Math.min(vh - 3 * (bh + 10) - 36, fit.oy + fit.dh + 22));
       var ids = ["hit-new", "hit-saved", "hit-go"];
       for (i = 0; i < ids.length; i++) {
         el = document.getElementById(ids[i]);
@@ -462,22 +463,22 @@
 })();
 </script>
 <div id="xbass-veil" aria-hidden="true"></div>
-<script defer src="js/vendor/three-bundle.js?v=5.0.6"></script>
-<script defer src="js/glyphs33.js?v=5.0.6"></script>
-<script defer src="js/meta33.js?v=5.0.6"></script>
-<script defer src="js/score.js?v=5.0.6"></script>
-<script defer src="js/tech35.js?v=5.0.6"></script>
-<script defer src="js/strings37.js?v=5.0.6"></script>
-<script defer src="js/head38.js?v=5.0.6"></script>
-<script defer src="js/tattoo37.js?v=5.0.6"></script>
-<script defer src="js/tat40.js?v=5.0.6"></script>
-<script defer src="js/stage33.js?v=5.0.6"></script>
-<script defer src="js/hands3d.js?v=5.0.6"></script>
-<script defer src="js/pickups40.js?v=5.0.6"></script>
-<script defer src="js/synth40.js?v=5.0.6"></script>
-<script defer src="js/app.js?v=5.0.6"></script>
-<script defer src="js/settings33.js?v=5.0.6"></script>
-<script defer src="js/studio37.js?v=5.0.6"></script>
-<script defer src="js/ui496.js?v=5.0.6"></script>
+<script defer src="js/vendor/three-bundle.js?v=5.0.7"></script>
+<script defer src="js/glyphs33.js?v=5.0.7"></script>
+<script defer src="js/meta33.js?v=5.0.7"></script>
+<script defer src="js/score.js?v=5.0.7"></script>
+<script defer src="js/tech35.js?v=5.0.7"></script>
+<script defer src="js/strings37.js?v=5.0.7"></script>
+<script defer src="js/head38.js?v=5.0.7"></script>
+<script defer src="js/tattoo37.js?v=5.0.7"></script>
+<script defer src="js/tat40.js?v=5.0.7"></script>
+<script defer src="js/stage33.js?v=5.0.7"></script>
+<script defer src="js/hands3d.js?v=5.0.7"></script>
+<script defer src="js/pickups40.js?v=5.0.7"></script>
+<script defer src="js/synth40.js?v=5.0.7"></script>
+<script defer src="js/app.js?v=5.0.7"></script>
+<script defer src="js/settings33.js?v=5.0.7"></script>
+<script defer src="js/studio37.js?v=5.0.7"></script>
+<script defer src="js/ui496.js?v=5.0.7"></script>
 </body>
 </html>

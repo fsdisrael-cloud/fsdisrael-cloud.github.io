@@ -703,3 +703,100 @@ html.portrait .tuner-bar .nav-btn.nav-chip {
   font-size: 9px !important;
 }
 #tuner-auto { display: none !important; }
+
+/* ========== 5.0.7 dark-amp polish: Home, Song Select, Tuner, Jam ========== */
+#view-home {
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(225,6,28,.12), transparent 58%),
+    var(--amp-tolex) !important;
+}
+.home-chrome .nav-btn.nav-chip {
+  min-width: 72px;
+  height: 32px;
+}
+html.portrait #view-home .hit {
+  letter-spacing: .16em;
+  border-radius: 14px;
+}
+#view-song .bar, #view-players .bar, #view-settings .bar {
+  flex-wrap: nowrap !important;
+  overflow: hidden;
+}
+#view-song .bar h1, #view-song .who, #view-song .status {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#view-song .song-card, #view-song .recent {
+  border-radius: 12px !important;
+}
+#view-tuner {
+  display: none;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+#view-tuner.on { display: flex; }
+#view-tuner .tune-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.tune-meter {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 3px;
+  height: 22px;
+  margin: 8px 10px 2px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #0b0d11, #151920);
+  border: 1px solid #8e99a8;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+}
+.tune-meter i {
+  flex: 1 1 0;
+  max-width: 10px;
+  height: 8px;
+  border-radius: 2px;
+  background: #2a1014;
+  box-shadow: inset 0 0 0 1px #4a2026;
+}
+.tune-meter i:nth-child(11) { height: 14px; background: #16351f; box-shadow: inset 0 0 0 1px #2f6a42; }
+.tune-meter i.on { background: #ff2438; box-shadow: 0 0 8px #ff2438; height: 14px; }
+.tune-meter i.in { background: #3ddc7a; box-shadow: 0 0 8px #3ddc7a; }
+.tune-leds button {
+  background: var(--amp-face) !important;
+  color: #f4f7fb !important;
+  border: 1.5px solid #c5ced8 !important;
+}
+.str-btns {
+  flex: none;
+  padding: 8px 12px max(12px, env(safe-area-inset-bottom)) !important;
+  gap: 14px;
+}
+.str-btns button {
+  background: var(--amp-face) !important;
+  color: #f4f7fb !important;
+  border: 1.5px solid #c5ced8 !important;
+}
+html:not(.portrait) #view-tuner .tune-body { padding-bottom: 4px; }
+html:not(.portrait) #view-tuner .mic { margin-bottom: 4px; }
+html:not(.portrait) #view-tuner .str-btns {
+  justify-content: flex-end;
+  padding-right: 28px !important;
+}
+html.portrait #view-tuner .tuner-bar {
+  height: 44px;
+  min-height: 44px;
+}
+html.portrait #view-tuner .gauge-wrap { max-height: 210px; }
+html.portrait #view-tuner .head-col { min-height: 120px; }
+#view-play.jam-mode .live-pill,
+#view-play .live-pill {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
