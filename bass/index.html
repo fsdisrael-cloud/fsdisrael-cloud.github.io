@@ -15,7 +15,7 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 5.1.3: iPhone Ring/Silent switch mutes Web Audio unless the page uses the playback session. */
+    /* 5.1.4: iPhone Ring/Silent switch mutes Web Audio unless the page uses the playback session. */
     (function () {
       function armPlayback() {
         try { if ("audioSession" in navigator) navigator.audioSession.type = "playback"; } catch (e) {}
@@ -27,9 +27,9 @@
     })();
   </script>
   <script>
-    /* 5.1.3: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 5.1.4: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '5.1.3', KEY = 'xbass.reloadGuard';
+      var cur = '5.1.4', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -66,10 +66,10 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=5.1.3">
-<link rel="stylesheet" href="css/studio33.css?v=5.1.3">
-<link rel="stylesheet" href="css/amp500.css?v=5.1.3">
-<link rel="stylesheet" href="css/preview-p2.css?v=5.1.3">
+  <link rel="stylesheet" href="css/app.css?v=5.1.4">
+<link rel="stylesheet" href="css/studio33.css?v=5.1.4">
+<link rel="stylesheet" href="css/amp500.css?v=5.1.4">
+<link rel="stylesheet" href="css/preview-p2.css?v=5.1.4">
 <script>
 (function () {
   function fit() {
@@ -85,7 +85,7 @@
 <main id="app">
 
   <section id="view-home" class="view on">
-    <img class="home-bg" src="img/home.jpg?v=5.1.3" alt="X-BASS" decoding="async">
+    <img class="home-bg" src="img/home.jpg?v=5.1.4" alt="X-BASS" decoding="async">
     <div class="home-btn-hide" id="home-btn-hide" aria-hidden="true"></div>
     <div class="home-hero-blend" id="home-hero-blend" aria-hidden="true"></div>
     <div class="home-chrome">
@@ -96,7 +96,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
     <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
     <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
-    <div class="ver">v5.1.3</div>
+    <div class="ver">v5.1.4</div>
   </section>
 
   <section id="view-players" class="view">
@@ -424,7 +424,13 @@
       el.style.height = "48px";
     }
   }
+  function overlayOpen() {
+    var set = document.getElementById("set33");
+    var studio = document.getElementById("studio37");
+    return !!((set && !set.hidden) || (studio && !studio.hidden));
+  }
   function goKind(kind, e) {
+    if (overlayOpen()) return;
     var fromClick = e && e.type === "click";
     if (window.__xbassHomeAction) { window.__xbassHomeAction(kind, fromClick); return; }
     if (kind !== "continue") return;
@@ -439,6 +445,7 @@
     if (song) song.classList.add("on");
   }
   function atPoint(e) {
+    if (overlayOpen()) return;
     var home = document.getElementById("view-home");
     if (!home || !home.classList.contains("on")) return;
     var t = e.changedTouches && e.changedTouches[0];
@@ -465,6 +472,7 @@
   document.addEventListener("click", function (e) {
     if (!window.__xbassSwallowClick) return;
     window.__xbassSwallowClick = false;
+    if (overlayOpen()) return;
     e.preventDefault();
     e.stopPropagation();
   }, true);
@@ -478,22 +486,22 @@
 })();
 </script>
 <div id="xbass-veil" aria-hidden="true"></div>
-<script defer src="js/vendor/three-bundle.js?v=5.1.3"></script>
-<script defer src="js/glyphs33.js?v=5.1.3"></script>
-<script defer src="js/meta33.js?v=5.1.3"></script>
-<script defer src="js/score.js?v=5.1.3"></script>
-<script defer src="js/tech35.js?v=5.1.3"></script>
-<script defer src="js/strings37.js?v=5.1.3"></script>
-<script defer src="js/head38.js?v=5.1.3"></script>
-<script defer src="js/tattoo37.js?v=5.1.3"></script>
-<script defer src="js/tat40.js?v=5.1.3"></script>
-<script defer src="js/stage33.js?v=5.1.3"></script>
-<script defer src="js/hands3d.js?v=5.1.3"></script>
-<script defer src="js/pickups40.js?v=5.1.3"></script>
-<script defer src="js/synth40.js?v=5.1.3"></script>
-<script defer src="js/app.js?v=5.1.3"></script>
-<script defer src="js/settings33.js?v=5.1.3"></script>
-<script defer src="js/studio37.js?v=5.1.3"></script>
-<script defer src="js/ui496.js?v=5.1.3"></script>
+<script defer src="js/vendor/three-bundle.js?v=5.1.4"></script>
+<script defer src="js/glyphs33.js?v=5.1.4"></script>
+<script defer src="js/meta33.js?v=5.1.4"></script>
+<script defer src="js/score.js?v=5.1.4"></script>
+<script defer src="js/tech35.js?v=5.1.4"></script>
+<script defer src="js/strings37.js?v=5.1.4"></script>
+<script defer src="js/head38.js?v=5.1.4"></script>
+<script defer src="js/tattoo37.js?v=5.1.4"></script>
+<script defer src="js/tat40.js?v=5.1.4"></script>
+<script defer src="js/stage33.js?v=5.1.4"></script>
+<script defer src="js/hands3d.js?v=5.1.4"></script>
+<script defer src="js/pickups40.js?v=5.1.4"></script>
+<script defer src="js/synth40.js?v=5.1.4"></script>
+<script defer src="js/app.js?v=5.1.4"></script>
+<script defer src="js/settings33.js?v=5.1.4"></script>
+<script defer src="js/studio37.js?v=5.1.4"></script>
+<script defer src="js/ui496.js?v=5.1.4"></script>
 </body>
 </html>

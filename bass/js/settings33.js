@@ -3,7 +3,7 @@
   "use strict";
   const KEY = "xbass.prefs33";
   const DEF = {
-    sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1, hand: "right",
+    sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#1a4fd6", gloss: true, finish: "", skin: 1, hand: "right",
     strings: 4, strAuto: true, hs: "fender", rings: false, bracelet: false, metal: "silver", tat: null, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
     mix: 1, overlay: true, latency: 0, bassAudio: true, bassFinish: "shell",
@@ -47,6 +47,7 @@
   P.songVol = clamp01(P.songVol != null ? P.songVol : P.mix, 1);
   P.bassVol = clamp01(P.bassVol, 1);
   P.mix = P.songVol;
+  if (!P.nail || P.nail === "#d0101c") P.nail = "#1a4fd6";
   window.XBassPrefs33 = P;
   const MAKERS = {
     fender: { name: "Fender", sub: "4 in line", body: "", guard: "", neck: "" },
@@ -71,6 +72,7 @@
     P.songVol = clamp01(P.songVol != null ? P.songVol : P.mix, 1);
     P.bassVol = clamp01(P.bassVol, 1);
     P.mix = P.songVol;
+    if (!P.nail || P.nail === "#d0101c") P.nail = "#1a4fd6";
     const el = $("set33"); if (el) refresh(el);
     apply();
   }
@@ -193,7 +195,7 @@
     return '<label class="s3-col">' + (label ? "<span>" + label + "</span>" : "") + '<input type="color" data-c="' + name + '" value="' + (val || fallback) + '"><em>' + (val ? val.toUpperCase() : "Original") + "</em>" + '<button type="button" class="s3-reset" data-r="' + name + '">↺</button></label>';
   }
   // 3.6 nail picker: "Natural" (no polish) first, polish presets, full custom colour, then the finish
-  const NAILS = ["#d0101c", "#0d0d10", "#d9a08c", "#f3efe8"];
+  const NAILS = ["#1a4fd6", "#0d0d10", "#d9a08c", "#f3efe8"];
   function ampToneRow() {
     const cur = normTone(P.ampTone);
     return '<div class="s3-amptone" data-sr="ampTone"><b>Amp Tone</b><div class="s3-amppills">' +
@@ -221,7 +223,7 @@
     return '<div class="s3-swrow s3-nails" data-sr="nail"><b>Nails</b><div class="s3-sw2">' +
       '<button type="button" class="s3-nat' + (cur === "none" ? " on" : "") + '" data-sw="nail" data-val="none" aria-label="No polish (natural nails)"><i></i>Natural</button>' +
       NAILS.map((c) => '<button type="button" data-sw="nail" data-val="' + c + '" aria-label="Nail polish ' + c + '" style="background:' + c + '"' + (cur === c ? ' class="on"' : "") + "></button>").join("") +
-      '<label class="s3-cc' + (!known ? " on" : "") + '"><input type="color" data-c="nail" value="' + (cur && cur !== "none" ? cur : "#d0101c") + '" aria-label="Nail polish custom colour"></label></div></div>' +
+      '<label class="s3-cc' + (!known ? " on" : "") + '"><input type="color" data-c="nail" value="' + (cur && cur !== "none" ? cur : "#1a4fd6") + '" aria-label="Nail polish custom colour"></label></div></div>' +
       '<div class="s3-fin">' + seg("finish", [["gloss", "Gloss"], ["matte", "Matte"], ["chipped", "Chipped"], ["pattern", "Pattern"]], P.finish) + "</div>";
   }
   function strSub() {
@@ -239,7 +241,7 @@
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
       '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.1.3 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.1.4 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="play-go" data-tuner="1">TUNER</button>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
@@ -327,8 +329,9 @@
   function onClick(e) {
     const b = e.target.closest("button"); if (!b) return;
     const el = $("set33");
+    e.stopPropagation();
     audio();
-    if (b.dataset.s3home) { close(); try { if (window.XBass) XBass.open("home"); } catch (err) {} return; }
+    if (b.dataset.s3home) { close(); try { if (window.XBass) XBass.home ? XBass.home() : XBass.open("home"); } catch (err) {} return; }
     if (b.dataset.x) { close(); return; }
     if (b.dataset.studio) { if (window.XBassStudio37) XBassStudio37.open(); return; }
     if (b.dataset.tuner) { close(); try { if (window.XBass) XBass.open("tuner"); } catch (err) {} return; }
@@ -374,7 +377,7 @@
     else if (b.dataset.skin != null) P.skin = +b.dataset.skin;
     else if (b.dataset.sw) { P[b.dataset.sw] = b.dataset.val; if (b.dataset.sw !== "theme" && b.dataset.sw !== "nail") P.maker = ""; if (b.dataset.sw === "body") P.bassFinish = "shell"; }
     else if (b.dataset.maker) { const m = MAKERS[b.dataset.maker]; P.maker = b.dataset.maker; P.hs = b.dataset.maker; P.body = m.body; P.guard = m.guard; P.neck = m.neck; }
-    else if (b.dataset.r) P[b.dataset.r] = b.dataset.r === "nail" ? "#d0101c" : "";
+    else if (b.dataset.r) P[b.dataset.r] = b.dataset.r === "nail" ? "#1a4fd6" : "";
     else if (b.dataset.lat) P.latency = Math.max(-300, Math.min(300, P.latency + +b.dataset.lat));
     else return;
     refresh(el); apply();
@@ -403,13 +406,20 @@
     const w = src.width * s, h = src.height * s;
     x.drawImage(src, (c.width - w) / 2, (c.height - h) / 2, w, h);
   }
+  function overlayGuard(on) {
+    const home = $("view-home");
+    if (home) home.style.pointerEvents = on ? "none" : "";
+    document.documentElement.classList.toggle("s3-open", !!on);
+  }
   function open() {
     let el = $("set33") || build();
     refresh(el); el.hidden = false;
+    overlayGuard(true);
     if (!raf) preview();
   }
   function close() {
     const el = $("set33"); if (el) el.hidden = true;
+    overlayGuard(false);
     if (raf) cancelAnimationFrame(raf); raf = 0;
   }
   function boot() {

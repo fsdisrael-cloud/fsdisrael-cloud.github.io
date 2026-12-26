@@ -3537,6 +3537,11 @@
     tapLock = now;
     return true;
   }
+  function overlayOpen() {
+    const set = document.getElementById("set33");
+    const studio = document.getElementById("studio37");
+    return !!((set && !set.hidden) || (studio && !studio.hidden));
+  }
   function armHome() {
     const nodes = document.querySelectorAll("#view-home .hit, #view-home [data-nav]");
     const armSwallow = () => {
@@ -3545,6 +3550,7 @@
       armSwallow.t = setTimeout(() => { window.__xbassSwallowClick = false; }, 400);
     };
     const activate = (el, swallow) => {
+      if (overlayOpen()) return;
       if (!el || !homeTapLock()) return;
       if (swallow !== false) armSwallow();
       el.classList.add("pressed");
@@ -3559,6 +3565,7 @@
     };
     /* shared with the inline splash binder so Continue works before this file loads, and only once */
     window.__xbassHomeAction = (kind, fromClick) => {
+      if (overlayOpen()) return;
       if (!homeTapLock()) return;
       if (!fromClick) armSwallow();
       try { runHit(kind); } catch (e) {}
@@ -3576,6 +3583,7 @@
     });
     /* iOS can deliver the touch to whatever sits under a rotated layer; the visual box still counts */
     const fromPoint = (e) => {
+      if (overlayOpen()) return;
       const home = $("view-home");
       if (!home || !home.classList.contains("on")) return;
       const t = e.changedTouches && e.changedTouches[0];

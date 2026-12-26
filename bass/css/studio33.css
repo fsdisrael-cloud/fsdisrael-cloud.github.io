@@ -38,7 +38,8 @@
 #view-play .speed input { accent-color: #d7dee8; }
 #view-play .bpm-read b, #view-play .speed span { color: #f2f5fb; }
 /* ---------- Settings v2 drawer ---------- */
-.set33 { position: absolute; inset: 0; z-index: 40; background: linear-gradient(180deg, rgba(16,19,24,.72), rgba(7,8,11,.92)), url("../img/amp_brush.png") center / cover; color: #e8eef6; display: flex; flex-direction: column; padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); overflow: hidden; font-family: -apple-system, "SF Pro Text", "Segoe UI", sans-serif; }
+.set33 { position: absolute; inset: 0; z-index: 40; pointer-events: auto; background: linear-gradient(180deg, rgba(16,19,24,.72), rgba(7,8,11,.92)), url("../img/amp_brush.png") center / cover; color: #e8eef6; display: flex; flex-direction: column; padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); overflow: hidden; font-family: -apple-system, "SF Pro Text", "Segoe UI", sans-serif; }
+html.s3-open #view-home, html.s3-open #view-home * { pointer-events: none !important; }
 .set33[hidden] { display: none; }
 .s3-head { display: flex; align-items: center; gap: 10px; flex: none; height: 44px; }
 .s3-back { width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(40,52,78,.9); color: #fff; font-size: 24px; line-height: 1; }
