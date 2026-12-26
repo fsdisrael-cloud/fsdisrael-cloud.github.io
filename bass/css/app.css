@@ -57,8 +57,33 @@ button { cursor: pointer; }
 .sheet { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px 20px; }
 h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
 
-#view-home { position: relative; background: #000; overflow: hidden; }
-.home-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; pointer-events: none; }
+#view-home { position: relative; background: #07070a; overflow: hidden; }
+.home-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center center;
+  pointer-events: none;
+  background: #07070a;
+}
+.home-btn-hide {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+  background: #07070a;
+  border-radius: 18px;
+  box-shadow: 0 0 28px 18px #07070a;
+}
+html.portrait .home-bg {
+  object-fit: contain;
+  object-position: center center;
+  width: 100%;
+  max-width: 100%;
+}
 .home-chrome {
   position: absolute;
   z-index: 6;
@@ -245,6 +270,33 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
 .lyric-ph {
   position: absolute; left: var(--ph, 64px); top: 6px;
   color: #b7bec8; letter-spacing: .4em; font-weight: 600; font-size: 15px;
+}
+.lyric-now {
+  flex: none;
+  min-height: 22px;
+  padding: 2px 12px 4px;
+  color: #ffe7a0;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: .02em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(12, 8, 6, .72);
+  text-shadow: 0 1px 0 #1a0e08;
+}
+.backing-face {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  padding: 8px;
+  text-align: center;
+  color: #ffe7a0;
+  font: 800 10px/1.25 "Avenir Next", "Segoe UI", sans-serif;
+  letter-spacing: .08em;
+  background:
+    linear-gradient(180deg, rgba(255,226,160,.16), rgba(20,10,6,.55)),
+    url("../img/bronze_brush.webp") center / cover;
 }
 @media (max-height: 430px) {
   .strip-box { height: 72px; }
@@ -671,6 +723,7 @@ html, body, #app { max-width: 100%; overflow-x: hidden; }
   border-radius: 12px;
   min-height: 48px;
   letter-spacing: .14em;
+  opacity: 1;
 }
 .hit-go { color: #ffe7a0 !important; border-color: #f0d078 !important; }
 .hit-gear { color: var(--gold-2) !important; }
@@ -750,3 +803,7 @@ html.portrait .learn-bar { flex-wrap: wrap; }
 html.portrait .bar { gap: 4px; }
 html.portrait .bar h1 { font-size: 13px; }
 html.portrait .nav-btn.nav-chip { min-width: 68px; font-size: 9px !important; }
+html.portrait .lyric-now { font-size: 13px; min-height: 20px; padding: 1px 8px 3px; }
+@media (max-height: 430px) {
+  .lyric-now { font-size: 12px; min-height: 18px; padding: 1px 8px 2px; }
+}
