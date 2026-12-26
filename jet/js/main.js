@@ -1,19 +1,19 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=98b";
-import { createHud } from "./hud.js?v=98b";
+import { createGame } from "./game.js?v=99d";
+import { createHud } from "./hud.js?v=99d";
 import { createControls } from "./controls.js?v=95f";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=96a";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
-import { readTod, writeTod } from "./tod93.js?v=98b";
+import { readTod, writeTod } from "./tod93.js?v=99d";
 import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
 import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=94a";
-import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=98b";
+import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=99d";
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 97;
+const BUILD = 99;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;

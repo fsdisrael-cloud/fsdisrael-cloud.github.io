@@ -1,7 +1,7 @@
 // Build 86: photoreal sky domes + PMREM. Loads the three biome equirects and
 // the titanium / terrain / armour skins, then builds environment reflections.
 import * as THREE from "three";
-import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=87a";
+import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=99d";
 
 const TEX = {
   skyGolden: new URL("../assets/sky_golden.jpg?v=86", import.meta.url).href,
@@ -190,9 +190,55 @@ function gradeStormSky(img) {
   return c;
 }
 
-function skyTextureFrom(img, heal = true, storm = false) {
-  const graded = storm ? gradeStormSky(img) : (heal ? healSkyHorizon(img) : img);
-  const canvas = storm || heal;
+function gradeDaySky(img) {
+  const healed = healSkyHorizon(img);
+  const c = document.createElement("canvas");
+  c.width = healed.width; c.height = healed.height;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(healed, 0, 0);
+  const W = c.width, H = c.height;
+  const data = g.getImageData(0, 0, W, H);
+  const px = data.data;
+  const lumAt = (x, y) => {
+    const xx = Math.max(0, Math.min(W - 1, x)), yy = Math.max(0, Math.min(H - 1, y));
+    const i = (yy * W + xx) * 4;
+    return 0.30 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
+  };
+  const sunX = W * 0.72, sunY = H * 0.38;
+  for (let y = 0; y < H; y++) {
+    const v = y / Math.max(1, H - 1);
+    if (v > 0.58) continue;
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      let r = px[i], gc = px[i + 1], b = px[i + 2];
+      const lum = 0.30 * r + 0.59 * gc + 0.11 * b;
+      const cloud = lum > 132 && r > 108 && gc > 108;
+      if (cloud) {
+        const edge = Math.max(0, lum - lumAt(x + 2, y)) + Math.max(0, lum - lumAt(x - 2, y)) + Math.max(0, lum - lumAt(x, y + 2)) + Math.max(0, lum - lumAt(x, y - 2));
+        const rim = Math.min(1, edge / 28);
+        const k = 0.28 + rim * 0.52;
+        r = r * (1 - k) + 255 * k;
+        gc = gc * (1 - k) + 222 * k;
+        b = b * (1 - k) + 148 * k;
+      }
+      const dx = (x - sunX) / W, dy = (y - sunY) / H;
+      const ang = Math.atan2(dy, dx);
+      const dist = Math.hypot(dx * 1.15, dy);
+      const ray = Math.pow(Math.max(0, 0.5 + 0.5 * Math.sin(ang * 11.0 + dist * 8.0)), 4.2);
+      const shaft = ray * Math.max(0, 1 - dist * 1.55) * (v < 0.5 ? 1 : 0.35);
+      r = Math.min(255, r + shaft * 28);
+      gc = Math.min(255, gc + shaft * 18);
+      b = Math.min(255, b + shaft * 6);
+      px[i] = r; px[i + 1] = gc; px[i + 2] = b;
+    }
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
+function skyTextureFrom(img, heal = true, storm = false, day = false) {
+  const graded = storm ? gradeStormSky(img) : day ? gradeDaySky(img) : (heal ? healSkyHorizon(img) : img);
+  const canvas = storm || heal || day;
   const t = canvas ? new THREE.CanvasTexture(graded) : new THREE.Texture(graded);
   t.needsUpdate = true;
   t.mapping = THREE.EquirectangularReflectionMapping;
@@ -229,7 +275,7 @@ export async function loadPhotoreal() {
     await Promise.all(jobs.map(async ([key, url]) => {
       try {
         const img = await loadImage(url);
-        cache.skies[key] = skyTextureFrom(img, key === "day", key === "storm");
+        cache.skies[key] = skyTextureFrom(img, key === "day", key === "storm", key === "day");
       } catch (e) { console.warn("sky load", key, e); }
     }));
     cache.skyTex = cache.skies.golden || cache.skies.day || cache.skies.storm || null;

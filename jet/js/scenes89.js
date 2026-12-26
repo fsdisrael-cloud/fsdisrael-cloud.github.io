@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=91a";
 import { makeTree, pickTreeKind, dryLand } from "./trees93.js?v=93e";
-import { applyTodToRun } from "./tod93.js?v=98b";
+import { applyTodToRun } from "./tod93.js?v=99d";
 
 export const SCENE_PRESETS = [
   { id: "island", name: "ISLAND ARCHIPELAGO", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
@@ -223,14 +223,24 @@ export function createSceneDressing(scene) {
       new THREE.MeshStandardMaterial({ map: tex, color: 0xc8c2b4, roughness: 0.58, metalness: 0.1, emissive: 0x000000, emissiveIntensity: 0 }),
     ];
     mats.forEach((m) => { m.userData.own = 1; });
-    const streetM = new THREE.MeshStandardMaterial({ color: night ? 0x0c1016 : 0x2a2e34, roughness: 0.88, metalness: 0.08, emissive: night ? 0xffc878 : 0x000000, emissiveIntensity: night ? 0.55 : 0 });
+    const streetM = new THREE.MeshStandardMaterial({ color: night ? 0x0a0c10 : 0x2a2e34, roughness: 0.92, metalness: 0.06, emissive: night ? 0x1a140c : 0x000000, emissiveIntensity: night ? 0.05 : 0 });
     streetM.userData.own = 1;
     const lots = [];
-    const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x101214 : 0x2c3036, roughness: 0.94, metalness: 0.06 });
+    const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x0c0e12 : 0x2c3036, roughness: 0.96, metalness: 0.05 });
     asphalt.userData.own = 1;
+    const poolM = night ? new THREE.MeshBasicMaterial({ color: 0xffc878, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }) : null;
+    if (poolM) poolM.userData = { own: 1 };
     const laneM = new THREE.MeshBasicMaterial({ color: night ? 0xd8dce0 : 0xf2f4f6, fog: false });
     laneM.userData = { own: 1 };
     const gridSpan = 8, block = 86;
+    if (night) {
+      const groundM = new THREE.MeshStandardMaterial({ color: 0x090b0e, roughness: 0.97, metalness: 0.04, emissive: 0x050608, emissiveIntensity: 0.04 });
+      groundM.userData.own = 1;
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(gridSpan * block * 2.35, gridSpan * block * 2.35), groundM);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(center.x, Math.max(1.2, heightAt(center.x, center.z) + 0.04), center.z);
+      root.add(ground);
+    }
     for (let ix = -gridSpan; ix <= gridSpan; ix++) {
       for (let iz = -gridSpan; iz <= gridSpan; iz++) {
         const x = center.x + ix * block + (hash(ix + 20, iz) - 0.5) * 8;
@@ -272,17 +282,23 @@ export function createSceneDressing(scene) {
         lamp.position.set(center.x + i * block - block * 0.5 + 7, h + 6.4, center.z + k * block);
         root.add(lamp);
         if (night) {
-          const glow = new THREE.PointLight(0xffd090, 2.4, 56, 2);
+          const glow = new THREE.PointLight(0xffd090, 1.7, 42, 2);
           glow.position.copy(lamp.position); root.add(glow);
+          if (poolM) {
+            const pool = new THREE.Mesh(new THREE.CircleGeometry(9.5, 14), poolM);
+            pool.rotation.x = -Math.PI / 2;
+            pool.position.set(lamp.position.x, h + 0.42, lamp.position.z);
+            root.add(pool);
+          }
         }
       }
     }
-    const quay = new THREE.Mesh(new THREE.BoxGeometry(half * 0.7, 2.2, 28), new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.8 }));
+    const quay = new THREE.Mesh(new THREE.BoxGeometry(half * 0.7, 2.2, 28), new THREE.MeshStandardMaterial({ color: night ? 0x12151a : 0x3a4046, roughness: 0.86 }));
     quay.position.set(center.x, 2.4, center.z + half * 0.34);
     root.add(quay);
     // elevated highway
     const hwY = 28;
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(28, 2.2, half * 0.7), new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.7 }));
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(28, 2.2, half * 0.7), new THREE.MeshStandardMaterial({ color: night ? 0x14181e : 0x3a4048, roughness: 0.78 }));
     deck.position.set(center.x + 180, hwY, center.z);
     root.add(deck);
     for (let i = -6; i <= 6; i++) {
