@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.0.1", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.0.2", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -717,7 +717,7 @@
     }
     portraitSplit = false;
     fitTop = fitBot = null;
-    /* 5.0.1: fill the hero stage so the bass body + neck occupy the tall play area */
+    /* 5.0.2: fill the hero stage so the bass body + neck occupy the tall play area */
     const s = Math.max(w / W, h / H);
     const oy = (h - H * s) / 2;
     fit = { s: s * dpr, ox: (w - W * s) / 2 * dpr, oy: oy * dpr };
@@ -865,10 +865,10 @@
     const sc = Math.max(0.35, Math.min(1, th / 5));
     const off = amp > 0.25 ? (t * 46 * (1 + i * 0.13)) % 12 : 0;   // ringing: the helix highlights crawl (wound-string shimmer)
     try { windPat.setTransform(new DOMMatrix([sc, 0, 0, sc, off, 0])); } catch (e) {}
-    ctx.save(); ctx.globalAlpha = amp > 0.3 ? 0.42 : 0.6; ctx.strokeStyle = windPat; ctx.lineWidth = th * 0.92; ctx.lineCap = "butt";
+    ctx.save(); ctx.globalAlpha = amp > 0.3 ? 0.5 : 0.68; ctx.strokeStyle = windPat; ctx.lineWidth = th * 0.92; ctx.lineCap = "butt";
     strokePts(pts);
     // crisp specular line riding the crown of the windings
-    ctx.globalAlpha = 0.5; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = Math.max(0.5, th * 0.16);
+    ctx.globalAlpha = 0.72; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = Math.max(0.55, th * 0.18);
     ctx.translate(0, -th * 0.22); strokePts(pts);
     ctx.restore();
   }
@@ -902,10 +902,53 @@
   }
   function bodyGloss(t) {
     const cx = W * (0.38 + 0.05 * Math.sin(t * 0.25));
-    const g = ctx.createLinearGradient(cx - 260, 0, cx + 260, TH);
-    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.44, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,.075)");
-    g.addColorStop(0.53, "rgba(255,255,255,.14)"); g.addColorStop(0.58, "rgba(255,255,255,.05)"); g.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = g; ctx.fillRect(0, 0, W, TH); ctx.restore();
+    const g = ctx.createLinearGradient(cx - 280, 0, cx + 280, TH);
+    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.42, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,.12)");
+    g.addColorStop(0.53, "rgba(236,244,255,.22)"); g.addColorStop(0.58, "rgba(255,255,255,.08)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = g; ctx.fillRect(0, 0, W, TH);
+    const rim = ctx.createLinearGradient(0, 0, 0, TH);
+    rim.addColorStop(0, "rgba(255,255,255,.10)"); rim.addColorStop(0.18, "rgba(255,255,255,0)"); rim.addColorStop(0.82, "rgba(255,255,255,0)"); rim.addColorStop(1, "rgba(210,222,236,.10)");
+    ctx.fillStyle = rim; ctx.fillRect(0, 0, W, TH);
+    ctx.restore();
+    chromeHardware(t);
+  }
+  function chromeHardware(t) {
+    setStage();
+    const saddles = [G.bridgeT - 18, G.bridgeT + 10, G.bridgeT + 38];
+    saddles.forEach((x, i) => {
+      const y = (G.syT[0] + G.syT[G.syT.length - 1]) / 2;
+      const h = Math.abs(G.syT[G.syT.length - 1] - G.syT[0]) + 28;
+      const cg = ctx.createLinearGradient(x - 5, y, x + 5, y);
+      cg.addColorStop(0, "rgba(90,98,110,.0)"); cg.addColorStop(0.35, "rgba(244,247,251,.55)"); cg.addColorStop(0.55, "rgba(255,255,255,.8)"); cg.addColorStop(1, "rgba(70,78,90,.0)");
+      ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = cg; ctx.fillRect(x - 4, y - h / 2, 8, h); ctx.restore();
+    });
+    if (G.wiresT) {
+      Object.keys(G.wiresT).forEach((n) => {
+        const wx = G.wiresT[n];
+        ctx.save(); ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = "rgba(244,247,251,.9)"; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(wx, 28); ctx.lineTo(wx, TH - 18); ctx.stroke();
+        ctx.restore();
+      });
+    }
+  }
+  function fretWireSheen() {
+    if (!G.nut) return;
+    setStage();
+    for (let n = 1; n <= 12; n++) {
+      const wx = wireB(n);
+      if (!isFinite(wx)) continue;
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = "rgba(236,242,250,.95)";
+      ctx.lineWidth = 1.15;
+      ctx.beginPath(); ctx.moveTo(wx, BOT + G.boardTopB + 2); ctx.lineTo(wx, BOT + G.boardBotB - 2); ctx.stroke();
+      ctx.globalAlpha = 0.18;
+      ctx.strokeStyle = "rgba(40,46,56,.9)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(wx + 1.2, BOT + G.boardTopB + 2); ctx.lineTo(wx + 1.2, BOT + G.boardBotB - 2); ctx.stroke();
+      ctx.restore();
+    }
   }
   function drawStrings(t, active, only) {
     for (let p = 0; p < 2; p++) {
@@ -928,7 +971,7 @@
         if (r.maxA > 0.25 && r.env) {
           // 3.9 camera-shutter shimmer: the ringing string smears into a translucent double image between its two
           // extreme excursions - widest at the antinode, pinned at the fret (or nut) and the bridge saddle
-          const ga = Math.min(0.42, 0.1 + r.maxA * 0.07);
+          const ga = Math.min(0.58, 0.16 + r.maxA * 0.1);
           const up = [], dn = [];
           for (let k = 0; k < r.pts.length; k += 2) { const e = r.env[k >> 1]; up.push(r.pts[k], y0 - 1.15 * e); dn.push(r.pts[k], y0 + 1.15 * e); }
           ctx.strokeStyle = "rgba(236,241,248," + (ga * 0.8).toFixed(3) + ")"; ctx.lineWidth = th * 0.8;
@@ -945,10 +988,11 @@
           strokePts(r.pts);
           ctx.globalAlpha = 1;
         }
-        if (look.glow && r.maxA > 0.3) { ctx.shadowColor = "rgba(255,70,84,.95)"; ctx.shadowBlur = 12 * fit.s * Math.min(1, r.maxA / 2); }
+        if (look.glow && r.maxA > 0.3) { ctx.shadowColor = "rgba(255,70,84,.95)"; ctx.shadowBlur = 14 * fit.s * Math.min(1, r.maxA / 2); }
         if (r.maxA > 0.18) {
-          ctx.save(); ctx.globalAlpha = Math.min(0.55, 0.12 + r.maxA * 0.1);
-          ctx.strokeStyle = "rgba(244,247,251,.95)"; ctx.lineWidth = th * 0.55;
+          ctx.save(); ctx.globalAlpha = Math.min(0.72, 0.18 + r.maxA * 0.14);
+          ctx.strokeStyle = "rgba(244,247,251,.98)"; ctx.lineWidth = th * 0.62;
+          ctx.shadowColor = "rgba(255,255,255,.85)"; ctx.shadowBlur = 8;
           strokePts(r.pts); ctx.restore();
         }
         const gr = ctx.createLinearGradient(0, y0 - th, 0, y0 + th);
@@ -2016,7 +2060,7 @@
       }
     });
     if (window.XBassHandsGL) {
-      /* 5.0.1: 3D WebGL fretting hand is composited by hands3d.js */
+      /* 5.0.2: 3D WebGL fretting hand is composited by hands3d.js */
     } else if (phPl) phWarpFret(ph.fret_hand, PHC.fret_hand.tips, phPl.solverTips, phPl.wrist, phPl.sc, phPl.rot, phPl.a0, phPl.tgt);
     else drawWebs(info);
     // fingers back to front: pinky first; arched joints shaded on pressing and hovering fingers
@@ -2185,6 +2229,7 @@
       ctx.drawImage(botImg, 0, BOT, W, BH);
       if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
       boardPores();
+      fretWireSheen();
       if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
       drawStrings(t, mot.rest ? null : o.note, zoomed ? -1 : null);
       ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH + 80); ctx.clip();
@@ -2204,7 +2249,7 @@
     ctx.fillStyle = "#05070d"; ctx.fillRect(0, TH, W, GAP);
     ctx.drawImage(botImg, 0, BOT, W, BH);
     if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
-    boardPores(); bodyGloss(t);
+    boardPores(); fretWireSheen(); bodyGloss(t);
     if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
     drawStrings(t, mot.rest ? null : o.note);
     ctx.save(); setStage();

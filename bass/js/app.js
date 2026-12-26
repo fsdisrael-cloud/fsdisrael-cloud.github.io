@@ -1196,7 +1196,7 @@
   function latency() { const p = window.XBassPrefs33; return p && isFinite(+p.latency) ? (+p.latency) / 1000 : 0; }
   function noteScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }
   function firstBeatT() { return state.track && state.track.length ? state.track[0].t : 0; }
-  function lyricScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }   // 5.0.1: lyrics follow the bass-note clock automatically
+  function lyricScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }   // 5.0.2: lyrics follow the bass-note clock automatically
   function seekTo(sec, soft) {
     const dest = Math.max(0, sec);
     seekHold = { t: dest, at: performance.now() };
