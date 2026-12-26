@@ -1,8 +1,8 @@
-// Build 88: ocean horizon melts into sky fog; non-periodic Gerstner/FBM swell.
+// Build 95: infinite ocean horizon, Krabi limestone karst, shimmering wave glints.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=85a";
 import { islandTextures } from "./glworld.js?v=94a";
-import { makeTree, pickTreeKind, dryLand } from "./trees93.js?v=93e";
+import { makeTree, makePalm, pickTreeKind, dryLand } from "./trees93.js?v=93e";
 
 const OCEAN_NOISE = `
 vec2 h22(vec2 p){
@@ -40,10 +40,10 @@ export function createWorldFx(scene) {
       uCam: { value: new THREE.Vector3() },
       uStorm: { value: 0 },
       uAmp: { value: 1 },
-      uFogC: { value: new THREE.Color(0xa8cce4) },
-      uHorC: { value: new THREE.Color(0xe8c48a) },
+      uFogC: { value: new THREE.Color(0xb8d4ee) },
+      uHorC: { value: new THREE.Color(0xb8d4ee) },
       uFogD: { value: 0.000034 },
-      uOceanR: { value: 12000 },
+      uOceanR: { value: 48000 },
       uShallow: { value: new THREE.Vector3(0.024, 0.102, 0.220) },
       uDeep: { value: new THREE.Vector3(0.012, 0.055, 0.145) },
       uFoamC: { value: new THREE.Vector3(0.86, 0.93, 0.98) },
@@ -146,14 +146,22 @@ export function createWorldFx(scene) {
         vec3 col = body;
         vec3 R = reflect(-V, N);
         R.y = abs(R.y);
-        vec3 skyR = mix(uHorC, uHasSky > 0.5 ? sampleSky(R) : uFogC, 0.28);
-        col = mix(col, skyR, clamp(fres * mix(0.22, 0.18, uStorm), 0.0, 0.34));
-        vec3 sunC = mix(uSunC, vec3(1.0, 0.62, 0.28), 0.42 + uStorm * 0.4);
+        vec3 skyR = mix(uFogC, uHasSky > 0.5 ? sampleSky(R) : uHorC, 0.62);
+        col = mix(col, skyR, clamp(fres * mix(0.28, 0.20, uStorm), 0.0, 0.42));
+        vec3 sunC = mix(uSunC, vec3(1.0, 0.86, 0.52), 0.38 + uStorm * 0.28);
         float sunAlign = pow(max(dot(normalize(V.xz + 1e-4), normalize(L.xz + 1e-4)), 0.0), 6.0);
         float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 28.0) * (0.35 + 0.65 * sunAlign);
-        col += sunC * (spec * mix(12.8, 3.6, uStorm) + glitter * 16.8 + sunPath * 11.4);
-        float gleam = pow(max(dot(N, H), 0.0), 42.0) * (0.22 + 0.78 * sunAlign);
-        col += sunC * gleam * mix(2.6, 0.7, uStorm);
+        float ripple = gnoise(rot2(0.73) * vWP.xz * 0.085 + vec2(t * 0.31, -t * 0.22));
+        float ripple2 = gnoise(rot2(1.41) * vWP.xz * 0.17 - vec2(t * 0.44, t * 0.19));
+        N = normalize(N + vec3((ripple - 0.5) * 0.22 * close, 0.0, (ripple2 - 0.5) * 0.22 * close));
+        H = normalize(L + V);
+        spec = pow(max(dot(N, H), 0.0), mix(640.0, 200.0, uStorm));
+        spark = pow(max(dot(N, H), 0.0), 1400.0);
+        glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.23 + vec2(t * 0.27, -t * 0.18));
+        glitter = spark * smoothstep(0.58, 0.90, glitterN) * mix(0.55, 1.0, close);
+        col += sunC * (spec * mix(16.4, 4.2, uStorm) + glitter * 22.0 + sunPath * 13.6);
+        float gleam = pow(max(dot(N, H), 0.0), 36.0) * (0.22 + 0.78 * sunAlign);
+        col += mix(sunC, vec3(1.0, 0.98, 0.92), 0.45) * gleam * mix(3.4, 0.8, uStorm);
         float streak = fbm(rot2(0.401426) * vec2(vWP.x * 0.018, vWP.z * 0.006) + vec2(t * 0.05, -t * 0.03));
         float foamN = fbm(rot2(1.972222) * vWP.xz * 0.017 + vec2(t * 0.07, -t * 0.04));
         float foam = smoothstep(0.78, 0.95, foamN) * streak * close * 0.22;
@@ -165,13 +173,14 @@ export function createWorldFx(scene) {
         }
         vec3 ray = normalize(vWP - uCam);
         vec3 skyRay = normalize(vec3(ray.x, 0.028, ray.z));
-        vec3 horSky = uHasSky > 0.5 ? sampleSky(skyRay) : mix(uHorC, uFogC, 0.45);
+        vec3 horSky = uHasSky > 0.5 ? sampleSky(skyRay) : mix(uHorC, uFogC, 0.72);
+        horSky = mix(horSky, uFogC, 0.38);
         float distN = dist / max(uOceanR, 1.0);
-        float hazeR = smoothstep(0.18, 0.62, distN);
-        float hazeV = smoothstep(1200.0, 4200.0, dist);
-        float graze = 1.0 - smoothstep(0.0, 0.24, abs(ray.y));
-        float haze = clamp(max(hazeR * 0.68, hazeV) * mix(0.42, 0.88, graze), 0.0, 0.92);
-        float rim = smoothstep(4800.0, 9800.0, dist);
+        float hazeR = smoothstep(0.08, 0.48, distN);
+        float hazeV = smoothstep(900.0, 5200.0, dist);
+        float graze = 1.0 - smoothstep(0.0, 0.28, abs(ray.y));
+        float haze = clamp(max(hazeR * 0.78, hazeV) * mix(0.50, 0.94, graze), 0.0, 0.96);
+        float rim = smoothstep(6200.0, 16800.0, dist);
         col = mix(col, horSky, max(haze, rim));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -179,7 +188,7 @@ export function createWorldFx(scene) {
       }`,
   });
   const oceanSeg = window.__touchDev ? 128 : 192;
-  const oceanGeo = new THREE.PlaneGeometry(24000, 24000, oceanSeg, oceanSeg);
+  const oceanGeo = new THREE.PlaneGeometry(96000, 96000, oceanSeg, oceanSeg);
   oceanGeo.rotateX(-Math.PI / 2);
   const ocean = new THREE.Mesh(oceanGeo, oceanMat);
   ocean.position.y = 0.42;
@@ -259,24 +268,30 @@ export function createWorldFx(scene) {
     const c = document.createElement("canvas");
     c.width = 256; c.height = 256;
     const g = c.getContext("2d");
-    g.fillStyle = "#9a958c";
+    g.fillStyle = "#b7b3ab";
     g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 1400; i++) {
+    for (let i = 0; i < 1600; i++) {
       const x = (i * 47 + seed * 13) % 256, y = (i * 29 + seed * 7) % 256;
-      const v = 120 + ((i * 17 + seed) % 50);
-      g.fillStyle = `rgba(${v + 8},${v + 2},${v - 10},${0.18 + (i % 5) * 0.05})`;
+      const v = 148 + ((i * 17 + seed) % 62);
+      g.fillStyle = `rgba(${v + 10},${v + 8},${v + 2},${0.16 + (i % 5) * 0.05})`;
       g.fillRect(x, y, 2 + (i % 4), 2 + (i % 3));
     }
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 110; i++) {
       const x = (i * 37 + seed * 11) % 256;
-      g.strokeStyle = `rgba(58,54,48,${0.22 + (i % 5) * 0.05})`;
+      g.strokeStyle = `rgba(42,44,46,${0.28 + (i % 5) * 0.06})`;
       g.lineWidth = 1 + (i % 3);
-      g.beginPath(); g.moveTo(x, 0); g.lineTo(x + ((i % 7) - 3) * 10, 256); g.stroke();
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x + ((i % 7) - 3) * 8, 256); g.stroke();
     }
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 22; i++) {
       const y = (i * 41 + seed * 5) % 256;
-      g.fillStyle = `rgba(168,132,78,${0.10 + (i % 3) * 0.04})`;
-      g.fillRect(0, y, 256, 2);
+      g.fillStyle = `rgba(214,210,200,${0.16 + (i % 3) * 0.05})`;
+      g.fillRect(0, y, 256, 2 + (i % 2));
+    }
+    for (let i = 0; i < 28; i++) {
+      const x = (i * 53 + seed * 9) % 256;
+      g.strokeStyle = `rgba(46,92,48,${0.18 + (i % 4) * 0.05})`;
+      g.lineWidth = 2 + (i % 3);
+      g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 6, 128, x - 4, 256); g.stroke();
     }
     const map = new THREE.CanvasTexture(c);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
@@ -327,8 +342,9 @@ export function createWorldFx(scene) {
           uv.push(u * 2.4, v * 3.8);
           const crevice = Math.max(0, -flute) * 2.6;
           const band = 0.5 + 0.5 * Math.sin(v * 26 + seed + t);
-          const gray = 0.52 + v * 0.08 - crevice * 0.22;
-          col.push(gray + band * 0.10, gray + band * 0.05, gray - 0.04);
+          const gray = 0.62 + v * 0.10 - crevice * 0.28;
+          const moss = Math.max(0, Math.sin(ang * 5.0 + v * 9.0 + seed) * 0.5 + 0.15) * (v > 0.18 && v < 0.82 ? 0.22 : 0.04);
+          col.push(gray + band * 0.08 - moss * 0.18, gray + band * 0.07 + moss * 0.16, gray + 0.02 - moss * 0.12);
         }
       }
       for (let iy = 0; iy < rings; iy++) {
@@ -354,26 +370,57 @@ export function createWorldFx(scene) {
     const maps = limestoneMaps(seed);
     return new THREE.MeshStandardMaterial({
       map: maps.map, bumpMap: maps.bump, bumpScale: 2.4,
-      color: 0xd4cfc6, roughness: 0.88, metalness: 0.02,
-      vertexColors: true, envMapIntensity: 0.35,
+      color: 0xc8c4bc, roughness: 0.90, metalness: 0.03,
+      vertexColors: true, envMapIntensity: 0.42,
     });
   }
 
-  const leafM = new THREE.MeshStandardMaterial({ color: 0x0c4a22, roughness: 0.94, metalness: 0.02, emissive: 0x052010, emissiveIntensity: 0.10 });
-  const leafD = new THREE.MeshStandardMaterial({ color: 0x083818, roughness: 0.95, metalness: 0.02, emissive: 0x04180c, emissiveIntensity: 0.08 });
+  const leafM = new THREE.MeshStandardMaterial({ color: 0x1f8a38, roughness: 0.86, metalness: 0.02, emissive: 0x0a3014, emissiveIntensity: 0.12 });
+  const leafD = new THREE.MeshStandardMaterial({ color: 0x14682c, roughness: 0.88, metalness: 0.02, emissive: 0x082410, emissiveIntensity: 0.10 });
+  const leafL = new THREE.MeshStandardMaterial({ color: 0x3aaa42, roughness: 0.82, metalness: 0.02, emissive: 0x0c3816, emissiveIntensity: 0.10 });
   function addKarstFoliage(parent, radius, height, seed) {
     const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
-    const n = 16 + (seed % 8);
+    const n = 18 + (seed % 8);
+    const mats = [leafM, leafD, leafL];
     for (let i = 0; i < n; i++) {
       const a = hash(i + 1, seed) * Math.PI * 2;
-      const rr = radius * (0.04 + hash(i + 3, seed) * 0.34);
-      const y = height * (0.62 + hash(i + 5, seed) * 0.34);
-      const s = 6.5 + hash(i + 7, seed) * 9.5;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6), i % 2 ? leafM : leafD);
-      m.scale.set(1.35 + hash(i, seed) * 0.45, 0.38 + hash(i + 2, seed) * 0.22, 1.18 + hash(i + 4, seed) * 0.28);
-      m.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
-      m.rotation.y = a;
-      parent.add(m);
+      const rr = radius * (0.03 + hash(i + 3, seed) * 0.30);
+      const y = height * (0.70 + hash(i + 5, seed) * 0.26);
+      if (y < 12) continue;
+      const cluster = new THREE.Group();
+      cluster.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
+      const lobes = 3 + (i % 3);
+      for (let k = 0; k < lobes; k++) {
+        const s = 4.8 + hash(i + k * 3, seed) * 7.4;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6), mats[(i + k) % 3]);
+        m.scale.set(1.28 + hash(i + k, seed) * 0.42, 0.46 + hash(i + k + 2, seed) * 0.22, 1.16 + hash(i + k + 4, seed) * 0.30);
+        m.position.set((hash(k + 1, i) - 0.5) * s * 0.9, hash(k + 2, i) * s * 0.22, (hash(k + 3, i) - 0.5) * s * 0.9);
+        cluster.add(m);
+      }
+      parent.add(cluster);
+    }
+    const palms = 3 + (seed % 3);
+    for (let i = 0; i < palms; i++) {
+      const a = hash(i + 21, seed) * Math.PI * 2;
+      const rr = radius * (0.06 + hash(i + 23, seed) * 0.22);
+      const y = height * (0.78 + hash(i + 25, seed) * 0.16);
+      if (y < 16) continue;
+      const palm = makePalm(seed + i * 7);
+      palm.scale.setScalar(3.4 + hash(i + 27, seed) * 1.8);
+      palm.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
+      palm.rotation.y = a;
+      parent.add(palm);
+    }
+    const trees = 2 + (seed % 3);
+    for (let i = 0; i < trees; i++) {
+      const a = hash(i + 41, seed) * Math.PI * 2;
+      const rr = radius * (0.05 + hash(i + 43, seed) * 0.20);
+      const y = height * (0.74 + hash(i + 45, seed) * 0.18);
+      if (y < 16) continue;
+      const tree = makeTree(pickTreeKind(seed + i * 5, "tropical"), seed + 80 + i);
+      tree.scale.setScalar(2.8 + hash(i + 47, seed) * 1.4);
+      tree.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
+      parent.add(tree);
     }
   }
 
@@ -545,8 +592,8 @@ export function createWorldFx(scene) {
     oceanMat.uniforms.uAmp.value = 1.12;
     oceanMat.uniforms.uDeep.value.set(0.035, 0.11, 0.20);
     oceanMat.uniforms.uShallow.value.set(0.10, 0.30, 0.34);
-    oceanMat.uniforms.uHorC.value.set(0.94, 0.74, 0.42);
-    oceanMat.uniforms.uFogC.value.set(0.88, 0.70, 0.46);
+    oceanMat.uniforms.uHorC.value.set(0.78, 0.86, 0.92);
+    oceanMat.uniforms.uFogC.value.set(0.74, 0.84, 0.90);
   }
 
   function setMood(storm) {

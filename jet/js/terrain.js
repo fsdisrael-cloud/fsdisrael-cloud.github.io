@@ -425,13 +425,14 @@ export async function buildTerrain(lat, lon, { quality = "high", biome = "tropic
     let h;
     if (elevF) { const m = toMerc(x, z); h = Math.max(0, elevF(m.mx, m.my)); } else h = Math.max(0, procH(x, z));
     const inside = Math.abs(x - cx) < halfD + 200 && Math.abs(z - cz) < halfD + 200;
-    fpos.setY(i, inside ? -400 : h - 4); // hidden under the detailed map inside its area
+    // Build 95: sink far-ring water so the infinite ocean meets the sky with no beige seam.
+    fpos.setY(i, inside ? -400 : (h < 1.6 ? -22 : h - 4));
   }
   fgeo.computeVertexNormals();
   const fCanvas = proceduralCanvas(512, 3);
   const ftex = new THREE.CanvasTexture(fCanvas);
   ftex.colorSpace = THREE.SRGBColorSpace;
-  const fmat = new THREE.MeshStandardMaterial({ map: ftex, bumpMap: bumpFrom(fCanvas), bumpScale: 8, roughness: 0.84, metalness: 0.04, envMapIntensity: 0.22 });
+  const fmat = new THREE.MeshStandardMaterial({ map: ftex, bumpMap: bumpFrom(fCanvas), bumpScale: 8, roughness: 0.84, metalness: 0.04, envMapIntensity: 0.22, color: 0x8aa8b8 });
   const far = new THREE.Mesh(fgeo, fmat);
   far.position.set(fcx, 0, fcz);
 

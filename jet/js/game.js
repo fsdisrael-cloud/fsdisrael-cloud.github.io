@@ -1,17 +1,17 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
 import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=93c";
-import { createSky } from "./sky.js?v=94b";
+import { buildTerrain } from "./terrain.js?v=95a";
+import { createSky } from "./sky.js?v=95a";
 import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=94a";
 import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=93c";
-import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=94b";
+import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=95a";
 import { createWrightFlyer } from "./wright.js?v=88c";
 import { createWarbird } from "./warbird.js?v=88c";
 import { createSpacecraft } from "./spacecraft.js?v=88c";
 import { createCinema } from "./cinema.js?v=85a";
-import { createWorldFx } from "./worldfx.js?v=94c";
-import { fogForMission, fogColorFor } from "./glworld.js?v=87a";
+import { createWorldFx } from "./worldfx.js?v=95a";
+import { fogForMission, fogColorFor } from "./glworld.js?v=95a";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
@@ -120,7 +120,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (skyTex) { sky.setPhotoSky?.(skyTex); scene.background = skyTex; scene.environment = photoEnv; worldFx.setSkyTex?.(skyTex); }
       else { sky.setPhotoSky?.(null); }
     }
-    const horHex = skyKey === "storm" ? 0x3a4e62 : night ? 0x0c1730 : skyKey === "day" ? 0xb8d4ee : 0xe8c48a;
+    const horHex = skyKey === "storm" ? 0x3a4e62 : night ? 0x0c1730 : skyKey === "day" ? 0xb8d4ee : 0xa8cce4;
     worldFx.setHorizon?.(new THREE.Color(horHex));
     if (scene.fog) scene.fog.color.setHex(horHex);
     worldFx.setFog?.(new THREE.Color(horHex));
@@ -5083,7 +5083,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const skyTex = photorealSky("golden");
       const env = buildEnvFromSky(renderer, { key: "golden" });
       if (env) { photoEnv = env; setEnvTexture(env); applyEnvToScene(scene, env); scene.environment = env; }
-      if (skyTex) { sky.setPhotoSky?.(skyTex); scene.background = skyTex; worldFx.setSkyTex?.(skyTex); worldFx.setMood?.(false); worldFx.setHorizon?.(new THREE.Color(0xe8c48a)); worldFx.setGoldenHour?.(); worldFx.setFog?.(new THREE.Color(0xe8c48a)); }
+      if (skyTex) { sky.setPhotoSky?.(skyTex); scene.background = skyTex; worldFx.setSkyTex?.(skyTex); worldFx.setMood?.(false); worldFx.setHorizon?.(new THREE.Color(0xb8d4ee)); worldFx.setGoldenHour?.(); worldFx.setFog?.(new THREE.Color(0xb8d4ee)); }
       renderer.toneMappingExposure = 1.16;
     } catch (e) { console.warn(e); }
     for (const t of targets) { t.obj.visible = false; }
@@ -5444,6 +5444,23 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         camera.fov = 46;
         camera.updateProjectionMatrix();
         return { karst: true, view: viewMode };
+      },
+      b95Horizon: () => {
+        if (!player) return null;
+        ops = null;
+        setView("chase");
+        const w = waterSpot(player.pos.x, player.pos.z, 1400) || { x: player.pos.x, z: player.pos.z };
+        player.pos.set(w.x, Math.max(120, groundAt(w.x, w.z) + 140), w.z);
+        player.yaw = 0.18; player.pitch = -0.06;
+        player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.02, "YXZ"));
+        player.speed = 172; throttle = 0.74;
+        inspectDist = 22;
+        updatePlaneTransform(); snapCamera();
+        camera.position.set(player.pos.x - 18, player.pos.y + 8, player.pos.z + 36);
+        camera.lookAt(player.pos.x + 40, player.pos.y - 18, player.pos.z - 420);
+        camera.fov = 52;
+        camera.updateProjectionMatrix();
+        return { horizon: true, view: viewMode };
       },
       b93Cockpit: () => {
         if (!player) return null;
