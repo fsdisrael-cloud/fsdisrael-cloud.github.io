@@ -749,6 +749,34 @@
       notes: riffLoop([[0, 1, 5], [1, 1, 5], [2, 1, 5], [3, 1, 5], [4, 1, 0], [5, 1, 0], [6, 1, 0], [7, 1, 0]], 0.2632, 8, 48, 8),
       bpm: 114,
       lyrics: lyricCues([[0.26, "Under Pressure pulse, D on fret 5"], [10.8, "Four Ds, then four open A notes"], [25.5, "Finger 1 on D, open A with no squeeze"], [45.2, "Keep the eighths square with the kick"], [70.4, "Same two-chord cell, stay relaxed"], [101.6, "Last cycles, land on open A"]])
+    },
+    {
+      id: "standby", originalStrings: 4, title: "Stand By Me", artist: "Ben E. King", video: "hwZNL7QVJjE",
+      // A - F#m - D - E: A-string 0 / E-string 2 / A-string 5 / A-string 7, fingers  open / 1 / 4
+      notes: riffLoop([[0, 1, 0], [1, 1, 0], [2, 1, 0], [3, 1, 0], [4, 0, 2], [5, 0, 2], [6, 0, 2], [7, 0, 2], [8, 1, 5], [9, 1, 5], [10, 1, 5], [11, 1, 5], [12, 1, 7], [13, 1, 7], [14, 1, 7], [15, 1, 7]], 0.254, 16, 24, 8),
+      bpm: 118,
+      lyrics: lyricCues([[0.25, "Stand By Me walk, open A then F sharp"], [8.4, "Finger 1 on F sharp, keep the wrist quiet"], [16.5, "D on fret 5, then E on fret 7"], [28.8, "Same four-bar cycle, even eighths"], [45.2, "Stay close to the neck, one finger per fret"], [68.0, "Last chorus, land on open A"]])
+    },
+    {
+      id: "feelgood", originalStrings: 4, title: "Feel Good Inc.", artist: "Gorillaz", video: "HyHNuVaZJ-k",
+      // Iconic D-string cell: 0-0-0-0-3-3-2-0
+      notes: riffLoop([[0, 2, 0], [1, 2, 0], [2, 2, 0], [3, 2, 0], [4, 2, 3], [5, 2, 3], [6, 2, 2], [7, 2, 0]], 0.216, 8, 40, 8),
+      bpm: 139,
+      lyrics: lyricCues([[0.22, "Feel Good Inc. on the D string, open then F"], [7.1, "Finger 1 on F, finger 1 back to E then D"], [16.8, "Keep the eighths tight with the drum loop"], [29.4, "Same eight-note cell, mute unused strings"], [46.6, "Do not rush the return to open D"], [69.2, "Outro vamp, land on open D"]])
+    },
+    {
+      id: "wantyou", originalStrings: 4, title: "I Want You Back", artist: "The Jackson 5", video: "s3Q80mk7bxE",
+      // Jamerson climb: Ab Bb C Db on the E string, frets 4-6-8-9, fingers 1-2-4-4
+      notes: riffLoop([[0, 0, 4], [1, 0, 4], [2, 0, 6], [3, 0, 6], [4, 0, 8], [5, 0, 8], [6, 0, 9], [7, 0, 9]], 0.303, 8, 36, 9),
+      bpm: 99,
+      lyrics: lyricCues([[0.3, "I Want You Back climb, A flat on fret 4"], [9.9, "Walk B flat, C, then D flat"], [19.6, "One finger per fret, pinky ready for 9"], [34.2, "Same Motown cell, stay in the pocket"], [52.8, "Keep the right hand even on every eighth"], [78.4, "Last climb, land on D flat"]])
+    },
+    {
+      id: "comeasyou", originalStrings: 4, title: "Come As You Are", artist: "Nirvana", video: "vabnZ9-ex7o",
+      // E-string riff: 0-0-3-3-5-5-3-3
+      notes: riffLoop([[0, 0, 0], [1, 0, 0], [2, 0, 3], [3, 0, 3], [4, 0, 5], [5, 0, 5], [6, 0, 3], [7, 0, 3]], 0.25, 8, 40, 8),
+      bpm: 120,
+      lyrics: lyricCues([[0.25, "Come As You Are on the E string"], [8.2, "Open E, then G on fret 3, A on fret 5"], [18.4, "Finger 1 and finger 3, keep the thumb behind"], [32.6, "Same four-note cell, even eighths"], [51.0, "Mute unused strings, stay relaxed"], [74.8, "Last cycles, land on open E"]])
     }
   ];
   function playLibrary(song) {
@@ -1307,6 +1335,19 @@
     return sh;
   }
   function pracNoteAt(t) { let c = null; for (let i = 0; i < prac.notes.length; i++) { if (prac.notes[i].t <= t + 1e-4) c = prac.notes[i]; else break; } return c; }
+  function pitchOctave(midi) {
+    const names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+    return names[((midi % 12) + 12) % 12] + Math.floor(midi / 12 - 1);
+  }
+  function showFretReadout(string, fret, midi) {
+    const el = $("fret-readout");
+    const label = pitchOctave(midi) + " · Fret " + (fret | 0);
+    if (el) { el.hidden = false; el.classList.add("on"); el.textContent = label; }
+    const badge = $("note-badge");
+    if (badge) badge.textContent = label;
+    const live = $("now-live");
+    if (live && !(mediaPlaying || freeRun || chartFallback)) live.textContent = "TAP " + label;
+  }
   function practiceTap(e) {
     if (!window.XBassStage33 || !XBassStage33.hit) return;
     const h = XBassStage33.hit(e.clientX, e.clientY); if (!h) return;
@@ -1315,12 +1356,28 @@
     const S = window.XBassStrings37, off = S ? S.off() : 0, open = S ? S.midi() : [28, 33, 38, 43];
     const midi = (open[h.string] || 28) + h.fret;
     const lead = 0.045;
-    if (window.XBassSynth40 && synthPref()) XBassSynth40.pluck(midi, { string: h.string, when: lead, dur: 2.2, vel: 0.9, tech: state.pick48 ? "pick" : state.slap48 ? "slap" : "finger" });
-    if (mediaPlaying || freeRun) return;   // during playback a tap only sounds the note
+    const tech = state.pick48 ? "pick" : state.slap48 ? "slap" : "finger";
+    if (window.XBassSynth40 && synthPref()) XBassSynth40.pluck(midi, { string: h.string, when: lead, dur: 2.2, vel: 0.9, tech: tech });
+    try { if (XBassStage33.pluck) XBassStage33.pluck(h.string, h.fret, tech); } catch (err) {}
+    showFretReadout(h.string, h.fret, midi);
+    const livePlay = mediaPlaying || freeRun || chartFallback;
+    if (livePlay && !state.jam50) return;   // during song playback a tap sounds the note and lights the fret
     if (prac.t > prac.until + 0.5) prac.notes = [];
     prac.notes = prac.notes.filter((n) => n.t > prac.t - 2.5);
     prac.notes.push({ t: prac.t + lead, string: h.string - off, fret: h.fret, midi: midi, key: "p" + Math.round(prac.t * 1000) });
     prac.until = prac.t + 2.6;
+  }
+  function startJam() {
+    state.jam50 = true;
+    state.source = null;
+    state.track = null;
+    state.lyricQuery = null;
+    state.words = [];
+    setPlayTitle("JAM / FREE PLAY");
+    const jam = $("btn-jam"); if (jam) { jam.classList.add("on"); jam.setAttribute("aria-pressed", "true"); }
+    go("play");
+    paintLive({ rest: true }, 0, false);
+    const badge = $("note-badge"); if (badge) badge.textContent = "JAM · tap any fret";
   }
   function practiceFrame(dt) {
     prac.t += dt;
@@ -1328,7 +1385,7 @@
     const shape = pracShape(cur), shapeAhead = ahead && ahead !== cur ? pracShape(ahead) : shape;
     if (cur && cur.fret > 0) vis.shape = shape;
     const note = cur ? { string: cur.string, fret: cur.fret, key: cur.key } : { string: 0, fret: 0, key: "rest", rest: true };
-      XBassStage33.frame({ zoom: !!state.zoom47, pick: !!state.pick48, slap: !!state.slap48, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
+      XBassStage33.frame({ zoom: !!state.zoom47, pick: !!state.pick48, slap: !!state.slap48, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, keepVib: true, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
   }
   function chartLive(noteT) {
     if (freeRun || mediaPlaying || chartFallback || clockOverride != null) return true;
@@ -1419,7 +1476,7 @@
         if (n.t > noteT + 3) break;
         win.push(n);
       }
-      XBassStage33.frame({ zoom: zoomWanted(noteT), pick: !!state.pick48, slap: !!state.slap48, t: noteT, dt: dt, note: note, rest: !!note.rest, playing: live, shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
+      XBassStage33.frame({ zoom: zoomWanted(noteT), pick: !!state.pick48, slap: !!state.slap48, t: noteT, dt: dt, note: note, rest: !!note.rest, playing: live || !!state.jam50, keepVib: true, shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96) });
     }
     paintLive(note, noteT, live);
     if (window.XBassSettings33) XBassSettings33.tick(noteT, live, 60 / (state.bpm || 96), firstBeatT());
@@ -1778,7 +1835,26 @@
     $("lab-flat").classList.toggle("hot", tuneDir < 0);
     $("lab-ok").classList.toggle("hot", cents != null && tuneDir === 0);
     $("lab-sharp").classList.toggle("hot", tuneDir > 0);
+    document.querySelectorAll("#tune-leds button").forEach((b, i) => {
+      const on = i === state.stringSel;
+      b.classList.toggle("on", on);
+      b.classList.toggle("hot", on && cents != null);
+      b.classList.toggle("in", on && cents != null && tuneDir === 0);
+    });
+    if (freq && freq >= 28 && freq <= 220) {
+      const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+      $("tune-name").textContent = pitchOctave(midi);
+    }
     placeHand();
+  }
+  function playTuneRef(i) {
+    try {
+      if (window.XBassSynth40) {
+        XBassSynth40.unlock();
+        const midi = (window.XBassStrings37 ? XBassStrings37.midi() : [28, 33, 38, 43])[i] || 33;
+        XBassSynth40.pluck(midi, { string: i, dur: 2.4, vel: 0.95, tech: "finger" });
+      }
+    } catch (e) {}
   }
 
   function openNew() {
@@ -2691,7 +2767,9 @@
     return { a: a, b: b };
   }
   function holdLoop() {
-    if (!state.loopLock || !mediaPlaying || !state.source) return;
+    if (!state.loopLock) return;
+    if (!(mediaPlaying || chartFallback || freeRun)) return;
+    if (!state.source && !chartFallback && !freeRun) return;
     const bounds = loopBounds();
     const start = Math.max(0, bounds.a + (state.noteOffset || 0));
     const end = Math.max(start + 0.35, bounds.b + (state.noteOffset || 0));
@@ -2729,6 +2807,18 @@
     if (which === "a") { state.focusA = now; state.focusB = f && f.b > now + 0.35 ? f.b : now + 4; }
     else { state.focusB = now; state.focusA = f && f.a < now - 0.35 ? f.a : Math.max(0, now - 4); }
     saveFocus(); flashSync($(which === "a" ? "btn-focus-a" : "btn-focus-b"));
+    const bounds = loopBounds();
+    if (which === "a") {
+      state.loopA = now;
+      state.loopB = bounds.b > now + 0.35 ? bounds.b : now + 8;
+    } else {
+      state.loopB = now;
+      state.loopA = bounds.a < now - 0.35 ? bounds.a : Math.max(0, now - 8);
+      state.loopLock = true;
+    }
+    saveSongSync();
+    $("btn-loop").classList.toggle("on", !!state.loopLock);
+    $("btn-loop").setAttribute("aria-pressed", state.loopLock ? "true" : "false");
   }
   function zoomWanted(score) {
     if (!state.zoom47) return false;
@@ -3122,8 +3212,11 @@
         mute.classList.toggle("off", mutes[k]);
         mute.setAttribute("aria-pressed", mutes[k] ? "true" : "false");
       }
-      const sb = e.target.closest("#str-btns button");
-      if (sb) selectString(+sb.dataset.string);
+      const sb = e.target.closest("#str-btns button, #tune-leds button");
+      if (sb) {
+        selectString(+sb.dataset.string);
+        playTuneRef(+sb.dataset.string);
+      }
     });
 
     $("name-form").addEventListener("submit", (e) => { e.preventDefault(); savePlayer($("name-input").value); });
@@ -3175,11 +3268,19 @@
     bindMarkers();
     bindFocus();
     $("btn-loop").addEventListener("click", () => {
-      state.loop = !state.loop;
-      $("btn-loop").classList.toggle("on", state.loop);
-      $("btn-loop").setAttribute("aria-pressed", state.loop ? "true" : "false");
-      if (mediaEl) mediaEl.loop = state.loop;
+      toggleLoopLock();
+      $("btn-loop").classList.toggle("on", !!state.loopLock);
+      $("btn-loop").setAttribute("aria-pressed", state.loopLock ? "true" : "false");
       persist();
+    });
+    const jamSong = $("btn-jam-song"); if (jamSong) jamSong.addEventListener("click", startJam);
+    bindSyncTap("btn-jam", startJam);
+    bindSyncTap("btn-metro", function () {
+      const P = window.XBassPrefs33; if (!P) return;
+      P.metronome = !P.metronome;
+      const b = $("btn-metro");
+      if (b) { b.classList.toggle("on", !!P.metronome); b.setAttribute("aria-pressed", P.metronome ? "true" : "false"); }
+      if (window.XBassSettings33 && XBassSettings33.apply) XBassSettings33.apply();
     });
     $("speed").addEventListener("input", () => {
       state.speed = +$("speed").value;

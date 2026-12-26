@@ -96,9 +96,16 @@
   function click(at, accent) {
     const a = audio(); if (!a) return;
     const o = a.createOscillator(), g = a.createGain();
-    o.type = "square"; o.frequency.value = accent ? 1760 : 1180;
-    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(accent ? 0.35 : 0.22, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+    o.type = "triangle"; o.frequency.value = accent ? 1680 : 1120;
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(accent ? 0.38 : 0.24, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.055);
     o.connect(g); g.connect(a.destination); o.start(at); o.stop(at + 0.06);
+    const n = Math.max(1, Math.floor(a.sampleRate * 0.02));
+    const buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.4);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = accent ? 2400 : 1750; bp.Q.value = 1.4;
+    const ng = a.createGain(); ng.gain.setValueAtTime(accent ? 0.22 : 0.14, at); ng.gain.exponentialRampToValueAtTime(0.0001, at + 0.03);
+    src.connect(bp); bp.connect(ng); ng.connect(a.destination); src.start(at); src.stop(at + 0.032);
   }
   let lastBeat = null;
   function tick(t, playing, beat, origin) {
@@ -152,7 +159,8 @@
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
       '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 4.9.9 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.0.0 · Player &amp; rig profile</small></div>' +
+      '<button type="button" class="play-go" data-tuner="1">TUNER</button>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
       '<section class="s3-card"><h3>Player &amp; Hands</h3>' +
@@ -216,6 +224,7 @@
     if (b.dataset.s3home) { close(); try { if (window.XBass) XBass.open("home"); } catch (err) {} return; }
     if (b.dataset.x) { close(); return; }
     if (b.dataset.studio) { if (window.XBassStudio37) XBassStudio37.open(); return; }
+    if (b.dataset.tuner) { close(); try { if (window.XBass) XBass.open("tuner"); } catch (err) {} return; }
     if (b.dataset.learn && window.XBass) {
       if (b.dataset.learn === "finger" && XBass.toggleFinger) XBass.toggleFinger();
       if (b.dataset.learn === "pick" && XBass.togglePick) XBass.togglePick();

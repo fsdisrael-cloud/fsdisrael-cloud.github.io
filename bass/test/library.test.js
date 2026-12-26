@@ -13,7 +13,7 @@ const block = src.slice(cueStart, end) + "\nthis.LIBRARY = LIBRARY;";
 const ctx = { LIBRARY: null };
 vm.runInNewContext(block, ctx);
 const LIBRARY = ctx.LIBRARY;
-assert.strictEqual(LIBRARY.length, 8);
+assert.strictEqual(LIBRARY.length, 12);
 
 const OPEN = [28, 33, 38, 43];
 function midi(n) { return OPEN[n.string] + n.fret; }
@@ -44,6 +44,22 @@ assert.strictEqual(JSON.stringify(firstPitches(goodtimes, 8)), JSON.stringify([2
 
 const pressure = LIBRARY.find((s) => s.id === "pressure");
 assert.strictEqual(JSON.stringify(firstPitches(pressure, 8)), JSON.stringify([38, 38, 38, 38, 33, 33, 33, 33]));
+
+const standby = LIBRARY.find((s) => s.id === "standby");
+assert.ok(standby, "Stand By Me");
+assert.strictEqual(JSON.stringify(firstPitches(standby, 8)), JSON.stringify([33, 33, 33, 33, 30, 30, 30, 30]));
+
+const feelgood = LIBRARY.find((s) => s.id === "feelgood");
+assert.ok(feelgood, "Feel Good Inc.");
+assert.strictEqual(JSON.stringify(firstPitches(feelgood, 8)), JSON.stringify([38, 38, 38, 38, 41, 41, 40, 38]));
+
+const wantyou = LIBRARY.find((s) => s.id === "wantyou");
+assert.ok(wantyou, "I Want You Back");
+assert.strictEqual(JSON.stringify(firstPitches(wantyou, 8)), JSON.stringify([32, 32, 34, 34, 36, 36, 37, 37]));
+
+const comeasyou = LIBRARY.find((s) => s.id === "comeasyou");
+assert.ok(comeasyou, "Come As You Are");
+assert.strictEqual(JSON.stringify(firstPitches(comeasyou, 8)), JSON.stringify([28, 28, 31, 31, 33, 33, 31, 31]));
 
 LIBRARY.forEach((song) => {
   assert.ok(song.lyrics && song.lyrics.length >= 4, song.id + " has built-in timed lyrics");
