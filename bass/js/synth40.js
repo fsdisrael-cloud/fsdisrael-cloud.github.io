@@ -69,5 +69,36 @@
     osc.onended = function () { if (voices[key] === v) delete voices[key]; try { g.disconnect(); } catch (e) {} };
     return true;
   }
-  window.XBassSynth40 = { unlock: unlock, pluck: pluck, hz: hz, ready: function () { return !!ac && ac.state === "running"; }, ctx: function () { return ac; } };
+  function envHit(g, t0, peak, attack, decay) {
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + decay);
+  }
+  function drum(kind, when) {
+    if (!ac && !build()) return false;
+    if (ac.state !== "running") { try { ac.resume(); } catch (e) {} }
+    const t0 = ac.currentTime + Math.max(0, when || 0) + 0.002;
+    if (kind === "kick") {
+      const o = ac.createOscillator(); o.type = "sine";
+      o.frequency.setValueAtTime(128, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.14);
+      const g = ac.createGain(); envHit(g, t0, 0.72, 0.004, 0.22);
+      o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 0.24);
+      return true;
+    }
+    const n = Math.max(1, Math.floor(ac.sampleRate * (kind === "hat" ? 0.045 : 0.12)));
+    const buf = ac.createBuffer(1, n, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, kind === "hat" ? 2.4 : 1.6);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const bp = ac.createBiquadFilter();
+    bp.type = kind === "hat" ? "highpass" : "bandpass";
+    bp.frequency.value = kind === "hat" ? 6500 : 1800;
+    bp.Q.value = kind === "hat" ? 0.7 : 0.9;
+    const g = ac.createGain();
+    envHit(g, t0, kind === "hat" ? 0.16 : 0.38, 0.002, kind === "hat" ? 0.05 : 0.14);
+    src.connect(bp); bp.connect(g); g.connect(out);
+    src.start(t0); src.stop(t0 + (kind === "hat" ? 0.06 : 0.16));
+    return true;
+  }
+  window.XBassSynth40 = { unlock: unlock, pluck: pluck, drum: drum, hz: hz, ready: function () { return !!ac && ac.state === "running"; }, ctx: function () { return ac; } };
 })();

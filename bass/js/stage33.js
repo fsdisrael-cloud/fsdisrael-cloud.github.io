@@ -45,11 +45,11 @@
   /* 4.9.2 photoreal hands: three pre-baked photo cut-outs (img/h492), same motion rig, shown in place of the old cut-up sprites */
   const ph = {};
   /* 4.9.6: new one-piece photoreal hands — right-hand pick/finger/slap (wrist at the player), left fretting hand, no rings. */
-  const PHC = { pick_hand: { tip: [146, 992], sc: 0.28 }, finger_hand: { tip: [289, 1068], sc: 0.26 }, slap_hand: { tip: [541, 812], sc: 0.30 }, fret_hand: { tips: [[405, 11], [251, 44], [143, 126], [49, 250]], span: 430, wrist: [360, 980] } };
-  /* Fit the whole one-piece hand, wrist included, inside the top panel on every string. */
-  function phFitSc(tipY, baseSc, y) {
-    const avail = Math.max(70, y - 12);
-    return Math.min(baseSc, (avail * 0.90) / Math.max(1, tipY));
+  /* 4.9.7: right-hand photos scale to the same palm / finger thickness as the fretting hand (life-size 1:1). */
+  const PHC = { pick_hand: { tip: [146, 992], sc: 0.66 }, finger_hand: { tip: [289, 1068], sc: 0.68 }, slap_hand: { tip: [541, 812], sc: 0.70 }, fret_hand: { tips: [[405, 11], [251, 44], [143, 126], [49, 250]], span: 430, wrist: [360, 980] } };
+  function phLifeSc(name) {
+    const spec = PHC[name] || PHC.finger_hand;
+    return spec.sc;
   }
   function phDraw(im, ax, ay, x, y, sc, rotDeg, alpha, shk) {
     if (!im || alpha <= 0.003) return;
@@ -202,7 +202,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=4.9.6f", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=4.9.7", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1165,13 +1165,13 @@
       if (!plec) { pick.xi = tx; pick.xm = tx; }
       const F = PHC.finger_hand, P = PHC.pick_hand;
       const dip = (!still && t - lastOnset < 0.09) ? Math.sin(Math.min(1, (t - lastOnset) / 0.09) * Math.PI) * 5 : 0;
-      if (kPick < 0.999) phDraw(ph.finger_hand, F.tip[0], F.tip[1], tx, tyy + dip, phFitSc(F.tip[1], F.sc, tyy + dip), -8, 1);
+      if (kPick < 0.999) phDraw(ph.finger_hand, F.tip[0], F.tip[1], tx, tyy + dip, phLifeSc("finger_hand"), 78, 1);
       if (kPick > 0.003) {
-        /* 4.9.6: right-hand pick grip, wrist toward the player, pick tip on the active string, rock with down/up strokes */
+        /* 4.9.7: full-size pick grip, wrist toward the player, pick tip on the active string, rock with down/up strokes */
         const stroke = notes && notes.length ? pickStroke(t, notes, still) : tyy;
         const rock = clamp((stroke - tyy) * 0.35, -10, 10);
         const py = plec.tip[1];
-        phDraw(ph.pick_hand, P.tip[0], P.tip[1], plec.tip[0], py, phFitSc(P.tip[1], P.sc, py), rock - 6, kPick);
+        phDraw(ph.pick_hand, P.tip[0], P.tip[1], plec.tip[0], py, phLifeSc("pick_hand"), 72 + rock, kPick);
       }
       if (pull.s >= 0 && pull.p > 0.3 && pull.p <= PL.loadPx + 0.01) {
         ctx.save(); setStage(); ctx.beginPath(); ctx.rect(pull.x0 - 9, 0, 18, TH); ctx.clip();
@@ -1525,8 +1525,8 @@
     const A2 = handA(s * sc * 0.82, rot - 2, pn[0], pn[1], xNeck - 20, y);
     if (ph.slap_hand && ph.finger_hand) {
       const S1 = PHC.slap_hand, F1 = PHC.finger_hand;
-      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck, sy + off + 2, phFitSc(S1.tip[1], S1.sc, sy + off + 2), -4 + 10 * strike, mix * (1 - popMix));
-      if (popMix > 0.02) phDraw(ph.finger_hand, F1.tip[0], F1.tip[1], xNeck - 20, y, phFitSc(F1.tip[1], F1.sc, y), -8, mix * popMix);
+      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck, sy + off + 2, phLifeSc("slap_hand"), 70 + 10 * strike, mix * (1 - popMix));
+      if (popMix > 0.02) phDraw(ph.finger_hand, F1.tip[0], F1.tip[1], xNeck - 20, y, phLifeSc("finger_hand"), 78, mix * popMix);
       if (pull.p > 0.5 && mix > 0.5) { ctx.save(); setStage(); ctx.beginPath(); ctx.rect(xNeck - 90, 0, 150, TH); ctx.clip(); drawStrings(t, null, pull.s); ctx.restore(); }
       return;
     }
@@ -2077,7 +2077,9 @@
     if (!slapOn && look.autoSlap && !pickOn48) for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n.tq && n.tq.k !== "finger" && n.t > t - 0.9 && n.t < t + 0.3) { slapOn = true; break; } }
     const mix = sp("slapMix").to(slapOn ? 1 : 0, 70, dt);
     dbg.slapMix = +mix.toFixed(3);
-    ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, 0, W, TH); ctx.clip();
+    ctx.save(); setStage();
+    /* 4.9.7: keep the life-size right hand on the body, and let the palm / wrist rise above the top panel instead of shrinking to fit. */
+    ctx.beginPath(); ctx.rect(-40, -80, W + 80, TH + 90); ctx.clip();
     if (mix < 0.98) { ctx.globalAlpha = 1; drawPluckAlpha(t, dt, notes, o.beat || 0.5, 1 - mix); }
     if (mix > 0.02) drawSlap(t, dt, notes, mix);
     ctx.restore();

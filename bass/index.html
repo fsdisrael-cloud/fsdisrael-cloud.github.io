@@ -15,9 +15,9 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 4.9.6: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 4.9.7: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '4.9.6', KEY = 'xbass.reloadGuard';
+      var cur = '4.9.7', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -54,8 +54,8 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=4.9.6">
-<link rel="stylesheet" href="css/studio33.css?v=4.9.6">
+  <link rel="stylesheet" href="css/app.css?v=4.9.7">
+<link rel="stylesheet" href="css/studio33.css?v=4.9.7">
 <script>
 (function () {
   function fit() {
@@ -71,7 +71,8 @@
 <main id="app">
 
   <section id="view-home" class="view on">
-    <img class="home-bg" src="img/home.jpg" alt="" decoding="async">
+    <img class="home-bg" src="img/home.jpg" alt="X-BASS" decoding="async">
+    <div class="home-btn-hide" id="home-btn-hide" aria-hidden="true"></div>
     <div class="home-chrome">
       <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
       <button class="nav-btn nav-chip" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
@@ -80,7 +81,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
     <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
     <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
-    <div class="ver">v4.9.6</div>
+    <div class="ver">v4.9.7</div>
   </section>
 
   <section id="view-players" class="view">
@@ -149,6 +150,7 @@
           <button id="btn-sync-lyrics" class="sync-btn" type="button" data-i="sync" data-aria="syncLyrics">Sync</button>
           <div id="lyric-strip" class="lyric-bar"><span class="lyric-ph">· · ·</span></div>
         </div>
+        <div id="lyric-now" class="lyric-now" aria-live="polite">Lyrics sync with the bass line</div>
       </div>
       <div class="gear-col">
         <button id="btn-gear33" class="gear33" type="button" data-aria="settings" aria-label="Settings"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M20.6 3h6.8l1.1 5.6c1.6.5 3.1 1.1 4.5 2l4.8-3.2 4.8 4.8-3.2 4.8c.9 1.4 1.5 2.9 2 4.5l5.6 1.1v6.8l-5.6 1.1c-.5 1.6-1.1 3.1-2 4.5l3.2 4.8-4.8 4.8-4.8-3.2c-1.4.9-2.9 1.5-4.5 2L27.4 45h-6.8l-1.1-5.6c-1.6-.5-3.1-1.1-4.5-2l-4.8 3.2-4.8-4.8 3.2-4.8c-.9-1.4-1.5-2.9-2-4.5L1 25.4v-6.8l5.6-1.1c.5-1.6 1.1-3.1 2-4.5L5.4 8.2l4.8-4.8 4.8 3.2c1.4-.9 2.9-1.5 4.5-2zM24 16.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z"/></svg></button>
@@ -308,7 +310,7 @@
   </div>
 </main>
 <script>
-/* 4.9.6: start-screen buttons stay visible and tappable before deferred scripts, including rotate/resize. */
+/* 4.9.7: contain-fit the X-BASS logo on portrait and landscape, and cover the baked-in background buttons. */
 (function () {
   var HITS = [
     ["hit-new",470,416,410,78,"new"],
@@ -316,6 +318,15 @@
     ["hit-go",470,564,410,80,"continue"],
     ["hit-gear",1180,14,70,90,"settings"]
   ];
+  function homeFit(vw, vh) {
+    var portrait = vh > vw + 8, iw = 1280, ih = 720;
+    var padX = portrait ? 14 : 18;
+    var padTop = portrait ? 54 : 10;
+    var maxH = portrait ? vh * 0.46 : vh - 16;
+    var scale = Math.min((vw - padX * 2) / iw, maxH / ih);
+    var dw = iw * scale, dh = ih * scale;
+    return { portrait: portrait, scale: scale, ox: (vw - dw) / 2, oy: portrait ? padTop : (vh - dh) / 2, dw: dw, dh: dh };
+  }
   function layout() {
     var view = document.getElementById("view-home");
     if (!view) return;
@@ -324,12 +335,26 @@
       vw = window.innerWidth; vh = window.innerHeight;
     }
     if (!vw || !vh) return;
-    var i, h, el, portrait = vh > vw + 8;
-    if (portrait) {
+    var i, h, el, fit = homeFit(vw, vh), bg = view.querySelector(".home-bg"), hide = document.getElementById("home-btn-hide");
+    if (bg) {
+      bg.style.left = fit.ox + "px";
+      bg.style.top = fit.oy + "px";
+      bg.style.width = fit.dw + "px";
+      bg.style.height = fit.dh + "px";
+      bg.style.maxWidth = "100%";
+      bg.style.objectFit = "contain";
+    }
+    if (hide) {
+      hide.style.left = (fit.ox + 448 * fit.scale) + "px";
+      hide.style.top = (fit.oy + 398 * fit.scale) + "px";
+      hide.style.width = (460 * fit.scale) + "px";
+      hide.style.height = (268 * fit.scale) + "px";
+    }
+    if (fit.portrait) {
       var bw = Math.min(320, Math.max(220, vw - 36));
       var bh = 52;
       var left = Math.round((vw - bw) / 2);
-      var top0 = Math.round(vh * 0.58);
+      var top0 = Math.round(Math.max(fit.oy + fit.dh + 16, vh * 0.56));
       var ids = ["hit-new", "hit-saved", "hit-go"];
       for (i = 0; i < ids.length; i++) {
         el = document.getElementById(ids[i]);
@@ -341,15 +366,13 @@
         el.style.right = "auto";
       }
     } else {
-      var iw = 1280, ih = 720, scale = Math.max(vw / iw, vh / ih);
-      var ox = (vw - iw * scale) / 2, oy = (vh - ih * scale) / 2;
       for (i = 0; i < HITS.length; i++) {
         h = HITS[i]; el = document.getElementById(h[0]);
         if (!el || h[0] === "hit-gear") continue;
-        el.style.left = (ox + h[1] * scale) + "px";
-        el.style.top = (oy + h[2] * scale) + "px";
-        el.style.width = Math.max(44, h[3] * scale) + "px";
-        el.style.height = Math.max(44, h[4] * scale) + "px";
+        el.style.left = (fit.ox + h[1] * fit.scale) + "px";
+        el.style.top = (fit.oy + h[2] * fit.scale) + "px";
+        el.style.width = Math.max(44, h[3] * fit.scale) + "px";
+        el.style.height = Math.max(44, h[4] * fit.scale) + "px";
         el.style.right = "auto";
       }
     }
@@ -416,20 +439,20 @@
 })();
 </script>
 <div id="xbass-veil" aria-hidden="true"></div>
-<script defer src="js/glyphs33.js?v=4.9.6"></script>
-<script defer src="js/meta33.js?v=4.9.6"></script>
-<script defer src="js/score.js?v=4.9.6"></script>
-<script defer src="js/tech35.js?v=4.9.6"></script>
-<script defer src="js/strings37.js?v=4.9.6"></script>
-<script defer src="js/head38.js?v=4.9.6"></script>
-<script defer src="js/tattoo37.js?v=4.9.6"></script>
-<script defer src="js/tat40.js?v=4.9.6"></script>
-<script defer src="js/stage33.js?v=4.9.6g"></script>
-<script defer src="js/pickups40.js?v=4.9.6"></script>
-<script defer src="js/synth40.js?v=4.9.6"></script>
-<script defer src="js/app.js?v=4.9.6"></script>
-<script defer src="js/settings33.js?v=4.9.6"></script>
-<script defer src="js/studio37.js?v=4.9.6"></script>
-<script defer src="js/ui496.js?v=4.9.6"></script>
+<script defer src="js/glyphs33.js?v=4.9.7"></script>
+<script defer src="js/meta33.js?v=4.9.7"></script>
+<script defer src="js/score.js?v=4.9.7"></script>
+<script defer src="js/tech35.js?v=4.9.7"></script>
+<script defer src="js/strings37.js?v=4.9.7"></script>
+<script defer src="js/head38.js?v=4.9.7"></script>
+<script defer src="js/tattoo37.js?v=4.9.7"></script>
+<script defer src="js/tat40.js?v=4.9.7"></script>
+<script defer src="js/stage33.js?v=4.9.7g"></script>
+<script defer src="js/pickups40.js?v=4.9.7"></script>
+<script defer src="js/synth40.js?v=4.9.7"></script>
+<script defer src="js/app.js?v=4.9.7"></script>
+<script defer src="js/settings33.js?v=4.9.7"></script>
+<script defer src="js/studio37.js?v=4.9.7"></script>
+<script defer src="js/ui496.js?v=4.9.7"></script>
 </body>
 </html>
