@@ -2,15 +2,15 @@
 import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=96a";
-import { createSky } from "./sky.js?v=97b";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=97f";
-import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=95b";
-import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=97c";
+import { createSky } from "./sky.js?v=98b";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=98b";
+import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=98b";
+import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=98b";
 import { createWrightFlyer } from "./wright.js?v=88c";
 import { createWarbird } from "./warbird.js?v=88c";
 import { createSpacecraft } from "./spacecraft.js?v=88c";
 import { createCinema } from "./cinema.js?v=85a";
-import { createWorldFx } from "./worldfx.js?v=97a";
+import { createWorldFx } from "./worldfx.js?v=98b";
 import { fogForMission, fogColorFor } from "./glworld.js?v=96a";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
@@ -22,17 +22,17 @@ import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=87d";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=89a";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
 import { biomeForLevel } from "./biomes.js?v=89a";
-import { createSceneDressing } from "./scenes89.js?v=94a";
+import { createSceneDressing } from "./scenes89.js?v=98b";
 import { dressTarget, seatTarget, tickTargetSignature, reseatMoving } from "./targets89.js?v=89p";
 import { attachJetSignature, tickJetSignature, addGiftShaft, tickGiftShaft, corridorGiftPoint } from "./combat89.js?v=89p";
 import { enhanceEjectRig, makeMilitaryChute, setChuteStage, ejectCameraBetweenLegs, ejectCameraChute } from "./eject89.js?v=94a";
 import { createCinemaFx } from "./fx90.js?v=96a";
 import { dressRedAce, tickRedAce, killCallout, showArcadeCallout, showComboHud, wavePlan, rankForWave, saveBestRun, showWaveBanner, hideWaveBanner } from "./combat90.js?v=91a";
 import { noseCamPose, noseCamFov, boomCamPose } from "./mslcam90.js?v=90a";
-import { createJetFx } from "./jetfx.js?v=97c";
-import { createStormCarrierFx } from "./storm92.js?v=97a";
+import { createJetFx } from "./jetfx.js?v=98b";
+import { createStormCarrierFx } from "./storm92.js?v=98b";
 import { createMoabFx } from "./moab93.js?v=93g";
-import { readTod } from "./tod93.js?v=93a";
+import { readTod } from "./tod93.js?v=98b";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=88a";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
@@ -99,17 +99,43 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const stormFx = createStormCarrierFx(scene);
   const moabFx = createMoabFx(scene);
   function applyTerrainSky(skyKey, stormMood, biome80) {
-    const night = skyKey === "night" || L?.time === "night";
+    const storm = skyKey === "storm" || !!stormMood;
+    const night = !storm && (skyKey === "night" || L?.time === "night");
     const cityNight = night && (biome80?.id === "city" || L?.scenePreset === "city" || L?.biome80?.id === "city");
-    if (night) {
+    if (storm) {
+      photoEnv = buildEnvFromSky(renderer, { force: true, storm: true, key: "storm" });
+      const skyTex = photorealSky("storm");
+      if (photoEnv) { setEnvTexture(photoEnv); applyEnvToScene(scene, photoEnv); scene.environment = photoEnv; }
+      if (skyTex) { sky.setPhotoSky?.(skyTex); scene.background = skyTex; worldFx.setSkyTex?.(skyTex); }
+      else { sky.setPhotoSky?.(null); scene.background = null; worldFx.setSkyTex?.(null); }
+      try {
+        sky.applyBiome?.({
+          id: "night",
+          top: 0x070b12, hor: 0x141c26, bot: 0x080c12, fog: 0x101820,
+          sun: 0x8aa0b8, night: 0.22, neon: 0, lava: 0,
+        });
+      } catch { /* ignore */ }
+      if (terrain?.materials) {
+        for (const m of terrain.materials) {
+          if (m?.color) m.color.setHex(0x10161c);
+          if (m?.emissive) { m.emissive.setHex(0x06080c); m.emissiveIntensity = 0.03; }
+          if (m.envMapIntensity != null) m.envMapIntensity = 0.08;
+          m.needsUpdate = true;
+        }
+      }
+      if (terrain?.far) terrain.far.visible = false;
+      const carrierStorm = !!(L?.carrier || L?.scenePreset === "carrier");
+      if (carrierStorm && terrain?.detail) terrain.detail.visible = false;
+      try { worldFx.setLifeVisible?.(!carrierStorm); } catch { /* ignore */ }
+    } else if (night) {
       try {
         sky.applyBiome?.({
           ...(biome80 || {}),
           id: cityNight ? "city" : (biome80?.id || "night"),
-          top: cityNight ? 0x030614 : 0x040814,
-          hor: cityNight ? 0x070d22 : 0x0c1730,
-          bot: cityNight ? 0x040814 : 0x050910,
-          fog: cityNight ? 0x060b1c : 0x08101c,
+          top: cityNight ? 0x030508 : 0x040814,
+          hor: cityNight ? 0x0a0c10 : 0x0c1730,
+          bot: cityNight ? 0x06080a : 0x050910,
+          fog: cityNight ? 0x0a0c10 : 0x08101c,
           sun: 0x8aa0c0, night: 1, neon: cityNight || biome80?.id === "city" ? 1 : 0,
         });
       } catch { /* ignore */ }
@@ -118,21 +144,32 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       scene.environment = null;
       worldFx.setSkyTex?.(null);
       renderer.setClearColor(cityNight ? 0x030614 : 0x040814);
+      if (terrain?.detail) terrain.detail.visible = true;
+      try { worldFx.setLifeVisible?.(true); } catch { /* ignore */ }
     }
     const envKey = skyKey === "night" ? "storm" : (skyKey || "day");
-    if (!night) {
+    if (!storm && !night) {
       photoEnv = buildEnvFromSky(renderer, { force: true, storm: !!stormMood, key: envKey });
       const skyTex = photorealSky(skyKey);
       if (photoEnv) { setEnvTexture(photoEnv); applyEnvToScene(scene, photoEnv); scene.environment = photoEnv; }
       if (skyTex) { sky.setPhotoSky?.(skyTex); scene.background = skyTex; scene.environment = photoEnv; worldFx.setSkyTex?.(skyTex); }
       else { sky.setPhotoSky?.(null); }
+      if (terrain?.detail) terrain.detail.visible = true;
+      try { worldFx.setLifeVisible?.(true); } catch { /* ignore */ }
     }
-    const horHex = skyKey === "storm" ? 0x3a4e62 : cityNight ? 0x070d22 : night ? 0x0c1730 : skyKey === "day" ? 0x7eafd0 : 0x8ab6d4;
+    const horHex = skyKey === "storm" ? 0x1a2430 : cityNight ? 0x0a0c10 : night ? 0x0c1730 : skyKey === "day" ? 0x7eafd0 : 0x8ab6d4;
     worldFx.setHorizon?.(new THREE.Color(horHex));
     if (scene.fog) scene.fog.color.setHex(horHex);
     worldFx.setFog?.(new THREE.Color(horHex));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = stormMood ? 1.12 : night ? 0.58 : 1.08;
+    renderer.toneMappingExposure = stormMood ? 0.78 : night ? 0.52 : 1.08;
+    if (cityNight && terrain?.materials) {
+      for (const m of terrain.materials) {
+        if (m?.color) m.color.setHex(0x16181c);
+        if (m?.emissive) { m.emissive.setHex(0x08090c); m.emissiveIntensity = 0.06; }
+        m.needsUpdate = true;
+      }
+    }
   }
   sky.setBoltHandler?.((camPos) => { try { stormFx.spawnBolt(camPos || camera.position); } catch { /* ignore */ } });
   const cinema = createCinema(scene);
@@ -1245,13 +1282,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     const stormMood = level.weather === "storm" || !!level.carrier;
     const skyKey = skyKeyForMood({ title: false, time: level.time, weather: level.weather, biomeId: biome80?.id, carrier: !!level.carrier, sceneId: level.scenePreset || "" });
-    const fogHex = skyKey === "storm" ? 0x3a4e62 : (skyKey === "night" || level.time === "night") ? (biome80?.id === "city" || level.scenePreset === "city" ? 0x070d22 : 0x0c1730) : biome80?.id === "city" ? 0xb8d4ee : (biome80?.fog || fogColorFor(stormMood, level.time === "day" || level.time === "dawn").getHex());
+    const fogHex = skyKey === "storm" ? 0x1a2430 : (skyKey === "night" || level.time === "night") ? (biome80?.id === "city" || level.scenePreset === "city" ? 0x0a0c10 : 0x0c1730) : biome80?.id === "city" ? 0xb8d4ee : (biome80?.fog || fogColorFor(stormMood, level.time === "day" || level.time === "dawn").getHex());
     const fogC = new THREE.Color(fogHex);
     const fogD = (biome80?.haze || fogForMission(level.n, stormMood || level.weather === "fog", 0)) * (level.weather === "fog" ? 6.4 : (biome80?.id === "desert" ? 0.72 : 0.72));
     scene.fog = new THREE.FogExp2(fogC.getHex(), fogD);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMappingExposure = stormMood ? 1.12 : (level.time === "night" ? 0.56 : 1.08);
+    renderer.toneMappingExposure = stormMood ? 0.78 : (level.time === "night" ? 0.52 : 1.08);
     try { worldFx.setMood?.(stormMood); worldFx.setBiome?.(biome80); worldFx.setFog?.(fogC, fogD); if (biome80?.id !== "city" && biome80?.id !== "oasis") worldFx.addIslandLife(terrain); } catch (e) { console.warn(e); }
     try { sceneDress.build(terrain, biome80?.id, level.time === "night"); } catch (e) { console.warn("scene89", e); }
     try { applyTerrainSky(skyKey, stormMood, biome80); } catch (e) { console.warn(e); }
@@ -3711,8 +3748,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (scene.fog && L) {
       const stormMood = L.weather === "storm" || L.time === "dusk";
       scene.fog.density = fogForMission(L.n, stormMood || L.weather === "fog", elapsed) * (L.weather === "fog" ? 6.4 : 1.45);
-      if (L.time === "night" || L.run?.time === "night") scene.fog.color.setHex((L.biome80?.id === "city" || L.scenePreset === "city") ? 0x070d22 : 0x0c1730);
-      else if (L.weather === "storm" || L.carrier) scene.fog.color.setHex(0x3a4e62);
+      if (L.time === "night" || L.run?.time === "night") scene.fog.color.setHex((L.biome80?.id === "city" || L.scenePreset === "city") ? 0x0a0c10 : 0x0c1730);
+      else if (L.weather === "storm" || L.carrier) scene.fog.color.setHex(0x1a2430);
       try { worldFx.setFog?.(scene.fog.color, scene.fog.density); } catch (e) { /* ignore */ }
     }
   }
@@ -5241,7 +5278,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       post.render(scene, camera, p);
     } else {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = (L && L.weather === "storm" && !TS.on) ? 1.02 : (L && L.time === "night" && !TS.on) ? 0.56 : (L && L.time === "dusk" && !TS.on) ? 1.12 : 1.1;
+      renderer.toneMappingExposure = (L && L.weather === "storm" && !TS.on) ? 0.76 : (L && L.time === "night" && !TS.on) ? 0.52 : (L && L.time === "dusk" && !TS.on) ? 1.12 : 1.1;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
@@ -5473,9 +5510,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         try { setCraft("jet"); } catch { /* ignore */ }
         setView("chase");
         if (L) {
-          L.time = "dusk"; L.weather = "storm";
-          if (L.run) { L.run.time = "dusk"; L.run.weather = "storm"; }
-          try { sky.apply("dusk", "storm", { center, half, seed: (L.seed % 100000) + 1, terrain: terrain?.materials || [] }); } catch { /* ignore */ }
+          L.time = "night"; L.weather = "storm";
+          if (L.run) { L.run.time = "night"; L.run.weather = "storm"; }
+          try { sky.apply("night", "storm", { center, half, seed: (L.seed % 100000) + 1, terrain: terrain?.materials || [] }); } catch { /* ignore */ }
           try { applyTerrainSky("storm", true, L.biome80); } catch { /* ignore */ }
           try { worldFx.setMood?.(true); } catch { /* ignore */ }
         }
@@ -5707,9 +5744,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         if (!player) return null;
         ops = null;
         if (L) {
-          L.time = "dusk"; L.weather = "storm";
-          if (L.run) { L.run.time = "dusk"; L.run.weather = "storm"; }
-          try { sky.apply("dusk", "storm", { center, half, seed: (L.seed % 100000) + 1, terrain: terrain?.materials || [] }); } catch { /* ignore */ }
+          L.time = "night"; L.weather = "storm";
+          if (L.run) { L.run.time = "night"; L.run.weather = "storm"; }
+          try { sky.apply("night", "storm", { center, half, seed: (L.seed % 100000) + 1, terrain: terrain?.materials || [] }); } catch { /* ignore */ }
           try { applyTerrainSky("storm", true, L.biome80); } catch { /* ignore */ }
           try { worldFx.setMood?.(true); } catch { /* ignore */ }
         }
@@ -5719,9 +5756,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
           player.pos.set(pad.pos.x + Math.sin(hd) * 240, (pad.deckTop || 16) + 128, pad.pos.z + Math.cos(hd) * 240);
           player.yaw = hd + Math.PI; player.pitch = -0.08;
           player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.02, "YXZ"));
-          camera.position.set(pad.pos.x + Math.sin(hd) * 188, (pad.deckTop || 16) + 78, pad.pos.z + Math.cos(hd) * 188);
-          camera.lookAt(pad.pos.x - Math.sin(hd) * 20, (pad.deckTop || 16) + 14, pad.pos.z - Math.cos(hd) * 20);
-          camera.fov = 50;
+          camera.position.set(pad.pos.x + Math.sin(hd) * 168, (pad.deckTop || 16) + 86, pad.pos.z + Math.cos(hd) * 168);
+          camera.lookAt(pad.pos.x - Math.sin(hd) * 36, (pad.deckTop || 16) + 58, pad.pos.z - Math.cos(hd) * 36);
+          camera.fov = 52;
           camera.updateProjectionMatrix();
         }
         player.speed = 168; throttle = 0.86;
@@ -5731,6 +5768,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
           skyP.y += 80;
           stormFx.spawnBolt(skyP, true);
           stormFx.spawnBolt(skyP.clone().add(V(-120, 40, -80)), true);
+          stormFx.spawnBolt(skyP.clone().add(V(180, 70, -30)), true);
         } catch { /* ignore */ }
         try { stormFx.update(0.08, camera.position, elapsed, true); } catch { /* ignore */ }
         return { carrier: !!pad, lights: stormFx.lightCount(), bolts: stormFx.liveBolts() };
@@ -5765,9 +5803,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         camera.fov = 52;
         camera.updateProjectionMatrix();
         try { applyTerrainSky("night", false, { id: "city" }); } catch { /* ignore */ }
-        if (scene.fog) scene.fog.color.setHex(0x070d22);
-        renderer.toneMappingExposure = 0.56;
-        try { worldFx.setHorizon?.(new THREE.Color(0x070d22)); worldFx.setFog?.(new THREE.Color(0x070d22)); worldFx.setSkyTex?.(null); } catch { /* ignore */ }
+        if (scene.fog) scene.fog.color.setHex(0x0a0c10);
+        renderer.toneMappingExposure = 0.50;
+        try { worldFx.setHorizon?.(new THREE.Color(0x0a0c10)); worldFx.setFog?.(new THREE.Color(0x0a0c10)); worldFx.setSkyTex?.(null); } catch { /* ignore */ }
+        if (terrain?.materials) {
+          for (const m of terrain.materials) {
+            if (m?.color) m.color.setHex(0x16181c);
+            if (m?.emissive) { m.emissive.setHex(0x08090c); m.emissiveIntensity = 0.06; }
+            m.needsUpdate = true;
+          }
+        }
         return { cityNight: true };
       },
       b93Roadster: () => {
@@ -5851,9 +5896,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         player.speed = 175; updatePlaneTransform(); snapCamera();
         if (L?.time === "night" || L?.run?.time === "night") {
           try { applyTerrainSky("night", false, { id: "city" }); } catch { /* ignore */ }
-          if (scene.fog) scene.fog.color.setHex(0x070d22);
-          renderer.toneMappingExposure = 0.56;
-          try { worldFx.setHorizon?.(new THREE.Color(0x070d22)); worldFx.setFog?.(new THREE.Color(0x070d22)); worldFx.setSkyTex?.(null); } catch { /* ignore */ }
+          if (scene.fog) scene.fog.color.setHex(0x0a0c10);
+          renderer.toneMappingExposure = 0.50;
+          try { worldFx.setHorizon?.(new THREE.Color(0x0a0c10)); worldFx.setFog?.(new THREE.Color(0x0a0c10)); worldFx.setSkyTex?.(null); } catch { /* ignore */ }
         }
         let n = 0;
         const f = fwdFrom(player.yaw, 0, V()), r = V().set(-f.z, 0, f.x);

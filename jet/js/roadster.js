@@ -1,5 +1,5 @@
-// Build 97: October 2026 Tesla Roadster 2 Rocket trim.
-// Ano White angular wedge, Apollo gold teardrop canopy, flush rear LED bar, fin-free deck, cold-gas plumes.
+// Build 98: October 2026 Tesla Roadster 2 Rocket trim.
+// Ano White angular wedge, Apollo gold teardrop canopy, flush rear LED bar, fin-free nose and deck, cold-gas plumes.
 import * as THREE from "three";
 
 const PI = Math.PI;
@@ -210,8 +210,6 @@ export function createRoadster() {
   const creaseR = creaseL.clone(); creaseR.position.x = 0.70; root.add(creaseR);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(1.05, 22, 12, 0, PI * 2, 0, PI * 0.38), pearl);
   nose.scale.set(1.08, 0.16, 0.42); nose.position.set(0, 0.04, -4.42); nose.rotation.x = 0.22; root.add(nose);
-  const fascia = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.22, 0.12, 24, 1, false, 0, PI), dark);
-  fascia.rotation.z = PI / 2; fascia.rotation.y = PI; fascia.scale.set(1, 0.22, 1); fascia.position.set(0, -0.04, -4.66); root.add(fascia);
   const lower = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.26, 7.2, 24), dark);
   lower.rotation.x = PI / 2; lower.scale.set(1.08, 1, 0.12); lower.position.set(0, -0.20, -0.08); root.add(lower);
 

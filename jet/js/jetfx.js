@@ -62,18 +62,18 @@ function diamondCone() {
         float shimmer = 0.90 + 0.10 * sin(uT * 22.0 + z * 14.0);
         float rad = 1.0 - abs(vUv.x - 0.5) * 2.0;
         float coreR = pow(max(rad, 0.0), 2.2);
-        vec3 ice = vec3(0.10, 0.52, 1.45);
-        vec3 core = vec3(0.18, 0.68, 1.65);
-        vec3 hot = vec3(1.35, 0.40, 0.04);
-        vec3 sheath = vec3(1.48, 0.32, 0.03);
+        vec3 ice = vec3(0.22, 0.62, 1.55);
+        vec3 core = vec3(1.35, 1.42, 1.55);
+        vec3 hot = vec3(1.55, 0.46, 0.06);
+        vec3 sheath = vec3(1.62, 0.38, 0.04);
         vec3 inner = mix(ice, core, cell) * pulse;
         vec3 outer = mix(sheath, hot, coreR);
-        vec3 col = mix(outer, inner, smoothstep(0.18, 0.72, coreR) * (0.62 + 0.38 * cell));
-        float fade = (1.0 - z) * smoothstep(0.0, 0.08, z);
-        gl_FragColor = vec4(col * shimmer * (0.92 + cell * 1.15), fade * rad * uK * 1.12);
+        vec3 col = mix(outer, inner, smoothstep(0.22, 0.78, coreR) * (0.70 + 0.30 * cell));
+        float fade = (1.0 - z) * smoothstep(0.0, 0.08, z) * (1.0 - smoothstep(0.72, 1.0, z));
+        gl_FragColor = vec4(col * shimmer * (0.78 + cell * 0.85), fade * rad * uK * 0.72);
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.48, 9.6, 16, 1, true), mat);
+  const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.22, 8.4, 16, 1, true), mat);
   mesh.rotation.x = Math.PI / 2;
   mesh.position.set(0, -0.02, 10.2);
   mesh.frustumCulled = false;
@@ -192,7 +192,7 @@ export function createJetFx(scene) {
       d.material.uniforms.uT.value = elapsed;
       d.material.uniforms.uK.value = ab ? 1.05 + 0.62 * (boost ? 1 : 0.72) + throttle * 0.18 : 0;
       d.material.uniforms.uAlt.value = altN;
-      d.scale.set(1.22 * (ab ? 1.16 : 1), 1, 1.05 + throttle * 1.05 + boost * 0.72);
+      d.scale.set(0.72 * (ab ? 1.08 : 1), 1, 0.92 + throttle * 0.72 + boost * 0.48);
     }
 
     boomCd = Math.max(0, boomCd - dt);

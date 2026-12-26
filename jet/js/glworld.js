@@ -253,9 +253,9 @@ function makeCloudPuffTex(storm) {
       dens *= Math.pow(radial, 2.4) * (0.82 + 0.28 * n);
       if (storm) dens = Math.min(1, dens * 1.18);
       const top = 1 - y / (S - 1);
-      const cream = storm ? [0.78, 0.74, 0.70] : [1.0, 0.96, 0.88];
-      const under = storm ? [0.18, 0.24, 0.34] : [0.38, 0.46, 0.58];
-      const rim = storm ? [1.0, 0.72, 0.42] : [1.0, 0.86, 0.58];
+      const cream = storm ? [0.42, 0.48, 0.56] : [1.0, 0.96, 0.88];
+      const under = storm ? [0.10, 0.13, 0.18] : [0.38, 0.46, 0.58];
+      const rim = storm ? [0.62, 0.72, 0.84] : [1.0, 0.86, 0.58];
       const k = Math.min(1, top * 0.72 + n * 0.28);
       let cr = under[0] + (cream[0] - under[0]) * k;
       let cg = under[1] + (cream[1] - under[1]) * k;
@@ -335,7 +335,7 @@ export function createVolumetricClouds(scene) {
         vec4 t = texture2D(map, vUv);
         if (t.a < 0.035 || vFade < 0.02) discard;
         vec3 lit = mix(vec3(0.30, 0.38, 0.52), vec3(1.0, 0.94, 0.82), smoothstep(0.18, 0.92, vUv.y));
-        vec3 stormC = mix(vec3(0.18, 0.20, 0.26), vec3(0.78, 0.52, 0.32), vUv.y);
+        vec3 stormC = mix(vec3(0.10, 0.13, 0.18), vec3(0.38, 0.46, 0.56), vUv.y);
         vec3 col = mix(t.rgb * lit, t.rgb * stormC, uStorm);
         float edge = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x) * smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.84, vUv.y);
         gl_FragColor = vec4(col * 1.06, min(1.0, t.a * uOpacity * vFade * 0.94 * edge));

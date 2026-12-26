@@ -2,11 +2,11 @@
 import * as THREE from "three";
 import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=91a";
 import { makeTree, pickTreeKind, dryLand } from "./trees93.js?v=93e";
-import { applyTodToRun } from "./tod93.js?v=93a";
+import { applyTodToRun } from "./tod93.js?v=98b";
 
 export const SCENE_PRESETS = [
   { id: "island", name: "ISLAND ARCHIPELAGO", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
-  { id: "carrier", name: "STORM CARRIER", biome: "night", carrier: true, time: "dusk", weather: "storm", place: { name: "Hawaii open ocean", lat: 20.8, lon: -156.4, sea: true, biome: "valley" } },
+  { id: "carrier", name: "STORM CARRIER", biome: "night", carrier: true, time: "night", weather: "storm", place: { name: "Hawaii open ocean", lat: 20.8, lon: -156.4, sea: true, biome: "valley" } },
   { id: "city", name: "CITY BOMBING", biome: "city", carrier: false, time: "day", weather: "clear", place: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
   { id: "desert", name: "DESERT OASIS", biome: "oasis", carrier: false, time: "day", weather: "clear", place: { name: "Wadi Rum", lat: 29.58, lon: 35.42, biome: "desert" } },
 ];
@@ -226,7 +226,7 @@ export function createSceneDressing(scene) {
     const streetM = new THREE.MeshStandardMaterial({ color: night ? 0x0c1016 : 0x2a2e34, roughness: 0.88, metalness: 0.08, emissive: night ? 0xffc878 : 0x000000, emissiveIntensity: night ? 0.55 : 0 });
     streetM.userData.own = 1;
     const lots = [];
-    const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x161a20 : 0x2c3036, roughness: 0.94, metalness: 0.06 });
+    const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x101214 : 0x2c3036, roughness: 0.94, metalness: 0.06 });
     asphalt.userData.own = 1;
     const laneM = new THREE.MeshBasicMaterial({ color: night ? 0xd8dce0 : 0xf2f4f6, fog: false });
     laneM.userData = { own: 1 };
