@@ -90,7 +90,7 @@ async function main() {
       scrollW: document.documentElement.scrollWidth,
       innerW: innerWidth,
     }));
-    assert.ok(/V 2\.00/.test(opening.ver), "badge " + opening.ver);
+    assert.ok(/V 2\.01/.test(opening.ver), "badge " + opening.ver);
     assert.ok(opening.scrollW <= opening.innerW + 0.5, "right-edge overflow");
     report.opening = opening;
     await page.screenshot({ path: "/tmp/b98_portrait_title.png", type: "png", timeout: 90000 });

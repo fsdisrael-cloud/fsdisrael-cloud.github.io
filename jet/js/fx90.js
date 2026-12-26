@@ -357,11 +357,11 @@ export function makeOasisLakeMaterial() {
         float spec = pow(max(dot(N, H), 0.0), 180.0);
         float spark = pow(max(dot(N, H), 0.0), 640.0);
         float path = pow(max(dot(reflect(-uSun, N), V), 0.0), 22.0);
-        vec3 deep = vec3(0.04, 0.38, 0.40);
-        vec3 shallow = vec3(0.12, 0.72, 0.68);
-        vec3 col = mix(deep, shallow, 0.45 + 0.2 * ripple);
-        col += vec3(1.0, 0.92, 0.72) * (spec * 2.4 + spark * 4.8 + path * 1.8);
-        gl_FragColor = vec4(col, 0.94);
+        vec3 deep = vec3(0.02, 0.42, 0.48);
+        vec3 shallow = vec3(0.10, 0.82, 0.78);
+        vec3 col = mix(deep, shallow, 0.52 + 0.22 * ripple);
+        col += vec3(1.0, 0.94, 0.74) * (spec * 2.8 + spark * 5.4 + path * 2.1);
+        gl_FragColor = vec4(col, 0.95);
       }`,
   });
 }

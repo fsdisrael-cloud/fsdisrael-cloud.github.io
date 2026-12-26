@@ -1,8 +1,9 @@
 // Build 89: selectable terrains — City Bombing, Desert Oasis, Island Archipelago, Storm Carrier.
 import * as THREE from "three";
-import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=91a";
+import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=201a";
 import { makeTree, pickTreeKind, dryLand } from "./trees93.js?v=93e";
-import { applyTodToRun } from "./tod93.js?v=200a";
+import { applyTodToRun } from "./tod93.js?v=201a";
+import { createTank, createSamSite } from "./models.js?v=201a";
 
 export const SCENE_PRESETS = [
   { id: "island", name: "ISLAND ARCHIPELAGO", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
@@ -163,32 +164,57 @@ function craneMesh() {
 function mesaMesh(r, h) {
   const g = new THREE.Group();
   const layers = [
-    { w: r * 2.55, d: r * 2.05, ht: h * 0.36, y: 0, col: 0xa87848, yaw: 0.08 },
-    { w: r * 2.05, d: r * 1.62, ht: h * 0.30, y: h * 0.34, col: 0xc4a06a, yaw: -0.12 },
-    { w: r * 1.52, d: r * 1.22, ht: h * 0.26, y: h * 0.62, col: 0xb88858, yaw: 0.18 },
+    { w: r * 2.55, d: r * 1.85, ht: h * 0.34, y: 0, col: 0x9a341c, yaw: 0.12 },
+    { w: r * 2.05, d: r * 1.48, ht: h * 0.28, y: h * 0.32, col: 0xc24a28, yaw: -0.18 },
+    { w: r * 1.52, d: r * 1.12, ht: h * 0.24, y: h * 0.58, col: 0x8a2c18, yaw: 0.22 },
+    { w: r * 1.08, d: r * 0.82, ht: h * 0.18, y: h * 0.80, col: 0xd06034, yaw: -0.08 },
   ];
   for (const L of layers) {
     const m = new THREE.Mesh(
       new THREE.BoxGeometry(L.w, L.ht, L.d),
-      new THREE.MeshStandardMaterial({ color: L.col, roughness: 0.95, metalness: 0.02 })
+      new THREE.MeshStandardMaterial({ color: L.col, roughness: 0.93, metalness: 0.03 })
     );
     m.position.y = L.y + L.ht * 0.5;
     m.rotation.y = L.yaw;
     g.add(m);
     const cliff = new THREE.Mesh(
-      new THREE.BoxGeometry(L.w * 0.22, L.ht * 0.92, L.d * 0.18),
-      new THREE.MeshStandardMaterial({ color: 0x8d6840, roughness: 0.96 })
+      new THREE.BoxGeometry(L.w * 0.18, L.ht * 0.96, L.d * 0.22),
+      new THREE.MeshStandardMaterial({ color: 0x6e2414, roughness: 0.96 })
     );
-    cliff.position.set(L.w * 0.42, L.y + L.ht * 0.46, L.d * 0.38);
+    cliff.position.set(L.w * 0.40, L.y + L.ht * 0.48, L.d * 0.36);
     cliff.rotation.y = L.yaw;
     g.add(cliff);
   }
   const cap = new THREE.Mesh(
-    new THREE.BoxGeometry(r * 1.42, 2.2, r * 1.12),
-    new THREE.MeshStandardMaterial({ color: 0xc9a06e, roughness: 0.93 })
+    new THREE.BoxGeometry(r * 0.98, 3.4, r * 0.74),
+    new THREE.MeshStandardMaterial({ color: 0xc86a3c, roughness: 0.92 })
   );
-  cap.position.y = h * 0.90;
+  cap.position.y = h * 0.96;
   g.add(cap);
+  return g;
+}
+
+function duneMesh(len, h, w, col = 0xd8a85a) {
+  const m = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+    new THREE.MeshStandardMaterial({ color: col, roughness: 0.93, metalness: 0.02 })
+  );
+  m.scale.set(len, h, w);
+  return m;
+}
+
+function radarStation() {
+  const g = new THREE.Group();
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(16, 18, 1.4, 16), new THREE.MeshStandardMaterial({ color: 0x6a5a40, roughness: 0.82 }));
+  pad.position.y = 0.7; g.add(pad);
+  const bunker = new THREE.Mesh(new THREE.BoxGeometry(14, 5.2, 10), new THREE.MeshStandardMaterial({ color: 0x8a7450, roughness: 0.78 }));
+  bunker.position.set(-6, 3.2, 2); g.add(bunker);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 18, 8), new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.55, roughness: 0.35 }));
+  mast.position.set(4, 10, -2); g.add(mast);
+  const dish = new THREE.Mesh(new THREE.SphereGeometry(5.4, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), new THREE.MeshStandardMaterial({ color: 0xc8d0d6, metalness: 0.62, roughness: 0.28 }));
+  dish.position.set(4, 18.4, -2); dish.rotation.x = 0.55; g.add(dish);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3a22, fog: false }));
+  lamp.position.set(4, 20.2, -2); g.add(lamp);
   return g;
 }
 
@@ -362,7 +388,7 @@ export function createSceneDressing(scene) {
     const oasisR = 320;
     const ox = center.x + 80, oz = center.z - 40;
     const lake = new THREE.Mesh(
-      new THREE.CircleGeometry(oasisR, 56),
+      new THREE.CircleGeometry(oasisR, 64),
       makeOasisLakeMaterial()
     );
     lake.name = "oasisLake90";
@@ -370,11 +396,13 @@ export function createSceneDressing(scene) {
     lake.position.set(ox, 1.45, oz);
     root.add(lake);
     oasis = { x: ox, z: oz, r: oasisR, lake };
-    const shore = new THREE.Mesh(new THREE.RingGeometry(oasisR * 0.9, oasisR * 1.22, 56), new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: 0.82 }));
+    const shore = new THREE.Mesh(new THREE.RingGeometry(oasisR * 0.88, oasisR * 1.28, 64), new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: 0.82 }));
     shore.rotation.x = -Math.PI / 2; shore.position.set(ox, 1.55, oz); root.add(shore);
-    for (let i = 0; i < 48; i++) {
-      const a = (i / 48) * Math.PI * 2 + hash(i, 2) * 0.35;
-      const r = oasisR * (1.08 + hash(i, 4) * 0.22);
+    const sandShelf = new THREE.Mesh(new THREE.RingGeometry(oasisR * 1.22, oasisR * 1.62, 64), new THREE.MeshStandardMaterial({ color: 0xd8b06a, roughness: 0.94 }));
+    sandShelf.rotation.x = -Math.PI / 2; sandShelf.position.set(ox, 1.62, oz); root.add(sandShelf);
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2 + hash(i, 2) * 0.28;
+      const r = oasisR * (1.06 + hash(i, 4) * 0.26);
       const x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
       if (!dryLand(terrain, x, z, 1.45)) continue;
       const h = heightAt(x, z);
@@ -383,8 +411,18 @@ export function createSceneDressing(scene) {
       tree.position.set(x, h, z);
       tree.rotation.y = a + hash(i, 7) * 1.4;
       tree.rotation.z = (hash(i, 8) - 0.5) * 0.16;
-      tree.scale.setScalar(1.35 + hash(i, 6) * 0.95);
+      tree.scale.setScalar(1.45 + hash(i, 6) * 1.05);
       root.add(tree);
+    }
+    for (let i = 0; i < 28; i++) {
+      const a = hash(i, 31) * Math.PI * 2;
+      const rad = 480 + hash(i, 32) * 1100;
+      const x = center.x + Math.cos(a) * rad, z = center.z + Math.sin(a) * rad;
+      if (isWater(x, z) || Math.hypot(x - ox, z - oz) < oasisR + 70) continue;
+      const dune = duneMesh(120 + hash(i, 33) * 150, 18 + hash(i, 34) * 22, 58 + hash(i, 35) * 70, i % 2 ? 0xc48432 : 0xd49a40);
+      dune.position.set(x, Math.max(1.2, heightAt(x, z) - 0.6), z);
+      dune.rotation.y = a + hash(i, 36);
+      root.add(dune);
     }
     for (let i = 0; i < 40; i++) {
       const a = hash(i, 8) * Math.PI * 2, r = oasisR * (0.7 + hash(i, 9) * 0.28);
@@ -392,17 +430,17 @@ export function createSceneDressing(scene) {
       reed.position.set(ox + Math.cos(a) * r, 2.6, oz + Math.sin(a) * r);
       root.add(reed);
     }
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.35;
-      const rad = 560 + (i % 3) * 150;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.28;
+      const rad = 540 + (i % 4) * 160;
       const x = center.x + Math.cos(a) * rad, z = center.z + Math.sin(a) * rad;
       if (isWater(x, z)) continue;
-      const mesa = mesaMesh(118 + (i % 3) * 28, 36 + (i % 4) * 10);
+      const mesa = mesaMesh(142 + (i % 3) * 38, 78 + (i % 4) * 18);
       mesa.position.set(x, heightAt(x, z), z);
       mesa.rotation.y = a * 0.4;
       root.add(mesa);
     }
-    // fortified desert airbase
+    // fortified desert airbase + radar / tank / SAM batteries
     const bx = center.x - 520, bz = center.z + 380, bh = heightAt(bx, bz);
     const pad = new THREE.Mesh(new THREE.BoxGeometry(180, 1.2, 90), new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 0.8 }));
     pad.position.set(bx, bh + 0.6, bz); root.add(pad);
@@ -410,6 +448,32 @@ export function createSceneDressing(scene) {
     hang.position.set(bx - 30, bh + 8, bz); root.add(hang);
     const tower = new THREE.Mesh(new THREE.BoxGeometry(8, 22, 8), new THREE.MeshStandardMaterial({ color: 0x5a5040 }));
     tower.position.set(bx + 50, bh + 11, bz + 20); root.add(tower);
+    const radar = radarStation();
+    radar.position.set(center.x + 460, heightAt(center.x + 460, center.z + 280), center.z + 280);
+    root.add(radar);
+    const radar2 = radarStation();
+    radar2.position.set(center.x - 280, heightAt(center.x - 280, center.z - 520), center.z - 520);
+    radar2.rotation.y = 0.8;
+    root.add(radar2);
+    for (let i = 0; i < 4; i++) {
+      try {
+        const tank = createTank(false);
+        const tx = bx + 70 + (i % 2) * 28, tz = bz - 50 - Math.floor(i / 2) * 26;
+        tank.position.set(tx, heightAt(tx, tz), tz);
+        tank.rotation.y = 0.4 + i * 0.3;
+        tank.scale.multiplyScalar(1.15);
+        root.add(tank);
+      } catch { /* ignore */ }
+    }
+    for (let i = 0; i < 3; i++) {
+      try {
+        const sam = createSamSite();
+        const sx = center.x + 220 + i * 70, sz = center.z + 520;
+        sam.position.set(sx, heightAt(sx, sz), sz);
+        sam.rotation.y = -0.4 + i * 0.25;
+        root.add(sam);
+      } catch { /* ignore */ }
+    }
 
     for (let i = 0; i < 5; i++) {
       const c = camelMesh();
@@ -428,14 +492,14 @@ export function createSceneDressing(scene) {
     for (const [cx, cz] of shoreCamels) {
       const c = camelMesh();
       c.position.set(cx, Math.max(1.6, heightAt(cx, cz)), cz);
-      c.scale.multiplyScalar(6.2);
+      c.scale.multiplyScalar(2.8);
       c.rotation.y = 1.1;
       root.add(c);
     }
     for (const [gx, gz] of [[ox - 175, oz + 175], [ox + 155, oz + 190]]) {
       const gzMesh = gazelleMesh();
       gzMesh.position.set(gx, Math.max(1.6, heightAt(gx, gz)), gz);
-      gzMesh.scale.multiplyScalar(5.4);
+      gzMesh.scale.multiplyScalar(2.6);
       root.add(gzMesh);
     }
     for (let i = 0; i < 3; i++) {

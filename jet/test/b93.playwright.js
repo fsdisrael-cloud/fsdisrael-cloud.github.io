@@ -195,7 +195,7 @@ async function main() {
     assert.ok(opening.levels && opening.settings, "LEVELS or SETTINGS missing");
     assert.ok(opening.settings.left - opening.levels.right >= 8, "LEVELS overlaps SETTINGS");
     assert.ok(opening.scrollW <= opening.innerW + 0.5, "opening screen overflows right edge");
-    assert.ok(/2\.00|100/.test(opening.ver), "version badge is not V 2.00");
+    assert.ok(/2\.01|101/.test(opening.ver), "version badge is not V 2.01");
     await shot(page, "b93_opening_screen.png");
     report.opening = opening;
     await page.close();
@@ -206,26 +206,27 @@ async function main() {
     await page.goto(`http://127.0.0.1:8765/jet/index.html?v=93a&nocache=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForFunction(() => window.__jet?.game && document.body.classList.contains("gl-ready"), null, { timeout: 90000 });
     await page.evaluate(() => window.__openSceneJet?.());
-    await page.waitForSelector("#era-back", { timeout: 10000 });
+    await page.waitForSelector("#menu-back", { timeout: 10000 });
     const back = await page.evaluate(() => {
-      const b = document.getElementById("era-back");
+      const inner = document.getElementById("era-back");
       const home = document.getElementById("menu-home");
       const navBack = document.getElementById("menu-back");
-      const r = b.getBoundingClientRect();
       const hr = home?.getBoundingClientRect();
       const nr = navBack?.getBoundingClientRect();
       return {
-        text: b.textContent, top: r.top, left: r.left, visible: r.width > 20 && r.height > 16,
+        inner: !!inner,
+        text: navBack?.textContent || "", top: nr?.top, left: nr?.left, visible: !!(nr && nr.width > 20 && nr.height > 16),
         home: home ? { text: home.textContent, visible: hr.width > 20 && hr.height > 16, left: hr.left } : null,
         navBack: navBack ? { text: navBack.textContent, visible: nr.width > 20 && nr.height > 16, left: nr.left } : null,
       };
     });
+    assert.ok(!back.inner, "duplicate inner BACK still present");
     assert.ok(back.visible, "BACK button missing");
     assert.ok(/BACK/.test(back.text), "BACK label missing");
     assert.ok(back.navBack?.visible, "top-left BACK missing");
     assert.ok(back.home?.visible, "top-left HOME missing");
     assert.ok(/HOME/.test(back.home.text), "HOME label missing");
-    await page.click("#era-back");
+    await page.click("#menu-back");
     const closed = await page.evaluate(() => document.getElementById("panel").classList.contains("hidden"));
     assert.ok(closed, "BACK did not close SCENE & JET");
     report.back = back;

@@ -163,14 +163,14 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
       else if (slope > 10 || h > 118) { r = 132 + slope * 0.42 + nse * 5; gg = 54 + nse * 3; b = 26; }
       else if (h > 72) { r = 176 + nse * 6 + strata * 16; gg = 74 + nse * 3; b = 32; }
       else if (scrub > 0.22) { r = 118 + nse * 4; gg = 72 + nse * 3; b = 32; }
-      else if (h < 8) { r = 186 + nse * 6; gg = 92 + nse * 4; b = 40; }
-      else { r = 174 + nse * 7 + strata * 18; gg = 82 + nse * 4; b = 36 + strata * 6; }
-      if (slope > 6) { r *= 0.52; gg *= 0.46; b *= 0.40; }
+      else if (h < 8) { r = 214 + nse * 6; gg = 164 + nse * 4; b = 78; }
+      else { r = 206 + nse * 7 + strata * 14; gg = 150 + nse * 4; b = 72 + strata * 6; }
+      if (slope > 6) { r = 168 + nse * 4; gg = 72 + nse * 3; b = 36; }
       if (biome === "oasis") {
         const dOasis = Math.hypot((fx / SEG - 0.5) * 2, (fz / SEG - 0.5) * 2);
-        if (dOasis < 0.12) { r = 18; gg = 150 + nse * 8; b = 148 + nse * 6; }
-        else if (dOasis < 0.16) { r = 46; gg = 110; b = 48; }
-        else { r = 196 + nse * 8; gg = 148 + nse * 5; b = 72 + nse * 4; }
+        if (dOasis < 0.12) { r = 16; gg = 168 + nse * 8; b = 164 + nse * 6; }
+        else if (dOasis < 0.16) { r = 52; gg = 128; b = 56; }
+        else { r = 198 + nse * 8; gg = 142 + nse * 5; b = 58 + nse * 4; }
       }
     } else if (raw < 0.2 || h < 0.4) { r = 18; gg = 92 + nse * 6; b = 118 + nse * 8; }
     else if (h < 4.6) { r = 118 + nse * 4; gg = 132 + nse * 4; b = 138 + nse * 5; }
@@ -389,8 +389,8 @@ export async function buildTerrain(lat, lon, { quality = "high", biome = "tropic
         else if (oasisD < 310) { rawGrid[k] = -2.6; grid[k] = 0; pos.setY(k, 0); }
         else if (oasisD < 390) { const h = 2.4 + noise(i * 0.05, j * 0.05) * 1.1; grid[k] = h; rawGrid[k] = h; pos.setY(k, h); }
         else {
-          const dune = 6 + 10 * Math.abs(Math.sin(x * 0.0024 + z * 0.0011)) + 8 * noise(i * 0.028, j * 0.026) + 12 * Math.max(0, noise(i * 0.01, j * 0.009) - 0.58);
-          const ridge = 10 * Math.max(0, noise(i * 0.016 + 3, j * 0.014) - 0.62);
+          const dune = 8 + 16 * Math.abs(Math.sin(x * 0.0026 + z * 0.0012)) + 12 * noise(i * 0.026, j * 0.024) + 16 * Math.max(0, noise(i * 0.01, j * 0.009) - 0.52);
+          const ridge = 14 * Math.max(0, noise(i * 0.015 + 3, j * 0.013) - 0.58);
           const h = dune + ridge;
           grid[k] = h; rawGrid[k] = h; pos.setY(k, h);
         }
