@@ -320,8 +320,16 @@ html:not(.portrait) #song-list.recents { grid-template-columns: repeat(4, minmax
   cursor: pointer;
 }
 #view-play .media-slot:empty { display: none; }
+#view-play .media-slot #yt-mount,
 #view-play .media-slot iframe,
 #view-play .media-slot video {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  border: 0;
+  overflow: hidden;
   pointer-events: auto;
 }
 .tap-audio-badge {
@@ -919,7 +927,7 @@ html.portrait #view-play.jam-mode #btn-jam { min-width: 32px; }
   #view-play.jam-mode #btn-tuner-bot { display: none; }
 }
 
-/* 5.1.1 Settings-only amp tone pills + crimson mix sliders */
+/* 5.1.2 Settings-only amp tone pills + crimson mix sliders */
 .s3-amptone { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 6px; border-bottom: 1px solid rgba(150,180,230,.08); }
 .s3-amptone b { font-size: 11px; font-weight: 800; }
 .s3-amppills { display: flex; flex-wrap: wrap; gap: 4px; }

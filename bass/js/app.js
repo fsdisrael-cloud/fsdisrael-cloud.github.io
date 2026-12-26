@@ -1151,6 +1151,13 @@
     iframe.setAttribute("allow", "autoplay; encrypted-media; fullscreen");
     iframe.setAttribute("allowfullscreen", "true");
     iframe.style.pointerEvents = "auto";
+    iframe.style.width = "100%";
+    iframe.style.height = "100%";
+    iframe.style.display = "block";
+    iframe.style.border = "0";
+    iframe.style.overflow = "hidden";
+    iframe.style.position = "absolute";
+    iframe.style.inset = "0";
   }
   function ytForcePlay() {
     try {
