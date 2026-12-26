@@ -1,4 +1,4 @@
-/* X-BASS 5.1.1: seamless studio wristbands, sleek PICK forearm, natural fretting thumb, Jam scale dots. */
+/* X-BASS 5.1.2: seamless studio wristbands, sleek PICK forearm, natural fretting thumb, Jam scale dots. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -958,8 +958,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.1.1"),
-      loader.loadAsync("assets/hands/right.glb?v=5.1.1")
+      loader.loadAsync("assets/hands/left.glb?v=5.1.2"),
+      loader.loadAsync("assets/hands/right.glb?v=5.1.2")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };

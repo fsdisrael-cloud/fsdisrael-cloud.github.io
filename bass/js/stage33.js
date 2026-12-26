@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.1.1", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.1.2", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1044,6 +1044,47 @@
       ctx.beginPath(); ctx.moveTo(wx + 1.2, BOT + G.boardTopB + 2); ctx.lineTo(wx + 1.2, BOT + G.boardBotB - 2); ctx.stroke();
       ctx.restore();
     }
+  }
+  /* 5.1.2: crisp etched silver-white fret numbers flush on the upper rosewood binding. */
+  const FRET_MARKS = [3, 5, 7, 9, 12, 15, 17];
+  const fretDecals = {};
+  function fretDecal(n) {
+    if (fretDecals[n]) return fretDecals[n];
+    const label = String(n);
+    const c = document.createElement("canvas");
+    c.width = n >= 10 ? 48 : 32;
+    c.height = 24;
+    const x = c.getContext("2d");
+    x.clearRect(0, 0, c.width, c.height);
+    x.font = "800 16px 'Segoe UI', -apple-system, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    const cx = c.width / 2, cy = c.height / 2 + 0.4;
+    x.fillStyle = "rgba(6,8,12,.72)";
+    x.fillText(label, cx + 0.7, cy + 0.9);
+    x.fillStyle = "rgba(168,178,190,.55)";
+    x.fillText(label, cx - 0.45, cy - 0.55);
+    x.fillStyle = "rgba(244,247,251,.96)";
+    x.fillText(label, cx, cy);
+    fretDecals[n] = c;
+    return c;
+  }
+  function drawFretNumbers() {
+    if (G.boardTopB == null || !G.nut) return;
+    setStage();
+    const y = BOT + G.boardTopB + 2.2;
+    const marks = [];
+    FRET_MARKS.forEach((n) => {
+      const x = pressX(n);
+      if (!isFinite(x)) return;
+      const dec = fretDecal(n);
+      ctx.save();
+      ctx.globalAlpha = 0.94;
+      ctx.drawImage(dec, x - dec.width / 2, y - dec.height / 2);
+      ctx.restore();
+      marks.push({ n: n, x: +x.toFixed(1), y: +y.toFixed(1) });
+    });
+    dbg.fretMarks = marks;
   }
   function drawStrings(t, active, only) {
     for (let p = 0; p < 2; p++) {
@@ -2333,6 +2374,7 @@
       if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
       boardPores();
       fretWireSheen();
+      drawFretNumbers();
       if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
       drawStrings(t, mot.rest ? null : o.note, zoomed ? -1 : null);
       ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH + 80); ctx.clip();
@@ -2352,7 +2394,7 @@
     ctx.fillStyle = "#05070d"; ctx.fillRect(0, TH, W, GAP);
     ctx.drawImage(botImg, 0, BOT, W, BH);
     if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
-    boardPores(); fretWireSheen(); bodyGloss(t);
+    boardPores(); fretWireSheen(); drawFretNumbers(); bodyGloss(t);
     if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
     drawStrings(t, mot.rest ? null : o.note);
     ctx.save(); setStage();
