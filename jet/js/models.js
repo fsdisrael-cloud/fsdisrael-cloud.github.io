@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=68";
 import { patchDetail, missileTex } from "./tex.js?v=85b";
-import { runwayMaps } from "./glworld.js?v=99d";
+import { runwayMaps } from "./glworld.js?v=200a";
 
 const PI = Math.PI;
 
@@ -604,8 +604,8 @@ function buildJet(kind, vk = "", variant = null) {
   mkLeg(-1.85, 1.3, 1.6, 1, 0.5, 1); mkLeg(1.85, 1.3, 1.6, 1, 0.5, 1);
   const gdoor = [];
   for (const sd of [-1, 1]) { const d = add(G.box, doorM, { pos: [sd * 1.35, -0.62, 1.3], scale: [0.7, 0.04, 2.0], parent: gear }); gdoor.push([d, sd]); }
-  let gearK = kind === "player" ? 1 : 0;
-  gear.visible = kind === "player";
+  let gearK = 0;
+  gear.visible = false;
   const setGear = (k) => {
     gearK = k; gear.visible = k > 0.02;
     for (const lg of legs) {
@@ -616,7 +616,7 @@ function buildJet(kind, vk = "", variant = null) {
     }
     for (const [d, sd] of gdoor) { d.rotation.z = sd * Math.sin(Math.min(1, (1 - k) * 2) * PI) * 0.9; d.visible = k > 0.02; }
   };
-  if (kind !== "player") setGear(0);
+  setGear(0);
   const body0 = [];
   root.traverse((o) => { if (!o.isMesh) return; for (let q = o; q; q = q.parent) if (q === canopy || q === pilot || q === cockpit) return; body0.push(o); });
   const light = kind !== "player" ? null : new THREE.PointLight(0x7ad8ff, 0, 70);

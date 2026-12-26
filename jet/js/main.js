@@ -1,19 +1,19 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=99d";
-import { createHud } from "./hud.js?v=99d";
+import { createGame } from "./game.js?v=200a";
+import { createHud } from "./hud.js?v=200a";
 import { createControls } from "./controls.js?v=95f";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=96a";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
-import { readTod, writeTod } from "./tod93.js?v=99d";
+import { readTod, writeTod } from "./tod93.js?v=200a";
 import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
 import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=94a";
-import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=99d";
+import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=200a";
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,7 +42,12 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 99;
+const BUILD = 100;
+function verLabel(n) {
+  const b = +n || 0;
+  if (b >= 100) return "V 2." + String(b - 100).padStart(2, "0");
+  return "V 1." + String(b).padStart(2, "0");
+}
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -182,12 +187,16 @@ function syncMenuNav() {
   if (!nav) return;
   const panelOpen = !$("panel")?.classList.contains("hidden");
   const settingsOpen = $("settings")?.classList.contains("open") && document.body.classList.contains("on-title");
-  nav.classList.toggle("hidden", !(panelOpen || settingsOpen));
+  const sub = panelOpen || settingsOpen;
+  nav.classList.toggle("hidden", !sub);
+  document.body.classList.toggle("menu-sub", sub);
+  document.body.classList.toggle("panel-open", panelOpen);
 }
 function closeMenusHome() {
   snapNavBlack();
   $("panel")?.classList.add("hidden");
   document.body.classList.remove("panel-open");
+  document.body.classList.remove("menu-sub");
   try { window.__settingsOpen?.(false); } catch { /* ignore */ }
   syncMenuNav();
   fadeNavBlack();
@@ -198,13 +207,13 @@ document.addEventListener("pointerdown", (e) => {
   if (!b || b.disabled) return;
   try { audio.click(); } catch { /* iOS Safari */ }
   if (b.classList.contains("metal-btn")) { b.classList.add("pressed"); setTimeout(() => b.classList.remove("pressed"), 140); }
-  const navish = b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.id === "era-prev" || b.id === "era-next" || b.id === "btn-cam" || b.dataset.tod;
+  const navish = b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.id === "btn-cam" || b.dataset.tod || b.dataset.set;
   if (navish) snapNavBlack();
 }, { capture: true });
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("button");
   if (!b) return;
-  const navish = b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.id === "era-prev" || b.id === "era-next" || b.id === "btn-cam" || b.dataset.scene || b.dataset.craft || b.dataset.jet;
+  const navish = b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.id === "btn-cam" || b.dataset.scene || b.dataset.craft || b.dataset.jet || b.dataset.set;
   if (navish) setTimeout(fadeNavBlack, 280);
   setTimeout(syncMenuNav, 0);
 }, { capture: true });
@@ -238,7 +247,10 @@ lookBtn.addEventListener("click", () => { controls.setInvertLook(!controls.inver
 // settings gear (top right): open on the opening screen, collapsed in play, tap the gear to open / close
 {
   const st = $("settings"); let tm = 0;
-  const setOpen = (v) => { st.classList.toggle("open", v); clearTimeout(tm); if (v && document.body.classList.contains("in-game")) tm = setTimeout(() => st.classList.remove("open"), 6000); syncMenuNav(); };
+  const setOpen = (v) => {
+    if (v && document.body.classList.contains("on-title")) { openSettingsPanel(); return; }
+    st.classList.toggle("open", v); clearTimeout(tm); if (v && document.body.classList.contains("in-game")) tm = setTimeout(() => st.classList.remove("open"), 6000); syncMenuNav();
+  };
   // b28: iOS sometimes swallows the synthetic click over the 3D canvas -> act on touchend/pointerup directly (deduped)
   let lastT = 0; const gearTap = (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); const n = performance.now(); if (n - lastT < 350) return; lastT = n; setOpen(!st.classList.contains("open")); };
   const gb = $("btn-settings"); gb.addEventListener("touchend", gearTap, { passive: false }); gb.addEventListener("click", gearTap);
@@ -330,8 +342,42 @@ function buildMenu() {
   const sl = $("sec-links"); sl.innerHTML = "";
   for (const b of SEC_LINKS) { const el = document.createElement("button"); el.type = "button"; el.className = "slink"; el.textContent = b.label; el.addEventListener("click", (e) => { e.stopPropagation(); b.run(); }); sl.appendChild(el); }
 }
-function showPanel(title, html) { snapNavBlack(); $("panel-title").textContent = title; $("panel-body").innerHTML = html; $("panel").classList.remove("hidden"); document.body.classList.add("panel-open"); syncMenuNav(); fadeNavBlack(); }
-$("panel-close").addEventListener("click", () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); syncMenuNav(); });
+function showPanel(title, html) { snapNavBlack(); $("panel-title").textContent = title; $("panel-body").innerHTML = html; $("panel").classList.remove("hidden"); $("panel-close")?.classList.add("hidden"); document.body.classList.add("panel-open"); syncMenuNav(); fadeNavBlack(); }
+function settingsPanelHtml() {
+  const on = (id) => !$(id)?.classList.contains("off");
+  const tod = readTod();
+  const items = [
+    ["music", "MUSIC", on("btn-music")],
+    ["sfx", "EFFECTS", on("btn-sfx")],
+    ["tilt", "TILT", on("btn-tilt")],
+    ["invert", "INVERT", on("btn-invert")],
+    ["look", "LOOK", on("btn-look-invert")],
+    ["assist", "ASSIST", on("btn-assist")],
+    ["lang", langInfo()[1].toUpperCase(), true],
+    ["tod", tod === "night" ? "NIGHT" : "DAY", tod !== "night"],
+  ];
+  return `<div class="set-pick" id="set-pick"><div class="set-grid">${items.map(([id, label, lit]) => `<button type="button" class="set-opt${lit ? " on" : ""}" data-set="${id}">${label}</button>`).join("")}</div></div>`;
+}
+function bindSettingsPanel() {
+  document.getElementById("set-pick")?.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-set]");
+    if (!b) return;
+    const id = b.dataset.set;
+    if (id === "lang") { window.__langOpen?.(true, true); return; }
+    if (id === "tod") {
+      writeTod(readTod() === "night" ? "day" : "night");
+      const lab = $("tod-lbl"); if (lab) lab.textContent = readTod() === "night" ? "NIGHT" : "DAY";
+      $("btn-tod")?.classList.toggle("off", readTod() === "night");
+    } else $(id === "sfx" ? "btn-sfx" : id === "look" ? "btn-look-invert" : "btn-" + id)?.click();
+    $("panel-body").innerHTML = settingsPanelHtml();
+    bindSettingsPanel();
+  });
+}
+function openSettingsPanel() {
+  showPanel("SETTINGS", settingsPanelHtml());
+  bindSettingsPanel();
+}
+$("panel-close").addEventListener("click", () => { $("panel").classList.add("hidden"); $("panel-close")?.classList.remove("hidden"); document.body.classList.remove("panel-open"); syncMenuNav(); });
 $("menu-back")?.addEventListener("click", (e) => { e.stopPropagation(); closeMenusHome(); });
 $("menu-home")?.addEventListener("click", (e) => { e.stopPropagation(); closeMenusHome(); });
 
@@ -878,8 +924,8 @@ bindTap("btn-autoland", () => game.autoLand());
 window.addEventListener("keydown", (e) => { if (e.code === "Enter" && !e.repeat) game.takeoff(); if (e.code === "KeyL" && !e.repeat) game.autoLand(); });
 window.__ubu = { goBackground, readSave, writeSave, game, controls, audio, hud, loading, state: () => state, play, launch, levelNo: () => levelNo };
 // b32: version on title (V 1.<build>)
-{ const e = document.getElementById("t32-ver"); if (e) e.textContent = "V 1." + BUILD; }
-fetch("version.json?t=" + Date.now()).then(r => r.json()).then(j => { const e = document.getElementById("t32-ver"); if (e && j && j.build) e.textContent = "V 1." + j.build; }).catch(() => {});
+{ const e = document.getElementById("t32-ver"); if (e) e.textContent = verLabel(BUILD); }
+fetch("version.json?t=" + Date.now()).then(r => r.json()).then(j => { const e = document.getElementById("t32-ver"); if (e && j && j.build) e.textContent = verLabel(j.build); }).catch(() => {});
 // b32: SCENERY button = new scene + new jet; localized label
 { const L = { en:"SCENE & JET", he:"נוף ומטוס", es:"ESCENA Y AVIÓN", fr:"DÉCOR ET AVION", de:"SZENE & JET", ar:"المشهد والطائرة", ru:"СЦЕНА И САМОЛЁТ", pt:"CENÁRIO E AVIÃO", it:"SCENA E JET" };
   const up = () => { const e = document.getElementById("reroll-lbl"); if (e) e.textContent = L[(document.documentElement.lang || "en").slice(0, 2)] || L.en; };
