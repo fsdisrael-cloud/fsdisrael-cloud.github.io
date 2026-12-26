@@ -1,8 +1,8 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=206";
-import { createHud } from "./hud.js?v=204a";
-import { createControls } from "./controls.js?v=204a";
+import { createGame } from "./game.js?v=207";
+import { createHud } from "./hud.js?v=207";
+import { createControls } from "./controls.js?v=207";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=203a";
 import { createHaptics } from "./haptics.js?v=48";
@@ -12,8 +12,8 @@ import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=203a";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=94a";
-import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=204a";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=207";
+import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=207";
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 106;
+const BUILD = 107;
 function verLabel(n) {
   const b = +n || 0;
   if (b >= 100) return "V 2." + String(b - 100).padStart(2, "0");
@@ -803,6 +803,7 @@ requestAnimationFrame(frame);
       city: "linear-gradient(180deg,#8ec4e8,#6a7c90 50%,#3a4654)",
       citynight: "linear-gradient(180deg,#12183a,#1a2458 50%,#0a1024)",
       carrier: "linear-gradient(180deg,#1a2430,#243848 55%,#0c141c)",
+      xitropolin: "linear-gradient(180deg,#8ec4e8,#c2b280 58%,#3a6a88)",
     };
     const cards = CRAFT_ERAS.map((c) => `<button type="button" class="era-card sj-card${c.id === cur ? " on" : ""}" data-craft="${c.id}"><i class="sj-thumb">${thumbs[c.id] || ""}</i><small>${c.era}</small><b>${c.id === "roadster" ? "2026 TESLA ROADSTER ROCKET" : c.name}</b><em>${craftTags[c.id] || c.era}</em></button>`).join("");
     const curScene = readScenePreset() || "island";
@@ -829,6 +830,7 @@ requestAnimationFrame(frame);
       if (craftBtn) {
         const id = craftBtn.dataset.craft;
         try { sessionStorage.setItem("jet-craft-session", id); } catch { /* ignore */ }
+        if (id === "roadster") writeScenePreset("xitropolin");
         game.setCraft?.(id);
         document.querySelectorAll("#era-pick .era-card").forEach((b) => b.classList.toggle("on", b.dataset.craft === id));
         return;

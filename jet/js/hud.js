@@ -306,7 +306,7 @@ export function createHud() {
     g.fillStyle = vig; g.fillRect(0, 0, w, h);
   }
   let nvOn = false;
-  function setNV(on) { on = false; nvOn = on;   /* b36: NVG removed (black screen on iPhone) */ window.__nv = on; document.body.classList.toggle("nv", on); }
+  function setNV(on) { nvOn = !!on; window.__nv = nvOn; document.body.classList.toggle("nv", nvOn); document.body.classList.toggle("nv-on", nvOn); document.body.classList.toggle("nvg-green", nvOn); }
   addEventListener("keydown", (e) => { if ((e.key === "n" || e.key === "N") && document.body.classList.contains("cockpit")) setNV(!nvOn); });
   document.getElementById("nv-btn")?.addEventListener("click", () => setNV(!nvOn));
 
@@ -745,6 +745,8 @@ export function createHud() {
       }
     }
     { const hp = Math.round(Math.max(0, Math.min(100, s.hull ?? 100))), bar = el("hud-hull"); if (bar) { bar.style.width = hp + "%"; bar.classList.toggle("critical", hp < 30); bar.parentElement.setAttribute("aria-valuenow", hp); const hv = el("hud-hull-value"); if (hv) hv.textContent = hp + "%"; }
+      const hm = el("health-fill"); if (hm) { hm.style.width = hp + "%"; hm.classList.toggle("critical", hp < 30); }
+      const hv2 = el("health-val"); if (hv2) hv2.textContent = hp + "%";
       const segs = el("hud-hull-seg");
       if (segs) {
         segs.setAttribute("aria-valuenow", String(hp));
@@ -785,7 +787,7 @@ export function createHud() {
           $n("btn-takeoff").classList.toggle("hidden", mode !== "ready");
         }
       }
-      if (s.night && !s._nvA && !window.__nvAuto) { window.__nvAuto = 1; setNV(true); } if (!s.night) window.__nvAuto = 0; document.body.classList.toggle("night", !!s.night);
+      if (s.night) { window.__nvAuto = 1; setNV(true); } else { window.__nvAuto = 0; setNV(false); } document.body.classList.toggle("night", !!s.night);
       { const sx = $n("btn-six"); if (sx) sx.classList.toggle("warn", !!s.six); }
       const al = $n("btn-autoland");
       if (al) { const approach = mode === "app" || mode === "final", dry = fv <= 0 || !!s.crashing; al.classList.remove("hidden"); al.disabled = dry; al.classList.toggle("dead", dry); al.classList.toggle("urgent", approach && !dry); al.textContent = approach ? "GO AROUND" : "AUTO LAND"; }

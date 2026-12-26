@@ -15,7 +15,7 @@ try{
   }
 }catch(x){}
 </script>
-  <meta name="ubu-build" content="106" />
+  <meta name="ubu-build" content="107" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -43,10 +43,10 @@ try{
   <link rel="apple-touch-icon" sizes="180x180" href="img/icon-180.png" />
   <link rel="preload" href="fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="preload" href="assets/sky_golden.jpg" as="image" />
-  <link rel="stylesheet" href="css/jet.css?v=205a" />
+  <link rel="stylesheet" href="css/jet.css?v=207" />
   <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
 <script>window.__titleArt=0;</script>
-<link rel="stylesheet" href="css/preview206.css?v=206" />
+<link rel="stylesheet" href="css/preview206.css?v=207" />
 </head>
 <body class="on-title title-ready">
   <!-- iOS 18+ best-effort haptic tick (see js/haptics.js) -->
@@ -134,7 +134,7 @@ try{
         <button type="button" id="tap-fly" class="t26-tap"><span class="t26-tapt">TAP TO FLY</span></button>
         <div class="t26-by"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M5 6h38L24 44z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 12h18v5h-6.5v14h-5V17H15z" fill="currentColor"/></svg><span>by TESSIE</span></div>
       </div>
-      <div class="t32-ver" id="t32-ver">V 2.06</div>
+      <div class="t32-ver" id="t32-ver">V 2.07</div>
       <div class="tap-prompt" id="tap-prompt" style="display:none"></div>
     </div>
     <div id="panel" class="panel hidden" role="dialog">
@@ -155,6 +155,7 @@ try{
       <span class="gnd">GROUND <b id="tally-gnd">0</b></span>
       <span class="sea">SEA <b id="tally-sea">0</b></span>
     </div>
+    <div id="health-meter" class="health-meter" aria-label="Health meter"><span>HEALTH</span><i><b id="health-fill"></b></i><strong id="health-val">100%</strong></div>
     <div id="vitals" class="vitals" aria-label="Hull and lives">
       <div class="hull-seg" id="hud-hull-seg" role="meter" aria-label="Hull integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
         <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
@@ -297,6 +298,6 @@ try{
     </div>
   </section>
   <div id="build-tag" class="build-tag"></div>
-  <script type="module" src="js/main.js?v=206"></script>
+  <script type="module" src="js/main.js?v=207"></script>
 </body>
 </html>

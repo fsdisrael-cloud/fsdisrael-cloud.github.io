@@ -199,7 +199,14 @@ export function createControls() {
   }
   function watchStickTouches(e) {
     if (!joy.active) return;
-    if (!e || !e.touches || e.touches.length === 0 || !stickTouchAlive(e.touches)) releaseStick(true);
+    if (typeof joy.id === "string" && joy.id.startsWith("p")) return;
+    if (!e || !e.touches || e.touches.length === 0 || !stickTouchAlive(e.touches)) {
+      const held = performance.now() - (joy.t0 || 0);
+      const tapAnyway = enabled && held <= 360 && !joy.dragged && (joy.maxPx || 0) < 22 && !stickGun && !joy.lp;
+      joy.active = false; joy.id = null; joy.x = 0; joy.y = 0; stickGun = false; joy.lp = false;
+      clearTimeout(holdTO); clearTimeout(tapTO); tapN = 0;
+      if (tapAnyway) fireSelected();
+    }
   }
   const say = (name) => { try { window.dispatchEvent(new CustomEvent("jet-ctl", { detail: name })); } catch { /* ignore */ } };
   /** Builds the joystick UI inside `root` (the stick only: no weapon buttons on it). */
@@ -214,7 +221,12 @@ export function createControls() {
     // build 23: touches are tracked by identifier (touch events) so the stick thumb and any weapon thumb work at the same time
     bindTP(root, {
       down(e, id, x, y) {
-        if (!enabled || joy.active) return;
+        if (joy.active && joy.id !== id) {
+          const stale = performance.now() - (joy.t0 || 0) > 900;
+          if (stale || !joy.active) releaseStick(true);
+        }
+        if (!enabled) return;
+        if (joy.active) return;
         if (e.target?.closest?.(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #weapons, #aux, #thr, #btn-autoland, #eject-handles")) return;
         // Weapon and HUD taps never enter stick or barrel-roll detection. Keep the stick itself live even if a button sits nearby.
         for (const wb of document.querySelectorAll(".wbtn, .abtn, .tgt-b, .orb, #btn-moab, #btn-shield, #eject-handles, #btn-autoland")) { const r = wb.getBoundingClientRect(); if (r.width && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4) return; }
@@ -254,7 +266,13 @@ export function createControls() {
         const now = e.timeStamp || performance.now();   // input time, not handler time: robust when a frame is slow
         clearTimeout(holdTO);
         const wasGun = stickGun || joy.lp; stickGun = false; joy.lp = false; gunHeld = false;
-        if (eventType === "pointercancel" || eventType === "touchcancel" || eventType === "lostpointercapture") { clearTimeout(tapTO); tapN = 0; joy.x = joy.y = 0; return; }
+        if (eventType === "pointercancel" || eventType === "touchcancel" || eventType === "lostpointercapture") {
+          const heldC = performance.now() - (joy.t0 || 0);
+          const tapAnyway = enabled && heldC <= 360 && !joy.dragged && (joy.maxPx || 0) < 22;
+          clearTimeout(tapTO); tapN = 0; joy.x = joy.y = 0;
+          if (tapAnyway) fireSelected();
+          return;
+        }
         joy.x = 0; joy.y = 0;
         if (wasGun) { clearTimeout(tapTO); tapN = 0; return; }   // long-press gun ends on release
         const held = performance.now() - (joy.t0 || 0);
@@ -398,6 +416,7 @@ export function createControls() {
     if (!lk.active) { const far = Math.min(1.5, Math.hypot(look.yaw, look.pitch) / 1.2); const kk = Math.exp(-dt * C.lookReturn * (0.7 + far + (lk.rel || 0))); look.yaw *= kk; look.pitch *= kk; if (Math.abs(look.yaw) < 1e-3) look.yaw = 0; if (Math.abs(look.pitch) < 1e-3) look.pitch = 0; }
     if (mslAnim > 0) mslAnim = Math.max(0, mslAnim - dt);
     if (bombAnim > 0) bombAnim = Math.max(0, bombAnim - dt);
+    if (joy.active && joy.t0 && performance.now() - joy.t0 > 8000) releaseStick(true);
     paintStick();
     keepHotasOnScreen();
   }

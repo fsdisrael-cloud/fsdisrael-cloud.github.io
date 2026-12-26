@@ -86,7 +86,10 @@ export function buildLevel(n, run0) {
       if (Object.keys(patch).length) run = { ...run, ...patch };
     } catch { /* keep the picked scene and jet */ }
   }
-  const presetId = run0?.scenePreset || readScenePreset();
+  let craftQ = "";
+  try { craftQ = new URLSearchParams(location.search).get("craft") || sessionStorage.getItem("jet-craft-session") || ""; } catch { /* ignore */ }
+  let presetId = run0?.scenePreset || readScenePreset();
+  if (!presetId && craftQ === "roadster") presetId = "xitropolin";
   const preset = scenePresetById(presetId);
   if (preset) {
     run = applyScenePreset({ ...run }, preset.id);
