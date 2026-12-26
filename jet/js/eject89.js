@@ -22,6 +22,19 @@ export function enhanceEjectRig(rig) {
     viewFlame.rotation.x = Math.PI * 0.92;
     viewFlame.name = "rocketView89";
     rig.root.add(viewFlame);
+    const blast = new THREE.Mesh(new THREE.ConeGeometry(0.085, 2.35, 16), flameM.clone());
+    blast.material.opacity = 0.96;
+    blast.scale.set(2.35, 2.05, 2.35);
+    blast.material.color.setHex(0xffb040);
+    blast.position.set(x * 1.15, -1.92, -0.92);
+    blast.rotation.x = Math.PI * 0.96;
+    blast.name = "rocketView90";
+    rig.root.add(blast);
+    const blastCore = new THREE.Mesh(new THREE.ConeGeometry(0.038, 1.55, 12), coreM.clone());
+    blastCore.position.set(x * 1.15, -1.72, -0.88);
+    blastCore.rotation.x = Math.PI * 0.96;
+    blastCore.name = "rocketView90";
+    rig.root.add(blastCore);
     const smoke = new THREE.Mesh(
       new THREE.SphereGeometry(0.11, 8, 6),
       new THREE.MeshBasicMaterial({ color: 0xf7f4ee, transparent: true, opacity: 0.5, depthWrite: false, fog: false })
@@ -30,6 +43,14 @@ export function enhanceEjectRig(rig) {
     smoke.position.set(x * 0.55, -2.15, -1.35);
     smoke.name = "rocketSmoke89";
     rig.root.add(smoke);
+    const smoke90 = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xf4efe6, transparent: true, opacity: 0.62, depthWrite: false, fog: false })
+    );
+    smoke90.scale.set(2.4, 3.1, 2.4);
+    smoke90.position.set(x * 1.2, -2.55, -1.15);
+    smoke90.name = "rocketSmoke90";
+    rig.root.add(smoke90);
     rig.seat.add(core);
     rig.rockets.push(plume);
   }
@@ -143,7 +164,7 @@ export function ejectCameraBetweenLegs(camera, rig, plane, t, dt) {
   const q = root.quaternion;
   // Sit behind and below the seat, looking up between the knees so exhaust trails downward.
   const back = new THREE.Vector3(0.0, -0.72, -0.05).applyQuaternion(q);
-  const look = new THREE.Vector3(0, 1.85, -3.3).applyQuaternion(q);
+  const look = new THREE.Vector3(0, 1.55, -4.1).applyQuaternion(q);
   camera.near = 0.04;
   camera.position.copy(origin).add(back);
   camera.up.set(0, 1, 0);

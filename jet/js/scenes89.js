@@ -1,5 +1,6 @@
 // Build 89: selectable terrains — City Bombing, Desert Oasis, Island Archipelago, Storm Carrier.
 import * as THREE from "three";
+import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=90a";
 
 export const SCENE_PRESETS = [
   { id: "island", name: "ISLAND ARCHIPELAGO", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
@@ -324,12 +325,13 @@ export function createSceneDressing(scene) {
     const ox = center.x + 80, oz = center.z - 40;
     const lake = new THREE.Mesh(
       new THREE.CircleGeometry(oasisR, 56),
-      new THREE.MeshStandardMaterial({ color: 0x14d4cc, roughness: 0.12, metalness: 0.42, emissive: 0x0a6a64, emissiveIntensity: 0.38, transparent: true, opacity: 0.94 })
+      makeOasisLakeMaterial()
     );
+    lake.name = "oasisLake90";
     lake.rotation.x = -Math.PI / 2;
     lake.position.set(ox, 1.45, oz);
     root.add(lake);
-    oasis = { x: ox, z: oz, r: oasisR };
+    oasis = { x: ox, z: oz, r: oasisR, lake };
     const shore = new THREE.Mesh(new THREE.RingGeometry(oasisR * 0.9, oasisR * 1.22, 56), new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: 0.82 }));
     shore.rotation.x = -Math.PI / 2; shore.position.set(ox, 1.55, oz); root.add(shore);
     for (let i = 0; i < 42; i++) {
@@ -423,7 +425,8 @@ export function createSceneDressing(scene) {
     else if (id === "oasis" || id === "desert") addDesert(terrain);
   }
 
-  function update(dt, elapsed) {
+  function update(dt, elapsed, camera) {
+    try { if (oasis?.lake) tickOasisLake(oasis.lake, camera, elapsed); } catch { /* ignore */ }
     for (const a of animals) {
       a.a += a.spd * dt;
       if (a.kind === "bird") {

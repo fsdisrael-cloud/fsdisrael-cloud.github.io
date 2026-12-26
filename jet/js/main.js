@@ -1,7 +1,7 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=89v";
-import { createHud } from "./hud.js?v=89a";
+import { createGame } from "./game.js?v=90i";
+import { createHud } from "./hud.js?v=90d";
 import { createControls } from "./controls.js?v=88b";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=88a";
@@ -11,7 +11,7 @@ import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=89a";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=90a";
 import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=89a";
 
 const $ = (id) => document.getElementById(id);
@@ -30,7 +30,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 89;
+const BUILD = 90;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -97,7 +97,7 @@ const game = createGame({
     onEmpty: (kind) => { const b = document.querySelector(kind === "bomb" ? ".w-bomb" : ".w-msl"); if (b) { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); } },
     onHit: (kill) => { const h = $("hitmark"); if (!h) return; h.classList.toggle("kill", !!kill); h.classList.remove("on"); void h.offsetWidth; h.classList.add("on"); },
     onPop: (pts, combo, kind) => {
-      if (pts >= 0) { const sp = $("splash"); if (sp) { sp.textContent = "SPLASH " + game.killCount(); sp.classList.remove("on"); void sp.offsetWidth; sp.classList.add("on"); } }
+      if (pts >= 0) { const sp = $("splash"); if (sp) { sp.textContent = kind === "jet" ? "SPLASH ONE" : "TARGET DESTROYED"; sp.classList.remove("on"); void sp.offsetWidth; sp.classList.add("on"); } }
       const box = $("popups"); if (!box) return;
       const d = document.createElement("div"); d.className = "pop" + (pts < 0 ? " bad" : combo >= 3 ? " big" : "") + (combo >= 2 && pts >= 0 ? " streak" : "");
       const SK = ["", "", "DOUBLE KILL", "TRIPLE KILL", "QUAD KILL", "RAMPAGE", "RAMPAGE", "UNSTOPPABLE", "UNSTOPPABLE", "UNSTOPPABLE", "GODLIKE"];

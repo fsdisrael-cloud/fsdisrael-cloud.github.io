@@ -3667,3 +3667,31 @@ body.in-game #thr .thr-mover {
   backface-visibility: hidden;
 }
 
+/* Build 90: combo HUD, arcade callouts, razor hitmarker */
+.b90-combo {
+  position: absolute; left: 50%; top: 18%; transform: translateX(-50%);
+  pointer-events: none; opacity: 0; z-index: 8;
+  font: 800 clamp(13px, 3.2vmin, 20px)/1 "Rajdhani", Impact, sans-serif;
+  letter-spacing: .18em; color: #ffe27a;
+  text-shadow: 0 0 10px rgba(255, 180, 40, .85), 0 2px 0 #000;
+}
+.b90-combo.on { opacity: 1; }
+.b90-callout {
+  position: absolute; left: 50%; top: 27%; transform: translate(-50%, 8px);
+  pointer-events: none; opacity: 0; z-index: 8;
+  font: 800 clamp(12px, 2.8vmin, 18px)/1 "Rajdhani", Impact, sans-serif;
+  letter-spacing: .22em; color: #f4fff8;
+  text-shadow: 0 0 12px rgba(80, 255, 170, .55), 0 2px 0 #000;
+}
+.b90-callout[data-kind="ace"] { color: #ff8a78; text-shadow: 0 0 14px rgba(255, 50, 30, .8), 0 2px 0 #000; }
+.b90-callout[data-kind="warn"] { color: #ffd27a; }
+.b90-callout.on { animation: b90Call 1.35s ease-out both; }
+@keyframes b90Call {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(1.12); }
+  14% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  72% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(1); }
+}
+.hitmark i { background: #fffef6; box-shadow: 0 0 10px rgba(255, 230, 140, 1), 0 0 4px #000; }
+.hitmark.on { animation: hmk .18s ease-out; }
+

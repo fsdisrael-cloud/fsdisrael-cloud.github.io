@@ -18,6 +18,7 @@ export const BIOMES = {
 import { rollRun, EARTH_PLACES } from "./variety.js?v=68";
 import { biomeForLevel, biomePlaceHint, BIOMES80 } from "./biomes.js?v=89a";
 import { readScenePreset, scenePresetById, applyScenePreset } from "./scenes89.js?v=89a";
+import { missionForScene, SCENE_MISSIONS } from "./combat90.js?v=90a";
 const P = {
   seward: { name: "Resurrection Bay, Alaska", lat: 60.05, lon: -149.4 },
   monument: { name: "Monument Valley", lat: 36.99, lon: -110.10 },
@@ -132,8 +133,16 @@ export function buildLevel(n, run0) {
   if (preset) {
     run.time = preset.time; run.weather = preset.weather;
   }
+  const sceneMission = preset ? missionForScene(preset.id)
+    : (biome80.id === "city" ? SCENE_MISSIONS.city
+      : (biome80.id === "oasis" || biome80.id === "desert") ? SCENE_MISSIONS.desert
+      : carrier ? SCENE_MISSIONS.carrier
+      : biome80.id === "tropical" ? SCENE_MISSIONS.island
+      : null);
+  const missionName = sceneMission ? sceneMission.title : mission81.title;
+  const missionObj = sceneMission ? sceneMission.obj : mission81.obj;
   return {
-    run, n, title: n >= 999 ? "999. FINAL SORTIE" : `${n}. ${mission81.title}`, nightOps, biome: biome80.id, biome80, casMission, missionKind: mission81.kind, missionName: mission81.title, missionObj: mission81.obj, place: run.place, time: preset ? preset.time : run.time, weather: preset ? preset.weather : run.weather, scenePreset: preset?.id || null,
+    run, n, title: n >= 999 ? "999. FINAL SORTIE" : `${n}. ${missionName}`, nightOps, biome: biome80.id, biome80, casMission, missionKind: preset ? preset.id : mission81.kind, missionName, missionObj, place: run.place, time: preset ? preset.time : run.time, weather: preset ? preset.weather : run.weather, scenePreset: preset?.id || null,
     seconds: 180, difficulty: diff, hostile, calm: false,
     seed: run.seed || ((n * 2654435761) >>> 0), objectives,
     ground: { tank, flak, sam, base, ship: 0 }, jets: air, sea,
