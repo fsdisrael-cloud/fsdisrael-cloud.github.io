@@ -172,17 +172,16 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
         else if (dOasis < 0.16) { r = 46; gg = 110; b = 48; }
         else { r = 196 + nse * 8; gg = 148 + nse * 5; b = 72 + nse * 4; }
       }
-    } else if (raw < 0.2 || h < 0.4) { r = 8; gg = 42 + nse * 5; b = 78 + nse * 8; }
-    else if (h < 5.2) { r = 206 + nse * 7; gg = 186 + nse * 5; b = 128 + nse * 4; }
-    else if (h < 8) { r = 92 + nse * 5; gg = 78; b = 58; }
-    else if (slope > 11 || h > 128) { r = 28 + slope * 0.22 + nse * 3; gg = 30 + nse * 2; b = 32; }
-    else if (h > 78) { r = 26 + nse * 4; gg = 72 + nse * 4; b = 24; }
+    } else if (raw < 0.2 || h < 0.4) { r = 18; gg = 92 + nse * 6; b = 118 + nse * 8; }
+    else if (h < 4.6) { r = 214 + nse * 6; gg = 188 + nse * 5; b = 122 + nse * 4; }
+    else if (h < 8) { r = 196 + nse * 5; gg = 168 + nse * 4; b = 108 + nse * 3; }
     else {
-      const patch = Math.sin(x * 0.041 + y * 0.027) * 0.5 + Math.sin(x * 0.013 - y * 0.033) * 0.5 + nse * 0.35;
-      const strata = Math.sin(h * 0.38 + nse * 2.2);
-      if (patch > 0.18) { r = 22 + nse * 4; gg = 58 + nse * 4; b = 22; }
-      else if (patch < -0.16 || strata > 0.55) { r = 48 + nse * 5; gg = 46; b = 42; }
-      else { r = 28 + nse * 4; gg = 64 + nse * 3; b = 26; }
+      const strata = Math.sin(h * 0.42 + nse * 2.4);
+      const fissure = Math.sin(x * 0.11 + y * 0.03) * 0.5 + Math.sin(x * 0.027 - y * 0.09) * 0.5;
+      const lime = 168 + nse * 8 + strata * 16;
+      r = lime + 10; gg = lime + 2; b = lime - 18;
+      if (slope > 9 || fissure > 0.35) { r *= 0.78; gg *= 0.76; b *= 0.72; }
+      if (h > 96 && fissure < -0.2) { r = 46 + nse * 4; gg = 92 + nse * 4; b = 38; }
     }
     const k = (y * size + x) * 4;
     d[k] = Math.max(0, Math.min(255, r)); d[k + 1] = Math.max(0, Math.min(255, gg)); d[k + 2] = Math.max(0, Math.min(255, b)); d[k + 3] = 255;
@@ -354,8 +353,9 @@ export async function buildTerrain(lat, lon, { quality = "high", biome = "tropic
           const mass = fbm(warpX * 0.018, warpZ * 0.016);
           const ridge = ridgeN(warpX * 0.041, warpZ * 0.037);
           const valley = Math.max(0, 0.42 - fbm(warpX * 0.012 + 9, warpZ * 0.013));
-          const peak = Math.pow(island, 1.12) * (48 + 210 * Math.pow(ridge, 1.35) * (0.35 + mass) + 90 * Math.pow(mass, 1.8) - 70 * valley);
-          const h = Math.max(grid[k] * island, Math.max(6, peak) * 0.72 + grid[k] * 0.22);
+          const peak = Math.pow(island, 1.55) * (22 + 78 * Math.pow(ridge, 1.15) * (0.4 + mass) + 36 * Math.pow(mass, 1.45) - 28 * valley);
+          const beach = Math.max(0, 1 - island) * 0;
+          const h = Math.max(grid[k] * island * 0.55, Math.max(3.2, peak) * 0.62 + grid[k] * 0.18 + beach);
           grid[k] = h; rawGrid[k] = h; pos.setY(k, h);
         }
       }
@@ -387,11 +387,11 @@ export async function buildTerrain(lat, lon, { quality = "high", biome = "tropic
         const oasisD = Math.hypot(x - 80, z + 40);
         if (d > 0.92) { rawGrid[k] = -10; grid[k] = 0; pos.setY(k, 0); }
         else if (oasisD < 310) { rawGrid[k] = -2.6; grid[k] = 0; pos.setY(k, 0); }
-        else if (oasisD < 370) { const h = 2.0; grid[k] = h; rawGrid[k] = h; pos.setY(k, h); }
+        else if (oasisD < 390) { const h = 2.4 + noise(i * 0.05, j * 0.05) * 1.1; grid[k] = h; rawGrid[k] = h; pos.setY(k, h); }
         else {
-          const dune = 8 + 16 * Math.abs(Math.sin(x * 0.0032 + z * 0.0014)) + 10 * noise(i * 0.035, j * 0.03) + 18 * Math.max(0, noise(i * 0.012, j * 0.011) - 0.55);
-          const mesa = noise(i * 0.018 + 3, j * 0.016) > 0.72 ? 38 + noise(i * 0.05, j * 0.04) * 22 : 0;
-          const h = dune + mesa;
+          const dune = 6 + 10 * Math.abs(Math.sin(x * 0.0024 + z * 0.0011)) + 8 * noise(i * 0.028, j * 0.026) + 12 * Math.max(0, noise(i * 0.01, j * 0.009) - 0.58);
+          const ridge = 10 * Math.max(0, noise(i * 0.016 + 3, j * 0.014) - 0.62);
+          const h = dune + ridge;
           grid[k] = h; rawGrid[k] = h; pos.setY(k, h);
         }
       }

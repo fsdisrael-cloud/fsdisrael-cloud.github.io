@@ -242,7 +242,7 @@ function surfGeo(x0, le0, te0, x1, le1, te1, t0, t1, drop = 0, NS = 5, NC = 8) {
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-function wingFor(sh) { const w = WING_SHAPES[sh] || WING_SHAPES[0]; return surfGeo(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], 8, 12); }
+function wingFor(sh) { const w = WING_SHAPES[sh] || WING_SHAPES[0]; return surfGeo(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], 18, 28); }
 function jetGeometry(kind, vk, pal) {
   const ck = kind + ":" + vk;
   if (jetGeo[ck]) return jetGeo[ck];
@@ -259,8 +259,8 @@ function jetGeometry(kind, vk, pal) {
     [-3.5, 0.46, 0.5, 0.5, -0.12], [-2.8, 0.52, 0.56, 0.52, -0.14], [-1.4, 0.56, 0.56, 0.5, -0.1], [0.6, 0.54, 0.5, 0.46, -0.06],
   ], 16, 4.2, pal.lo, pal.hi);
   G2.wing = wingFor(pal.shape || 0);
-  G2.stab = surfGeo(1.5, 3.4, 5.7, 4.7, 5.1, 6.4, 0.16, 0.05, 0, 3, 6);
-  G2.strake = surfGeo(0.9, -5.2, 0.6, 2.4, -1.4, 0.6, 0.22, 0.04, 0, 3, 6);
+  G2.stab = surfGeo(1.5, 3.4, 5.7, 4.7, 5.1, 6.4, 0.16, 0.05, 0, 8, 14);
+  G2.strake = surfGeo(0.9, -5.2, 0.6, 2.4, -1.4, 0.6, 0.22, 0.04, 0, 8, 14);
   G2.canard = surfGeo(0.9, -5.0, -3.3, 2.8, -3.9, -3.2, 0.1, 0.03, 0.05, 2, 5);
   // vertical tails, built along +x then rotated up and outwards (cant)
   G2.fin = surfGeo(0, 2.1, 5.8, 2.7, 4.5, 6.0, 0.22, 0.05, 0, 4, 7).rotateZ(PI / 2 - 0.42);
@@ -301,9 +301,9 @@ function buildJet(kind, vk = "", variant = null) {
   const root = new THREE.Group();
   const eK = kind === "ally" ? 0.82 : 0.78;
   const hero = kind === "player";
-  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: hero ? 0.58 : 0.82, roughness: hero ? 0.42 : 0.28, emissive: hero ? 0x1c232e : 0x1a222c, emissiveIntensity: hero ? 0.06 : 0.22, envMapIntensity: hero ? 0.72 : eK * 1.55 }, { kind: "panel", s: 0.18, k: hero ? 0.28 : 0.72 }, hero ? 0xc8b48a : 0xc8d8ff, hero ? 0.14 : 0.3)
+  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: hero ? 0.74 : 0.82, roughness: hero ? 0.26 : 0.28, emissive: hero ? 0x1c232e : 0x1a222c, emissiveIntensity: hero ? 0.04 : 0.22, envMapIntensity: hero ? 1.55 : eK * 1.55 }, { kind: "panel", s: 0.18, k: hero ? 0.22 : 0.72 }, hero ? 0xffd09a : 0xc8d8ff, hero ? 0.22 : 0.3)
     : pbr({ vertexColors: true, metalness: 0.76, roughness: 0.34, emissive: 0x10151c, emissiveIntensity: 0.5, envMapIntensity: eK }, { kind: "panel", s: 0.2, k: 0.5 });
-  const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: hero ? 0.58 : 0.8, roughness: hero ? 0.42 : 0.26, emissive: hero ? 0x1c232e : 0x161c24, emissiveIntensity: hero ? 0.05 : 0.3, envMapIntensity: hero ? 0.7 : eK * 1.48 }, { kind: "panel", s: 0.2, k: hero ? 0.26 : 0.9 }, 0xc8b48a, hero ? 0.12 : 0.5)
+  const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: hero ? 0.76 : 0.8, roughness: hero ? 0.24 : 0.26, emissive: hero ? 0x1c232e : 0x161c24, emissiveIntensity: hero ? 0.04 : 0.3, envMapIntensity: hero ? 1.62 : eK * 1.48 }, { kind: "panel", s: 0.2, k: hero ? 0.20 : 0.9 }, 0xffd09a, hero ? 0.20 : 0.5)
     : pbr({ color: pal.wing, metalness: 0.72, roughness: 0.36, emissive: 0x10151c, emissiveIntensity: 0.42, envMapIntensity: eK }, { kind: "panel", s: 0.26, k: 0.5 });
   const darkM = pbr({ color: pal.dark, metalness: 0.7, roughness: 0.5 });
   const metalM = pbr({ color: 0x2a2e34, metalness: 0.96, roughness: 0.28, flatShading: true, envMapIntensity: 1.45 });
@@ -643,15 +643,27 @@ export function createPlayerJet(vk = "viper", variant = null) {
 }
 export function setEnvTexture(tex) { if (tex) ENV = tex; return ENV; }
 export function setCockpitMode(plane, on) {
-  const u = plane.userData;
-  if (!u) return;
+  const u = plane?.userData;
+  if (!plane || !u) return;
   if (u.canopy) u.canopy.visible = !on;
   if (u.pilot) u.pilot.visible = !on;
-  if (u.cockpit) u.cockpit.visible = on;
+  if (u.cockpit) u.cockpit.visible = !!on;
   if (u.hardMissiles) for (const m of u.hardMissiles) if (m.parent) m.parent.visible = !on;
   if (u.flame) u.flame.visible = !on;
   if (u.core) u.core.visible = !on;
-  for (const m of u.bodyMeshes || []) m.visible = !on;
+  plane.traverse((o) => {
+    if (!o.isMesh) return;
+    let keep = false;
+    for (let q = o; q; q = q.parent) if (q === u.cockpit) { keep = true; break; }
+    o.visible = on ? keep : true;
+  });
+  if (u.cockpit) u.cockpit.visible = !!on;
+  if (!on) {
+    if (u.canopy) u.canopy.visible = true;
+    if (u.pilot) u.pilot.visible = true;
+    if (u.flame) u.flame.visible = true;
+    if (u.core) u.core.visible = true;
+  }
 }
 export function createEnemyJet(vk = "red", variant = null) {
   const g = buildJet("enemy", vk, variant);
@@ -1083,33 +1095,39 @@ export function createHeli(ally = false) {
 // oxygen mask + hose, leather gloves, boots. userData.hands = [left, right] glove groups (fingers curled).
 export function createPilot() {
   const g = new THREE.Group();
-  const suit = pbr({ color: 0x4b5a3b, metalness: 0.0, roughness: 0.85, envMapIntensity: 0.25 });
-  const gsuit = pbr({ color: 0x7c7254, metalness: 0.0, roughness: 0.9, envMapIntensity: 0.2 });
-  const strap = pbr({ color: 0x15171a, metalness: 0.2, roughness: 0.7 });
-  const glove = pbr({ color: 0x2c2218, metalness: 0.0, roughness: 0.65 });
-  const boot = pbr({ color: 0x121110, metalness: 0.1, roughness: 0.5 });
-  const helm = pbr({ color: 0xd6d9dc, metalness: 0.25, roughness: 0.3, envMapIntensity: 1.2 });
-  const visor = pbr({ color: 0x5a4412, metalness: 1.0, roughness: 0.05, envMapIntensity: 2.4 });
-  const mask = pbr({ color: 0x1a1d20, metalness: 0.2, roughness: 0.6 });
-  const vest = pbr({ color: 0xd9732a, metalness: 0.0, roughness: 0.7 });
+  const suit = pbr({ color: 0x3d4a32, metalness: 0.02, roughness: 0.82, envMapIntensity: 0.28 });
+  const gsuit = pbr({ color: 0x2a3228, metalness: 0.04, roughness: 0.78, envMapIntensity: 0.22 });
+  const strap = pbr({ color: 0x121416, metalness: 0.18, roughness: 0.62 });
+  const glove = pbr({ color: 0x1a1612, metalness: 0.04, roughness: 0.58 });
+  const boot = pbr({ color: 0x10100e, metalness: 0.12, roughness: 0.46 });
+  const helm = pbr({ color: 0x3a4038, metalness: 0.22, roughness: 0.34, envMapIntensity: 1.05 });
+  const visor = pbr({ color: 0x1a1208, metalness: 1.0, roughness: 0.04, envMapIntensity: 2.6 });
+  const mask = pbr({ color: 0x16181c, metalness: 0.18, roughness: 0.55 });
+  const packM = pbr({ color: 0x2c3328, metalness: 0.08, roughness: 0.7 });
   const add = (geo, mat, o = {}) => { const m = new THREE.Mesh(geo, mat); if (o.pos) m.position.set(...o.pos); if (o.rot) m.rotation.set(...o.rot); if (o.scale) m.scale.set(...o.scale); (o.parent || g).add(m); return m; };
-  add(G.capsule, suit, { pos: [0, 0.62, 0.05], scale: [0.2, 0.17, 0.12] });                       // torso
-  add(G.box, vest, { pos: [0, 0.74, -0.08], scale: [0.36, 0.1, 0.05] });                           // survival vest chest pocket
+  add(new THREE.SphereGeometry(0.16, 12, 10), suit, { pos: [0, 0.78, 0.02], scale: [1.15, 0.85, 0.78] });
+  add(new THREE.CapsuleGeometry(0.13, 0.28, 6, 10), suit, { pos: [0, 0.58, 0.02] });
+  add(new THREE.SphereGeometry(0.12, 10, 8), gsuit, { pos: [0, 0.40, 0.03], scale: [1.15, 0.7, 0.85] });
+  add(new THREE.BoxGeometry(0.22, 0.28, 0.12), packM, { pos: [0, 0.68, 0.16] });
+  add(new THREE.BoxGeometry(0.18, 0.08, 0.08), packM, { pos: [0, 0.86, 0.14] });
   for (const s of [-1, 1]) {
-    add(G.box, strap, { pos: [s * 0.12, 0.62, -0.1], rot: [0.1, 0, s * 0.12], scale: [0.04, 0.5, 0.02] });  // harness
-    add(G.capsule, gsuit, { pos: [s * 0.11, 0.28, -0.22], rot: [PI / 2 - 0.2, 0, 0], scale: [0.09, 0.1, 0.09] });   // thigh
-    add(G.capsule, gsuit, { pos: [s * 0.11, 0.06, -0.5], rot: [0.1, 0, 0], scale: [0.075, 0.1, 0.075] });          // shin
-    add(G.box, boot, { pos: [s * 0.11, -0.2, -0.6], scale: [0.11, 0.1, 0.26] });                                  // boots
-    add(G.capsule, suit, { pos: [s * 0.27, 0.66, -0.08], rot: [PI / 2 - 0.55, 0, s * 0.3], scale: [0.065, 0.12, 0.065] });   // upper arm
-    add(G.capsule, suit, { pos: [s * 0.3, 0.55, -0.34], rot: [PI / 2 - 0.2, 0, s * 0.1], scale: [0.058, 0.11, 0.058] });     // forearm
-    add(G.sphere, glove, { pos: [s * 0.3, 0.53, -0.5], scale: [0.065, 0.055, 0.075] });                                       // glove
+    add(new THREE.BoxGeometry(0.035, 0.46, 0.02), strap, { pos: [s * 0.09, 0.64, -0.12], rot: [0.08, 0, s * 0.08] });
+    add(new THREE.BoxGeometry(0.22, 0.03, 0.02), strap, { pos: [0, 0.78, -0.12] });
+    add(new THREE.CapsuleGeometry(0.055, 0.22, 5, 8), gsuit, { pos: [s * 0.10, 0.26, -0.08], rot: [0.55, 0, s * 0.08] });
+    add(new THREE.SphereGeometry(0.055, 8, 6), gsuit, { pos: [s * 0.11, 0.12, -0.18] });
+    add(new THREE.CapsuleGeometry(0.045, 0.22, 5, 8), suit, { pos: [s * 0.12, -0.02, -0.28], rot: [0.95, 0, 0] });
+    add(new THREE.SphereGeometry(0.05, 8, 6), boot, { pos: [s * 0.12, -0.16, -0.40], scale: [1.05, 0.7, 1.45] });
+    add(new THREE.CapsuleGeometry(0.042, 0.20, 5, 8), suit, { pos: [s * 0.20, 0.86, 0.02], rot: [0.15, 0, s * 0.55] });
+    add(new THREE.CapsuleGeometry(0.036, 0.20, 5, 8), suit, { pos: [s * 0.26, 1.08, 0.00], rot: [-0.15, 0, s * 0.18] });
+    add(new THREE.SphereGeometry(0.042, 8, 6), glove, { pos: [s * 0.27, 1.22, -0.02] });
+    add(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 6), strap, { pos: [s * 0.22, 1.48, -0.02] });
   }
-  const hd = new THREE.Group(); hd.position.set(0, 0.98, -0.04); g.add(hd);
-  add(G.sphere, helm, { pos: [0, 0.04, 0], scale: [0.15, 0.17, 0.18], parent: hd });                // helmet shell
-  add(G.sphere, visor, { pos: [0, 0.02, -0.07], scale: [0.14, 0.1, 0.11], parent: hd });            // dark gold visor
-  add(G.box, mask, { pos: [0, -0.07, -0.12], scale: [0.1, 0.07, 0.07], parent: hd });                // oxygen mask
-  add(G.cyl, mask, { pos: [0.1, -0.12, -0.1], rot: [0.4, 0, 1.2], scale: [0.015, 0.2, 0.015], parent: hd });   // hose
-  add(G.cyl, helm, { pos: [0, -0.1, 0.05], scale: [0.1, 0.08, 0.1], parent: hd });                   // neck ring
+  const hd = new THREE.Group(); hd.position.set(0, 1.02, -0.02); g.add(hd);
+  add(new THREE.SphereGeometry(0.145, 14, 12), helm, { pos: [0, 0.05, 0.01], scale: [1.02, 1.08, 1.12], parent: hd });
+  add(new THREE.SphereGeometry(0.128, 12, 10), visor, { pos: [0, 0.03, -0.055], scale: [1.02, 0.72, 0.78], parent: hd });
+  add(new THREE.SphereGeometry(0.055, 10, 8), mask, { pos: [0, -0.05, -0.11], scale: [1.15, 0.85, 0.9], parent: hd });
+  add(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 6), mask, { pos: [0.08, -0.12, -0.08], rot: [0.5, 0, 1.1], parent: hd });
+  add(new THREE.TorusGeometry(0.09, 0.018, 8, 16), helm, { pos: [0, -0.08, 0.02], rot: [Math.PI / 2, 0, 0], parent: hd });
   g.userData = { head: hd };
   return g;
 }

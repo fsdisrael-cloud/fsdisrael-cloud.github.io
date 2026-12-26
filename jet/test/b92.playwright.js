@@ -137,6 +137,31 @@ async function main() {
     });
     const snap = await hudBoxes(page);
     assertCleanHud(snap, "portrait");
+    const fit = await page.evaluate(() => {
+      const box = (sel) => {
+        const el = document.querySelector(sel);
+        const r = el?.getBoundingClientRect();
+        return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null;
+      };
+      const canvas = document.getElementById("game-canvas")?.getBoundingClientRect();
+      return {
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth,
+        innerH: window.innerHeight,
+        canvas: canvas ? { left: canvas.left, top: canvas.top, right: canvas.right, bottom: canvas.bottom, w: canvas.width, h: canvas.height } : null,
+        wcam: box("#wcam"),
+        brake: box(".a-brake"),
+        flares: box(".a-flare"),
+        stick: box("#stick"),
+      };
+    });
+    assert.ok(fit.scrollW <= fit.innerW, `portrait scrollWidth ${fit.scrollW} > innerWidth ${fit.innerW}`);
+    assert.ok(fit.canvas && fit.canvas.left <= 0.5 && fit.canvas.top <= 0.5 && fit.canvas.right >= fit.innerW - 0.5 && fit.canvas.bottom >= fit.innerH - 0.5, "canvas does not cover the viewport: " + JSON.stringify(fit.canvas));
+    for (const k of ["wcam", "brake", "flares", "stick"]) {
+      assert.ok(fit[k], `portrait missing ${k}`);
+      assert.ok(fit[k].right <= fit.innerW + 0.5, `${k} clips past right edge ${fit[k].right} > ${fit.innerW}`);
+      assert.ok(fit[k].left >= -0.5, `${k} clips past left edge`);
+    }
     await page.screenshot({ path: `${ART}/b92_portrait_clean_hud.png`, type: "png" });
     report.portrait = snap;
     await page.close();

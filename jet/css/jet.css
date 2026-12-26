@@ -10,8 +10,8 @@
   --gap: 12px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #070b14; color: #fff; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; touch-action: none; overscroll-behavior: none; }
-canvas#game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; display: block; }
+html, body { position: fixed; inset: 0; margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #070b14; color: #fff; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+canvas#game-canvas { position: fixed; inset: 0; width: 100% !important; height: 100% !important; display: block; }
 canvas#hud-canvas { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; pointer-events: none; z-index: 5; }
 .hidden { display: none !important; }
 #ios-haptic-switch, #ios-haptic-label { position: fixed; opacity: 0; pointer-events: none; width: 1px; height: 1px; left: -10px; top: -10px; }
@@ -2580,18 +2580,19 @@ body.in-game .hotas-layer {
 }
 body.in-game #thr .hotas-layer {
   object-position: left bottom !important;
-  width: 112% !important;
-  height: 112% !important;
-  left: -4% !important;
-  bottom: -3% !important;
+  width: 100% !important;
+  height: 100% !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: 0 !important;
 }
 body.in-game #stick .hotas-layer {
   object-position: right bottom !important;
-  width: 112% !important;
-  height: 112% !important;
+  width: 100% !important;
+  height: 100% !important;
   left: auto !important;
-  right: -4% !important;
-  bottom: -3% !important;
+  right: 0 !important;
+  bottom: 0 !important;
 }
 body.in-game #thr.hotas-thr,
 body.in-game .thr.hotas-thr,
@@ -3492,19 +3493,19 @@ body > #t32-ver {
    Build 85: iPhone Safari HOTAS, full-bleed canvas, dark boot, no blue bar
    ===================================================================== */
 html, body {
+  position: fixed !important;
+  inset: 0 !important;
   background: #070b14 !important;
   margin: 0 !important;
   padding: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  height: 100dvh !important;
-  min-height: 100dvh !important;
-  min-height: -webkit-fill-available !important;
   overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
 }
 canvas#game-canvas,
-canvas#hud-canvas,
-canvas#nv-cv {
+canvas#hud-canvas {
   position: fixed !important;
   inset: 0 !important;
   left: 0 !important;
@@ -3513,11 +3514,10 @@ canvas#nv-cv {
   bottom: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  height: 100dvh !important;
-  min-height: 100% !important;
-  min-height: 100dvh !important;
-  min-height: -webkit-fill-available !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
 }
+canvas#nv-cv { display: none !important; }
 body.in-game #stick .stick-persp,
 body.in-game .stick-persp {
   perspective: none !important;
@@ -3829,6 +3829,283 @@ body.in-game #btn-autoland.autoland:not(.hidden) {
     left: calc(var(--safe-l) + 8px) !important;
     top: calc(var(--safe-t) + 192px) !important;
     bottom: auto !important;
+  }
+}
+
+/* ===== Build 93: split ops overlay, portrait bottom controls, gear, BACK, FLIR ===== */
+body.in-game #ops-panel.ops {
+  position: fixed !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  transform: none !important;
+  width: auto !important;
+  height: auto !important;
+  display: block !important;
+  background: none !important;
+  pointer-events: none !important;
+  z-index: 44 !important;
+}
+body.in-game #ops-panel.ops.hidden { display: none !important; }
+body.in-game #ops-panel .ops-top {
+  position: fixed !important;
+  top: calc(env(safe-area-inset-top) + 10px) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: min(92vw, 420px) !important;
+  pointer-events: none !important;
+}
+body.in-game #ops-panel .ops-title,
+body.in-game #ops-panel .ops-bars {
+  background: rgba(6, 12, 16, 0.62) !important;
+  max-width: 100% !important;
+}
+body.in-game #btn-takeoff.mil-btn.big {
+  position: fixed !important;
+  left: 50% !important;
+  bottom: calc(env(safe-area-inset-bottom) + 92px) !important;
+  transform: translateX(-50%) !important;
+  pointer-events: auto !important;
+  z-index: 80 !important;
+  display: block !important;
+}
+body.in-game #btn-takeoff.mil-btn.big.hidden { display: none !important; }
+body.in-game:has(#ops-panel:not(.hidden)) .weapons,
+body.in-game:has(#ops-panel:not(.hidden)) #eject-handles {
+  opacity: 0.18 !important;
+  pointer-events: none !important;
+}
+body.on-title #tap-fly.t26-tap { z-index: 46 !important; }
+
+body.in-game #btn-settings.gear,
+body.on-title #btn-settings.gear {
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1px !important;
+}
+body.in-game #btn-settings.gear .gear-ico,
+body.on-title #btn-settings.gear .gear-ico {
+  width: 22px !important;
+  height: 22px !important;
+  display: block !important;
+}
+body.on-title #btn-settings.gear {
+  width: 58px !important;
+  min-width: 58px !important;
+  height: 54px !important;
+  padding: 4px 4px 3px !important;
+  right: auto !important;
+}
+body.on-title #btn-settings.gear span {
+  display: block !important;
+  font: 700 8px/1 "Rajdhani", sans-serif !important;
+  letter-spacing: .02em !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  max-width: none !important;
+  padding: 0 3px !important;
+}
+body.on-title .settings {
+  right: calc(env(safe-area-inset-right) + 8px) !important;
+}
+
+/* Build 93 opening: logo high, SCENE & JET clear of the hazard stripe, SETTINGS cog */
+body.on-title .t26-top {
+  top: calc(env(safe-area-inset-top) + 54px) !important;
+}
+body.on-title .t35-row {
+  top: calc(env(safe-area-inset-top) + 232px) !important;
+}
+body.on-title #btn-settings.gear {
+  width: 68px !important;
+  min-width: 68px !important;
+  height: 56px !important;
+  padding: 5px 8px 4px !important;
+  overflow: visible !important;
+}
+body.on-title #btn-settings.gear .gear-ico {
+  width: 24px !important;
+  height: 24px !important;
+}
+@media (orientation: landscape) {
+  body.on-title .t26-top { top: calc(env(safe-area-inset-top) + 50px) !important; }
+  body.on-title .t35-row { top: calc(env(safe-area-inset-top) + 148px) !important; }
+}
+
+.era-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 6px) 0 8px;
+  background: rgba(10, 16, 22, 0.96);
+}
+.era-back {
+  min-width: 84px;
+  height: 36px;
+  border: 1px solid #ffb02e;
+  background: #1a140c;
+  color: #ffe6b0;
+  border-radius: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.era-tod { display: flex; gap: 8px; justify-content: center; margin: 0 0 10px; }
+.era-tod button, .era-tod button.on {
+  min-width: 88px; height: 34px; border-radius: 8px; font-weight: 800;
+  border: 1px solid #6a8aa0; background: #101820; color: #e8f4ee;
+}
+.era-tod button.on { border-color: #ffb02e; box-shadow: 0 0 10px rgba(255,176,46,.45); }
+.era-road-preview { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 8px 0; color: #d8e8f0; font-size: 11px; }
+.era-road-thumb { width: 120px; height: 64px; }
+.panel-card:has(#era-pick) { padding-top: 8px; }
+
+@media (orientation: portrait) {
+  body.in-game #thr.hotas-thr,
+  body.in-game .thr.hotas-thr { width: 108px !important; height: 148px !important; z-index: 56 !important; }
+  body.in-game #stick.stick,
+  body.in-game .stick { width: 108px !important; height: 148px !important; z-index: 56 !important; }
+  body.in-game .weapons {
+    left: 50% !important;
+    bottom: calc(env(safe-area-inset-bottom) + 6px) !important;
+    transform: translateX(-50%) !important;
+    gap: 3px !important;
+    z-index: 62 !important;
+    max-width: calc(100vw - 168px) !important;
+  }
+  body.in-game .weapons .wbtn,
+  body.in-game .weapons .orb,
+  body.in-game .weapons #btn-moab.w-moab,
+  body.in-game .weapons #btn-shield.w-shield,
+  body.in-game #btn-moab.w-moab,
+  body.in-game #btn-shield.w-shield {
+    width: 32px !important;
+    min-width: 32px !important;
+    max-width: 32px !important;
+    height: 36px !important;
+    flex: 0 0 32px !important;
+  }
+  body.in-game #eject-handles.ej-h {
+    left: 50% !important;
+    bottom: calc(env(safe-area-inset-bottom) + 46px) !important;
+    transform: translateX(-50%) !important;
+    width: 58px !important;
+    height: 30px !important;
+    z-index: 63 !important;
+  }
+  body.in-game .aux {
+    right: calc(env(safe-area-inset-right) + 4px) !important;
+    bottom: calc(env(safe-area-inset-bottom) + 150px) !important;
+    z-index: 61 !important;
+  }
+}
+
+body.in-game #wcam.wcam canvas {
+  filter: saturate(1.15) contrast(1.08);
+}
+body.in-game .wcam-lbl { color: #9dffc0 !important; }
+body.in-game #stick,
+body.in-game #stick.stick,
+body.in-game #thr,
+body.in-game #thr.hotas-thr {
+  visibility: visible !important;
+  opacity: 1 !important;
+  display: block !important;
+  pointer-events: auto !important;
+}
+body.in-game #stick .hotas-layer,
+body.in-game #thr .hotas-layer,
+body.in-game #stick .hotas-stk-rig,
+body.in-game #thr .hotas-thr-rig,
+body.in-game #stick .stk-mover,
+body.in-game #thr .thr-mover {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+body.cockpit.in-game #canopy-glass .cp-post,
+body.cockpit.in-game #canopy-glass .cp-bow {
+  opacity: 0.18 !important;
+}
+
+/* Build 93: lock the flight view to the viewport — no right-edge bar, HOTAS fully on screen */
+html, body, #game-canvas, #hud-canvas, #hud {
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+body.in-game #stick,
+body.in-game #stick.stick {
+  right: max(2px, env(safe-area-inset-right)) !important;
+  left: auto !important;
+  overflow: hidden !important;
+}
+body.in-game #thr,
+body.in-game #thr.hotas-thr {
+  left: max(0px, env(safe-area-inset-left)) !important;
+  overflow: hidden !important;
+}
+body.in-game #wcam.wcam,
+body.in-game #wcam.wcam.live,
+body.in-game .aux,
+body.in-game .settings {
+  right: max(6px, env(safe-area-inset-right)) !important;
+  left: auto !important;
+}
+body.in-game #stick .hotas-layer,
+body.in-game #thr .hotas-layer {
+  width: 100% !important;
+  height: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  top: auto !important;
+}
+body.cockpit.in-game #canopy-glass {
+  background: transparent !important;
+}
+
+/* Build 93: Settings gear in the top-right corner; MSL CAM sits cleanly below it */
+body.in-game .settings {
+  top: calc(env(safe-area-inset-top) + 8px) !important;
+  right: calc(env(safe-area-inset-right) + 8px) !important;
+  left: auto !important;
+  z-index: 64 !important;
+}
+body.in-game #btn-settings.gear,
+body.in-game .settings .gear {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+}
+body.in-game #wcam.wcam,
+body.in-game #wcam.wcam.live {
+  top: calc(env(safe-area-inset-top) + 52px) !important;
+  right: calc(env(safe-area-inset-right) + 8px) !important;
+  left: auto !important;
+  width: 72px !important;
+  height: 72px !important;
+  z-index: 46 !important;
+}
+@media (orientation: landscape) {
+  body.in-game .settings {
+    top: calc(env(safe-area-inset-top) + 6px) !important;
+    right: calc(env(safe-area-inset-right) + 8px) !important;
+  }
+  body.in-game #wcam.wcam,
+  body.in-game #wcam.wcam.live {
+    top: calc(env(safe-area-inset-top) + 48px) !important;
+    right: calc(env(safe-area-inset-right) + 8px) !important;
+    width: 64px !important;
+    height: 64px !important;
   }
 }
 

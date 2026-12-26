@@ -108,7 +108,7 @@ async function main() {
     assert.ok(snap.vis && snap.moverVis && snap.thrVis, "HOTAS hidden at sample " + samples);
     assert.ok(snap.finite && snap.onScreen, "HOTAS box invalid at sample " + samples + " " + JSON.stringify(snap.box));
     samples++;
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(420);
   }
 
   await page.evaluate(() => {

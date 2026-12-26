@@ -1,7 +1,8 @@
 // Build 88: ocean horizon melts into sky fog; non-periodic Gerstner/FBM swell.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=85a";
-import { islandTextures } from "./glworld.js?v=87a";
+import { islandTextures } from "./glworld.js?v=93e";
+import { makeTree, pickTreeKind, dryLand } from "./trees93.js?v=93e";
 
 const OCEAN_NOISE = `
 vec2 h22(vec2 p){
@@ -174,9 +175,9 @@ export function createWorldFx(scene) {
         float hazeR = smoothstep(0.16, 0.62, distN);
         float hazeV = smoothstep(1100.0, 4200.0, dist);
         float graze = 1.0 - smoothstep(0.01, 0.28, abs(ray.y));
-        float haze = clamp(max(hazeR * 0.82, hazeV) * mix(0.62, 1.0, graze), 0.0, 0.99);
-        float rim = smoothstep(4200.0, 8600.0, dist);
-        col = mix(col, mix(horSky, uFogC, 0.35), max(haze, rim));
+        float haze = clamp(max(hazeR * 0.62, hazeV) * mix(0.42, 0.78, graze), 0.0, 0.86);
+        float rim = smoothstep(5200.0, 9800.0, dist);
+        col = mix(col, mix(horSky, uFogC, 0.18), max(haze, rim) * 0.72);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -200,7 +201,7 @@ export function createWorldFx(scene) {
   const tex = islandTextures();
   const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0x4a4038, roughness: 0.88, metalness: 0.06, vertexColors: true, emissive: 0x1a1410, emissiveIntensity: 0.18 });
   const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x2f8a32, roughness: 0.86, metalness: 0.02, emissive: 0x0c220c, emissiveIntensity: 0.16 });
-  const sandMat = new THREE.MeshStandardMaterial({ map: tex.sand, color: 0x3a342c, roughness: 0.92, metalness: 0.04 });
+  const sandMat = new THREE.MeshStandardMaterial({ map: tex.sand, color: 0xe2c48a, roughness: 0.9, metalness: 0.03 });
 
   const foamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -256,28 +257,85 @@ export function createWorldFx(scene) {
     beams.length = 0;
   }
 
+  function limestoneMaps(seed) {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#b7b1a6";
+    g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y++) {
+      const band = 150 + Math.sin(y * 0.18 + seed) * 18 + ((y * 13 + seed) % 17);
+      g.fillStyle = `rgb(${band + 20},${band + 8},${band - 10})`;
+      g.fillRect(0, y, 256, 1);
+    }
+    for (let i = 0; i < 80; i++) {
+      const x = (i * 37 + seed * 11) % 256;
+      g.strokeStyle = `rgba(70,62,52,${0.18 + (i % 5) * 0.04})`;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x + ((i % 7) - 3) * 8, 256); g.stroke();
+    }
+    const map = new THREE.CanvasTexture(c);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.needsUpdate = true;
+    const b = document.createElement("canvas");
+    b.width = 256; b.height = 256;
+    const bg = b.getContext("2d");
+    bg.drawImage(c, 0, 0);
+    const bump = new THREE.CanvasTexture(b);
+    bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+    bump.needsUpdate = true;
+    return { map, bump };
+  }
+
   function cliffMesh(radius, height, seed) {
-    const geo = new THREE.ConeGeometry(radius, height, 18, 12, false);
+    const geo = new THREE.CylinderGeometry(radius * 0.48, radius * 0.58, height, 28, 18, false);
     const pos = geo.attributes.position;
     const col = [];
-    let s = seed;
-    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
+    const stretchX = 0.78 + (seed % 7) * 0.07;
+    const stretchZ = 0.70 + ((seed * 3) % 6) * 0.08;
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       const ang = Math.atan2(z, x);
-      const ridge = Math.abs(Math.sin(ang * 4.0 + seed * 0.01)) * 0.28 + hash(x * 0.07, z * 0.07) * 0.22;
-      const k = 0.58 + ridge + rnd() * 0.14;
-      const yy = y + (hash(x * 0.18, z * 0.18) - 0.42) * height * 0.16;
-      pos.setXYZ(i, x * k, yy, z * k);
-      const hN = THREE.MathUtils.clamp((yy + height * 0.5) / height, 0, 1);
-      if (hN < 0.16) col.push(0.22, 0.20, 0.18);
-      else if (hN < 0.62) col.push(0.26, 0.24, 0.21);
-      else col.push(0.16, 0.48, 0.22);
+      const hN = THREE.MathUtils.clamp((y + height * 0.5) / height, 0, 1);
+      const fissure = Math.sin(ang * 9.0 + seed) * 0.05 + hash(x * 0.2, y * 0.15) * 0.06;
+      const undercut = hN < 0.12 ? 0.86 + hN * 0.7 : 1;
+      const taper = 0.94 + Math.sin(hN * 11 + seed) * 0.03;
+      const wobble = 0.92 + hash(Math.cos(ang) * 4.2, Math.sin(ang) * 4.2) * 0.14 + fissure;
+      x *= stretchX * wobble * undercut * taper;
+      z *= stretchZ * wobble * undercut * taper;
+      y += (hash(x * 0.11, z * 0.11) - 0.5) * height * 0.03;
+      if (hN > 0.94) y -= hash(x, z) * height * 0.04;
+      pos.setXYZ(i, x, y, z);
+      const band = 0.86 + Math.sin(hN * 28 + seed) * 0.06;
+      if (hN < 0.10) col.push(0.90, 0.82, 0.64);
+      else col.push(band, band - 0.03, band - 0.10);
     }
     geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     return geo;
+  }
+
+  function karstMaterial(seed) {
+    const maps = limestoneMaps(seed);
+    return new THREE.MeshStandardMaterial({
+      map: maps.map, bumpMap: maps.bump, bumpScale: 1.8,
+      color: 0xf0ebe3, roughness: 0.74, metalness: 0.04,
+      vertexColors: true, envMapIntensity: 0.72,
+    });
+  }
+
+  function plantTree(terrain, x, z, seed, biome) {
+    if (!dryLand(terrain, x, z, 0)) return null;
+    const h = terrain.heightAt(x, z);
+    if (h <= 1.5) return null;
+    const tree = makeTree(pickTreeKind(seed, biome), seed);
+    tree.position.set(x, h, z);
+    tree.rotation.y = (seed * 0.73) % (Math.PI * 2);
+    tree.rotation.z = ((seed % 9) - 4) * 0.03;
+    tree.scale.setScalar(1.15 + (seed % 7) * 0.16);
+    life.add(tree);
+    return tree;
   }
 
   function addIslandLife(terrain) {
@@ -327,21 +385,27 @@ export function createWorldFx(scene) {
       const h = heightAt(x, z);
       const radM = 78 + (i % 3) * 28;
       const ht = 140 + (i % 5) * 28;
-      const rock = new THREE.Mesh(cliffMesh(radM, ht, 140 + i * 19), rockMat);
-      rock.position.set(x, Math.max(2, h) + ht * 0.38, z);
+      const rock = new THREE.Mesh(cliffMesh(radM, ht, 140 + i * 19), karstMaterial(140 + i * 19));
+      rock.position.set(x, Math.max(2, h) + ht * 0.48, z);
       rock.rotation.y = a;
       life.add(rock);
-      const cap = new THREE.Mesh(cliffMesh(radM * 0.52, ht * 0.34, 70 + i), grassMat);
-      cap.position.set(x, rock.position.y + ht * 0.32, z);
-      life.add(cap);
+      const beach = new THREE.Mesh(new THREE.CylinderGeometry(radM * 1.05, radM * 1.28, 2.2, 22), sandMat);
+      beach.position.set(x, 1.05, z);
+      life.add(beach);
+      const shoal = new THREE.Mesh(new THREE.RingGeometry(radM * 1.15, radM * 1.85, 28), new THREE.MeshBasicMaterial({ color: 0x3ec8c0, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
+      shoal.rotation.x = -Math.PI / 2; shoal.position.set(x, 0.7, z); life.add(shoal);
       const foam = new THREE.Mesh(new THREE.RingGeometry(radM * 1.05, radM * 1.72, 36), foamMat);
       foam.rotation.x = -Math.PI / 2;
       foam.position.set(x, 1.52, z);
       foam.renderOrder = 2;
       life.add(foam);
       foams.push(foam);
+      for (let t = 0; t < 2; t++) {
+        const ta = a + t * 1.1;
+        plantTree(terrain, x + Math.cos(ta) * radM * 0.42, z + Math.sin(ta) * radM * 0.42, 200 + i * 9 + t, "tropical");
+      }
     }
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 16; i++) {
       const x = center.x + (rnd() * 2 - 1) * half * 0.78;
       const z = center.z + (rnd() * 2 - 1) * half * 0.78;
       const h = heightAt(x, z);
@@ -349,24 +413,27 @@ export function createWorldFx(scene) {
       if (!wet && h > 18) continue;
       const rad = 26 + rnd() * 54;
       const ht = 42 + rnd() * 78;
-      const rock = new THREE.Mesh(cliffMesh(rad, ht, 90 + i * 17), rockMat);
-      rock.position.set(x, Math.max(1.2, h) + ht * 0.42, z);
+      const rock = new THREE.Mesh(cliffMesh(rad, ht, 90 + i * 17), karstMaterial(90 + i * 17));
+      rock.position.set(x, Math.max(1.2, h) + ht * 0.48, z);
       rock.rotation.y = rnd() * 6.2;
       life.add(rock);
-      const beach = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.18, rad * 1.42, 2.6, 14), sandMat);
+      const beach = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.22, rad * 1.55, 2.4, 20), sandMat);
       beach.position.set(x, 1.15, z);
       life.add(beach);
-      if (rnd() > 0.28) {
-        const cap = new THREE.Mesh(cliffMesh(rad * 0.48, ht * 0.32, 40 + i), grassMat);
-        cap.position.set(x + (rnd() - 0.5) * 10, rock.position.y + ht * 0.34, z + (rnd() - 0.5) * 10);
-        life.add(cap);
-      }
+      const shoal = new THREE.Mesh(new THREE.RingGeometry(rad * 1.2, rad * 1.9, 24), new THREE.MeshBasicMaterial({ color: 0x3ec8c0, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }));
+      shoal.rotation.x = -Math.PI / 2; shoal.position.set(x, 0.68, z); life.add(shoal);
       const foam = new THREE.Mesh(new THREE.RingGeometry(rad * 1.02, rad * 1.62, 32), foamMat);
       foam.rotation.x = -Math.PI / 2;
       foam.position.set(x, 1.48, z);
       foam.renderOrder = 2;
       life.add(foam);
       foams.push(foam);
+      plantTree(terrain, x + rad * 0.18, z - rad * 0.12, 400 + i, "tropical");
+    }
+    for (let i = 0; i < 22; i++) {
+      const x = center.x + (rnd() * 2 - 1) * half * 0.8;
+      const z = center.z + (rnd() * 2 - 1) * half * 0.8;
+      plantTree(terrain, x, z, 800 + i * 3, "tropical");
     }
     for (let i = 0; i < 36; i++) {
       const x = center.x + (rnd() * 2 - 1) * half * 0.8;
@@ -436,6 +503,15 @@ export function createWorldFx(scene) {
     return b;
   }
 
+  function setGoldenHour() {
+    oceanMat.uniforms.uStorm.value = 0;
+    oceanMat.uniforms.uAmp.value = 1.12;
+    oceanMat.uniforms.uDeep.value.set(0.035, 0.11, 0.20);
+    oceanMat.uniforms.uShallow.value.set(0.10, 0.30, 0.34);
+    oceanMat.uniforms.uHorC.value.set(0.94, 0.74, 0.42);
+    oceanMat.uniforms.uFogC.value.set(0.88, 0.70, 0.46);
+  }
+
   function setMood(storm) {
     oceanMat.uniforms.uStorm.value = storm ? 1 : 0;
     oceanMat.uniforms.uAmp.value = storm ? 1.72 : 1.08;
@@ -476,9 +552,9 @@ export function createWorldFx(scene) {
     if (b.id === "desert") {
       rockMat.color.setHex(0x8a3e22); grassMat.color.setHex(0x6a4a28); sandMat.color.setHex(0xc45a28);
     } else if (b.id === "tropical") {
-      rockMat.color.setHex(0x3a342e); grassMat.color.setHex(0x2f8a32); sandMat.color.setHex(0x3a342c);
+      rockMat.color.setHex(0xc8c0b2); grassMat.color.setHex(0x3d8a38); sandMat.color.setHex(0xe2c48a);
     } else {
-      rockMat.color.setHex(0x3a3c40); grassMat.color.setHex(0x2a6a28); sandMat.color.setHex(0x34322e);
+      rockMat.color.setHex(0xc4bdb0); grassMat.color.setHex(0x3a7a34); sandMat.color.setHex(0xdec089);
     }
   }
 
@@ -551,19 +627,24 @@ export function createWorldFx(scene) {
       const x = cx + Math.cos(a) * dist, z = cz + Math.sin(a) * dist;
       const radM = 90 + (i % 3) * 24;
       const ht = 150 + (i % 4) * 26;
-      const rock = new THREE.Mesh(cliffMesh(radM, ht, 6100 + i * 19), rockMat);
-      rock.position.set(x, -6, z);
+      const rock = new THREE.Mesh(cliffMesh(radM, ht, 6100 + i * 19), karstMaterial(6100 + i * 19));
+      rock.position.set(x, ht * 0.48, z);
       rock.castShadow = rock.receiveShadow = true;
       life.add(rock);
-      const cap = new THREE.Mesh(cliffMesh(radM * 0.62, ht * 0.42, 6200 + i * 11), grassMat);
-      cap.position.set(x, ht * 0.42, z);
-      life.add(cap);
+      const beach = new THREE.Mesh(new THREE.CylinderGeometry(radM * 1.08, radM * 1.32, 2.4, 22), sandMat);
+      beach.position.set(x, 1.1, z);
+      life.add(beach);
       const foam = new THREE.Mesh(new THREE.RingGeometry(radM * 0.92, radM * 1.28, 36), foamMat);
       foam.rotation.x = -Math.PI / 2;
       foam.position.set(x, 0.55, z);
       life.add(foam);
+      const tree = makeTree("palm", 900 + i);
+      tree.position.set(x + radM * 0.22, 2.4, z - radM * 0.18);
+      tree.scale.setScalar(1.4);
+      life.add(tree);
     }
   }
 
-  return { ocean, addIslandLife, addShowcaseIslands, update, clearLife, setMood, setFog, setHorizon, setBiome, setSkyTex };
+  function setLifeVisible(on) { life.visible = !!on; }
+  return { ocean, addIslandLife, addShowcaseIslands, update, clearLife, setMood, setFog, setHorizon, setBiome, setSkyTex, setGoldenHour, setLifeVisible };
 }

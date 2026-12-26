@@ -123,7 +123,7 @@ function healSkyHorizon(img) {
   for (let y = y0; y <= y1; y++) {
     const t = (y - y0) / Math.max(1, y1 - y0);
     const fade = Math.sin(Math.PI * t);
-    const k = 0.62 + 0.22 * fade;
+    const k = 0.28 + 0.10 * fade;
     for (let x = 0; x < W; x++) {
       let r = 0, gc = 0, b = 0, n = 0;
       for (let dx = -18; dx <= 18; dx++) {
@@ -145,9 +145,10 @@ function healSkyHorizon(img) {
   return c;
 }
 
-function skyTextureFrom(img) {
-  const healed = healSkyHorizon(img);
-  const t = new THREE.CanvasTexture(healed);
+function skyTextureFrom(img, heal = true) {
+  const healed = heal ? healSkyHorizon(img) : img;
+  const t = heal ? new THREE.CanvasTexture(healed) : new THREE.Texture(healed);
+  t.needsUpdate = true;
   t.mapping = THREE.EquirectangularReflectionMapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
@@ -160,13 +161,15 @@ function skyTextureFrom(img) {
   return t;
 }
 
-export function skyKeyForMood({ title = false, time = "day", weather = "clear", biomeId = "", carrier = false } = {}) {
+export function skyKeyForMood({ title = false, time = "day", weather = "clear", biomeId = "", carrier = false, sceneId = "" } = {}) {
   if (title) return "golden";
-  const stormy = weather === "storm" || time === "night" || time === "dusk" || biomeId === "night" || biomeId === "volcanic";
-  if (stormy || (carrier && (time === "night" || time === "dusk" || weather === "storm"))) return "storm";
+  if (sceneId === "carrier" || carrier || weather === "storm") return "storm";
+  if (time === "night") return "night";
+  if (sceneId === "city" || biomeId === "city") return "day";
+  if (sceneId === "desert" || biomeId === "oasis" || biomeId === "desert") return "golden";
+  if (sceneId === "island" || biomeId === "tropical" || time === "day") return "day";
   if (time === "dawn") return "golden";
-  if (biomeId === "tropical" || time === "day") return "day";
-  return "golden";
+  return "day";
 }
 
 export async function loadPhotoreal() {
@@ -180,7 +183,7 @@ export async function loadPhotoreal() {
     await Promise.all(jobs.map(async ([key, url]) => {
       try {
         const img = await loadImage(url);
-        cache.skies[key] = skyTextureFrom(img);
+        cache.skies[key] = skyTextureFrom(img, key !== "storm");
       } catch (e) { console.warn("sky load", key, e); }
     }));
     cache.skyTex = cache.skies.golden || cache.skies.day || cache.skies.storm || null;
@@ -202,9 +205,38 @@ export async function loadPhotoreal() {
 }
 
 export function photorealMaps() { return cache.maps; }
-export function photorealSky(key) { return (key && cache.skies[key]) || cache.skyTex; }
+export function photorealSky(key) {
+  if (key === "night") return null;
+  return (key && cache.skies[key]) || cache.skyTex;
+}
 export function photorealEnv() { return cache.env; }
 export function photorealSkyKey() { return cache.skyKey; }
+
+function halfFloatOk(renderer) {
+  try {
+    const gl = renderer?.getContext?.();
+    if (!gl) return false;
+    if (renderer.capabilities?.isWebGL2) return true;
+    return !!(gl.getExtension("OES_texture_half_float") || gl.getExtension("EXT_color_buffer_half_float"));
+  } catch { return false; }
+}
+
+function safePmrem(renderer, tex) {
+  if (!renderer || !tex) return tex || null;
+  if (!halfFloatOk(renderer)) return tex;
+  let pm = null;
+  try {
+    pm = new THREE.PMREMGenerator(renderer);
+    pm.compileEquirectangularShader();
+    const env = pm.fromEquirectangular(tex).texture;
+    return env || tex;
+  } catch (e) {
+    console.warn("PMREM fallback", e);
+    return tex;
+  } finally {
+    try { pm?.dispose?.(); } catch { /* ignore */ }
+  }
+}
 
 export function buildEnvFromSky(renderer, opts = {}) {
   const key = opts.key || cache.skyKey || "golden";
@@ -216,25 +248,19 @@ export function buildEnvFromSky(renderer, opts = {}) {
   }
   const photo = cache.skies[key] || cache.skies.golden || cache.skies.day || cache.skies.storm;
   if (photo && renderer) {
-    try {
-      const pm = new THREE.PMREMGenerator(renderer);
-      pm.compileEquirectangularShader();
-      const env = pm.fromEquirectangular(photo).texture;
-      pm.dispose();
+    const env = safePmrem(renderer, photo);
+    if (env) {
       cache.envByKey[key] = env;
       cache.env = env;
       cache.skyTex = photo;
       cache.skyKey = key;
       return env;
-    } catch (e) { console.warn("photo sky env", e); }
+    }
   }
   if (cache.env && !opts.force) return cache.env;
   try {
     cache.skyTex = bakeSkyEquirect(opts);
-    const pm = new THREE.PMREMGenerator(renderer);
-    pm.compileEquirectangularShader();
-    cache.env = pm.fromEquirectangular(cache.skyTex).texture;
-    pm.dispose();
+    cache.env = safePmrem(renderer, cache.skyTex) || cache.skyTex;
     return cache.env;
   } catch (e) { console.warn("baked sky env", e); }
   try {

@@ -197,12 +197,19 @@ export function buildProceduralEnv(renderer, opts = {}) {
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
-  const pm = new THREE.PMREMGenerator(renderer);
-  pm.compileEquirectangularShader();
-  const env = pm.fromEquirectangular(tex).texture;
-  pm.dispose();
-  tex.dispose();
-  return env;
+  let pm = null;
+  try {
+    pm = new THREE.PMREMGenerator(renderer);
+    pm.compileEquirectangularShader();
+    const env = pm.fromEquirectangular(tex).texture;
+    tex.dispose();
+    return env;
+  } catch (e) {
+    console.warn("procedural PMREM fallback", e);
+    return tex;
+  } finally {
+    try { pm?.dispose?.(); } catch { /* ignore */ }
+  }
 }
 
 function puffHash(x, y) {
@@ -564,10 +571,15 @@ export function islandTextures() {
     return t;
   };
   const rock = mk((g, S) => {
-    g.fillStyle = "#2a2724"; g.fillRect(0, 0, S, S);
+    g.fillStyle = "#cfc6b8"; g.fillRect(0, 0, S, S);
+    for (let y = 0; y < S; y += 3) {
+      const band = 168 + Math.sin(y * 0.11) * 18;
+      g.fillStyle = `rgba(${band + 12},${band + 4},${band - 16},0.28)`;
+      g.fillRect(0, y, S, 2);
+    }
     for (let i = 0; i < 4200; i++) {
-      const v = 38 + Math.random() * 78;
-      g.fillStyle = `rgba(${v},${v * 0.92},${v * 0.82},${0.22 + Math.random() * 0.38})`;
+      const v = 140 + Math.random() * 70;
+      g.fillStyle = `rgba(${v},${v * 0.96},${v * 0.88},${0.18 + Math.random() * 0.28})`;
       g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 14, 3 + Math.random() * 18);
     }
     g.strokeStyle = "rgba(18,16,14,0.45)"; g.lineWidth = 1.4;
@@ -584,10 +596,10 @@ export function islandTextures() {
     }
   });
   const sand = mk((g, S) => {
-    g.fillStyle = "#3a342c"; g.fillRect(0, 0, S, S);
+    g.fillStyle = "#e6d0a0"; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 2600; i++) {
-      const v = 48 + Math.random() * 42;
-      g.fillStyle = `rgba(${v},${v * 0.92},${v * 0.78},${0.22})`;
+      const v = 190 + Math.random() * 40;
+      g.fillStyle = `rgba(${v},${v * 0.90},${v * 0.68},${0.22})`;
       g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 8, 1 + Math.random() * 4);
     }
   });

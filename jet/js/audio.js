@@ -45,22 +45,28 @@ export function createAudio() {
     if (ctx && ctx.state === "closed") { ctx = null; current = null; engine = null; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    try { ctx = new AC(); } catch { return null; }
-    ctx.onstatechange = () => {
-      if (!ctx) return;
-      if (held && ctx.state === "running") { try { ctx.suspend(); } catch { /* ignore */ } return; }
-      if (ctx.state !== "running" && wantRunning && !document.hidden && !held) kick();
-    };
-    master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
-    rwrN = null; intensity = 0;
-    musicLP = ctx.createBiquadFilter(); musicLP.type = "lowpass"; musicLP.frequency.value = 2600; musicLP.Q.value = 0.7; musicLP.connect(master);   // b24: music opens up in fights
-    musicGain = ctx.createGain(); musicGain.gain.value = musicOn ? 0.55 : 0; musicGain.connect(musicLP);
-    sfxGain = ctx.createGain(); sfxGain.gain.value = sfxOn ? 0.9 : 0; sfxGain.connect(comp);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    try { ctx = new AC(); } catch { ctx = null; return null; }
+    try {
+      ctx.onstatechange = () => {
+        if (!ctx) return;
+        if (held && ctx.state === "running") { try { ctx.suspend(); } catch { /* ignore */ } return; }
+        if (ctx.state !== "running" && wantRunning && !document.hidden && !held) kick();
+      };
+      master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
+      rwrN = null; intensity = 0;
+      musicLP = ctx.createBiquadFilter(); musicLP.type = "lowpass"; musicLP.frequency.value = 2600; musicLP.Q.value = 0.7; musicLP.connect(master);   // b24: music opens up in fights
+      musicGain = ctx.createGain(); musicGain.gain.value = musicOn ? 0.55 : 0; musicGain.connect(musicLP);
+      sfxGain = ctx.createGain(); sfxGain.gain.value = sfxOn ? 0.9 : 0; sfxGain.connect(comp);
+      noiseBuf = ctx.createBuffer(1, Math.max(1, ctx.sampleRate * 2), ctx.sampleRate || 22050);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch {
+      try { ctx.close(); } catch { /* ignore */ }
+      ctx = null;
+      return null;
+    }
     return ctx;
   }
 
@@ -218,6 +224,7 @@ export function createAudio() {
   }
 
   async function playTrack(name, opts) {
+    try {
     wanted = name; wantedOpts = opts || null;
     if (!musicOn) return;
     stopTechno();
@@ -252,6 +259,7 @@ export function createAudio() {
     src.connect(g); g.connect(musicGain);
     src.start();
     current = entry;
+    } catch (e) { console.warn("playTrack", e); }
   }
 
   function env(g, t, a, peak, dur) {
@@ -423,6 +431,7 @@ export function createAudio() {
   return {
     hold, release, isHeld: () => held,
     async unlock() {
+      try {
       if (held) return;
       const c = ensure();
       if (!c) return;
@@ -435,6 +444,7 @@ export function createAudio() {
         try { const b = c.createBuffer(1, 1, 22050); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch { /* ignore */ }
       }
       if (!held && wanted && !tech && (!current || current.name !== wanted)) playTrack(wanted, { ...(wantedOpts || {}), again: true });
+      } catch (e) { console.warn("audio unlock", e); }
     },
     unlocked: () => !!ctx && ctx.state === "running",
     state: () => (ctx ? ctx.state : "none"),

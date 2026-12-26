@@ -1,6 +1,6 @@
-// Build 88: Oct 2026 White Tesla Roadster Rocket.
-// Pearl-white angular wedge, center-seat teardrop canopy, 4 rear Mach-diamond
-// cold-gas nozzles, 6 attitude thrusters, SpaceX yoke cockpit.
+// Build 93: October 2026 Tesla Roadster 2 Rocket trim.
+// Ano-White angular aerospace wedge, Apollo gold visor canopy, 4 rear + 6 side
+// SpaceX cold-gas thrusters, active rear wing, full-width red LED bar.
 import * as THREE from "three";
 
 const PI = Math.PI;
@@ -89,22 +89,21 @@ function loft(stations, segs = 32, n = 8.2) {
 
 function wedgeBody() {
   return loft([
-    [-4.88, 0.06, 0.018, 0.016, 0.00],
-    [-4.58, 0.82, 0.07, 0.05, 0.00],
-    [-4.12, 1.22, 0.11, 0.07, 0.01],
-    [-3.48, 1.46, 0.15, 0.09, 0.015],
-    [-2.62, 1.54, 0.18, 0.10, 0.02],
-    [-1.72, 1.58, 0.22, 0.11, 0.025],
-    [-0.88, 1.60, 0.28, 0.12, 0.03],
-    [-0.08, 1.62, 0.32, 0.12, 0.032],
-    [0.72, 1.66, 0.30, 0.12, 0.03],
-    [1.55, 1.72, 0.26, 0.12, 0.028],
-    [2.32, 1.76, 0.22, 0.11, 0.022],
-    [3.02, 1.68, 0.18, 0.10, 0.016],
-    [3.55, 1.42, 0.13, 0.08, 0.008],
-    [3.92, 1.05, 0.08, 0.06, 0.00],
-    [4.16, 0.58, 0.05, 0.04, -0.01],
-  ], 36, 11.2);
+    [-4.92, 0.04, 0.012, 0.012, 0.00],
+    [-4.62, 0.96, 0.045, 0.04, 0.00],
+    [-4.10, 1.38, 0.07, 0.055, 0.004],
+    [-3.40, 1.58, 0.09, 0.07, 0.008],
+    [-2.50, 1.64, 0.11, 0.08, 0.01],
+    [-1.55, 1.66, 0.13, 0.085, 0.012],
+    [-0.60, 1.68, 0.16, 0.09, 0.014],
+    [0.30, 1.72, 0.18, 0.09, 0.014],
+    [1.20, 1.78, 0.17, 0.09, 0.012],
+    [2.10, 1.84, 0.15, 0.085, 0.01],
+    [2.90, 1.76, 0.12, 0.08, 0.006],
+    [3.50, 1.48, 0.08, 0.06, 0.00],
+    [3.95, 1.08, 0.05, 0.045, -0.006],
+    [4.22, 0.52, 0.028, 0.03, -0.012],
+  ], 28, 16.5);
 }
 
 function canopyGlass() {
@@ -143,10 +142,13 @@ function makeWheel(tireM, rimM, discM, coverM) {
   rim.rotation.z = PI / 2; w.add(rim);
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16), discM);
   disc.rotation.z = PI / 2; w.add(disc);
-  for (let i = 0; i < 5; i++) {
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.26, 0.04), rimM);
+  const calM = new THREE.MeshStandardMaterial({ color: 0xc41818, metalness: 0.35, roughness: 0.4 });
+  const cal = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.07), calM);
+  cal.position.set(0.08, 0.12, 0); w.add(cal);
+  for (let i = 0; i < 10; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.27, 0.034), rimM);
     spoke.rotation.z = PI / 2;
-    spoke.rotation.x = (i / 5) * PI * 2;
+    spoke.rotation.x = (i / 10) * PI * 2;
     w.add(spoke);
   }
   return w;
@@ -165,9 +167,9 @@ function puffMesh(mat) {
 export function createRoadster() {
   const root = new THREE.Group();
   const pearlMap = pearlTex();
-  const pearl = pbr({ color: 0xf6f8fa, map: pearlMap, metalness: 0.38, roughness: 0.11, clearcoat: 1, clearcoatRoughness: 0.014 });
+  const pearl = pbr({ color: 0xf3f1ea, map: pearlMap, metalness: 0.12, roughness: 0.46, clearcoat: 0.18, clearcoatRoughness: 0.42 });
   const dark = pbr({ color: 0x0a0c10, metalness: 0.62, roughness: 0.32, clearcoat: 0.22 });
-  const glass = pbr({ color: 0x020406, metalness: 1, roughness: 0.02, transparent: true, opacity: 0.92, clearcoat: 1, clearcoatRoughness: 0.01 });
+  const glass = pbr({ color: 0xc8922a, metalness: 0.92, roughness: 0.06, transparent: true, opacity: 0.78, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0x6a4810, emissiveIntensity: 0.18 });
   const carbon = pbr({ color: 0x101318, metalness: 0.5, roughness: 0.38, clearcoat: 0.12 });
   const chrome = pbr({ color: 0xd8dee6, metalness: 1, roughness: 0.08 });
   const rubber = pbr({ color: 0x0c0c0c, metalness: 0.04, roughness: 0.9, clearcoat: 0 });
@@ -214,10 +216,10 @@ export function createRoadster() {
     archR.rotation.y = PI / 2; archR.position.set(s * 1.58, -0.06, 2.30); root.add(archR);
     const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 3.45), dark);
     skirt.position.set(s * 1.64, -0.18, -0.02); root.add(skirt);
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.022, 0.04), lampW);
-    lamp.position.set(s * 0.62, 0.09, -4.60); lamp.rotation.z = s * 0.16; root.add(lamp);
-    const lampGlow = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.04, 0.03), plume(0xd8f0ff, 0.38));
-    lampGlow.position.set(s * 0.62, 0.09, -4.64); root.add(lampGlow);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.012, 0.018), lampW);
+    lamp.position.set(s * 0.58, 0.055, -4.68); lamp.rotation.z = s * 0.22; root.add(lamp);
+    const lampGlow = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.02, 0.016), plume(0xd8f0ff, 0.22));
+    lampGlow.position.set(s * 0.58, 0.055, -4.70); root.add(lampGlow);
     const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.08), pearl);
     mirror.position.set(s * 1.18, 0.28, -1.22); root.add(mirror);
   }
@@ -297,6 +299,8 @@ export function createRoadster() {
   addAtt(1.54, -0.10, 2.08, PI, 0, -0.55);
   addAtt(-1.18, 0.00, -3.88, 0, PI / 2, PI / 2);
   addAtt(1.18, 0.00, -3.88, 0, -PI / 2, -PI / 2);
+  addAtt(-1.62, 0.02, 0.10, PI, 0, 0.2);
+  addAtt(1.62, 0.02, 0.10, PI, 0, -0.2);
 
   const navL = new THREE.Object3D(); navL.position.set(-1.72, 0.06, 0.3);
   const navR = new THREE.Object3D(); navR.position.set(1.72, 0.06, 0.3);
@@ -429,6 +433,8 @@ export function createRoadster() {
         stick.pitch < -0.16 || stick.roll > 0.16 || boost > 0.35,
         stick.roll < -0.14 || stick.yaw < -0.10 || boost > 0.5,
         stick.roll > 0.14 || stick.yaw > 0.10 || boost > 0.5,
+        stick.roll < -0.12 || boost > 0.42,
+        stick.roll > 0.12 || boost > 0.42,
       ];
       attitude.forEach((p, i) => {
         const on = !!firing[i];
@@ -453,11 +459,18 @@ export function createRoadster() {
 }
 
 export function setRoadsterCockpit(plane, on) {
-  const u = plane.userData;
+  const u = plane?.userData;
+  if (!plane || !u) return;
   if (u.canopy) u.canopy.visible = !on;
   if (u.pilot) u.pilot.visible = !on;
-  if (u.cockpit) u.cockpit.visible = on;
+  if (u.cockpit) u.cockpit.visible = !!on;
   if (u.flame) u.flame.visible = !on;
   if (u.core) u.core.visible = !on;
-  for (const m of u.bodyMeshes || []) m.visible = !on;
+  plane.traverse((o) => {
+    if (!o.isMesh) return;
+    let keep = false;
+    for (let q = o; q; q = q.parent) if (q === u.cockpit) { keep = true; break; }
+    o.visible = on ? keep : true;
+  });
+  if (u.cockpit) u.cockpit.visible = !!on;
 }

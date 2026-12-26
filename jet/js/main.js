@@ -1,18 +1,19 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=92e";
-import { createHud } from "./hud.js?v=91a";
-import { createControls } from "./controls.js?v=88b";
+import { createGame } from "./game.js?v=93i";
+import { createHud } from "./hud.js?v=93i";
+import { createControls } from "./controls.js?v=93b";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=92a";
+import { createAudio, trackFor } from "./audio.js?v=93b";
 import { createHaptics } from "./haptics.js?v=48";
-import { createRain2D } from "./rain2d.js?v=92a";
+import { createRain2D } from "./rain2d.js?v=93a";
+import { readTod, writeTod } from "./tod93.js?v=93a";
 import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=91a";
-import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=89a";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=93a";
+import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=93a";
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,7 +31,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 92;
+const BUILD = 93;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -56,10 +57,16 @@ setSurreal(false); // fixed illustrated-realistic look (the psychedelic signatur
 
 // ---------- core ----------
 const canvas = $("game-canvas");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: "high-performance", desynchronized: true });
-// b25: phones render at <=1.5x (sharp, but ~45% fewer pixels than 2x) and the adaptive check below still steps down if fps dips
 const IS_TOUCH = matchMedia("(pointer: coarse)").matches || /iPhone|iPad|iPod/.test(navigator.userAgent || "");
 window.__touchDev = IS_TOUCH;
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_TOUCH, stencil: true, powerPreference: "high-performance", desynchronized: true });
+} catch (e) {
+  console.warn("webgl fallback", e);
+  renderer = new THREE.WebGLRenderer({ canvas: canvas || undefined, antialias: false, alpha: false });
+}
+// b25: phones render at <=1.5x (sharp, but ~45% fewer pixels than 2x) and the adaptive check below still steps down if fps dips
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
 renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -68,12 +75,29 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = false;
 renderer.shadowMap.autoUpdate = false;
 renderer.setSize(innerWidth, innerHeight, false);
-const audio = createAudio();
+let audio;
+try { audio = createAudio(); } catch (e) { console.warn("audio create", e); audio = { unlock() {}, playTrack() {}, setTitle() {}, startEngine() {}, updateEngine() {}, setBurner() {}, thunder() {}, warn() {}, say() {}, click() {}, whoosh() {}, hold() {}, release() {} }; }
 const controls = createControls();
-controls.mountStick($("stick"));
-controls.bindWeapons($("weapons"));
-controls.bindAux($("aux"));
-controls.bindLookSurface(canvas); // head-look: swipe the bare screen = turn the view only
+function ensureHotas() {
+  try {
+    const stick = $("stick"), thr = $("thr");
+    if (stick && !stick.querySelector(".stk-mover")) controls.mountStick(stick);
+    if (thr && !thr.querySelector(".thr-mover")) controls.mountStick(stick || thr);
+    for (const el of [stick, thr]) {
+      if (!el) continue;
+      el.hidden = false;
+      el.style.visibility = "visible";
+      el.style.opacity = "1";
+      el.style.display = "block";
+      el.style.pointerEvents = "auto";
+    }
+  } catch (e) { console.warn("hotas ensure", e); }
+}
+try { controls.mountStick($("stick")); } catch (e) { console.warn("stick mount", e); }
+try { controls.bindWeapons($("weapons")); } catch (e) { console.warn("weapons bind", e); }
+try { controls.bindAux($("aux")); } catch (e) { console.warn("aux bind", e); }
+try { if (canvas) controls.bindLookSurface(canvas); } catch (e) { console.warn("look bind", e); }
+ensureHotas();
 const haptics = createHaptics();
 const hud = createHud();
 document.querySelectorAll("[data-logo3d]").forEach((el) => { el.outerHTML = logo3dHTML(el.dataset.logo3d); });
@@ -171,8 +195,13 @@ lookBtn.addEventListener("click", () => { controls.setInvertLook(!controls.inver
   const gb = $("btn-settings"); gb.addEventListener("touchend", gearTap, { passive: false }); gb.addEventListener("click", gearTap);
   gb.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
   $("btn-lang2")?.addEventListener("click", (e) => { e.stopPropagation(); setOpen(false); window.__langOpen?.(true, true); });
-  for (const id of ["btn-music", "btn-sfx", "btn-tilt", "btn-invert", "btn-assist"]) $(id).addEventListener("click", () => setOpen(true));
+  for (const id of ["btn-music", "btn-sfx", "btn-tilt", "btn-invert", "btn-assist", "btn-tod"]) $(id)?.addEventListener("click", () => setOpen(true));
   window.__settingsOpen = setOpen;
+}
+{
+  const syncTod = () => { const tod = readTod(); writeTod(tod); const lab = $("tod-lbl"); if (lab) lab.textContent = tod === "night" ? "NIGHT" : "DAY"; $("btn-tod")?.classList.toggle("off", tod === "night"); };
+  $("btn-tod")?.addEventListener("click", (e) => { e.stopPropagation(); writeTod(readTod() === "night" ? "day" : "night"); syncTod(); });
+  syncTod();
 }
 
 // ---------- mission time choice (opening screen): 3 / 5 / 10 minutes / Endless, remembered ----------
@@ -312,8 +341,9 @@ async function launch(n, fromTap, sv) {
   document.body.classList.remove("on-title"); document.body.classList.add("in-game", "gl-ready");
   try { hud.resize(); } catch { /* ignore */ }
   $("screen-title").classList.add("hidden");
-  audio.playTrack("techno", { seed: L.run?.seed });
-  controls.calibrate(); controls.resetLook(); controls.setEnabled(true);
+  try { audio.playTrack("techno", { seed: L.run?.seed }); } catch (e) { console.warn("launch audio", e); }
+  try { controls.calibrate(); controls.resetLook(); controls.setEnabled(true); } catch (e) { console.warn("launch controls", e); }
+  ensureHotas();
   try { localStorage.setItem("jet-view", "chase"); game.setView("chase"); } catch { /* ignore */ }
   try { localStorage.removeItem("jet-craft"); localStorage.removeItem("jet-craft-pick"); localStorage.removeItem("jet-roadster"); } catch { /* ignore */ }
   try {
@@ -341,8 +371,8 @@ async function launch(n, fromTap, sv) {
 }
 function play(sv) {
   // single first tap: unlock audio, ask for motion permission (iOS), calibrate neutral, start.
-  audio.unlock();
-  controls.startTiltIfAllowed();   // never asks for motion permission here: only the TILT toggle does
+  try { audio.unlock(); } catch (e) { console.warn("audio unlock", e); }
+  try { controls.startTiltIfAllowed(); } catch (e) { console.warn("tilt", e); }   // never asks for motion permission here: only the TILT toggle does
   if (!sv) { carryScore = 0; carryLives = 5; }
   launch(sv ? sv.n : levelNo, true, sv);   // title preload is reused only when it is already a daylight/dusk scene
 }
@@ -490,6 +520,7 @@ function showHighScores(score, done, lv = 1) {
   const fromY = (y) => { const r = (track && track.getBoundingClientRect().height > 8 ? track : $("thr")).getBoundingClientRect(); return 1 - (y - r.top) / Math.max(1, r.height); };
   let drag = false, dragId = null;
   const thrEl = $("thr");
+  if (thrEl) {
   const beginThr = (id, y) => { drag = true; dragId = id; apply(fromY(y)); };
   const moveThr = (id, y) => { if (drag && (dragId == null || id === dragId)) apply(fromY(y)); };
   const endThr = (id) => { if (drag && (dragId == null || id === dragId)) { drag = false; dragId = null; apply(thr, true); } };
@@ -513,6 +544,7 @@ function showHighScores(score, done, lv = 1) {
   window.__applyThrottle = apply;
   apply(thr);
   game.onReady = () => game.setThrottle(thr);
+  }
 }
 
 // ---------- camera: CAM toggles chase / first-person cockpit ----------
@@ -556,9 +588,11 @@ function syncVisualViewport() {
 }
 function onResize() {
   syncVisualViewport();
-  const w = Math.round(Math.max(innerWidth, document.documentElement.clientWidth || 0));
-  const h = Math.round(Math.max(innerHeight, document.documentElement.clientHeight || 0, window.visualViewport ? (visualViewport.height + visualViewport.offsetTop) : 0));
+  const w = Math.round(innerWidth || document.documentElement.clientWidth || 1);
+  const h = Math.round(innerHeight || document.documentElement.clientHeight || 1);
   renderer.setSize(w, h, false);
+  const cv = renderer.domElement;
+  if (cv) { cv.style.width = "100%"; cv.style.height = "100%"; cv.style.left = "0"; cv.style.top = "0"; }
   hud.resize();
 }
 window.addEventListener("resize", onResize);
@@ -584,37 +618,42 @@ window.addEventListener("jet-ctl", (e) => {
 });
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  tickStyle(now / 1000);
-  if (state !== "playing" && rainCv.style.opacity !== "0") rainCv.style.opacity = "0";
-  { const hv = (state === "playing" || state === "paused" || state === "results") ? "" : "hidden"; if (hudCv.style.visibility !== hv) { hudCv.style.visibility = hv; if (hv) hud.clear?.(); } }   // no gameplay markers on the menu / loading screens
-  if (state === "playing") {
-    try { game.update(dt); } catch (e) { if (!window.__updErr) { window.__updErr = 1; console.warn("b65 update guard", e); } }   // b65: a bad tick never skips the render
-    game.render();
-    if ((saveT += dt) > 4) { saveT = 0; writeSave(); }
-    { const hs = game.hudState(); hud.draw(hs, dt);
-      const wx = game.weather(), spd = hs.player ? hs.player.speed : 150;
-      rain2d.update(dt, wx === "rain" || wx === "storm" ? 1 : 0, game.view(), spd);
-      const kc = game.killCount(); if (kc !== lastKc) { lastKc = kc; const k = $("hud-kl"); if (k) k.textContent = String(kc); }
-      const ci = game.cloudIn(); if (ci > 0.35 && !inCloudS) { inCloudS = true; try { audio.whoosh(); } catch { /* ignore */ } } else if (ci < 0.12) inCloudS = false; }
-    fpsAcc += dt; fpsN++;
-    if (fpsAcc > 2) {
-      const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
-      window.__b82fps = fps;
-      if (fps < 46 && pixelRatio > 1) { if (++slowT >= 2) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); onResize(); slowT = 0; } }
-      else slowT = 0;
+  try {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    try { tickStyle(now / 1000); } catch { /* ignore */ }
+    if (rainCv && state !== "playing" && rainCv.style.opacity !== "0") rainCv.style.opacity = "0";
+    if (hudCv) { const hv = (state === "playing" || state === "paused" || state === "results") ? "" : "hidden"; if (hudCv.style.visibility !== hv) { hudCv.style.visibility = hv; if (hv) hud.clear?.(); } }   // no gameplay markers on the menu / loading screens
+    if (state === "playing") {
+      try { game.update(dt); } catch (e) { if (!window.__updErr) { window.__updErr = 1; console.warn("b65 update guard", e); } }   // b65: a bad tick never skips the render
+      try { game.render(); } catch (e) { if (!window.__rndErr) { window.__rndErr = 1; console.warn("b93 render guard", e); } }
+      ensureHotas();
+      if ((saveT += dt) > 4) { saveT = 0; try { writeSave(); } catch { /* ignore */ } }
+      try {
+        const hs = game.hudState(); hud.draw(hs, dt);
+        const wx = game.weather(), spd = hs.player ? hs.player.speed : 150;
+        rain2d.update(dt, wx === "rain" || wx === "storm" ? 1 : 0, game.view(), spd);
+        const kc = game.killCount(); if (kc !== lastKc) { lastKc = kc; const k = $("hud-kl"); if (k) k.textContent = String(kc); }
+        const ci = game.cloudIn(); if (ci > 0.35 && !inCloudS) { inCloudS = true; try { audio.whoosh(); } catch { /* ignore */ } } else if (ci < 0.12) inCloudS = false;
+      } catch (e) { if (!window.__hudErr) { window.__hudErr = 1; console.warn("b93 hud guard", e); } }
+      fpsAcc += dt; fpsN++;
+      if (fpsAcc > 2) {
+        const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+        window.__b82fps = fps;
+        if (fps < 46 && pixelRatio > 1) { if (++slowT >= 2) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); onResize(); slowT = 0; } }
+        else slowT = 0;
+      }
+    } else if (state === "title") {
+      if (previewOn || preloadReady) {
+        try { game.titleFrame(dt); } catch (e) { if (!window.__titleErr) { window.__titleErr = 1; console.warn("b93 title guard", e); } }
+        if (!document.body.classList.contains("gl-ready")) document.body.classList.add("gl-ready");
+      }
+    } else if (state === "loading" && liveLoad) {
+      try { game.render(); } catch { /* ignore */ }
+    } else if (state === "paused" || state === "results") {
+      try { game.render(); } catch { /* ignore */ }
     }
-  } else if (state === "title") {
-    if (previewOn || preloadReady) {
-      game.titleFrame(dt);
-      if (!document.body.classList.contains("gl-ready")) document.body.classList.add("gl-ready");
-    }
-  } else if (state === "loading" && liveLoad) {
-    game.render();
-  } else if (state === "paused" || state === "results") {
-    game.render();
-  }
+  } catch (e) { if (!window.__frameErr) { window.__frameErr = 1; console.warn("b93 frame guard", e); } }
 }
 requestAnimationFrame(frame);
 
@@ -650,12 +689,22 @@ requestAnimationFrame(frame);
     const cards = CRAFT_ERAS.map((c) => `<button type="button" class="era-card${c.id === cur ? " on" : ""}" data-craft="${c.id}"><small>${c.era}</small><b>${c.name}</b></button>`).join("");
     const curScene = readScenePreset();
     const scenes = SCENE_PRESETS.map((s) => `<button type="button" class="era-terrain${s.id === curScene ? " on" : ""}" data-scene="${s.id}">${s.name}</button>`).join("");
-    showPanel("SCENE & JET", `<div class="era-pick" id="era-pick"><div class="era-terrains" id="era-terrains">${scenes}</div><div class="era-grid">${cards}</div><div class="era-favs" id="era-favs">${jets}</div><div class="era-scene"><button type="button" id="era-prev">PREV SCENE</button><button type="button" id="era-next">NEW SCENE</button></div></div>`);
+    const tod = readTod();
+    const roadThumb = `<svg class="era-road-thumb" viewBox="0 0 120 64" aria-hidden="true"><path d="M8 40 L28 28 L78 24 L108 34 L112 42 L18 46 Z" fill="#f3f1ea"/><path d="M34 28 C48 16 78 16 90 28 L86 34 L40 34 Z" fill="#c8922a"/><rect x="86" y="36" width="24" height="3" fill="#ff2030"/><circle cx="36" cy="46" r="7" fill="#1a1d22"/><circle cx="92" cy="46" r="7" fill="#1a1d22"/><rect x="96" y="40" width="3" height="3" fill="#8ad4ff"/><rect x="101" y="40" width="3" height="3" fill="#8ad4ff"/><rect x="106" y="40" width="3" height="3" fill="#8ad4ff"/></svg>`;
+    showPanel("SCENE & JET", `<div class="era-pick" id="era-pick"><div class="era-head"><button type="button" id="era-back" class="era-back">← BACK</button><b>SCENE &amp; JET</b></div><div class="era-tod"><button type="button" data-tod="day" class="${tod === "day" ? "on" : ""}">DAY</button><button type="button" data-tod="night" class="${tod === "night" ? "on" : ""}">NIGHT</button></div><div class="era-terrains" id="era-terrains">${scenes}</div><div class="era-grid">${cards.replace('data-craft="roadster"', 'data-craft="roadster"')}</div><div class="era-road-preview">${roadThumb}<span>2026 ROADSTER 2 · ROCKET</span></div><div class="era-favs" id="era-favs">${jets}</div><div class="era-scene"><button type="button" id="era-prev">PREV SCENE</button><button type="button" id="era-next">NEW SCENE</button></div></div>`);
     const close = () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); };
+    document.getElementById("era-back")?.addEventListener("click", (ev) => { ev.stopPropagation(); close(); });
     document.getElementById("era-pick")?.addEventListener("click", (ev) => {
+      const todBtn = ev.target.closest("button[data-tod]");
       const sceneBtn = ev.target.closest("button[data-scene]");
       const craftBtn = ev.target.closest("button[data-craft]");
       const jetBtn = ev.target.closest("button[data-jet]");
+      if (todBtn) {
+        writeTod(todBtn.dataset.tod);
+        document.querySelectorAll("#era-pick [data-tod]").forEach((b) => b.classList.toggle("on", b.dataset.tod === readTod()));
+        const lab = $("tod-lbl"); if (lab) lab.textContent = readTod() === "night" ? "NIGHT" : "DAY";
+        return;
+      }
       if (sceneBtn) {
         writeScenePreset(sceneBtn.dataset.scene);
         document.querySelectorAll("#era-pick .era-terrain").forEach((b) => b.classList.toggle("on", b.dataset.scene === sceneBtn.dataset.scene));

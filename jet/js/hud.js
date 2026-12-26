@@ -165,16 +165,17 @@ export function createHud() {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(-bank);
-      for (let p = -30; p <= 30; p += 10) {
+      for (let p = -40; p <= 40; p += 5) {
         if (p === 0) continue;
-        const y = (pitch - p) * 3.1 * sc;
-        if (Math.abs(y) > 78 * sc) continue;
-        const w = (p % 20 === 0 ? 34 : 22) * sc;
-        hline(-w, y, -8 * sc, y, HGX, 1.05);
-        hline(8 * sc, y, w, y, HGX, 1.05);
-        htext(String(Math.abs(p)), w + 12 * sc, y, HGX, 8 * sc);
+        const y = (pitch - p) * 3.35 * sc;
+        if (Math.abs(y) > 86 * sc) continue;
+        const major = p % 10 === 0;
+        const w = (major ? (p % 20 === 0 ? 38 : 26) : 14) * sc;
+        hline(-w, y, -8 * sc, y, "#7dffb4", major ? 1.35 : 0.9);
+        hline(8 * sc, y, w, y, "#7dffb4", major ? 1.35 : 0.9);
+        if (major) htext(String(Math.abs(p)), w + 12 * sc, y, "#7dffb4", 8.4 * sc);
       }
-      hline(-42 * sc, (pitch) * 3.1 * sc, 42 * sc, (pitch) * 3.1 * sc, HGX, 1.2);
+      hline(-46 * sc, pitch * 3.35 * sc, 46 * sc, pitch * 3.35 * sc, "#9dffc8", 1.45);
       ctx.restore();
       if (locked) {
         const dmd = 11 * sc;
@@ -316,7 +317,7 @@ export function createHud() {
       const lab = cockpitView ? "CHASE" : "CAM";
       if (camBtn.textContent !== lab) camBtn.textContent = lab;
     }
-    paintNV(!!s.night && document.body.classList.contains("in-game"));
+    paintNV(false);
     if (!s.player) return;
     const cam = s.camera;
     try { drawHMD(s, dt); } catch (e) { /* never break the frame */ }
@@ -499,7 +500,7 @@ export function createHud() {
       missileArc(m.p, cam);
     }
     // CCIP marker
-    if (s.ccip) { const pr = project(s.ccip, cam); if (pr.on) { circle(pr.x, pr.y, 9, "#ff8a2a", 3); ctx.fillStyle = "#ff8a2a"; ctx.beginPath(); ctx.arc(pr.x, pr.y, 3, 0, 7); ctx.fill(); } }
+    if (s.ccip) { const pr = project(s.ccip, cam); if (pr.on) { ctx.save(); ctx.shadowColor = "rgba(80,255,160,.85)"; ctx.shadowBlur = 10; circle(pr.x, pr.y, 16, "#7dffb4", 2.4); circle(pr.x, pr.y, 8, "#ffd27a", 1.6); ctx.fillStyle = "#eafff2"; ctx.beginPath(); ctx.arc(pr.x, pr.y, 2.6, 0, 7); ctx.fill(); ctx.restore(); } }
     // b21: bomb aim: line from the impact point to the snapped ground target + a bright cross on the target
     if (s.bombAim) {
       const pa = project(s.bombAim, cam), pc = s.ccip ? project(s.ccip, cam) : null;
@@ -787,7 +788,7 @@ export function createHud() {
         const show = mode === "load" || mode === "reload" || mode === "ready";
         op.classList.toggle("hidden", !show);
         if (show) {
-          $n("ops-title").textContent = tr(mode === "ready" ? "AIRCRAFT READY" : mode === "load" ? "LOADING AMMO + FUEL" : "REFUELING + REARMING");
+          $n("ops-title").textContent = `${s.missionName ? s.missionName + " · " : ""}${tr(mode === "ready" ? "AIRCRAFT READY · FUEL & WEAPONS LOADED" : mode === "load" ? "LOADING AMMO + FUEL" : "REFUELING + REARMING")}`;
           const k = s.opsK || { kf: 1, ka: 1 };
           $n("ops-fuel").style.width = (k.kf * 100).toFixed(0) + "%"; $n("ops-ammo").style.width = (k.ka * 100).toFixed(0) + "%";
           $n("btn-takeoff").classList.toggle("hidden", mode !== "ready");
