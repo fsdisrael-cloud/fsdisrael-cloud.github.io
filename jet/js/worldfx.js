@@ -153,7 +153,9 @@ export function createWorldFx(scene) {
         vec3 sunC = mix(uSunC, vec3(1.0, 0.62, 0.28), 0.42 + uStorm * 0.4);
         float sunAlign = pow(max(dot(normalize(V.xz + 1e-4), normalize(L.xz + 1e-4)), 0.0), 6.0);
         float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 28.0) * (0.35 + 0.65 * sunAlign);
-        col += sunC * (spec * mix(9.6, 3.2, uStorm) + glitter * 12.4 + sunPath * 6.8);
+        col += sunC * (spec * mix(12.8, 3.6, uStorm) + glitter * 16.8 + sunPath * 11.4);
+        float gleam = pow(max(dot(N, H), 0.0), 42.0) * (0.22 + 0.78 * sunAlign);
+        col += sunC * gleam * mix(2.6, 0.7, uStorm);
         float streak = fbm(rot2(0.401426) * vec2(vWP.x * 0.018, vWP.z * 0.006) + vec2(t * 0.05, -t * 0.03));
         float foamN = fbm(rot2(1.972222) * vWP.xz * 0.017 + vec2(t * 0.07, -t * 0.04));
         float foam = smoothstep(0.78, 0.95, foamN) * streak * close * 0.22;

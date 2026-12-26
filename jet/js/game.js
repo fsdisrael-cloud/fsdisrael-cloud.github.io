@@ -10,7 +10,7 @@ import { createWrightFlyer } from "./wright.js?v=88c";
 import { createWarbird } from "./warbird.js?v=88c";
 import { createSpacecraft } from "./spacecraft.js?v=88c";
 import { createCinema } from "./cinema.js?v=85a";
-import { createWorldFx } from "./worldfx.js?v=88c";
+import { createWorldFx } from "./worldfx.js?v=90a";
 import { fogForMission, fogColorFor } from "./glworld.js?v=87a";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
@@ -22,10 +22,13 @@ import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=87d";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=89a";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
 import { biomeForLevel } from "./biomes.js?v=89a";
-import { createSceneDressing } from "./scenes89.js?v=89u";
+import { createSceneDressing } from "./scenes89.js?v=90a";
 import { dressTarget, seatTarget, tickTargetSignature, reseatMoving } from "./targets89.js?v=89p";
 import { attachJetSignature, tickJetSignature, addGiftShaft, tickGiftShaft, corridorGiftPoint } from "./combat89.js?v=89p";
-import { enhanceEjectRig, makeMilitaryChute, setChuteStage, ejectCameraBetweenLegs, ejectCameraChute } from "./eject89.js?v=89v";
+import { enhanceEjectRig, makeMilitaryChute, setChuteStage, ejectCameraBetweenLegs, ejectCameraChute } from "./eject89.js?v=90c";
+import { createCinemaFx } from "./fx90.js?v=90g";
+import { dressRedAce, tickRedAce, killCallout, showArcadeCallout, showComboHud, wavePlan } from "./combat90.js?v=90d";
+import { noseCamPose, noseCamFov, boomCamPose } from "./mslcam90.js?v=90a";
 import { createJetFx } from "./jetfx.js?v=87a";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=88a";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
@@ -94,6 +97,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const worldFx = createWorldFx(scene);
   const sceneDress = createSceneDressing(scene);
   const jetFx = createJetFx(scene);
+  const cinemaFx = createCinemaFx(scene);
+  let waveN = 1, aceSpawned = false, waveCool = 0;
   const CRAFT_IDS = ["jet", "wright", "warbird", "chopper", "roadster", "spacecraft"];
   const isCraftId = (id) => CRAFT_IDS.includes(id);
   function craftScale(id = craft) {
@@ -470,6 +475,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     audio.explosion(big, d);
     boomLight.position.copy(p); boomLight.position.y += size * 0.5; boomLight.distance = size * 22; boomLight.intensity = Math.max(boomLight.intensity, size * size * (14 + big * 8));
     if (player && d < 420) shake = Math.max(shake, 0.16 + Math.min(0.22, (420 - d) / 1400));
+    try { cinemaFx.spawnBoom(p, size, big); } catch { /* ignore */ }
+    if (player) {
+      const distK = Math.max(0.08, Math.min(1, 1 - d / 1800));
+      shake = Math.max(shake, (0.18 + big * 0.22) * distK);
+    }
   }
 
   // ---------- player ----------
@@ -1292,6 +1302,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     Object.assign(stats, { shots: 0, hits: 0, rockets: 0, bombs: 0, kills: {}, rings: 0, damage: 0, crashes: 0, loops: 0 });
     criticalUntil = 0; bossSpawned = false; lastDamage = -10; serviceAt = 0; flareAt = -9;
     combo = 0; lastKillT = -99; waveT = -14; fires.length = 0; orbitAccum = 0; lastYaw = 0; lockTarget = null; lockCand = null; lockTime = 0;
+    waveN = 1; aceSpawned = false; waveCool = 0; try { cinemaFx.clear(); } catch { /* ignore */ }
     plane.position.copy(player.pos);
     updatePlaneTransform();
     if (craft === "chopper") {
@@ -1337,6 +1348,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const p of [...rockets, ...missiles, ...bombs]) { p.active = false; p.o.visible = false; }
     for (const e of explosions) { e.active = false; e.g.visible = false; }
     for (const d of debris) { d.active = false; d.g.visible = false; }
+    try { cinemaFx.clear(); } catch { /* ignore */ }
     for (const z of prizes) scene.remove(z.mesh); prizes.length = 0;
     if (terrain) { scene.remove(terrain.detail, terrain.far); terrain.dispose(); terrain = null; }
     try { sceneDress.clear(); } catch { /* ignore */ }
@@ -2301,7 +2313,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         setChuteStage(rig.chute, k < 0.35 ? k / 0.35 * 0.45 : k < 0.7 ? 0.45 + (k - 0.35) / 0.35 * 0.4 : 0.85 + (k - 0.7) / 0.3 * 0.15);
         if (rig.pilotChute) { rig.pilotChute.visible = k < 0.85; rig.pilotChute.position.set(0, 10 + k * 4, 0); }
         if (rig.cineLegs) rig.cineLegs.visible = false;
-        rig.root.traverse((o) => { if (o.name === "rocketView89" || o.name === "rocketSmoke89" || o.name === "rocket89") o.visible = false; });
+        rig.root.traverse((o) => { if (o.name === "rocketView89" || o.name === "rocketSmoke89" || o.name === "rocket89" || o.name === "rocketView90" || o.name === "rocketSmoke90") o.visible = false; });
         try { document.body.classList.add("eject-chute"); const st = document.getElementById("eject-status"); if (st) st.textContent = "CHUTE OPEN"; } catch { /* ignore */ }
         e.vel.y += (-6.4 - e.vel.y) * (1 - Math.exp(-dt * 1.7)); e.vel.x *= Math.exp(-dt * 0.72); e.vel.z *= Math.exp(-dt * 0.72); e.vel.x += 2.1 * dt; e.vel.z += 1.15 * dt;
         if (!e.land) {
@@ -2624,7 +2636,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         explode(t.pos.clone().add(tA.set(14, 10, -10)), size * 0.72, 2.2);
         blast(t.pos, 110, 18);
       }
-      if (t.kind === "jet") { slowT = Math.max(slowT, 0.55); killCamT = 0.85; shake = Math.max(shake, 2.2); spawnDebris(t.pos, 14, 95, t.vel); explode(t.pos.clone().add(tA.set(8, 6, -4)), 28, 2.1); explode(t.pos.clone().add(tA.set(-10, 2, 8)), 18, 1.5); shock(t.pos.clone(), 160); shock(t.pos.clone(), 260); for (let i = 0; i < 10; i++) puff(t.pos, tA.set((Math.random() - 0.5) * 30, Math.random() * 10, (Math.random() - 0.5) * 30), 3, 12, 2.5, 0x3d3d42); try { placeGift(pickGiftKind(), t.pos.clone().add(tA.set(0, 40, 0))); } catch { /* gift drop */ } }
+      if (t.kind === "jet") { slowT = Math.max(slowT, 0.55); killCamT = 0.85; shake = Math.max(shake, 2.2); spawnDebris(t.pos, 14, 95, t.vel); explode(t.pos.clone().add(tA.set(8, 6, -4)), 28, 2.1); explode(t.pos.clone().add(tA.set(-10, 2, 8)), 18, 1.5); shock(t.pos.clone(), 160); shock(t.pos.clone(), 260); for (let i = 0; i < 10; i++) puff(t.pos, tA.set((Math.random() - 0.5) * 30, Math.random() * 10, (Math.random() - 0.5) * 30), 3, 12, 2.5, 0x3d3d42); try { placeGift(t.redAce ? "moab" : pickGiftKind(), t.pos.clone().add(tA.set(0, 40, 0))); } catch { /* gift drop */ } }
       if (t.kind === "boss" || t.kind === "bossweapon") { slowT = Math.max(slowT, 0.55); killCamT = 0.85; shake = Math.max(shake, 2.4); }
       if (t.kind === "boss") {
         for (let i = 0; i < 6; i++) explode(t.pos.clone().add(tA.set((Math.random() - 0.5) * 80, Math.random() * 30, (Math.random() - 0.5) * 50)), 48, 2.2);
@@ -2638,10 +2650,18 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (!byAlly) bumpSkill(t.kind === "jet" ? 0.05 : 0.03);
     if (tapTarget === t) { tapTarget = null; tapT = 0; }
     if (!byAlly) { combo = (elapsed - lastKillT < 4.5) ? combo + 1 : 1; lastKillT = elapsed; }
-    const pts = byAlly ? 0 : Math.round((t.kind === "boss" ? 1500 : t.kind === "bossweapon" ? 180 : POINTS[t.kind] || 50) * Math.min(4, 1 + (combo - 1) * 0.25));
+    const aceBonus = t.redAce ? 4200 : 0;
+    const pts = byAlly ? 0 : Math.round((t.kind === "boss" ? 1500 : t.kind === "bossweapon" ? 180 : POINTS[t.kind] || 50) * Math.min(4, 1 + (combo - 1) * 0.25)) + aceBonus;
     score += pts;
 
-    if (!byAlly) events.onPop?.(pts, combo, t.kind);
+    if (!byAlly) {
+      events.onPop?.(pts, combo, t.kind);
+      try { showComboHud(combo); showArcadeCallout(killCallout(t.kind, t.redAce), t.redAce ? "ace" : "good"); } catch { /* ignore */ }
+      if (t.redAce) {
+        events.toast?.("ACE DOWN", "good");
+        try { placeGift("overdrive", t.pos.clone().add(tA.set(18, 50, -12))); placeGift("shield", t.pos.clone().add(tA.set(-16, 46, 10))); } catch { /* ignore */ }
+      }
+    }
     if (t.kind !== "balloon" && t.kind !== "jet") { fires.push({ pos: t.pos.clone(), t: 0, life: 16 + Math.random() * 12, e: 0, big: t.kind === "ship" || (t.kind === "base" && t.sub === "fuel") ? 2 : 1 }); try { placeGift(pickGiftKind(), t.pos.clone().setY(Math.max(t.pos.y + 80, (player?.pos.y || 200)))); } catch { /* gift drop */ } }
     const qk = t.kind === "ship" && t.quota ? "jet" : t.kind;   // b32: enemy warships count in the enemy quota
     if (progress[qk] != null) {
@@ -2665,6 +2685,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (ended || !L) return;
     const more = !!(jetSpawner && jetSpawner.remaining > 0);
     if (!more && enemiesAlive() === 0 && elapsed > 2.5) {
+      if (!aceSpawned) { aceSpawned = true; spawnRedAce(); return; }
       if ((L.n || 0) % 5 === 0 && !bossSpawned) { bossSpawned = true; spawnBoss(); events.toast?.("BOSS INBOUND", "warn"); return; }
       finish("complete");
     }
@@ -2813,6 +2834,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     b.p.copy(tA.set(0, -1.4, 0.2).applyMatrix4(plane.matrixWorld));
     b.v.copy(player.vel).add(tB.set(0, -8, 0));
     b.o.visible = true; b.o.scale.setScalar(3.2);
+    watchWeapon(b, "BOMB");
     audio.bombRelease(); events.toast?.("MOAB AWAY", "bad");
     return true;
   }
@@ -2913,6 +2935,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     else { score += 1000; events.toast?.("+1000", "good"); }
     audio.gift?.();
     flashGift(z.kind);
+    try { showArcadeCallout("SUPPLY ACQUIRED", "good"); } catch { /* ignore */ }
   }
   function retireGift(z) {
     const m = z.mesh; if (!m) return;
@@ -3563,10 +3586,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       });
     } catch (e) { /* keep flying */ }
     try { updateCasForces(targets, dt, player, { enemyShot, launchSam, groundAt, elapsed }); } catch (e) { /* ignore */ }
+    try { cinemaFx.tickMach(dt, { plane, player, throttle, boost: (controls.boost() || throttle > 0.9) ? 1 : 0, craft, crashing: !!crashing, audio }); } catch { /* ignore */ }
+    try { cinemaFx.tickBooms(dt, camera); } catch { /* ignore */ }
     sky.update(dt, camera.position, player.vel);
     tickJetLights();
     try { const fleet = targets.filter((t) => t.alive && t.kind === "ship"); if (pad?.obj) fleet.push({ alive: true, pos: pad.pos, yaw: pad.heading || 0 }); worldFx.update(dt, camera.position, fleet, strip || pad, elapsed, L?.weather === "storm" || L?.time === "dusk"); } catch (e) { /* keep flying */ }
-    try { sceneDress.update(dt, elapsed); } catch { /* ignore */ }
+    try { sceneDress.update(dt, elapsed, camera); } catch { /* ignore */ }
     if (scene.fog && L) {
       const stormMood = L.weather === "storm" || L.time === "dusk";
       scene.fog.density = fogForMission(L.n, stormMood || L.weather === "fog", elapsed) * (L.weather === "fog" ? 6.4 : 1.45);
@@ -3620,6 +3645,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     }
     // jet waves
     if (jetSpawner) {
+      waveCool -= dt;
+      const plan = wavePlan(1 + Math.floor(elapsed / 26));
+      if (plan.wave > waveN && waveCool <= 0) {
+        waveN = plan.wave;
+        jetSpawner.atOnce = Math.max(jetSpawner.atOnce, plan.atOnce);
+        waveCool = 8;
+        events.toast?.(plan.toast, "warn");
+        try { showArcadeCallout(plan.toast, "warn"); } catch { /* ignore */ }
+      }
       const alive = targets.filter((t) => t.kind === "jet" && t.alive).length;
       if (alive < jetSpawner.atOnce && jetSpawner.remaining > 0) {
         const first = jetSpawner.n < jetSpawner.atOnce, k = jetSpawner.n++ % 3;
@@ -3871,6 +3905,18 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     return g;
   }
   const DUEL_GAP = 520, DUEL_TURN = 0.52;   // three-quarter chase so decks, wings and turrets read
+  function spawnRedAce() {
+    const t = spawnJetAhead(player.pos, false);
+    t.redAce = true; t.hp = t.maxHp = 14; t.speed = 176; t.mode = "chase"; t.flyby = false;
+    t.name = "RED ACE";
+    try { dressRedAce(t.obj); attachJetSignature(t); } catch { /* ignore */ }
+    const f = fwdFrom(player.yaw, player.pitch, V());
+    t.pos.copy(player.pos).addScaledVector(f, 520); t.pos.y += 28;
+    t.yaw = player.yaw + Math.PI; t.obj.position.copy(t.pos);
+    events.toast?.("RED ACE INBOUND", "bad");
+    try { showArcadeCallout("RED ACE INBOUND", "ace"); } catch { /* ignore */ }
+    return t;
+  }
   function spawnBoss() {
     const plan = bossPlan(L.n || 5) || { kind: "bomber", name: "STRATOFORTRESS", variant: 0 };
     const kind = plan.kind === "seven" ? "form" : plan.kind;
@@ -4021,9 +4067,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const jk = dist < 1100 ? 1 : 0.3;
     t.jinkS = (t.jinkS || 0) + (t.jinkDir * t.jinkAmp * jk * (inFront ? 0.5 : 1) - (t.jinkS || 0)) * Math.min(1, dt * 1.4);   // b68: jinks flow as swooping S-curves, no snapping
     const wantYaw = Math.atan2(-gx, -gz) + t.jinkS;
-    const turn = (0.58 + L.difficulty * 0.3) * (1 - 0.5 * ezv());   // beginners: the jets turn slower than the player can
+    const turn = (0.58 + L.difficulty * 0.3) * (1 - 0.5 * ezv()) * (t.redAce ? 1.85 : 1);   // beginners: the jets turn slower than the player can
     let yr = THREE.MathUtils.clamp(wrapPi(wantYaw - t.yaw) * 1.3, -turn, turn);
-    if (t.breakT > 0) yr = t.breakDir * 2.2;
+    if (t.breakT > 0) yr = t.breakDir * (t.redAce ? 3.1 : 2.2);
     if (!t.breakT && dist < 900 && t.speed < player.speed * 0.92) { t.scissor = (t.scissor || 0) + dt; yr += Math.sin(t.scissor * 2.4) * 0.85; }
     t.yr = (t.yr || 0) + (yr - (t.yr || 0)) * Math.min(1, dt * 3.2);   // b68: turn rate builds up and eases off like a real airframe (roll-in, then pull)
     t.yaw += t.yr * dt;
@@ -4044,6 +4090,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     t.obj.userData.beacon.visible = Math.sin(t.t * 7) > 0;
     t.obj.userData.burn?.(1, 0.9);
     try { tickJetSignature(t, scene, elapsed, puff); } catch { /* ignore */ }
+    if (t.redAce) { try { tickRedAce(t, dt, player, (ac) => enemyFlares(ac, null)); } catch { /* ignore */ } }
     if ((t.ct -= dt) <= 0 && dist < 5500) { t.ct = 0.06; tD.set(0, 0, 7.5).applyEuler(t.obj.rotation).add(t.pos); puff(tD, null, 2.8, 10, 1.7, 0xeef4ff); }
     t.manT = (t.manT || 0) - dt;
     if (t.manT <= 0 && dist < 1400) {
@@ -4276,8 +4323,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     return best;
   }
   function placeBoomCam() {
-    tA.copy(WC.lastV); if (tA.lengthSq() < 1e-4) tA.set(0, 0, -1); else tA.normalize();
-    WC.camP.copy(WC.boomP || WC.lastP).addScaledVector(tA, -26); WC.camP.y += 7;
+    boomCamPose(WC.boomP || WC.lastP, WC.lastV, WC.camP);
     const gy = groundAt(WC.camP.x, WC.camP.z) + 5;
     if (WC.camP.y < gy) WC.camP.y = gy;
   }
@@ -4302,17 +4348,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         WC.lastP.copy(o.p); WC.lastV.copy(o.v);
         WC.tgt = camTarget(o); WC.dist = WC.tgt ? WC.tgt.pos.distanceTo(o.p) : 0;
         if (WC.tgt) {
-          tA.subVectors(WC.tgt.pos, o.p);
-          if (tA.lengthSq() < 1e-4) tA.copy(o.v);
-          if (tA.lengthSq() < 1e-4) tA.set(0, 0, -1); else tA.normalize();
-          const lead = Math.min(3.4, Math.max(1.2, WC.dist - 12));
-          WC.camP.copy(o.p).addScaledVector(tA, lead);
-          WC.camP.y += 0.55;
+          noseCamPose(o, WC.tgt, WC.camP, WC.boomP);
           WC.boomP.copy(WC.tgt.pos);
         } else {
-          tA.copy(o.v); if (tA.lengthSq() < 1e-4) tA.set(0, 0, -1); else tA.normalize();
-          WC.camP.copy(o.p).addScaledVector(tA, 3.2);
-          WC.camP.y += 0.55;
+          noseCamPose(o, null, WC.camP, WC.boomP || (WC.boomP = V()));
         }
       } else {
         WC.boomP.copy(WC.tgt?.pos || WC.lastP);
@@ -4350,17 +4389,16 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       cam.position.copy(WC.camP);
       if (WC.tgt && (WC.tgt.alive || WC.dist < 40)) {
         cam.lookAt(WC.tgt.pos);
-        const close = Math.max(0, Math.min(1, 1 - WC.dist / 1100));
-        fov = 38 - close * 3;
+        fov = noseCamFov(WC.dist);
       } else {
         tA.copy(WC.lastV); if (tA.lengthSq() < 1e-4) tA.set(0, 0, -1); else tA.normalize();
         cam.lookAt(tB.copy(WC.lastP).addScaledVector(tA, 90));
-        fov = 40;
+        fov = 44;
       }
     } else {
       cam.position.copy(WC.camP);
       cam.lookAt(WC.boomP || WC.lastP);
-      fov = WC.state === "boom" ? 38 : 40;
+      fov = WC.state === "boom" ? 42 : 40;
     }
     cam.fov = fov; cam.near = 0.35; cam.updateProjectionMatrix();
     cam.up.set(0, 1, 0);
@@ -4685,6 +4723,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       aAlp.setX(n, (p.big ? 0.85 : 0.7) * Math.pow(1 - k, 1.25) * Math.min(1, p.t / 0.07));
       n++;
     }
+    try { cinemaFx.tickBooms(dt, camera); } catch { /* ignore */ }
     puffMesh.count = puffOutline.count = n;
     puffMesh.instanceMatrix.needsUpdate = puffOutline.instanceMatrix.needsUpdate = true;
     aCol.needsUpdate = aAlp.needsUpdate = true;
@@ -4776,6 +4815,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       critical: criticalUntil ? Math.max(0, criticalUntil - elapsed) : 0,
       six: sixT > 0, night: L?.run?.time === "night", lockTarget, lockCand, lockTime, track: trackOn, counts: countTargets(), lives, livesMax: LIVES_MAX, moabs, shields, shieldT, laserT, giftGot, gifts: prizes.map((z) => ({ x: z.p.x, y: z.p.y, z: z.p.z, kind: z.kind, worth: z.worth || 0, mark: GIFT_MARK[z.kind] || "+", col: "#" + ((z.col || GIFT_COL[z.kind] || 0xfff2c4).toString(16).padStart(6, "0")) })), ops: ops ? ops.mode : null, opsK: ops ? { kf: ops.kf || 0, ka: ops.ka || 0 } : null, hasStrip: !!(strip || pad), runways: [strip && { x: strip.pos.x, z: strip.pos.z, hd: strip.hd }, pad && { x: pad.pos.x, z: pad.pos.z, hd: pad.heading }].filter(Boolean), hull: player ? Math.max(0, player.hp) : 100, fuel: fuelV,  ccip, bombAim: aimPos, bombLocked: !!bombLock, bombKind: bombLock ? bombLock.kind : (selTgt ? selTgt.kind : ""), bombName: bombLock ? kindName(bombLock) : "", bombDist: bombLock ? bombLock.pos.distanceTo(player.pos) : 0, bombSel: !!selTgt, tgtFlash, alert: alertMsg, camera, missiles, half, center, elapsed,
       missionName: L?.missionName || "", missionObj: L?.missionObj || (L?.objectives || []).map((o) => o.label).filter(Boolean)[0] || "",
+      combo, wave: waveN, redAce: targets.find((q) => q.alive && q.redAce) || null,
       fwd: player ? fwdFrom(player.yaw, player.pitch, V()) : null,
       boost: !!(controls.boost() || throttle > 0.94), craft, incoming: missiles.some((m) => m.active && m.enemy),
       coldGas: craft === "roadster" && (Math.abs(controls.stick.roll) > 0.18 || Math.abs(controls.stick.pitch) > 0.18 || !!(controls.brake && controls.brake()) || throttle > 0.9),
@@ -5200,7 +5240,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z) + (kind === "desert" ? 145 : 190), kind === "desert" ? 155 : 210);
         player.pitch = kind === "desert" ? -0.20 : -0.26; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0, "YXZ"));
         player.speed = 165; updatePlaneTransform(); snapCamera();
-        const f = fwdFrom(player.yaw, 0, V()), r = V(-f.z, 0, f.x);
+        const f = fwdFrom(player.yaw, 0, V()), r = V().set(-f.z, 0, f.x);
         let n = 0;
         for (const t of targets) {
           if (!t.alive || !["tank", "sam", "flak", "base"].includes(t.kind)) continue;
@@ -5240,6 +5280,78 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         }
         camera.updateProjectionMatrix();
         return true;
+      },
+      b90Boom: () => {
+        if (!player) return null;
+        ops = null;
+        let js = targets.filter((t) => t.alive && t.kind === "jet" && !t.heli);
+        if (!js[0]) { spawnJetAhead(player.pos, false); js = targets.filter((t) => t.alive && t.kind === "jet" && !t.heli); }
+        const f = fwdFrom(player.yaw, player.pitch, V()), r = V().set(-f.z, 0, f.x).normalize();
+        if (js[0]) { js[0].pos.copy(player.pos).addScaledVector(f, 210).addScaledVector(r, 36); js[0].pos.y += 10; js[0].obj.position.copy(js[0].pos); lockTarget = js[0]; lockCand = js[0]; lockTime = 1.6; }
+        combo = 3; lastKillT = elapsed;
+        try { showComboHud(3); showArcadeCallout("SPLASH ONE", "good"); } catch { /* ignore */ }
+        const boomP = player.pos.clone().addScaledVector(f, 170).addScaledVector(r, -78); boomP.y -= 10;
+        cinemaFx.spawnBoom(boomP, 12, 1.8, true);
+        try { cinemaFx.tickBooms(0.05, camera); } catch { /* ignore */ }
+        try { fireRocket(); } catch { /* ignore */ }
+        const live = rockets.find((x) => x.active);
+        if (live && js[0]) { live.p.copy(player.pos).addScaledVector(f, 78).addScaledVector(r, 18); live.p.y += 2; live.v.subVectors(js[0].pos, live.p).normalize().multiplyScalar(240); live.target = js[0]; live.o.position.copy(live.p); watchWeapon(live, "MSL 1"); updateWeaponCam(0.016); }
+        player.pitch = -0.04; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0, "YXZ"));
+        player.speed = 190; updatePlaneTransform(); snapCamera();
+        events.onHit?.(true);
+        try { const h = document.getElementById("hitmark"); if (h) { h.classList.add("on", "kill"); } } catch { /* ignore */ }
+        return { combo, wc: WC.state, jets: js.length, boom: cinemaFx.liveBooms() };
+      },
+      b90Ace: () => {
+        if (!player) return null;
+        ops = null;
+        let ace = targets.find((t) => t.alive && t.redAce) || spawnRedAce();
+        const f = fwdFrom(player.yaw, player.pitch, V()), r = V().set(-f.z, 0, f.x).normalize();
+        ace.pos.copy(player.pos).addScaledVector(f, 118).addScaledVector(r, 38); ace.pos.y -= 6;
+        ace.yaw = player.yaw + 2.15; ace.obj.position.copy(ace.pos); ace.obj.rotation.set(0.04, ace.yaw, -0.55, "YXZ");
+        ace.obj.visible = true;
+        lockTarget = ace; lockCand = ace; lockTime = 1.8; tapTarget = ace;
+        player.pitch = -0.16; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0, "YXZ"));
+        player.speed = 188; updatePlaneTransform(); snapCamera();
+        return { ace: true, hp: ace.hp, maxHp: ace.maxHp, mission: L?.missionName, obj: L?.missionObj };
+      },
+      b90Mach: () => {
+        if (!player) return null;
+        ops = null;
+        const w = waterSpot(player.pos.x, player.pos.z, 2800) || waterSpot(center.x, center.z, half * 0.55);
+        if (w) { player.pos.x = w.x; player.pos.z = w.z; }
+        player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z) + 210, 240);
+        player.yaw = 0.55; player.pitch = -0.06; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.12, "YXZ"));
+        player.speed = 310; throttle = 0.98;
+        lowAlt = false;
+        updatePlaneTransform(); snapCamera();
+        try { cinemaFx.tickMach(0.2, { plane, player, throttle: 0.98, boost: 1, craft, crashing: false, audio }); } catch { /* ignore */ }
+        return { throttle, speed: player.speed, craft, water: !!(w) };
+      },
+      b90City: () => {
+        if (!player) return null;
+        ops = null;
+        try { /* reuse city pose */ } catch { /* ignore */ }
+        const w = terrain?.center || center;
+        player.pos.set(w.x - 40, 0, w.z + 460); player.yaw = 0.08;
+        player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z) + 190, 210);
+        player.pitch = -0.22; player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0, "YXZ"));
+        player.speed = 175; updatePlaneTransform(); snapCamera();
+        let n = 0;
+        const f = fwdFrom(player.yaw, 0, V()), r = V().set(-f.z, 0, f.x);
+        for (const t of targets) {
+          if (!t.alive || !["tank", "sam", "flak", "base"].includes(t.kind)) continue;
+          t.pos.x = player.pos.x + f.x * (220 + n * 48) + r.x * ((n % 3) - 1) * 55;
+          t.pos.z = player.pos.z + f.z * (220 + n * 48) + r.z * ((n % 3) - 1) * 55;
+          t.pos.y = groundAt(t.pos.x, t.pos.z);
+          try { seatTarget(t, groundAt); } catch { /* ignore */ }
+          n++; if (n >= 6) break;
+        }
+        let js = targets.filter((t) => t.alive && t.kind === "jet" && !t.heli);
+        if (!js[0]) spawnJetAhead(player.pos, false);
+        js = targets.filter((t) => t.alive && t.kind === "jet" && !t.heli);
+        if (js[0]) { js[0].pos.copy(player.pos).addScaledVector(f, 280).addScaledVector(r, 40); js[0].pos.y += 20; js[0].obj.position.copy(js[0].pos); }
+        return { mission: L?.missionName, obj: L?.missionObj, placed: n };
       },
       inspectCam: (d = 9.5) => { inspectDist = d; snapCamera(); return inspectDist; },
       inspectOff: () => { inspectDist = 0; snapCamera(); return 0; },

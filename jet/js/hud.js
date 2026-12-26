@@ -443,6 +443,17 @@ export function createHud() {
     /* b21: horizon cue line removed (read as stray streaks across the sky) */
     const boss=s.targets.find(t=>t.alive&&t.kind==="boss");
     if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));const by=Math.max(H*.11,58);ctx.save();ctx.strokeStyle="rgba(255,180,110,.55)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.66,by);ctx.stroke();ctx.strokeStyle="#ffb060";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.34+(W*.32)*Math.max(0,hp),by);ctx.stroke();htext(`${boss.name}   ${pods} WPNS`, W*.5, by-12, "#ffd2a8", 10);ctx.restore();}
+    const ace = s.redAce || s.targets.find((t) => t.alive && t.redAce);
+    if (ace) {
+      const by = Math.max(H * 0.11, 58) + (boss ? 22 : 0);
+      const hp = Math.max(0, ace.hp / Math.max(1, ace.maxHp || 14));
+      ctx.save();
+      ctx.fillStyle = "rgba(20,4,6,0.55)"; ctx.fillRect(W * 0.32, by - 5, W * 0.36, 10);
+      ctx.fillStyle = "#ff2a22"; ctx.fillRect(W * 0.32, by - 3, W * 0.36 * hp, 6);
+      htext("RED ACE", W * 0.5, by - 14, "#ff8a78", 11);
+      ctx.restore();
+    }
+    if ((s.combo || 0) >= 2) htext("COMBO x" + s.combo, W * 0.5, H * 0.22, "#ffe27a", 13);
     if(s.landingGuide){const g=s.landingGuide,cx=W*.5,cy=H*.43;ctx.save();ctx.strokeStyle="rgba(220,245,240,.6)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-42,cy);ctx.lineTo(cx+42,cy);ctx.moveTo(cx,cy-32);ctx.lineTo(cx,cy+32);ctx.stroke();const ex=Math.max(-32,Math.min(32,-g.x*.5)),ey=Math.max(-24,Math.min(24,g.dy*.6));ctx.strokeStyle="#ffb34b";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(cx+ex,cy-25);ctx.lineTo(cx+ex,cy+25);ctx.moveTo(cx-32,cy+ey);ctx.lineTo(cx+32,cy+ey);ctx.stroke();label(cx,cy+48,g.carrier?"CARRIER APPROACH":"RUNWAY APPROACH","#ffce8b",10);ctx.restore();}
     // incoming missiles + directional warning arc
     for (const m of s.missiles) if (m.active) {
