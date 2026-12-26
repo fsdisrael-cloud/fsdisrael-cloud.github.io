@@ -1,93 +1,230 @@
-// Build 90: volumetric cinema explosions, Mach-cone vapor ring, oasis sun shimmer.
+// Build 91: photoreal volumetric explosions + Prandtl-Glauert vapor cone, oasis sun shimmer.
 import * as THREE from "three";
 
-const BOOMS = 8;
+const BOOMS = 6;
+const MACH_OPACITY_MAX = 0.28;
 
-function addMat(color, opacity = 0.9) {
-  return new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity, depthWrite: false, fog: false,
-    blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+function canvasTex(draw, size = 256) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  draw(g, size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  return t;
+}
+
+function fireballTex() {
+  return canvasTex((g, s) => {
+    const cx = s * 0.5, cy = s * 0.5;
+    const grd = g.createRadialGradient(cx, cy, s * 0.02, cx, cy, s * 0.49);
+    grd.addColorStop(0.00, "rgba(255,252,230,1)");
+    grd.addColorStop(0.10, "rgba(255,236,170,0.96)");
+    grd.addColorStop(0.22, "rgba(255,176,64,0.90)");
+    grd.addColorStop(0.40, "rgba(255,92,28,0.78)");
+    grd.addColorStop(0.58, "rgba(196,28,16,0.52)");
+    grd.addColorStop(0.74, "rgba(72,28,22,0.22)");
+    grd.addColorStop(0.88, "rgba(28,22,20,0.08)");
+    grd.addColorStop(1.00, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * s * 0.28;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      const rad = 6 + Math.random() * 18;
+      const puff = g.createRadialGradient(x, y, 0, x, y, rad);
+      puff.addColorStop(0, `rgba(255,${140 + Math.random() * 80 | 0},40,${0.10 + Math.random() * 0.16})`);
+      puff.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = puff;
+      g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+    }
   });
 }
 
-function smokeMat(color, opacity = 0.55) {
+function coreTex() {
+  return canvasTex((g, s) => {
+    const cx = s * 0.5, cy = s * 0.5;
+    const grd = g.createRadialGradient(cx, cy, 0, cx, cy, s * 0.48);
+    grd.addColorStop(0.00, "rgba(255,255,245,1)");
+    grd.addColorStop(0.18, "rgba(255,236,180,0.92)");
+    grd.addColorStop(0.42, "rgba(255,176,70,0.55)");
+    grd.addColorStop(0.70, "rgba(255,90,24,0.16)");
+    grd.addColorStop(1.00, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+  }, 128);
+}
+
+function smokeTex() {
+  return canvasTex((g, s) => {
+    const cx = s * 0.5, cy = s * 0.5;
+    g.clearRect(0, 0, s, s);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + Math.random() * 0.4;
+      const r = s * (0.08 + Math.random() * 0.22);
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.86;
+      const rad = s * (0.16 + Math.random() * 0.16);
+      const puff = g.createRadialGradient(x, y, rad * 0.08, x, y, rad);
+      const tone = 18 + Math.random() * 28;
+      puff.addColorStop(0, `rgba(${tone + 10},${tone + 6},${tone},${0.42 + Math.random() * 0.18})`);
+      puff.addColorStop(0.55, `rgba(${tone},${tone - 2},${tone - 4},${0.22})`);
+      puff.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = puff;
+      g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+    }
+    const rim = g.createRadialGradient(cx, cy, s * 0.18, cx, cy, s * 0.49);
+    rim.addColorStop(0, "rgba(0,0,0,0)");
+    rim.addColorStop(0.72, "rgba(22,18,16,0.10)");
+    rim.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rim;
+    g.fillRect(0, 0, s, s);
+  });
+}
+
+function sparkTex() {
+  return canvasTex((g, s) => {
+    const cx = s * 0.5, cy = s * 0.5;
+    const grd = g.createRadialGradient(cx, cy, 0, cx, cy, s * 0.48);
+    grd.addColorStop(0.00, "rgba(255,248,210,1)");
+    grd.addColorStop(0.22, "rgba(255,186,70,0.85)");
+    grd.addColorStop(0.55, "rgba(255,110,28,0.28)");
+    grd.addColorStop(1.00, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+  }, 64);
+}
+
+function vaporConeTex() {
+  return canvasTex((g, s) => {
+    const img = g.createImageData(s, s);
+    for (let y = 0; y < s; y++) {
+      const v = y / (s - 1);
+      const along = Math.sin(Math.min(1, Math.max(0, (v - 0.04) / 0.92)) * Math.PI);
+      for (let x = 0; x < s; x++) {
+        const u = x / (s - 1);
+        const rim = Math.abs(u - 0.5) * 2;
+        const feather = Math.pow(1 - rim, 1.35);
+        const mist = 0.78 + 0.22 * Math.sin(u * 18 + v * 11);
+        const a = Math.max(0, along * feather * mist);
+        const i = (y * s + x) * 4;
+        img.data[i] = 198; img.data[i + 1] = 224; img.data[i + 2] = 245; img.data[i + 3] = Math.round(a * 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }, 128);
+}
+
+function vaporDiskTex() {
+  return canvasTex((g, s) => {
+    const cx = s * 0.5, cy = s * 0.5;
+    const grd = g.createRadialGradient(cx, cy, s * 0.16, cx, cy, s * 0.49);
+    grd.addColorStop(0.00, "rgba(210,230,250,0)");
+    grd.addColorStop(0.28, "rgba(214,232,250,0.55)");
+    grd.addColorStop(0.52, "rgba(230,240,255,0.85)");
+    grd.addColorStop(0.74, "rgba(200,220,240,0.28)");
+    grd.addColorStop(1.00, "rgba(180,210,235,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+  }, 128);
+}
+
+function spriteMat(map, blending, opacity = 1) {
+  return new THREE.SpriteMaterial({
+    map, transparent: true, opacity, depthWrite: false, fog: false,
+    blending, toneMapped: false,
+  });
+}
+
+function makeSprite(map, blending) {
+  const s = new THREE.Sprite(spriteMat(map, blending, 0));
+  s.frustumCulled = false;
+  return s;
+}
+
+function vaporMat(map) {
   return new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity, depthWrite: false, fog: true, side: THREE.DoubleSide,
+    map, color: 0xd7ecff, transparent: true, opacity: 0, depthWrite: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
   });
 }
 
 export function createCinemaFx(scene) {
+  const fireMap = fireballTex();
+  const coreMap = coreTex();
+  const smokeMap = smokeTex();
+  const sparkMap = sparkTex();
+  const vaporMap = vaporConeTex();
+  const diskMap = vaporDiskTex();
+
   const pool = [];
   for (let i = 0; i < BOOMS; i++) {
     const g = new THREE.Group();
     g.visible = false;
     g.frustumCulled = false;
-    const flash = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), addMat(0xfff6e0, 0.98));
+    const flash = makeSprite(coreMap, THREE.AdditiveBlending);
     flash.name = "flash";
     g.add(flash);
-    const core = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), addMat(0xffc060, 0.92));
+    const core = makeSprite(coreMap, THREE.AdditiveBlending);
     core.name = "core";
     g.add(core);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 1.0, 48), addMat(0xffe8b0, 0.85));
-    ring.name = "ring";
-    g.add(ring);
-    const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.08, 40), addMat(0xff7a28, 0.55));
-    ring2.name = "ring2";
-    g.add(ring2);
+    const fire = makeSprite(fireMap, THREE.AdditiveBlending);
+    fire.name = "fire";
+    g.add(fire);
+    const fire2 = makeSprite(fireMap, THREE.AdditiveBlending);
+    fire2.name = "fire2";
+    g.add(fire2);
     const puffs = [];
-    for (let k = 0; k < 10; k++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), addMat(k % 2 ? 0xff4a18 : 0xff8a28, 0.78));
+    for (let k = 0; k < 7; k++) {
+      const puff = makeSprite(fireMap, THREE.AdditiveBlending);
       puff.name = "puff" + k;
       g.add(puff);
       puffs.push(puff);
     }
     const sparks = [];
     for (let k = 0; k < 14; k++) {
-      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), addMat(k % 3 ? 0xffd080 : 0xfff2c8, 0.95));
+      const sp = makeSprite(sparkMap, THREE.AdditiveBlending);
       g.add(sp);
       sparks.push({ m: sp, v: new THREE.Vector3(), spin: Math.random() * 8 });
     }
     const smokes = [];
     for (let k = 0; k < 7; k++) {
-      const sm = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), smokeMat(k % 2 ? 0x1a1614 : 0x2a221c, 0.5));
+      const sm = makeSprite(smokeMap, THREE.NormalBlending);
       g.add(sm);
       smokes.push(sm);
     }
-    scene.add(g);
-    pool.push({ g, flash, core, ring, ring2, puffs, sparks, smokes, t: 0, life: 2.4, size: 18, active: false, hold: false });
+    pool.push({ g, flash, core, fire, fire2, puffs, sparks, smokes, t: 0, life: 2.4, size: 18, active: false, hold: false });
   }
 
   const mach = new THREE.Group();
   mach.name = "machCone90";
-  const ringM = new THREE.Mesh(
-    new THREE.TorusGeometry(6.8, 0.38, 10, 56),
-    new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide })
-  );
-  ringM.rotation.x = Math.PI / 2;
-  ringM.name = "machRing";
-  mach.add(ringM);
-  const cone = new THREE.Mesh(
-    new THREE.ConeGeometry(7.6, 14.5, 28, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide })
-  );
+  const coneMat = vaporMat(vaporMap);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(6.4, 13.8, 28, 1, true), coneMat);
   cone.rotation.x = Math.PI / 2;
-  cone.position.z = 4.2;
+  cone.position.z = 3.6;
   cone.name = "machCone";
   mach.add(cone);
-  const vapor = new THREE.Mesh(
-    new THREE.TorusGeometry(5.2, 0.72, 8, 40),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide })
-  );
-  vapor.rotation.x = Math.PI / 2;
-  vapor.position.z = -0.4;
-  mach.add(vapor);
+  const mistMat = vaporMat(vaporMap);
+  const mist = new THREE.Mesh(new THREE.ConeGeometry(5.1, 9.6, 22, 1, true), mistMat);
+  mist.rotation.x = Math.PI / 2;
+  mist.position.z = 2.2;
+  mist.name = "machMist";
+  mach.add(mist);
+  const diskMat = vaporMat(diskMap);
+  const disk = new THREE.Mesh(new THREE.CircleGeometry(6.6, 36), diskMat);
+  disk.name = "machDisk";
+  mach.add(disk);
   scene.add(mach);
   let machK = 0, machWhoosh = false;
 
   function spawnBoom(p, size = 18, big = 1, hold = false) {
     const b = pool.find((x) => !x.active) || pool[0];
-    b.active = true; b.hold = !!hold; b.t = hold ? 0.34 : 0; b.life = 2.15 + big * 0.35; b.size = size * (0.92 + big * 0.18);
+    b.active = true; b.hold = !!hold; b.t = hold ? 0.38 : 0; b.life = 2.15 + big * 0.35; b.size = size * (0.92 + big * 0.18);
     b.g.visible = true; b.g.position.copy(p);
+    if (b.g.parent !== scene) scene.add(b.g);
     for (const s of b.sparks) {
       s.v.set((Math.random() - 0.5) * size * 4.2, size * (0.6 + Math.random() * 2.4), (Math.random() - 0.5) * size * 4.2);
       s.m.position.set(0, 0, 0);
@@ -107,47 +244,45 @@ export function createCinemaFx(scene) {
       if (!b.hold) b.t += dt;
       const k = Math.min(1, b.t / b.life);
       const s = b.size;
-      const flashK = Math.max(0, 1 - b.t / 0.12);
-      b.flash.scale.setScalar(s * (0.28 + (1 - flashK) * 0.35));
-      b.flash.material.opacity = 0.98 * flashK;
+      const flashK = Math.max(0, 1 - b.t / 0.14);
+      b.flash.scale.setScalar(s * (0.42 + (1 - flashK) * 0.28));
+      b.flash.material.opacity = 0.78 * flashK;
       b.flash.visible = flashK > 0.02;
       const coreK = Math.max(0, 1 - k * 1.35);
-      b.core.scale.setScalar(s * (0.38 + k * 0.55));
-      b.core.material.opacity = 0.9 * Math.max(coreK, b.hold ? 0.62 : 0);
-      b.core.material.color.setHex(k < 0.22 ? 0xfff1c0 : k < 0.5 ? 0xff8a28 : 0xff3a14);
-      const rk = Math.min(1, b.t / 0.55);
-      b.ring.scale.setScalar(s * (0.38 + rk * 1.15));
-      b.ring.material.opacity = 0.88 * Math.max(1 - rk, b.hold ? 0.78 : 0);
-      b.ring2.scale.setScalar(s * (0.32 + rk * 2.3));
-      b.ring2.material.opacity = 0.58 * Math.max(1 - rk, b.hold ? 0.6 : 0);
-      if (camera) {
-        b.ring.quaternion.copy(camera.quaternion);
-        b.ring2.quaternion.copy(camera.quaternion);
-      }
+      b.core.scale.setScalar(s * (0.46 + k * 0.42));
+      b.core.material.opacity = 0.88 * Math.max(coreK, b.hold ? 0.70 : 0);
+      b.core.material.color.setHex(k < 0.22 ? 0xfff4d0 : k < 0.5 ? 0xffc070 : 0xff8a40);
+      const fireK = Math.max(0, 1 - k * 1.08);
+      b.fire.scale.setScalar(s * (0.95 + k * 0.95));
+      b.fire.material.opacity = 0.96 * Math.max(fireK, b.hold ? 0.90 : 0);
+      b.fire2.scale.setScalar(s * (0.78 + k * 1.15));
+      b.fire2.material.opacity = 0.78 * Math.max(fireK * 0.9, b.hold ? 0.76 : 0);
+      b.fire2.material.rotation = b.t * 0.35;
+      b.fire.material.rotation = -b.t * 0.22;
       for (let i = 0; i < b.puffs.length; i++) {
         const puff = b.puffs[i], dir = puff.userData.dir || new THREE.Vector3(0, 1, 0);
         const pk = Math.min(1, b.t / 0.9);
         puff.position.addScaledVector(dir, dt * s * 0.55);
         puff.position.y += dt * s * 0.18;
-        puff.scale.setScalar(s * (0.38 + pk * 0.85));
-        puff.material.opacity = 0.9 * Math.max(0, 1 - k * 1.05, b.hold ? 0.72 : 0);
-        puff.material.color.setHex(pk < 0.35 ? 0xffb040 : pk < 0.7 ? 0xff4a18 : 0x8a1810);
+        puff.scale.setScalar(s * (0.42 + pk * 0.78));
+        puff.material.opacity = 0.78 * Math.max(0, 1 - k * 1.05, b.hold ? 0.70 : 0);
+        puff.material.color.setHex(pk < 0.35 ? 0xffb050 : pk < 0.7 ? 0xff4a18 : 0x8a2014);
       }
       for (const sp of b.sparks) {
         sp.v.y -= 28 * dt;
         sp.m.position.addScaledVector(sp.v, dt);
-        sp.m.rotation.x += sp.spin * dt;
-        sp.m.scale.setScalar(0.7 + Math.sin(b.t * 18 + sp.spin) * 0.25);
-        sp.m.material.opacity = Math.max(0, 0.95 * (1 - k * 1.2));
+        sp.m.scale.setScalar(0.55 + Math.sin(b.t * 18 + sp.spin) * 0.18);
+        sp.m.material.opacity = Math.max(0, 0.92 * (1 - k * 1.2));
       }
       for (let i = 0; i < b.smokes.length; i++) {
         const sm = b.smokes[i];
-        const sk = Math.min(1, Math.max(0, (b.t - 0.12) / 1.6));
-        sm.position.set(((i % 3) - 1) * s * 0.18, s * (0.2 + sk * 2.4) + i * 0.4, ((i % 2) - 0.5) * s * 0.16);
-        sm.scale.setScalar(s * (0.28 + sk * 0.95));
-        sm.material.opacity = 0.48 * sk * (1 - k * 0.55);
+        const sk = Math.min(1, Math.max(0, (b.t - 0.10) / 1.6));
+        sm.position.set(((i % 3) - 1) * s * 0.22, s * (0.18 + sk * 2.2) + i * 0.35, ((i % 2) - 0.5) * s * 0.20);
+        sm.scale.setScalar(s * (0.55 + sk * 1.15));
+        sm.material.opacity = 0.62 * sk * (1 - k * 0.45);
+        sm.material.rotation = b.t * (0.12 + i * 0.03);
       }
-      if (!b.hold && k >= 1) { b.active = false; b.g.visible = false; }
+      if (!b.hold && k >= 1) { b.active = false; b.g.visible = false; if (b.g.parent) b.g.parent.remove(b.g); }
     }
   }
 
@@ -163,28 +298,34 @@ export function createCinemaFx(scene) {
     const want = live && (throttle > 0.9 || boost);
     machK += ((want ? 1 : 0) - machK) * (1 - Math.exp(-dt * (want ? 9 : 4)));
     mach.visible = machK > 0.04;
-    const pulse = 0.92 + 0.08 * Math.sin((player ? player.speed : 0) * 0.04 + performance.now() * 0.012);
-    ringM.material.opacity = 0.78 * machK * pulse;
-    cone.material.opacity = 0.32 * machK;
-    vapor.material.opacity = 0.48 * machK * pulse;
-    ringM.scale.setScalar(0.92 + machK * 0.18 + (boost ? 0.08 : 0));
-    vapor.scale.setScalar(1 + 0.06 * Math.sin(performance.now() * 0.02));
+    const t = performance.now() * 0.001;
+    const pulse = 0.90 + 0.10 * Math.sin((player ? player.speed : 0) * 0.04 + t * 8);
+    const k = Math.min(1, machK * pulse);
+    coneMat.opacity = MACH_OPACITY_MAX * k;
+    mistMat.opacity = MACH_OPACITY_MAX * 0.72 * k;
+    diskMat.opacity = MACH_OPACITY_MAX * 0.64 * k;
+    cone.scale.setScalar(0.94 + machK * 0.12 + (boost ? 0.06 : 0));
+    mist.scale.setScalar(1 + 0.04 * Math.sin(t * 6));
+    disk.scale.setScalar(0.96 + machK * 0.10);
     if (want && !machWhoosh) {
       machWhoosh = true;
       try { audio?.sonicBoom?.(); audio?.whoosh?.(); } catch { /* ignore */ }
     }
     if (!want) machWhoosh = false;
-    return { on: machK > 0.2, k: machK };
+    return { on: machK > 0.2, k: machK, opacity: MACH_OPACITY_MAX * k };
   }
 
   function clear() {
-    for (const b of pool) { b.active = false; b.hold = false; b.g.visible = false; }
+    for (const b of pool) { b.active = false; b.hold = false; b.g.visible = false; if (b.g.parent) b.g.parent.remove(b.g); }
     mach.visible = false; machK = 0;
+    coneMat.opacity = 0;
+    mistMat.opacity = 0;
+    diskMat.opacity = 0;
   }
 
   function liveBooms() { return pool.filter((b) => b.active).length; }
 
-  return { spawnBoom, tickBooms, tickMach, attachMach, clear, liveBooms, mach };
+  return { spawnBoom, tickBooms, tickMach, attachMach, clear, liveBooms, mach, MACH_OPACITY_MAX };
 }
 
 export function makeOasisLakeMaterial() {

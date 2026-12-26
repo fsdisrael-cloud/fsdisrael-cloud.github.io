@@ -426,12 +426,16 @@ function buildJet(kind, vk = "", variant = null) {
   // cockpit (first-person) extras — camera eye is at (0, 1.0, -2.4) looking -Z, so interior sits in front of the lens
   const cockpit = new THREE.Group();
   const frameM = pbr({ color: 0x12151a, metalness: 0.72, roughness: 0.42, envMapIntensity: 0.9 });
-  const cbar = (px, py, pz, sx, sy, sz, rz = 0) => { const m = new THREE.Mesh(G.box, frameM); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); m.rotation.z = rz; cockpit.add(m); };
-    cbar(-0.58, 0.98, -2.95, 0.04, 0.04, 1.05, 0.16);
-  cbar(0.58, 0.98, -2.95, 0.04, 0.04, 1.05, -0.16);
-  cbar(0, 1.22, -3.28, 1.05, 0.035, 0.035);
+  const carbonM = pbr({ color: 0x0c0e12, metalness: 0.38, roughness: 0.46, envMapIntensity: 0.7 });
+  const glassHud = new THREE.MeshPhysicalMaterial({ color: 0x9dffd0, transparent: true, opacity: 0.10, roughness: 0.08, metalness: 0.05, transmission: 0.55, thickness: 0.04, fog: false, depthWrite: false });
+  const cbar = (px, py, pz, sx, sy, sz, rz = 0) => { const m = new THREE.Mesh(G.box, carbonM); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); m.rotation.z = rz; cockpit.add(m); };
+    cbar(-0.62, 1.02, -2.92, 0.055, 0.07, 1.18, 0.18);
+  cbar(0.62, 1.02, -2.92, 0.055, 0.07, 1.18, -0.18);
+  cbar(0, 1.28, -3.30, 1.18, 0.05, 0.05);
     cbar(0, 0.50, -3.12, 0.95, 0.06, 0.18);
     cbar(0, 0.34, -3.02, 1.15, 0.16, 0.42);
+  const combiner = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.46), glassHud);
+  combiner.position.set(0, 0.92, -3.18); combiner.rotation.x = -0.18; cockpit.add(combiner);
   cockpit.visible = false; root.add(cockpit);
   if (kind === "player") {
     const cabin = new THREE.PointLight(0xffe2c4, 1.6, 6, 1.4);

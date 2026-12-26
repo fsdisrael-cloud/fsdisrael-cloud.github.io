@@ -315,29 +315,38 @@ export function createRoadster() {
   const cockpit = new THREE.Group(); cockpit.visible = false; root.add(cockpit);
   const cabin = new THREE.PointLight(0xfff4e8, 1.8, 4.5, 1.3); cabin.position.set(0, 0.95, 0.05); cockpit.add(cabin);
   const tub = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.08, 1.62), dark); tub.position.set(0, 0.18, -0.12); cockpit.add(tub);
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.18, 0.14), dark); dash.position.set(0, 0.46, -1.02); cockpit.add(dash);
-  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.02), new THREE.MeshBasicMaterial({ color: 0x163044, fog: false }));
-  screen.position.set(0, 0.56, -0.94); cockpit.add(screen);
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 0.14), dark); dash.position.set(0, 0.38, -1.08); cockpit.add(dash);
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.02), new THREE.MeshBasicMaterial({ color: 0x163044, fog: false }));
+  screen.position.set(0, 0.46, -1.00); cockpit.add(screen);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.12, 0.54), seatM); seat.position.set(0, 0.28, 0.04); cockpit.add(seat);
   const back = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.58, 0.1), seatM); back.position.set(0, 0.58, 0.28); cockpit.add(back);
   const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.08), seatM); headrest.position.set(0, 0.92, 0.28); cockpit.add(headrest);
   const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: 0xff2030, fog: false }));
   stripe.position.set(0, 0.86, 0.34); cockpit.add(stripe);
 
-  const yoke = new THREE.Group(); yoke.position.set(0, 0.50, -0.58); yoke.scale.setScalar(1.38); cockpit.add(yoke);
-  const yokeBar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.055), yokeM); yoke.add(yokeBar);
-  const yokeL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.18, 0.055), yokeM); yokeL.position.set(-0.22, -0.05, 0); yoke.add(yokeL);
-  const yokeR = yokeL.clone(); yokeR.position.x = 0.22; yoke.add(yokeR);
-  const yokeHub = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.07), yokeM); yoke.add(yokeHub);
-  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.28, 8), yokeM);
+  const carbonCock = pbr({ color: 0x101318, metalness: 0.42, roughness: 0.38, envMapIntensity: 0.8 });
+  const pearlCock = pbr({ color: 0xf2f4f7, metalness: 0.18, roughness: 0.28, envMapIntensity: 1.4, clearcoat: 1 });
+  const tubW = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.05, 1.70), pearlCock); tubW.position.set(0, 0.22, -0.10); cockpit.add(tubW);
+  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 1.55), carbonCock); railL.position.set(-0.62, 0.34, -0.12); cockpit.add(railL);
+  const railR = railL.clone(); railR.position.x = 0.62; cockpit.add(railR);
+  const yoke = new THREE.Group(); yoke.position.set(0, 0.50, -0.70); yoke.scale.setScalar(1.28); cockpit.add(yoke);
+  const yokeBar = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.035, 0.07), carbonCock); yoke.add(yokeBar);
+  const yokeL = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.20, 0.07), carbonCock); yokeL.position.set(-0.24, -0.06, 0); yokeL.rotation.z = 0.18; yoke.add(yokeL);
+  const yokeR = yokeL.clone(); yokeR.position.x = 0.24; yokeR.rotation.z = -0.18; yoke.add(yokeR);
+  const yokeHub = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.08), pearlCock); yoke.add(yokeHub);
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.30, 8), carbonCock);
   column.rotation.x = PI / 2; column.position.z = 0.12; yoke.add(column);
+  const telem = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.045, 0.02), new THREE.MeshBasicMaterial({ color: 0x3cf0ff, fog: false, toneMapped: false }));
+  telem.position.set(0, 0.54, -1.02); telem.name = "thrusterTelem"; cockpit.add(telem);
+  const telemGlow = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 0.01), new THREE.MeshBasicMaterial({ color: 0x3cf0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  telemGlow.position.set(0, 0.54, -1.015); cockpit.add(telemGlow);
 
   const thr = new THREE.Group(); thr.position.set(-0.38, 0.4, -0.55); cockpit.add(thr);
   const tbar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.04), chrome); tbar.position.y = 0.08; thr.add(tbar);
   const tgrip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.1), dark); tgrip.position.y = 0.18; thr.add(tgrip);
 
-  const rh = makeHand(false, whiteSuit, glove); rh.position.set(0.16, 0.02, 0.02); rh.scale.setScalar(1.15); yoke.add(rh);
-  const lh = makeHand(true, whiteSuit, glove); lh.position.set(-0.16, 0.02, 0.02); lh.scale.setScalar(1.15); yoke.add(lh);
+  const rh = makeHand(false, whiteSuit, glove); rh.position.set(0.16, 0.02, 0.02); rh.scale.setScalar(0.58); yoke.add(rh);
+  const lh = makeHand(true, whiteSuit, glove); lh.position.set(-0.16, 0.02, 0.02); lh.scale.setScalar(0.58); yoke.add(lh);
 
   const gas = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.18), chrome); gas.position.set(0.1, 0.2, -0.95); cockpit.add(gas);
   const brakeP = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.16), chrome); brakeP.position.set(-0.1, 0.2, -0.95); cockpit.add(brakeP);
@@ -365,7 +374,7 @@ export function createRoadster() {
   root.userData = {
     craft: "roadster",
     flame, core, navL, navR, canopy, pilot, cockpit, radius: 5.6,
-    eye: new THREE.Vector3(0, 0.78, 0.04),
+    eye: new THREE.Vector3(0, 0.86, 0.34),
     hardMissiles: [],
     bodyMeshes,
     setGear() {},
@@ -373,8 +382,11 @@ export function createRoadster() {
     gearLen: 0.4,
     hands: {
       update(dt, st, thrK, fire, eject) {
-        yoke.rotation.z = -st.roll * 0.45;
-        yoke.rotation.x = st.pitch * 0.28;
+        yoke.rotation.z = -st.roll * 0.52;
+        yoke.rotation.x = st.pitch * 0.34;
+        const tk = Math.min(1, 0.35 + (thrK || 0) * 0.65);
+        telem.material.color.setRGB(0.18 + tk * 0.15, 0.78 + tk * 0.18, 1);
+        telem.scale.x = 0.72 + tk * 0.28;
         thr.rotation.x = (0.45 - thrK) * 0.7;
         gas.rotation.x = 0.15 + thrK * 0.55;
         gas.position.y = 0.2 - thrK * 0.035;

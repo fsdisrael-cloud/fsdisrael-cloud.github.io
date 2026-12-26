@@ -18,7 +18,7 @@ export const BIOMES = {
 import { rollRun, EARTH_PLACES } from "./variety.js?v=68";
 import { biomeForLevel, biomePlaceHint, BIOMES80 } from "./biomes.js?v=89a";
 import { readScenePreset, scenePresetById, applyScenePreset } from "./scenes89.js?v=89a";
-import { missionForScene, SCENE_MISSIONS } from "./combat90.js?v=90a";
+import { missionForScene, SCENE_MISSIONS } from "./combat90.js?v=91a";
 const P = {
   seward: { name: "Resurrection Bay, Alaska", lat: 60.05, lon: -149.4 },
   monument: { name: "Monument Valley", lat: 36.99, lon: -110.10 },

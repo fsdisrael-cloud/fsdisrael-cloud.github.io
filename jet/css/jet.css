@@ -1283,7 +1283,21 @@ body.in-game .weapons .wbtn .cnt { position: absolute; left: 50%; right: auto; t
 
 /* b66: cockpit frame - canopy bow posts, HUD combiner glass on its mount, matte glare shield (behind every HUD control) */
 #canopy-glass .cpit { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
-@media (orientation: portrait) { #canopy-glass .cp-post { display: none; } }
+@media (orientation: portrait) { #canopy-glass .cp-post, #canopy-glass .cp-bow { display: none; } }
+body.cockpit.roadster.in-game #canopy-glass .cp-post,
+body.cockpit.roadster.in-game #canopy-glass .cp-bow,
+body.cockpit.roadster.in-game #canopy-glass .cp-hud { display: none; }
+body.cockpit.roadster.in-game #canopy-glass {
+  background:
+    radial-gradient(120% 90% at 50% 118%, rgba(0,0,0,0) 48%, rgba(210,230,255,.08) 70%, rgba(8,12,18,.42) 100%),
+    linear-gradient(180deg, rgba(230,240,255,.10) 0%, rgba(0,0,0,0) 26%);
+}
+body.cockpit.roadster.in-game #canopy-glass::before {
+  background:
+    radial-gradient(78% 62% at 50% 40%, rgba(255,255,255,0) 50%, rgba(12,16,22,.16) 74%, rgba(6,8,12,.50) 100%),
+    linear-gradient(90deg, rgba(236,240,244,.55) 0 5%, rgba(18,20,24,.72) 5% 9%, transparent 16% 84%, rgba(18,20,24,.72) 91% 95%, rgba(236,240,244,.55) 95% 100%),
+    linear-gradient(180deg, rgba(18,20,24,.55) 0 6%, transparent 14%);
+}
 
 /* b67: portrait HUD overlap fixes */
 @media (orientation: portrait) {
@@ -3667,21 +3681,88 @@ body.in-game #thr .thr-mover {
   backface-visibility: hidden;
 }
 
-/* Build 90: combo HUD, arcade callouts, razor hitmarker */
+/* Build 91: stacked HUD slots under AIR/GROUND/SEA, CAM, wave medals */
+.b91-ace {
+  position: absolute; left: 50%; top: calc(var(--safe-t) + 118px); transform: translateX(-50%);
+  width: min(220px, 52vw); pointer-events: none; opacity: 0; z-index: 9;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.b91-ace.on { opacity: 1; }
+.b91-ace small {
+  font: 800 10px/1 "Share Tech Mono", monospace; letter-spacing: .18em; color: #ff8a78;
+  text-shadow: 0 1px 0 #000, 0 0 8px rgba(255, 50, 30, .55);
+}
+.b91-ace i {
+  display: block; width: 100%; height: 6px; border-radius: 99px;
+  background: rgba(20, 4, 6, .62); box-shadow: inset 0 0 0 1px rgba(255, 90, 70, .35);
+  overflow: hidden;
+}
+.b91-ace i b { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff5a3a, #ff2a22); }
 .b90-combo {
-  position: absolute; left: 50%; top: 18%; transform: translateX(-50%);
+  position: absolute; left: 50%; top: calc(var(--safe-t) + 138px); transform: translateX(-50%);
   pointer-events: none; opacity: 0; z-index: 8;
-  font: 800 clamp(13px, 3.2vmin, 20px)/1 "Rajdhani", Impact, sans-serif;
+  font: 800 clamp(12px, 2.8vmin, 18px)/1 "Rajdhani", Impact, sans-serif;
   letter-spacing: .18em; color: #ffe27a;
   text-shadow: 0 0 10px rgba(255, 180, 40, .85), 0 2px 0 #000;
 }
 .b90-combo.on { opacity: 1; }
 .b90-callout {
-  position: absolute; left: 50%; top: 27%; transform: translate(-50%, 8px);
+  position: absolute; left: 50%; top: calc(var(--safe-t) + 158px); transform: translate(-50%, 8px);
   pointer-events: none; opacity: 0; z-index: 8;
-  font: 800 clamp(12px, 2.8vmin, 18px)/1 "Rajdhani", Impact, sans-serif;
+  font: 800 clamp(12px, 2.6vmin, 16px)/1 "Rajdhani", Impact, sans-serif;
   letter-spacing: .22em; color: #f4fff8;
   text-shadow: 0 0 12px rgba(80, 255, 170, .55), 0 2px 0 #000;
+}
+.btn-cam { display: none; }
+body.in-game .btn-cam {
+  display: flex !important; align-items: center; justify-content: center;
+  position: fixed !important;
+  left: calc(var(--safe-l) + 10px) !important;
+  top: calc(var(--safe-t) + 100px) !important;
+  width: 48px !important; height: 36px !important;
+  z-index: 46; pointer-events: auto;
+  border-radius: 8px; border: 1px solid rgba(150,255,200,.62);
+  background: linear-gradient(180deg, rgba(180,255,220,.16), rgba(8,28,16,.42));
+  color: #d8ffe8; font: 800 11px/1 "Share Tech Mono", monospace; letter-spacing: .14em;
+  box-shadow: inset 0 1px 0 rgba(220,255,235,.28), 0 0 12px rgba(80,255,160,.14);
+}
+body.on-title .btn-cam, body.on-title .b91-ace, body.on-title .b91-wave { display: none !important; }
+.b91-wave {
+  position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
+  z-index: 20; pointer-events: none; opacity: 0; visibility: hidden;
+}
+.b91-wave.on { opacity: 1; visibility: visible; pointer-events: auto; }
+.b91-wave-card {
+  min-width: min(280px, 78vw); padding: 12px 16px 10px;
+  border: 1px solid rgba(160, 255, 210, .38); border-radius: 10px;
+  background: linear-gradient(180deg, rgba(8, 18, 16, .82), rgba(4, 10, 12, .78));
+  box-shadow: 0 10px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(220,255,235,.12);
+  text-align: center; color: #e8fff4;
+}
+.b91-wave-kicker { display: block; font: 700 10px/1 "Share Tech Mono", monospace; letter-spacing: .2em; color: #9dffd0; }
+.b91-wave-title { display: block; margin-top: 6px; font: 800 18px/1 "Rajdhani", Impact, sans-serif; letter-spacing: .16em; }
+.b91-wave-rank { margin: 8px 0 6px; font: 800 22px/1 "Rajdhani", Impact, sans-serif; letter-spacing: .2em; color: #ffe27a; text-shadow: 0 0 12px rgba(255, 190, 60, .55); }
+.b91-wave-rank[data-rank="S"] { color: #ffe27a; }
+.b91-wave-rank[data-rank="A"] { color: #9dffd0; }
+.b91-wave-rank[data-rank="B"] { color: #c8d4e0; }
+.b91-wave-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font: 700 11px/1.3 "Share Tech Mono", monospace; color: #cfe8dc; }
+.b91-wave-stats b { color: #fff; }
+.b91-wave-next {
+  margin-top: 10px; min-height: 36px; padding: 0 16px; border-radius: 8px;
+  border: 1px solid rgba(150,255,200,.62); background: linear-gradient(180deg, #1d3a2c, #0c1c16);
+  color: #d8ffe8; font: 800 12px/1 "Share Tech Mono", monospace; letter-spacing: .16em;
+}
+@media (orientation: landscape) {
+  .b91-ace { top: calc(var(--safe-t) + 122px); }
+  .b90-combo { top: calc(var(--safe-t) + 140px); }
+  .b90-callout { top: calc(var(--safe-t) + 158px); }
+  body.in-game .btn-cam { top: calc(var(--safe-t) + 104px) !important; }
+  .b91-wave { top: 30%; }
+}
+@media (orientation: portrait) {
+  .b91-ace { top: calc(var(--safe-t) + 116px); }
+  .b90-combo { top: calc(var(--safe-t) + 136px); }
+  .b90-callout { top: calc(var(--safe-t) + 156px); }
 }
 .b90-callout[data-kind="ace"] { color: #ff8a78; text-shadow: 0 0 14px rgba(255, 50, 30, .8), 0 2px 0 #000; }
 .b90-callout[data-kind="warn"] { color: #ffd27a; }

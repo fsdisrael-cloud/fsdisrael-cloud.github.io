@@ -42,11 +42,90 @@ export function showComboHud(combo) {
     document.getElementById("hud")?.appendChild(el) || document.body.appendChild(el);
   }
   if (combo >= 2) {
-    el.textContent = "COMBO x" + combo;
-    el.classList.add("on");
-  } else {
+    const txt = "COMBO x" + combo;
+    if (el.textContent !== txt) el.textContent = txt;
+    if (!el.classList.contains("on")) el.classList.add("on");
+  } else if (el.classList.contains("on")) {
     el.classList.remove("on");
   }
+}
+
+export function rankForWave({ kills = 0, maxCombo = 1, damage = 0, landed = false } = {}) {
+  const score = kills * 12 + maxCombo * 8 + (landed ? 18 : 0) - Math.min(40, damage * 0.35);
+  if (score >= 70 && maxCombo >= 3 && damage < 28) return "S";
+  if (score >= 36) return "A";
+  return "B";
+}
+
+export function saveBestRun(score, wave) {
+  try {
+    const best = Math.max(score | 0, parseInt(localStorage.getItem("jet-best") || "0", 10) || 0);
+    localStorage.setItem("jet-best", String(best));
+    const hi = Math.max(wave | 0, parseInt(localStorage.getItem("jet-best-wave") || "1", 10) || 1);
+    localStorage.setItem("jet-best-wave", String(hi));
+    return { best, wave: hi };
+  } catch {
+    return { best: score | 0, wave: wave | 0 };
+  }
+}
+
+export function showWaveBanner(info, onNext) {
+  let el = document.getElementById("b91-wave");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "b91-wave";
+    el.className = "b91-wave";
+    el.innerHTML = `<div class="b91-wave-card">
+      <small class="b91-wave-kicker"></small>
+      <b class="b91-wave-title"></b>
+      <div class="b91-wave-rank"></div>
+      <div class="b91-wave-stats"></div>
+      <button type="button" class="b91-wave-next">NEXT WAVE</button>
+    </div>`;
+    (document.getElementById("hud") || document.body).appendChild(el);
+  }
+  const rank = info.rank || "B";
+  el.querySelector(".b91-wave-kicker").textContent = info.landed ? "CARRIER LANDING" : "WAVE " + (info.wave || 1);
+  el.querySelector(".b91-wave-title").textContent = info.landed ? "TRAP COMPLETE" : "WAVE CLEARED";
+  el.querySelector(".b91-wave-rank").textContent = "RANK " + rank;
+  el.querySelector(".b91-wave-rank").dataset.rank = rank;
+  el.querySelector(".b91-wave-stats").innerHTML =
+    `<span>KILLS <b>${info.kills | 0}</b></span>` +
+    `<span>MAX COMBO <b>x${Math.max(1, info.maxCombo | 0)}</b></span>` +
+    `<span>SCORE <b>${String(Math.max(0, info.score | 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</b></span>` +
+    `<span>WAVE BONUS <b>+${info.bonus | 0}</b></span>`;
+  el.classList.add("on");
+  const btn = el.querySelector(".b91-wave-next");
+  const go = (e) => { e?.preventDefault?.(); e?.stopPropagation?.(); hideWaveBanner(); try { onNext?.(); } catch { /* ignore */ } };
+  btn.onclick = go;
+  el.onclick = (e) => { if (e.target === el || e.target === btn) go(e); };
+  clearTimeout(el._auto);
+  el._auto = setTimeout(go, 5200);
+  return el;
+}
+
+export function hideWaveBanner() {
+  const el = document.getElementById("b91-wave");
+  if (!el) return;
+  clearTimeout(el._auto);
+  el.classList.remove("on");
+}
+
+export function paintAceBar(ace) {
+  let el = document.getElementById("b91-ace");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "b91-ace";
+    el.className = "b91-ace";
+    el.innerHTML = `<small>RED ACE</small><i><b></b></i>`;
+    (document.getElementById("hud") || document.body).appendChild(el);
+  }
+  if (!ace || !ace.alive) { if (el.classList.contains("on")) el.classList.remove("on"); return; }
+  const hp = Math.max(0, (ace.hp || 0) / Math.max(1, ace.maxHp || 14));
+  const w = (hp * 100).toFixed(1) + "%";
+  const bar = el.querySelector("b");
+  if (bar && bar.style.width !== w) bar.style.width = w;
+  if (!el.classList.contains("on")) el.classList.add("on");
 }
 
 export function dressRedAce(obj) {
@@ -110,6 +189,8 @@ export function wavePlan(wave) {
     wave: n,
     atOnce: Math.min(6, 2 + n),
     jets: 1 + Math.min(3, n),
+    quota: Math.min(8, 2 + n),
+    bonus: 400 + n * 180,
     toast: n >= 4 ? "HEAVY WAVE " + n + " INBOUND" : "WAVE " + n + " INBOUND",
   };
 }
