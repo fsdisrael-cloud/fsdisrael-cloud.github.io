@@ -35,7 +35,7 @@ async function ensureServer() {
 }
 
 async function boot(page, scene, extra = "") {
-  await page.goto(`http://127.0.0.1:8765/jet/index.html?scene=${scene}&v=98a&nocache=${Date.now()}${extra}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.goto(`http://127.0.0.1:8765/jet/index.html?scene=${scene}&v=98b&nocache=${Date.now()}${extra}`, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForFunction(() => window.__jet?.game && document.body.classList.contains("gl-ready"), null, { timeout: 90000 });
   await page.evaluate(() => window.__ubu.play());
   await page.waitForFunction(() => window.__ubu.state() === "playing", null, { timeout: 60000 });
@@ -82,7 +82,7 @@ async function main() {
   {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     attachErrors(page, pageErrors, consoleErrors);
-    await page.goto(`http://127.0.0.1:8765/jet/index.html?v=98a&nocache=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.goto(`http://127.0.0.1:8765/jet/index.html?v=98b&nocache=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForFunction(() => window.__jet?.game && document.body.classList.contains("gl-ready"), null, { timeout: 90000 });
     await page.waitForTimeout(1200);
     const opening = await page.evaluate(() => ({

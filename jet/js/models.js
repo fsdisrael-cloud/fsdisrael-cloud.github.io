@@ -199,9 +199,9 @@ function volFlameMat(kind) {
           col = mix(col, ice, diamond * 0.08);
           alpha = sheath * tip * (1.0 - z * 0.18) * (0.42 + 0.28 * uK);
         } else if (uKind < 1.5) {
-          col = mix(blue, white, 0.22 + core * 0.55 + diamond * 0.35) * flick;
-          col += ice * ring * 0.62;
-          alpha = core * tip * (0.62 + 0.26 * uK);
+          col = mix(blue, white, 0.38 + core * 0.50 + diamond * 0.28) * flick;
+          col += ice * ring * 0.78;
+          alpha = core * tip * (0.78 + 0.22 * uK);
         } else {
           col = mix(gold, blue, 0.08 + diamond * 0.42) * flick;
           alpha = sheath * tip * (0.18 + 0.14 * uK);
@@ -603,9 +603,9 @@ function buildJet(kind, vk = "", variant = null) {
         for (const f of abFlames) {
           f.o.scale.set(0.42 + 0.16 * k, 0.42 + 0.16 * k, 6.4 + 3.4 * k);
           f.m.scale.set(0.18 + 0.08 * k, 0.18 + 0.08 * k, 4.2 + 2.4 * k);
-          f.c.scale.set(0.08 + 0.04 * k, 0.08 + 0.04 * k, 3.1 + 1.8 * k);
+          f.c.scale.set(0.13 + 0.05 * k, 0.13 + 0.05 * k, 3.6 + 2.0 * k);
           f.v.scale.set(0.32 + 0.12 * k, 0.32 + 0.12 * k, 5.2 + 2.6 * k);
-          f.vr.scale.set(0.09 + 0.04 * k, 0.09 + 0.04 * k, 2.6 + 1.4 * k);
+          f.vr.scale.set(0.15 + 0.05 * k, 0.15 + 0.05 * k, 3.1 + 1.6 * k);
           for (const mesh of [f.o, f.m, f.c, f.v, f.vr]) {
             if (mesh.material?.uniforms?.uK) { mesh.material.uniforms.uK.value = k * dim; mesh.material.uniforms.uT.value = tNow; }
           }

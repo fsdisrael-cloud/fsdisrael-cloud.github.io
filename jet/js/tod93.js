@@ -24,7 +24,7 @@ export function applyTodToRun(run, sceneId) {
   if (!run) return run;
   const tod = readTod();
   if (sceneId === "carrier") {
-    run.time = tod === "night" ? "night" : "dusk";
+    run.time = "night";
     run.weather = "storm";
     return run;
   }

@@ -175,10 +175,13 @@ export function createWorldFx(scene) {
         spark = pow(max(dot(N, H), 0.0), 1600.0);
         glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.23 + vec2(t * 0.27, -t * 0.18));
         glitter = spark * smoothstep(0.62, 0.92, glitterN) * mix(0.45, 1.0, close);
-        float shine = spec * mix(2.15, 0.18, uStorm) + glitter * mix(2.6, 0.35, uStorm) + sunPath * mix(1.35, 0.04, uStorm);
-        col += sunC * min(shine, mix(1.18, 0.22, uStorm));
+        float shine = spec * mix(2.15, 0.08, uStorm) + glitter * mix(2.6, 0.12, uStorm) + sunPath * mix(1.35, 0.0, uStorm);
+        col += sunC * min(shine, mix(1.18, 0.10, uStorm));
         float gleam = pow(max(dot(N, H), 0.0), 48.0) * (0.18 + 0.62 * sunAlign);
-        col += mix(sunC, vec3(1.0, 0.98, 0.92), 0.35) * min(gleam * mix(0.55, 0.03, uStorm), 0.42);
+        col += mix(sunC, vec3(1.0, 0.98, 0.92), 0.35) * min(gleam * mix(0.55, 0.0, uStorm), 0.42);
+        col = mix(col, vec3(0.012, 0.028, 0.055), uStorm * smoothstep(0.18, 0.02, col.b - col.r) * 0.0);
+        float beigeStorm = uStorm * smoothstep(0.08, 0.28, col.r - col.b);
+        col = mix(col, vec3(0.014, 0.030, 0.058), beigeStorm);
         float streak = fbm(rot2(0.401426) * vec2(vWP.x * 0.018, vWP.z * 0.006) + vec2(t * 0.05, -t * 0.03));
         float foamN = fbm(rot2(1.972222) * vWP.xz * 0.017 + vec2(t * 0.07, -t * 0.04));
         float foam = smoothstep(0.78, 0.95, foamN) * streak * close * 0.22;

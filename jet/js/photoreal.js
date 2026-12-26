@@ -166,18 +166,18 @@ function gradeStormSky(img) {
         px[i + 2] = Math.min(255, b * 1.04 + 28);
         continue;
       }
-      const orange = r > b + 12 && r > 70;
-      const warm = r > b + 6 && gc > b;
+      const orange = r > b + 10 && r > 58;
+      const warm = r > b + 4 && gc > b - 4;
       if (orange || warm) {
-        const k = orange ? 0.92 : 0.74;
-        const slateR = 18 + lum * 0.10;
-        const slateG = 26 + lum * 0.14;
-        const slateB = 38 + lum * 0.20;
+        const k = orange ? 0.96 : 0.82;
+        const slateR = 14 + lum * 0.16;
+        const slateG = 22 + lum * 0.20;
+        const slateB = 36 + lum * 0.28;
         r = r * (1 - k) + slateR * k;
         gc = gc * (1 - k) + slateG * k;
         b = b * (1 - k) + slateB * k;
       }
-      const dark = v < 0.48 ? 0.42 : v < 0.62 ? 0.50 : 0.38;
+      const dark = v < 0.42 ? 0.78 : v < 0.58 ? 0.84 : 0.70;
       r = r * dark + 8;
       gc = gc * dark + 12;
       b = b * dark + 20;

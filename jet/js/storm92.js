@@ -207,7 +207,7 @@ export function createStormCarrierFx(scene) {
     end.x += (Math.random() - 0.5) * 90;
     end.z += (Math.random() - 0.5) * 90;
     const g = jaggedBolt(origin, end, 1 + (Math.random() * 2 | 0));
-    g.userData.life = force ? 1.35 : 0.72 + Math.random() * 0.28;
+    g.userData.life = force ? 2.4 : 0.72 + Math.random() * 0.28;
     scene.add(g);
     bolts.push(g);
     flash = force ? 0.72 : 0.48;

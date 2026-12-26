@@ -3,7 +3,7 @@ import { FX } from "./tex.js?v=85a";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
-import { createVolumetricClouds } from "./glworld.js?v=98a";
+import { createVolumetricClouds } from "./glworld.js?v=98b";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -85,6 +85,11 @@ export function createSky(scene, renderer) {
           photo = mix(photo, atmos, photoBeige);
           float horizonBand = 1.0 - smoothstep(-0.02, 0.14, d.y);
           photo = mix(photo, atmos, horizonBand * 0.72);
+          float stormSky = 1.0 - smoothstep(0.10, 0.28, dot(uFogC, vec3(0.30, 0.59, 0.11)));
+          float warmPx = smoothstep(0.03, 0.16, photo.r - photo.b);
+          vec3 slatePx = vec3(0.06 + photo.b * 0.22, 0.09 + photo.g * 0.28, 0.14 + max(photo.b, photo.g) * 0.42);
+          photo = mix(photo, mix(photo, slatePx, warmPx), stormSky);
+          photo = mix(photo, mix(photo, uFogC, 0.35), stormSky * horizonBand);
           photo += vec3(0.85, 0.9, 1.0) * flash;
           gl_FragColor = vec4(photo, 1.0);
           #include <tonemapping_fragment>
@@ -477,7 +482,7 @@ export function createSky(scene, renderer) {
         sky.visible = true;
         scene.background = null;
       }
-      volClouds.group.visible = !tex;
+      volClouds.group.visible = !tex || state.weather === "storm";
     },
     reapply() { if (lastArgs) apply(...lastArgs); },
     setThunderHandler(fn) { onThunder = fn; },
