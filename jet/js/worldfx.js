@@ -645,7 +645,31 @@ export function createWorldFx(scene) {
     oceanMat.uniforms.uFogC.value.set(0.46, 0.66, 0.80);
   }
 
+  function setCityDay() {
+    oceanLook = "cityDay";
+    oceanMat.uniforms.uStorm.value = 0;
+    oceanMat.uniforms.uAmp.value = 1.04;
+    oceanMat.uniforms.uDeep.value.set(0.04, 0.18, 0.38);
+    oceanMat.uniforms.uShallow.value.set(0.12, 0.38, 0.58);
+    oceanMat.uniforms.uHorC.value.set(0.42, 0.68, 0.88);
+    oceanMat.uniforms.uFogC.value.set(0.46, 0.70, 0.88);
+  }
+
+  function setCityNight() {
+    oceanLook = "cityNight";
+    oceanMat.uniforms.uStorm.value = 0;
+    oceanMat.uniforms.uAmp.value = 0.92;
+    oceanMat.uniforms.uDeep.value.set(0.012, 0.028, 0.078);
+    oceanMat.uniforms.uShallow.value.set(0.02, 0.05, 0.12);
+    oceanMat.uniforms.uHorC.value.set(0.07, 0.09, 0.22);
+    oceanMat.uniforms.uFogC.value.set(0.06, 0.08, 0.18);
+  }
+
+  let oceanLook = "default";
   function setMood(storm) {
+    if (oceanLook === "cityDay" && !storm) { setCityDay(); return; }
+    if (oceanLook === "cityNight" && !storm) { setCityNight(); return; }
+    oceanLook = storm ? "storm" : "default";
     oceanMat.uniforms.uStorm.value = storm ? 1 : 0;
     oceanMat.uniforms.uAmp.value = storm ? 1.72 : 1.08;
     oceanMat.uniforms.uFogC.value.copy(oceanMat.uniforms.uHorC.value);
@@ -771,5 +795,5 @@ export function createWorldFx(scene) {
   }
 
   function setLifeVisible(on) { life.visible = !!on; }
-  return { ocean, addIslandLife, addShowcaseIslands, update, followOcean, clearLife, setMood, setFog, setHorizon, setBiome, setSkyTex, setGoldenHour, setLifeVisible };
+  return { ocean, addIslandLife, addShowcaseIslands, update, followOcean, clearLife, setMood, setFog, setHorizon, setBiome, setSkyTex, setGoldenHour, setCityDay, setCityNight, setLifeVisible };
 }
