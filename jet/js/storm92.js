@@ -17,7 +17,7 @@ const CONE_FS = `
     float far = 1.0 - smoothstep(260.0, 420.0, d);
     float rim = pow(1.0 - abs(vN.z), 1.35);
     float shaft = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
-    float a = uOp * near * far * (0.22 + 0.78 * rim) * shaft;
+    float a = uOp * near * far * (0.28 + 0.92 * rim) * shaft;
     if (a < 0.012) discard;
     gl_FragColor = vec4(uCol, a);
   }`;
@@ -35,7 +35,7 @@ function makeCone(len, rad, col) {
     blending: THREE.AdditiveBlending, fog: false,
     uniforms: {
       uCam: { value: new THREE.Vector3() },
-      uOp: { value: 0.42 },
+      uOp: { value: 0.62 },
       uCol: { value: new THREE.Color(col) },
     },
     vertexShader: CONE_VS, fragmentShader: CONE_FS,
@@ -131,10 +131,10 @@ export function createStormCarrierFx(scene) {
     deck.name = "storm92-deck";
     obj.add(deck);
 
-    const amber = glowMat(0xffb040, 2.8);
-    const green = glowMat(0x3dff8a, 2.6);
-    const red = glowMat(0xff3a32, 2.7);
-    const white = glowMat(0xfff2c8, 2.2);
+    const amber = glowMat(0xffb040, 3.4);
+    const green = glowMat(0x3dff8a, 3.2);
+    const red = glowMat(0xff3a32, 3.3);
+    const white = glowMat(0xfff2c8, 2.8);
     const sph = new THREE.SphereGeometry(0.55, 8, 6);
 
     // Deck edge: port red, starboard green, stern amber.
@@ -170,9 +170,10 @@ export function createStormCarrierFx(scene) {
 
     // Three sweeping volumetric searchlights on island + deck.
     const mounts = [
-      { x: 25.2, y: 38.5, z: -9, yaw: 0.2, pitch: 0.28, len: 380, rad: 26, col: 0xd8eeff, spd: 0.28 },
-      { x: 22.4, y: 32.2, z: -18, yaw: -0.55, pitch: 0.22, len: 340, rad: 22, col: 0xc8e4ff, spd: 0.22 },
-      { x: 8.0, y: 17.6, z: 132, yaw: 3.05, pitch: 0.26, len: 320, rad: 20, col: 0xfff1c8, spd: 0.18 },
+      { x: 25.2, y: 38.5, z: -9, yaw: 0.2, pitch: 0.32, len: 460, rad: 32, col: 0xd8eeff, spd: 0.26 },
+      { x: 22.4, y: 32.2, z: -18, yaw: -0.55, pitch: 0.26, len: 420, rad: 28, col: 0xc8e4ff, spd: 0.20 },
+      { x: 8.0, y: 17.6, z: 132, yaw: 3.05, pitch: 0.30, len: 390, rad: 24, col: 0xfff1c8, spd: 0.16 },
+      { x: -18.0, y: 18.2, z: -120, yaw: 0.08, pitch: 0.22, len: 410, rad: 26, col: 0xe8f4ff, spd: 0.19 },
     ];
     for (let i = 0; i < mounts.length; i++) {
       const m = mounts[i];
@@ -183,7 +184,7 @@ export function createStormCarrierFx(scene) {
       pivot.add(cone);
       const lamp = new THREE.Mesh(sph, glowMat(m.col, 3.4));
       lamp.scale.setScalar(1.35); pivot.add(lamp);
-      const spot = new THREE.SpotLight(m.col, 3.2, 520, 0.28, 0.55, 1.1);
+      const spot = new THREE.SpotLight(m.col, 4.1, 640, 0.32, 0.62, 1.05);
       spot.position.set(0, 0, 0);
       spot.target.position.set(0, -80, -40);
       pivot.add(spot); pivot.add(spot.target);
@@ -196,22 +197,22 @@ export function createStormCarrierFx(scene) {
   function spawnBolt(camPos, force = false) {
     if (!camPos) return null;
     const origin = camPos.clone();
-    const dist = force ? 220 : 380 + Math.random() * 520;
-    const ang = force ? 0.18 : Math.random() * Math.PI * 2;
-    origin.x += Math.sin(ang) * dist * (force ? 0.35 : 1);
-    origin.z -= force ? dist * 0.55 : dist;
-    origin.y += force ? 210 : 260 + Math.random() * 180;
+    const dist = force ? 520 : 780 + Math.random() * 640;
+    const ang = force ? 0.22 : Math.random() * Math.PI * 2;
+    origin.x += Math.sin(ang) * dist * (force ? 0.42 : 1);
+    origin.z -= force ? dist * 0.62 : dist;
+    origin.y += force ? 280 : 320 + Math.random() * 160;
     const end = origin.clone();
-    end.y -= force ? 150 : 160 + Math.random() * 90;
-    end.x += (Math.random() - 0.5) * 80;
-    end.z += (Math.random() - 0.5) * 80;
-    const g = jaggedBolt(origin, end, 2 + (Math.random() * 2 | 0));
-    g.userData.life = force ? 1.15 : 0.28 + Math.random() * 0.18;
+    end.y -= force ? 170 : 180 + Math.random() * 80;
+    end.x += (Math.random() - 0.5) * 90;
+    end.z += (Math.random() - 0.5) * 90;
+    const g = jaggedBolt(origin, end, 1 + (Math.random() * 2 | 0));
+    g.userData.life = force ? 1.35 : 0.72 + Math.random() * 0.28;
     scene.add(g);
     bolts.push(g);
-    flash = 1;
+    flash = force ? 0.72 : 0.48;
     flashLight.position.copy(origin);
-    flashLight.intensity = 18;
+    flashLight.intensity = force ? 10 : 6;
     return g;
   }
 
@@ -224,19 +225,19 @@ export function createStormCarrierFx(scene) {
       L.cone.rotation.x = L.pitch + Math.sin(t * 0.35 + L.ph) * 0.08;
       if (L.cone.material?.uniforms) {
         L.cone.material.uniforms.uCam.value.copy(cam);
-        L.cone.material.uniforms.uOp.value = (storm ? 0.48 : 0.18) + 0.08 * Math.sin(t * 2.4 + L.ph) + flash * 0.22;
+        L.cone.material.uniforms.uOp.value = (storm ? 0.68 : 0.22) + 0.08 * Math.sin(t * 1.6 + L.ph) + flash * 0.12;
       }
-      L.spot.intensity = storm ? 2.6 + flash * 4 : 0.8;
+      L.spot.intensity = storm ? 3.4 + flash * 1.6 : 0.9;
       L.cone.visible = !!storm;
     }
     if (flash > 0) {
-      flash = Math.max(0, flash - dt * 3.2);
-      flashLight.intensity = flash * 22;
+      flash = Math.max(0, flash - dt * 1.15);
+      flashLight.intensity = flash * 9;
     } else flashLight.intensity = 0;
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i];
       b.userData.life -= dt;
-      const a = Math.max(0, Math.min(1, b.userData.life * 2.4));
+      const a = Math.max(0, Math.min(1, b.userData.life * 1.15));
       b.traverse((o) => { if (o.material && o.material.opacity != null) o.material.opacity = (o.material.userData?.baseOp ?? 1) * a; });
       if (b.userData.life <= 0) {
         scene.remove(b);

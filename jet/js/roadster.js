@@ -1,5 +1,5 @@
-// Build 96: October 2026 Tesla Roadster 2 Rocket trim.
-// Ano White angular wedge, Apollo gold teardrop canopy, fin-free rear deck, cold-gas plumes.
+// Build 97: October 2026 Tesla Roadster 2 Rocket trim.
+// Ano White angular wedge, Apollo gold teardrop canopy, flush rear LED bar, fin-free deck, cold-gas plumes.
 import * as THREE from "three";
 
 const PI = Math.PI;
@@ -88,34 +88,34 @@ function loft(stations, segs = 32, n = 8.2) {
 
 function wedgeBody() {
   return loft([
-    [-5.08, 0.04, 0.012, 0.012, 0.00],
-    [-4.78, 0.86, 0.038, 0.034, 0.000],
-    [-4.32, 1.32, 0.058, 0.048, 0.002],
-    [-3.70, 1.58, 0.074, 0.058, 0.004],
-    [-3.02, 1.74, 0.086, 0.064, 0.006],
-    [-2.28, 1.86, 0.098, 0.068, 0.006],
-    [-1.42, 1.82, 0.108, 0.070, 0.006],
-    [-0.48, 1.80, 0.118, 0.072, 0.006],
-    [0.42, 1.84, 0.124, 0.070, 0.005],
-    [1.28, 1.92, 0.122, 0.068, 0.004],
-    [2.08, 1.98, 0.112, 0.064, 0.002],
-    [2.78, 1.90, 0.096, 0.058, 0.000],
-    [3.38, 1.68, 0.074, 0.050, -0.004],
-    [3.86, 1.32, 0.052, 0.040, -0.008],
-    [4.18, 0.86, 0.032, 0.028, -0.012],
-    [4.38, 0.22, 0.016, 0.016, -0.016],
+    [-5.08, 0.04, 0.010, 0.010, 0.00],
+    [-4.78, 0.84, 0.032, 0.030, 0.000],
+    [-4.32, 1.28, 0.050, 0.042, 0.002],
+    [-3.70, 1.54, 0.066, 0.052, 0.004],
+    [-3.02, 1.70, 0.076, 0.058, 0.006],
+    [-2.28, 1.82, 0.086, 0.062, 0.006],
+    [-1.42, 1.78, 0.094, 0.064, 0.006],
+    [-0.48, 1.76, 0.102, 0.066, 0.006],
+    [0.42, 1.80, 0.108, 0.064, 0.005],
+    [1.28, 1.88, 0.106, 0.062, 0.004],
+    [2.08, 1.94, 0.098, 0.058, 0.002],
+    [2.78, 1.86, 0.086, 0.052, 0.000],
+    [3.38, 1.62, 0.068, 0.046, -0.004],
+    [3.86, 1.28, 0.048, 0.036, -0.008],
+    [4.18, 0.92, 0.030, 0.026, -0.012],
+    [4.38, 0.28, 0.014, 0.014, -0.016],
   ], 44, 6.4);
 }
 
 function canopyGlass() {
   return loft([
-    [-1.72, 0.10, 0.018, 0.014, 0.28],
-    [-1.22, 0.62, 0.14, 0.024, 0.34],
-    [-0.52, 0.86, 0.26, 0.028, 0.40],
-    [0.18, 0.88, 0.30, 0.028, 0.42],
-    [0.86, 0.78, 0.22, 0.024, 0.38],
-    [1.38, 0.46, 0.10, 0.018, 0.32],
-    [1.72, 0.12, 0.028, 0.014, 0.26],
+    [-1.72, 0.10, 0.016, 0.012, 0.26],
+    [-1.22, 0.60, 0.12, 0.022, 0.32],
+    [-0.52, 0.84, 0.22, 0.024, 0.36],
+    [0.18, 0.86, 0.25, 0.024, 0.38],
+    [0.86, 0.76, 0.18, 0.022, 0.34],
+    [1.38, 0.44, 0.08, 0.016, 0.30],
+    [1.72, 0.12, 0.022, 0.012, 0.24],
   ], 28, 3.2);
 }
 
@@ -244,10 +244,8 @@ export function createRoadster() {
 
   const canopy = new THREE.Group(); root.add(canopy);
   canopy.add(new THREE.Mesh(canopyGlass(), glass));
-  const header = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.022, 0.06), dark);
-  header.position.set(0, 0.56, -1.46); canopy.add(header);
-  const surround = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.018, 6, 20, PI), dark);
-  surround.rotation.x = PI / 2; surround.position.set(0, 0.34, -0.05); canopy.add(surround);
+  const header = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.012, 0.04), dark);
+  header.position.set(0, 0.46, -1.46); canopy.add(header);
 
   const splitter = new THREE.Mesh(new THREE.CylinderGeometry(1.28, 1.32, 0.04, 24), carbon);
   splitter.rotation.x = PI / 2; splitter.scale.set(1.02, 1, 0.18); splitter.position.set(0, -0.23, -4.50); root.add(splitter);
@@ -269,21 +267,21 @@ export function createRoadster() {
     w.position.set(x, -0.30, z); root.add(w); wheels.push(w);
   }
 
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(3.12, 0.028, 0.036), led);
-  bar.position.set(0, 0.16, 4.18); root.add(bar);
-  const glow = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.048, 0.028), ledGlow);
-  glow.position.set(0, 0.16, 4.21); root.add(glow);
-  const valance = new THREE.Mesh(new THREE.SphereGeometry(1.22, 20, 10, 0, PI * 2, PI * 0.42, PI * 0.28), dark);
-  valance.scale.set(1.08, 0.22, 0.18); valance.position.set(0, 0.06, 3.98); root.add(valance);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.020, 0.024), led);
+  bar.position.set(0, 0.12, 3.98); root.add(bar);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.030, 0.018), ledGlow);
+  glow.position.set(0, 0.12, 4.00); root.add(glow);
+  const valance = new THREE.Mesh(new THREE.SphereGeometry(1.18, 20, 10, 0, PI * 2, PI * 0.42, PI * 0.28), dark);
+  valance.scale.set(1.04, 0.20, 0.16); valance.position.set(0, 0.05, 3.94); root.add(valance);
 
-  const spoiler = new THREE.Group(); spoiler.position.set(0, 0.20, 3.22); root.add(spoiler);
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.028, 0.34), carbon);
-  wing.position.z = 0.08; spoiler.add(wing);
-  const wingLip = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.018, 0.06), dark);
-  wingLip.position.set(0, 0.016, 0.24); spoiler.add(wingLip);
+  const spoiler = new THREE.Group(); spoiler.position.set(0, 0.15, 3.18); root.add(spoiler);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.020, 0.26), carbon);
+  wing.position.z = 0.06; spoiler.add(wing);
+  const wingLip = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.012, 0.045), dark);
+  wingLip.position.set(0, 0.012, 0.20); spoiler.add(wingLip);
   for (const s of [-1, 1]) {
-    const st = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.08, 0.05), dark);
-    st.position.set(s * 0.92, -0.04, 0.02); spoiler.add(st);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.06, 0.04), dark);
+    st.position.set(s * 0.84, -0.03, 0.02); spoiler.add(st);
   }
 
   const rearNoz = [], diamonds = [], plumes = [], steam = [];
@@ -427,7 +425,7 @@ export function createRoadster() {
       const k = Math.min(1.55, 0.42 + fl * 0.72 + boost * 0.85);
       spoilerK += ((boost || fl > 0.85 ? 1 : 0.18) - spoilerK) * 0.12;
       spoiler.rotation.x = -0.04 - spoilerK * 0.28;
-      spoiler.position.y = 0.20 + spoilerK * 0.10;
+      spoiler.position.y = 0.15 + spoilerK * 0.08;
       bar.material.color.setRGB(1, 0.08 + boost * 0.1, 0.12);
       for (const p of plumes) {
         p.scale.set(0.82 + k * 0.28, 0.62 + k * 0.72, 0.82 + k * 0.28);
