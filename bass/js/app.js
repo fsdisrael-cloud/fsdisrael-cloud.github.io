@@ -907,9 +907,13 @@
       bpm.textContent = Math.round(song.bpm || 0) + " BPM";
       meta.append(diff, bpm);
       b.append(img, span, small, meta);
-      b.dataset.songId = song.id;
+        b.dataset.songId = song.id;
       b.dataset.diff = level;
       b.dataset.bpm = String(Math.round(song.bpm || 0));
+      b.addEventListener("pointerdown", () => {
+        window.__xbassWantAudio = true;
+        try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (e) {}
+      });
       b.addEventListener("click", () => playLibrary(song));
       box.appendChild(b);
     });
@@ -1023,8 +1027,9 @@
         vsyncApplied = "";
         mountFirstBtn();
         applySpeed();
-        if (pendingPlay) { ytPlayer.playVideo(); pendingPlay = false; }
+        if (pendingPlay) { ytForcePlay(); pendingPlay = false; setPlayingFlag(true); }
         maybeLyrics();
+        hardenYtIframe();
         return;
       }
       ytPlayer = new YT.Player("yt-mount", {
@@ -1032,13 +1037,14 @@
         height: "100%",
         videoId: id,
         host: "https://www.youtube.com",
-        playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 0, fs: 0, origin: location.origin, enablejsapi: 1 },
+        playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, fs: 0, origin: location.origin, enablejsapi: 1 },
         events: {
           onReady: function () {
+            hardenYtIframe();
             mountFirstBtn();
             applyVideoSync(false);
             applySpeed();
-            if (pendingPlay) { ytPlayer.playVideo(); pendingPlay = false; }
+            if (pendingPlay) { ytForcePlay(); pendingPlay = false; setPlayingFlag(true); }
             maybeLyrics();
             armYtWatch();
           },
@@ -1055,7 +1061,7 @@
           },
           onStateChange: function (e) {
             const PS = YT.PlayerState;
-            if (e.data === PS.PLAYING) { chartFallback = false; showBackingFace(false); mountFirstBtn(); applyVideoSync(false); }
+            if (e.data === PS.PLAYING) { chartFallback = false; showBackingFace(false); mountFirstBtn(); applyVideoSync(false); hideTapAudio(); lockSongClock(); }
             /* 4.9.5: BUFFERING after play is still live playback; only pause/end/cue freeze the chart */
             if (e.data === PS.PLAYING || e.data === PS.BUFFERING) setPlayingFlag(true);
             else if (e.data === PS.PAUSED || e.data === PS.ENDED || e.data === PS.CUED || e.data === PS.UNSTARTED) {
@@ -1064,7 +1070,7 @@
             maybeLyrics();
             if (e.data === PS.ENDED && state.loop && ytPlayer) {
               ytPlayer.seekTo(0, true);
-              ytPlayer.playVideo();
+              ytForcePlay();
             }
           }
         }
@@ -1117,12 +1123,103 @@
     if (!slot || slot.dataset.pipBound) return;
     slot.dataset.pipBound = "1";
     slot.setAttribute("role", "button");
-    slot.setAttribute("aria-label", "Collapse or expand song video");
+    slot.setAttribute("aria-label", "Song video");
+    slot.style.pointerEvents = "auto";
     slot.addEventListener("click", (e) => {
-      if (e.target && e.target.closest && e.target.closest("#btn-first46, #ad-pill46")) return;
+      if (e.target && e.target.closest && e.target.closest("#btn-first46, #ad-pill46, #tap-audio-badge, iframe, video")) return;
       slot.classList.toggle("pip-collapsed");
       slot.setAttribute("aria-expanded", slot.classList.contains("pip-collapsed") ? "false" : "true");
     });
+  }
+  function hardenYtIframe() {
+    const slot = $("media-slot");
+    if (slot) slot.style.pointerEvents = "auto";
+    const iframe = slot && slot.querySelector("iframe");
+    if (!iframe) return;
+    iframe.setAttribute("playsinline", "1");
+    iframe.setAttribute("webkit-playsinline", "1");
+    iframe.setAttribute("allow", "autoplay; encrypted-media; fullscreen");
+    iframe.setAttribute("allowfullscreen", "true");
+    iframe.style.pointerEvents = "auto";
+  }
+  function ytForcePlay() {
+    try {
+      if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock();
+    } catch (e) {}
+    try {
+      if (!ytPlayer) return;
+      /* Never gate unMute on isMuted(): iOS Safari reports false negatives. */
+      if (ytPlayer.unMute) ytPlayer.unMute();
+      if (ytPlayer.setVolume) ytPlayer.setVolume(100);
+      if (ytPlayer.playVideo) ytPlayer.playVideo();
+    } catch (e) {}
+    hardenYtIframe();
+    armTapAudio();
+    armClockWatch();
+  }
+  function armClockWatch() {
+    clearTimeout(armClockWatch.t);
+    const started = mediaTimeRaw();
+    armClockWatch.t = setTimeout(function () {
+      if (!state.source || state.source.type !== "yt" || chartFallback) return;
+      if (!(mediaPlaying || pendingPlay || window.__xbassWantAudio)) return;
+      let st = -1, nowT = 0;
+      try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1; } catch (e) {}
+      try { nowT = mediaTimeRaw(); } catch (e) {}
+      if (st === 1 && nowT > started + 0.35) { hideTapAudio(); lockSongClock(); return; }
+      startChartFallback();
+    }, 2800);
+  }
+  function hideTapAudio() {
+    const el = $("tap-audio-badge");
+    if (el) el.hidden = true;
+    clearTimeout(armTapAudio.t);
+  }
+  function showTapAudio() {
+    const slot = $("media-slot");
+    if (!slot) return;
+    let el = $("tap-audio-badge");
+    if (!el) {
+      el = document.createElement("button");
+      el.id = "tap-audio-badge";
+      el.type = "button";
+      el.className = "tap-audio-badge";
+      el.textContent = "TAP FOR AUDIO";
+      el.setAttribute("aria-label", "Tap for song audio");
+      el.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        ytForcePlay();
+      });
+      slot.appendChild(el);
+    }
+    el.hidden = false;
+  }
+  function armTapAudio() {
+    clearTimeout(armTapAudio.t);
+    armTapAudio.t = setTimeout(function () {
+      if (!state.source || state.source.type !== "yt" || chartFallback) { hideTapAudio(); return; }
+      if (!(mediaPlaying || pendingPlay || window.__xbassWantAudio)) { hideTapAudio(); return; }
+      let st = -1;
+      try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1; } catch (e) {}
+      if (st === 1) { hideTapAudio(); return; }
+      showTapAudio();
+      try { ytForcePlay(); } catch (e) {}
+    }, 1500);
+  }
+  function lockSongClock() {
+    try {
+      if (state.source && state.source.type === "yt" && ytPlayer && ytPlayer.getCurrentTime) {
+        const now = ytPlayer.getCurrentTime();
+        if (typeof now === "number" && isFinite(now)) {
+          ck.t = now; ck.at = performance.now() / 1000; ck.last = now;
+        }
+      }
+    } catch (e) {}
+    if (state.firstBassNoteSec != null && !state.noteOffset) {
+      /* Library charts are timed to the embeddable video; scoreTime follows getCurrentTime() from firstBassNoteSec. */
+      state.noteSynced = true;
+    }
   }
   function startYouTube(id, url) {
     const slot = $("media-slot");
@@ -1261,7 +1358,7 @@
       try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1; } catch (e) {}
       try { dur = ytPlayer && ytPlayer.getDuration ? ytPlayer.getDuration() || 0 : 0; } catch (e) {}
       if (dur > 1 && (st === 1 || st === 3 || st === 2 || st === 5)) return;
-      try { if (ytPlayer && ytPlayer.playVideo) ytPlayer.playVideo(); } catch (e) {}
+      try { ytForcePlay(); } catch (e) {}
       /* Fallback only after a real embed error. A slow or challenged player must keep the current ID. */
       if (dur < 1 && st !== 1 && st !== 3) startChartFallback();
     }, 12000);
@@ -1380,20 +1477,20 @@
     }
     if (state.source.type === "yt") {
       try {
-        if (chartFallback) { stopChartFallback(); setPlayingFlag(false); return; }
-        if (!ytPlayer || !ytPlayer.getPlayerState) { pendingPlay = true; startChartFallback(); return; }
-        const st = ytPlayer.getPlayerState();
-        if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) { ytPlayer.pauseVideo(); stopChartFallback(); }
-        else {
-          pendingPlay = true; ytPlayer.playVideo(); pendingPlay = false;
-          setTimeout(function () {
-            try {
-              const now = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
-              if (now !== 1 && now !== 3) startChartFallback();
-            } catch (err) { startChartFallback(); }
-          }, 900);
+        if (chartFallback) { stopChartFallback(); setPlayingFlag(false); hideTapAudio(); return; }
+        if (mediaPlaying) {
+          try { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
+          stopChartFallback();
+          hideTapAudio();
+          setPlayingFlag(false);
+          return;
         }
-      } catch (e) { pendingPlay = true; startChartFallback(); }
+        pendingPlay = true;
+        ytForcePlay();
+        pendingPlay = false;
+        setPlayingFlag(true);
+        armClockWatch();
+      } catch (e) { pendingPlay = true; ytForcePlay(); }
       return;
     }
     if (mediaEl) {
@@ -1436,7 +1533,14 @@
     if (!state.source) return false;
     const p = window.XBassPrefs33; if (p && +p.mix === 0) return false;
     if (chartFallback) return false;
-    try { if (state.source.type === "yt" && ytPlayer) { if (ytPlayer.isMuted && ytPlayer.isMuted()) return false; if (ytPlayer.getVolume && ytPlayer.getVolume() === 0) return false; return true; } } catch (e) {}
+    try {
+      if (state.source.type === "yt" && ytPlayer) {
+        const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+        if (st !== 1 && st !== 3) return false;
+        if (ytPlayer.getVolume && ytPlayer.getVolume() === 0) return false;
+        return true;
+      }
+    } catch (e) {}
     if (mediaEl) return !(mediaEl.muted || mediaEl.volume === 0);
     return false;
   }
@@ -1538,9 +1642,13 @@
     const names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
     return names[((midi % 12) + 12) % 12] + Math.floor(midi / 12 - 1);
   }
+  function noteFretLabel(midi, fret) {
+    const n = fret | 0;
+    return pitchOctave(midi) + (n <= 0 ? " · OPEN" : " · FRET " + n);
+  }
   function showFretReadout(string, fret, midi) {
     const el = $("fret-readout");
-    const label = pitchOctave(midi) + " · Fret " + (fret | 0);
+    const label = noteFretLabel(midi, fret);
     if (el) { el.hidden = false; el.classList.add("on"); el.textContent = label; }
     const badge = $("note-badge");
     if (badge) badge.textContent = label;
@@ -1626,7 +1734,9 @@
     let finger = "—";
     if (vis.shape && vis.shape.press >= 0) finger = String((vis.shape.press | 0) + 1);
     else if (note && !note.rest && (note.fret | 0) <= 0) finger = "open";
-    const pitch = note && !note.rest ? ((names[(note.string | 0) + off] || STR[note.string] || "E") + (note.fret | 0)) : "REST";
+    const openMidi = (window.XBassStrings37 ? XBassStrings37.midi() : [28, 33, 38, 43]);
+    const midiNow = note && !note.rest ? ((openMidi[clamp((note.string | 0) + off, 0, openMidi.length - 1)] || 28) + (note.fret | 0)) : 0;
+    const pitch = note && !note.rest ? noteFretLabel(midiNow, note.fret | 0) : "REST";
     const words = lyricSource(lyricScore());
     let lyric = "";
     for (let i = 0; i < words.length; i++) { if (words[i].t <= lyricScore() + 1e-4) lyric = words[i].label; else break; }
@@ -1638,24 +1748,12 @@
     el.dataset.t = noteT.toFixed(3);
     const pill = $("live-pill");
     if (pill) {
-      const noteBit = pitch + (finger && finger !== "—" ? " F" + finger : "");
-      pill.textContent = (lyric ? lyric + " • " : "") + noteBit;
+      pill.textContent = (lyric ? lyric + " • " : "") + pitch;
     }
     const badge = $("note-badge");
     if (badge) {
       if (!note || note.rest) badge.textContent = "REST";
-      else {
-        const names = window.XBassStrings37 ? XBassStrings37.names() : STR;
-        const off = window.XBassStrings37 ? XBassStrings37.off() : 0;
-        const openMidi = (window.XBassStrings37 ? XBassStrings37.midi() : [28, 33, 38, 43]);
-        const midi = (openMidi[clamp((note.string | 0) + off, 0, openMidi.length - 1)] || 28) + (note.fret | 0);
-        const written = midi + 12;
-        const label = (PITCHES[((written % 12) + 12) % 12]) + Math.floor(written / 12 - 1);
-        const strName = (names[(note.string | 0) + off] || STR[note.string] || "E") + "2";
-        const fretN = note.fret | 0;
-        const fingerTxt = fretN <= 0 ? "Open" : ("Finger " + (finger === "open" || finger === "—" ? "1" : finger));
-        badge.textContent = (label || strName) + " · Fret " + fretN + " · " + fingerTxt;
-      }
+      else badge.textContent = pitch;
     }
   }
   function tick(dt, now) {
@@ -1697,7 +1795,7 @@
       const pill = $("live-pill");
       if (pill) {
         const tap = window.__xbassLastTap;
-        pill.textContent = tap ? ("JAM · " + pitchOctave(tap.midi) + " · F" + tap.fret + " · DRUMS " + (state.jamDrums || "ROCK")) : ("JAM · tap any fret · DRUMS " + (state.jamDrums || "ROCK"));
+        pill.textContent = tap ? ("JAM · " + noteFretLabel(tap.midi, tap.fret) + " · DRUMS " + (state.jamDrums || "ROCK")) : ("JAM · tap any fret · DRUMS " + (state.jamDrums || "ROCK"));
       }
       if (window.XBassSettings33) XBassSettings33.tick(noteT, true, 60 / (state.bpm || 96), 0);
       return;
@@ -2016,6 +2114,7 @@
         micPending = false;
         if (!tunerOn) { s.getTracks().forEach((tr) => tr.stop()); return; }
         stream = s;
+        try { if (window.XBassAudioUnlock && XBassAudioUnlock.session) XBassAudioUnlock.session(); else if ("audioSession" in navigator) navigator.audioSession.type = "playback"; } catch (e) {}
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const resume = audioCtx.resume();
         analyser = audioCtx.createAnalyser();
@@ -3006,6 +3105,10 @@
         state.lyricOffset = +introGap.toFixed(3);
         state.noteOffset = +introGap.toFixed(3);
       }
+      if (state.noteSynced && state.firstBassNoteSec != null) {
+        /* Keep library charts locked to YouTube currentTime from firstBassNoteSec. */
+        if (!saved) state.noteOffset = 0;
+      }
       if (lyric) lyric.dataset.win = "";
     } catch (e) {}
   }
@@ -3298,9 +3401,10 @@
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
+      try { if (window.XBassAudioUnlock && XBassAudioUnlock.session) XBassAudioUnlock.session(); else if ("audioSession" in navigator) navigator.audioSession.type = "playback"; } catch (e) {}
       if (!clickSound.ctx) clickSound.ctx = new Ctx();
       const ctx = clickSound.ctx;
-      if (ctx.state === "suspended") { const p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
+      if (ctx.state === "suspended" || ctx.state === "interrupted") { const p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
       const t0 = ctx.currentTime;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -3458,6 +3562,12 @@
     layoutHome();
     applyI18n();
 
+    document.body.addEventListener("pointerdown", (e) => {
+      const sb = e.target.closest && e.target.closest("#str-btns button, #tune-leds button, #btn-play, .song-card, #stage-host");
+      if (!sb) return;
+      window.__xbassWantAudio = true;
+      try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (err) {}
+    }, true);
     document.body.addEventListener("click", (e) => {
       if (performance.now() - tapLock < 450 && e.target.closest && e.target.closest("#view-home")) return;
       const nav = e.target.closest("[data-nav]");
@@ -3481,6 +3591,7 @@
       }
       const sb = e.target.closest("#str-btns button, #tune-leds button");
       if (sb) {
+        try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (err) {}
         selectString(+sb.dataset.string);
         playTuneRef(+sb.dataset.string);
       }
@@ -3513,6 +3624,10 @@
       const f = $("file-input").files && $("file-input").files[0];
       $("file-input").value = "";
       if (f) startFile(f);
+    });
+    $("btn-play").addEventListener("pointerdown", function () {
+      window.__xbassWantAudio = true;
+      try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (e) {}
     });
     $("btn-play").addEventListener("click", togglePlay);
     $("btn-back").addEventListener("click", () => seekBy(-10));

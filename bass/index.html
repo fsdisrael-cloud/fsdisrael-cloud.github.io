@@ -15,9 +15,21 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 5.0.8: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 5.0.9: iPhone Ring/Silent switch mutes Web Audio unless the page uses the playback session. */
+    (function () {
+      function armPlayback() {
+        try { if ("audioSession" in navigator) navigator.audioSession.type = "playback"; } catch (e) {}
+      }
+      armPlayback();
+      ["pointerdown", "touchstart", "click"].forEach(function (ev) {
+        window.addEventListener(ev, armPlayback, { passive: true, capture: true });
+      });
+    })();
+  </script>
+  <script>
+    /* 5.0.9: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '5.0.8', KEY = 'xbass.reloadGuard';
+      var cur = '5.0.9', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -54,9 +66,9 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=5.0.8">
-<link rel="stylesheet" href="css/studio33.css?v=5.0.8">
-<link rel="stylesheet" href="css/amp500.css?v=5.0.8">
+  <link rel="stylesheet" href="css/app.css?v=5.0.9">
+<link rel="stylesheet" href="css/studio33.css?v=5.0.9">
+<link rel="stylesheet" href="css/amp500.css?v=5.0.9">
 <script>
 (function () {
   function fit() {
@@ -72,7 +84,7 @@
 <main id="app">
 
   <section id="view-home" class="view on">
-    <img class="home-bg" src="img/home.jpg?v=5.0.8" alt="X-BASS" decoding="async">
+    <img class="home-bg" src="img/home.jpg?v=5.0.9" alt="X-BASS" decoding="async">
     <div class="home-btn-hide" id="home-btn-hide" aria-hidden="true"></div>
     <div class="home-hero-blend" id="home-hero-blend" aria-hidden="true"></div>
     <div class="home-chrome">
@@ -83,7 +95,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
     <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
     <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
-    <div class="ver">v5.0.8</div>
+    <div class="ver">v5.0.9</div>
   </section>
 
   <section id="view-players" class="view">
@@ -464,22 +476,22 @@
 })();
 </script>
 <div id="xbass-veil" aria-hidden="true"></div>
-<script defer src="js/vendor/three-bundle.js?v=5.0.8"></script>
-<script defer src="js/glyphs33.js?v=5.0.8"></script>
-<script defer src="js/meta33.js?v=5.0.8"></script>
-<script defer src="js/score.js?v=5.0.8"></script>
-<script defer src="js/tech35.js?v=5.0.8"></script>
-<script defer src="js/strings37.js?v=5.0.8"></script>
-<script defer src="js/head38.js?v=5.0.8"></script>
-<script defer src="js/tattoo37.js?v=5.0.8"></script>
-<script defer src="js/tat40.js?v=5.0.8"></script>
-<script defer src="js/stage33.js?v=5.0.8"></script>
-<script defer src="js/hands3d.js?v=5.0.8"></script>
-<script defer src="js/pickups40.js?v=5.0.8"></script>
-<script defer src="js/synth40.js?v=5.0.8"></script>
-<script defer src="js/app.js?v=5.0.8"></script>
-<script defer src="js/settings33.js?v=5.0.8"></script>
-<script defer src="js/studio37.js?v=5.0.8"></script>
-<script defer src="js/ui496.js?v=5.0.8"></script>
+<script defer src="js/vendor/three-bundle.js?v=5.0.9"></script>
+<script defer src="js/glyphs33.js?v=5.0.9"></script>
+<script defer src="js/meta33.js?v=5.0.9"></script>
+<script defer src="js/score.js?v=5.0.9"></script>
+<script defer src="js/tech35.js?v=5.0.9"></script>
+<script defer src="js/strings37.js?v=5.0.9"></script>
+<script defer src="js/head38.js?v=5.0.9"></script>
+<script defer src="js/tattoo37.js?v=5.0.9"></script>
+<script defer src="js/tat40.js?v=5.0.9"></script>
+<script defer src="js/stage33.js?v=5.0.9"></script>
+<script defer src="js/hands3d.js?v=5.0.9"></script>
+<script defer src="js/pickups40.js?v=5.0.9"></script>
+<script defer src="js/synth40.js?v=5.0.9"></script>
+<script defer src="js/app.js?v=5.0.9"></script>
+<script defer src="js/settings33.js?v=5.0.9"></script>
+<script defer src="js/studio37.js?v=5.0.9"></script>
+<script defer src="js/ui496.js?v=5.0.9"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@
 #view-play .lyric-word.now { color: #ff3448; }
 #view-play .sync-btn { background: rgba(40,52,78,.92); color: #eaf0fb; box-shadow: inset 0 0 0 1px rgba(150,180,230,.18); }
 #view-play.no-lyrics .lyric-lane { display: none; }
-#view-play.no-overlay .media-slot { opacity: 0; pointer-events: none; }
+#view-play.no-overlay .media-slot { opacity: 0; pointer-events: auto; }
 #view-play .side-logo { display: none; }
 .gear-col { flex: none; display: flex; align-items: center; justify-content: center; width: 52px; padding-right: env(safe-area-inset-right, 0px); }
 .gear33 { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(36,46,70,.9); color: #f2f5fb; display: grid; place-items: center; padding: 0; box-shadow: inset 0 0 0 1px rgba(150,180,230,.22), 0 4px 12px rgba(0,0,0,.4); }
