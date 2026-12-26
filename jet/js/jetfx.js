@@ -53,22 +53,24 @@ function diamondCone() {
       float diamond(vec2 p){ p = abs(p); return p.x + p.y; }
       void main(){
         float z = vUv.y;
-        float cells = 5.0;
-        float spacing = 0.18 * (1.0 + 0.35 * uAlt);
-        float cz = fract(z / spacing);
-        vec2 q = vec2((vUv.x - 0.5) * 2.2, (cz - 0.5) * 2.0);
+        float spacing = 0.155 * (1.0 + 0.28 * uAlt);
+        float cz = fract(z / spacing + uT * 0.42);
+        vec2 q = vec2((vUv.x - 0.5) * 2.35, (cz - 0.5) * 2.15);
         float d = diamond(q);
-        float cell = smoothstep(0.72, 0.18, d);
-        float shimmer = 0.92 + 0.08 * sin(uT * 20.0 + z * 12.0);
-        vec3 core = vec3(0.38, 0.72, 1.55);
-        vec3 edge = vec3(0.22, 0.52, 1.35);
-        vec3 hot = vec3(1.15, 0.58, 0.16);
-        vec3 sheath = vec3(1.15, 0.46, 0.10);
-        vec3 col = mix(sheath, mix(edge, core, cell), cell);
-        col = mix(col, hot, (1.0 - cell) * 0.48 + smoothstep(0.55, 1.0, z) * 0.32);
-        float fade = (1.0 - z) * smoothstep(0.0, 0.08, z);
+        float cell = smoothstep(0.70, 0.14, d);
+        float pulse = 0.78 + 0.22 * sin(uT * 16.0 + z * 18.0);
+        float shimmer = 0.90 + 0.10 * sin(uT * 22.0 + z * 14.0);
         float rad = 1.0 - abs(vUv.x - 0.5) * 2.0;
-        gl_FragColor = vec4(col * shimmer * (0.95 + cell * 2.1), fade * rad * uK * 1.35);
+        float coreR = pow(max(rad, 0.0), 2.2);
+        vec3 ice = vec3(0.10, 0.52, 1.45);
+        vec3 core = vec3(0.18, 0.68, 1.65);
+        vec3 hot = vec3(1.35, 0.40, 0.04);
+        vec3 sheath = vec3(1.48, 0.32, 0.03);
+        vec3 inner = mix(ice, core, cell) * pulse;
+        vec3 outer = mix(sheath, hot, coreR);
+        vec3 col = mix(outer, inner, smoothstep(0.18, 0.72, coreR) * (0.62 + 0.38 * cell));
+        float fade = (1.0 - z) * smoothstep(0.0, 0.08, z);
+        gl_FragColor = vec4(col * shimmer * (0.92 + cell * 1.15), fade * rad * uK * 1.12);
       }`,
   });
   const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.48, 9.6, 16, 1, true), mat);
@@ -188,9 +190,9 @@ export function createJetFx(scene) {
     for (const d of diamonds) {
       d.visible = !!ab;
       d.material.uniforms.uT.value = elapsed;
-      d.material.uniforms.uK.value = ab ? 0.92 + 0.48 * (boost ? 1 : 0.7) : 0;
+      d.material.uniforms.uK.value = ab ? 1.05 + 0.62 * (boost ? 1 : 0.72) + throttle * 0.18 : 0;
       d.material.uniforms.uAlt.value = altN;
-      d.scale.set(1.18 * (ab ? 1.12 : 1), 1, 0.95 + throttle * 0.85 + boost * 0.55);
+      d.scale.set(1.22 * (ab ? 1.16 : 1), 1, 1.05 + throttle * 1.05 + boost * 0.72);
     }
 
     boomCd = Math.max(0, boomCd - dt);

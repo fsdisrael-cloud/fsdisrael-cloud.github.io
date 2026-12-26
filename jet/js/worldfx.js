@@ -190,7 +190,8 @@ export function createWorldFx(scene) {
           col += vec3(1.0, 0.42, 0.16) * smoothstep(0.62, 0.88, glow) * 0.16;
         }
         vec3 ray = normalize(vWP - uCam);
-        vec3 horSky = mix(uHorC, vec3(0.52, 0.72, 0.86), 0.45);
+        float dayH = smoothstep(0.10, 0.32, dot(uHorC, vec3(0.30, 0.50, 0.20)));
+        vec3 horSky = mix(uHorC, vec3(0.52, 0.72, 0.86), 0.45 * dayH);
         float distN = dist / max(uOceanR, 1.0);
         float hazeR = smoothstep(0.06, 0.55, distN);
         float hazeV = smoothstep(700.0, 6400.0, dist);

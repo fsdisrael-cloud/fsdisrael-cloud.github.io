@@ -3,7 +3,7 @@ import { FX } from "./tex.js?v=85a";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
-import { createVolumetricClouds } from "./glworld.js?v=96a";
+import { createVolumetricClouds } from "./glworld.js?v=97a";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -158,8 +158,13 @@ export function createSky(scene, renderer) {
         }
         if (night > 0.5) {
           float hzBand = exp(-abs(h) * 14.0);
-          col = mix(col, vec3(0.035, 0.055, 0.10), hzBand * 0.55);
-          col = max(col, vec3(0.012, 0.018, 0.035));
+          col = mix(col, vec3(0.028, 0.042, 0.092), hzBand * 0.62);
+          col = max(col, vec3(0.010, 0.016, 0.038));
+          if (uBiome > 4.5 && uBiome < 5.5) {
+            col = mix(vec3(0.012, 0.018, 0.048), col, 0.42);
+            col = mix(col, vec3(0.018, 0.028, 0.078), hzBand * 0.55);
+            col += vec3(0.18, 0.08, 0.03) * hzBand * 0.10;
+          }
         }
         if (over > 0.28) {
           col = mix(col, top * 1.18, smoothstep(0.03, 0.38, h) * 0.82);
@@ -422,7 +427,7 @@ export function createSky(scene, renderer) {
     rainMat.uniforms.uLen.value = weather === "storm" ? 1.55 : 1;
     rainMat.uniforms.uCol.value.setHex(weather === "storm" ? 0xc5dcff : time === "night" ? 0x8aa0d0 : 0xd8e4ff);
     snow.visible = W.snow > 0;
-    nextBolt = 3 + Math.random() * 5;
+    nextBolt = 5.5 + Math.random() * 7.5;
     return { fogColor: fogCol, sunDir: dir };
   }
 
@@ -440,18 +445,18 @@ export function createSky(scene, renderer) {
     if (WX[state.weather]?.lightning) {
       nextBolt -= dt;
       if (nextBolt <= 0) {
-        flash = 1; nextBolt = state.weather === "storm" ? 3.2 + Math.random() * 6.2 : 9 + Math.random() * 12;
+        flash = 0.62; nextBolt = state.weather === "storm" ? 6.4 + Math.random() * 8.5 : 12 + Math.random() * 14;
         try { onBolt?.(camPos); } catch { /* ignore */ }
         const delay = 0.35 + Math.random() * 1.9;
         setTimeout(() => onThunder?.(), delay * 1000);
       }
     }
     if (flash > 0) {
-      flash = Math.max(0, flash - dt * 3.5);
-      const f = flash * (0.6 + 0.4 * Math.sin(t * 80));
-      skyMat.uniforms.flash.value = f * 0.8;
-      hemi.intensity = baseHemi + f * 2.5;
-      amb.intensity = baseAmb + f * 1.2;
+      flash = Math.max(0, flash - dt * 1.05);
+      const f = flash * flash;
+      skyMat.uniforms.flash.value = f * 0.42;
+      hemi.intensity = baseHemi + f * 1.15;
+      amb.intensity = baseAmb + f * 0.55;
     } else if (skyMat.uniforms.flash.value) {
       skyMat.uniforms.flash.value = 0; hemi.intensity = baseHemi; amb.intensity = baseAmb;
     }
