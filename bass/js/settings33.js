@@ -159,7 +159,7 @@
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
       '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.0.0 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.0.1 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="play-go" data-tuner="1">TUNER</button>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
@@ -177,6 +177,21 @@
         '<button type="button" class="s3-chip" data-learn="slap">SLAP</button>' +
         '<button type="button" class="s3-chip" data-learn="zoom">ZOOM</button>' +
         '<button type="button" class="s3-chip" data-learn="slow">SLOW-MO</button>' +
+      "</div>" +
+      '<div class="s3-lbl">Play tools</div>' +
+      '<div class="s3-playtools">' +
+        '<button type="button" data-tool="start">START</button>' +
+        '<button type="button" data-tool="finish">FINISH</button>' +
+        '<button type="button" data-tool="syncn">SYNC</button>' +
+        '<button type="button" data-tool="syncw">LYRIC</button>' +
+        '<button type="button" data-tool="back">−10</button>' +
+        '<button type="button" data-tool="fwd">+10</button>' +
+        '<button type="button" data-tool="loop">LOOP</button>' +
+        '<button type="button" data-tool="metro">METRO</button>' +
+        '<button type="button" data-mute="guitar">GUITAR</button>' +
+        '<button type="button" data-mute="piano">PIANO</button>' +
+        '<button type="button" data-mute="vocals">VOCALS</button>' +
+        '<button type="button" data-mute="drums">DRUMS</button>' +
       "</div>" +
       "</section>" +
       '<section class="s3-card s3-mid"><h3>Guitar Design</h3>' +
@@ -225,6 +240,18 @@
     if (b.dataset.x) { close(); return; }
     if (b.dataset.studio) { if (window.XBassStudio37) XBassStudio37.open(); return; }
     if (b.dataset.tuner) { close(); try { if (window.XBass) XBass.open("tuner"); } catch (err) {} return; }
+    if (b.dataset.tool) {
+      const map = { start: "btn-focus-a", finish: "btn-focus-b", syncn: "btn-sync-notes", syncw: "btn-sync-lyrics", back: "btn-back", fwd: "btn-fwd", loop: "btn-loop", metro: "btn-metro" };
+      const t = document.getElementById(map[b.dataset.tool]);
+      if (t) t.click();
+      refresh(el); return;
+    }
+    if (b.dataset.mute) {
+      const f = document.querySelector('.fader[data-mute="' + b.dataset.mute + '"]');
+      if (f) f.click();
+      b.classList.toggle("on", f && f.classList.contains("off"));
+      return;
+    }
     if (b.dataset.learn && window.XBass) {
       if (b.dataset.learn === "finger" && XBass.toggleFinger) XBass.toggleFinger();
       if (b.dataset.learn === "pick" && XBass.togglePick) XBass.togglePick();

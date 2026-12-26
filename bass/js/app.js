@@ -85,6 +85,7 @@
   const state = load();
   state.noteOffset = 0;
   state.lyricOffset = 0;
+  state.autoLyric501 = true;
   state.noteSynced = false;
   state.lyricSynced = false;
   state.lyricAnchor = null;
@@ -781,6 +782,10 @@
   ];
   function playLibrary(song) {
     loadSongTiming("lib37:" + song.id);   // 3.7 notes are new - old manual offsets for the old riffs no longer apply
+    state.noteOffset = 0;
+    state.lyricOffset = 0;
+    state.noteSynced = true;
+    state.lyricSynced = true;
     if (song.bpm) setBpm(song.bpm);
     setPlayTitle(song.title);
     state.lyricQuery = { artist: song.artist, title: song.title };
@@ -1191,7 +1196,7 @@
   function latency() { const p = window.XBassPrefs33; return p && isFinite(+p.latency) ? (+p.latency) / 1000 : 0; }
   function noteScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }
   function firstBeatT() { return state.track && state.track.length ? state.track[0].t : 0; }
-  function lyricScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.lyricOffset); }   // 3.6: same clock as the notes
+  function lyricScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }   // 5.0.1: lyrics follow the bass-note clock automatically
   function seekTo(sec, soft) {
     const dest = Math.max(0, sec);
     seekHold = { t: dest, at: performance.now() };
@@ -1398,6 +1403,8 @@
     if (!el) return;
     if (!live) {
       el.textContent = "READY · tap PLAY";
+      const pill0 = $("live-pill");
+      if (pill0) pill0.textContent = "READY · tap PLAY";
       const badge0 = $("note-badge");
       if (badge0) badge0.textContent = "READY · tap PLAY";
       return;
@@ -1417,6 +1424,11 @@
     el.dataset.finger = finger;
     el.dataset.lyric = lyric;
     el.dataset.t = noteT.toFixed(3);
+    const pill = $("live-pill");
+    if (pill) {
+      const noteBit = pitch + (finger && finger !== "—" ? " F" + finger : "");
+      pill.textContent = (lyric ? lyric + " • " : "") + noteBit;
+    }
     const badge = $("note-badge");
     if (badge) {
       if (!note || note.rest) badge.textContent = "REST";
@@ -2307,35 +2319,36 @@
     for (let i = 0; i < list.length; i++) { const d = Math.abs(list[i] - t); if (d < bd) { bd = d; best = list[i]; } }
     return best;
   }
-  function syncNotes() {
+  function tapSyncBeat() {
     const now = mediaTime() - latency();
+    const wall = performance.now();
+    const taps = tapSyncBeat.taps || (tapSyncBeat.taps = []);
+    taps.push(wall);
+    if (taps.length > 6) taps.shift();
+    if (taps.length >= 2) {
+      let sum = 0;
+      for (let i = 1; i < taps.length; i++) sum += (taps[i] - taps[i - 1]) / 1000;
+      const avg = sum / (taps.length - 1);
+      if (avg > 0.28 && avg < 1.4) setBpm(clamp(Math.round(60 / avg), 40, 220));
+    }
     const ons = (state.track || []).filter((n) => n && !n.rest).map((n) => n.t);
     const cur = XBassScore.scoreTime(now, state.noteOffset);
-    const near = state.noteSynced || state.songKey ? nearestOnset(ons, cur, 0.6) : null;
-    const before = +state.noteOffset || 0;
-    state.noteOffset = near != null ? +(now - near).toFixed(3) : XBassScore.syncOffset(now, XBassScore.firstSoundTime(state.track || []));
-    const delta = state.noteOffset - before;
-    if (near != null && state.words && state.words.length) state.lyricOffset = +((+state.lyricOffset || 0) + delta).toFixed(3);
-    state.noteSynced = true;
-    saveSongSync();
-    flashSync($("btn-sync-notes"));
-  }
-  function syncLyrics() {
-    const words = state.words || [];
-    const now = mediaTime();
-    if (words.length) {
-      const cur = XBassScore.scoreTime(now - latency(), state.lyricOffset);
-      const near = state.lyricSynced || state.songKey ? nearestOnset(words.map((w) => w.t), cur, 0.8) : null;
-      state.lyricOffset = near != null ? +(now - latency() - near).toFixed(3) : XBassScore.syncOffset(now - latency(), words[0].t);
-      state.lyricAnchor = null;
-    } else {
-      state.lyricAnchor = now;
-      state.lyricOffset = now;
+    let near = nearestOnset(ons, cur, 0.75);
+    if (near == null) {
+      const beat = 60 / (state.bpm || 96);
+      const origin = firstNoteTime();
+      near = origin + Math.round((cur - origin) / beat) * beat;
     }
+    state.noteOffset = +(now - near).toFixed(3);
+    state.lyricOffset = state.noteOffset;
+    state.noteSynced = true;
     state.lyricSynced = true;
     saveSongSync();
+    flashSync($("btn-sync-notes"));
     flashSync($("btn-sync-lyrics"));
   }
+  function syncNotes() { tapSyncBeat(); }
+  function syncLyrics() { tapSyncBeat(); }
   function eighth() { return 60 / (state.bpm || 96) / 2; }
   function grooveFrame() {
     if (!grooveFrame.frame) grooveFrame.frame = frameOf(grooveNotes(0, GN - 1, 0.25));
@@ -2433,7 +2446,7 @@
     const el = $("note-strip");
     if (!el) return;
     const w = Math.max(80, el.clientWidth || 300);
-    const h = Math.max(64, el.clientHeight || 96);
+    const h = Math.max(20, el.clientHeight || 28);
     let root = el.querySelector("svg");
     if (!root) { root = svg("svg", { class: "staff-svg" }); el.appendChild(root); }
     root.setAttribute("viewBox", "0 0 " + w + " " + h);
@@ -2671,6 +2684,12 @@
       : words.filter((w) => w.line === line).map((w) => w.label).join(" ");
     el.textContent = text;
     el.dataset.line = text;
+    const pill = $("live-pill");
+    if (pill && text && (mediaPlaying || freeRun || chartFallback || clockOverride != null)) {
+      const badge = $("note-badge");
+      const noteBit = badge && badge.textContent && badge.textContent.indexOf("READY") < 0 ? badge.textContent : "";
+      pill.textContent = text + (noteBit ? " • " + noteBit : "");
+    }
     const nextEl = $("lyric-next");
     if (nextEl) {
       const nextLine = line == null ? null : line + 1;

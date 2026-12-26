@@ -137,7 +137,7 @@
     const m23 = (v1 * (x2 * y3 - x3 * y2) + v2 * (x3 * y1 - x1 * y3) + v3 * (x1 * y2 - x2 * y1)) / den;
     return [m11, m21, m12, m22, m13, m23];
   }
-  let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
+  let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1, lastFrame = null;
   let bgTop = null, bgBot = null, bgTopB = null, bgBotB = null, tinted = {};
   const look = {
     body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1,
@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.0.0", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.0.1", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -652,7 +652,7 @@
   let fit = { s: 1, ox: 0, oy: 0 };
   let fitTop = null, fitBot = null, portraitSplit = false;
   function panelFit(hostW, hostH, hostY, sx, sy, sw, sh) {
-    const s = Math.min(hostW / sw, hostH / sh) * 0.92;
+    const s = (portraitSplit ? Math.max(hostW / sw, hostH / sh) : Math.min(hostW / sw, hostH / sh)) * (portraitSplit ? 0.99 : 0.92);
     const dw = sw * s, dh = sh * s;
     return {
       s: s * dpr,
@@ -662,8 +662,9 @@
     };
   }
   function layoutPortrait(w, h) {
-    const gap = 6;
-    const topH = Math.round((h - gap) * 0.52);
+    portraitSplit = true;
+    const gap = 4;
+    const topH = Math.round((h - gap) * 0.53);
     const botY = topH + gap;
     const botH = h - botY;
     let bw = Math.min(W, Math.max(520, TH * (w / Math.max(1, topH))));
@@ -709,13 +710,15 @@
     cv.style.width = w + "px"; cv.style.height = h + "px";
     /* 4.9.6: fit the whole stage in the host so plucking wrists are never cropped on short iPhone play views */
     /* 4.9.9: upright portrait splits body + neck into two filled panels so the middle never goes empty black */
-    if (h > w + 8) {
+    const portraitView = document.documentElement.classList.contains("portrait") || h > w + 8;
+    if (portraitView) {
       layoutPortrait(w, h);
       return;
     }
     portraitSplit = false;
     fitTop = fitBot = null;
-    const s = Math.min(w / W, h / H);
+    /* 5.0.1: fill the hero stage so the bass body + neck occupy the tall play area */
+    const s = Math.max(w / W, h / H);
     const oy = (h - H * s) / 2;
     fit = { s: s * dpr, ox: (w - W * s) / 2 * dpr, oy: oy * dpr };
   }
@@ -1238,7 +1241,7 @@
       pick.xi = pick.xm = tip[0];
       dbg.pickTip = tip.map((v) => +v.toFixed(1));
     }
-    if (ph.pick_hand && ph.finger_hand) {
+    if (!window.XBassHandsGL && ph.pick_hand && ph.finger_hand) {
       // photoreal hands: the finger-style hand follows the I/M stroke, the pick hand follows the plectrum tip
       const tx = (ap(A, PK.i.slice(2, 4))[0] + ap(A, PK.m.slice(2, 4))[0]) / 2, tyy = (ty.i + ty.m) / 2;
       const kPick = pkM > 0.004 && plec ? ss(pkM) : 0;
@@ -1261,6 +1264,10 @@
         ctx.save(); setStage(); ctx.beginPath(); ctx.rect(pull.x0 - 9, 0, 18, TH); ctx.clip();
         drawStrings(t, null, pull.s); ctx.restore();
       }
+      return A;
+    }
+    if (window.XBassHandsGL) {
+      dbg.pluckPose = { thumbX: thumbX, thumbY: thumbY, string: tgtS, still: still, pick: pkM, t: t };
       return A;
     }
     const wb = isMale() ? 1.1 : 1;
@@ -1607,7 +1614,7 @@
     const A1 = handA(s, -5 + 8 * strike, tn[0], tn[1], xNeck, sy + off + 2);
     const pp = popPose, y = pp.y, rot = pp.rot, sc = pp.sc, pn = M.slap_pop.nails.reduce((a, b) => (b[1] > a[1] ? b : a));
     const A2 = handA(s * sc * 0.82, rot - 2, pn[0], pn[1], xNeck - 20, y);
-    if (ph.slap_hand && ph.finger_hand) {
+    if (!window.XBassHandsGL && ph.slap_hand && ph.finger_hand) {
       const S1 = PHC.slap_hand, F1 = PHC.finger_hand;
       /* 5.0.0 slap: forearm from the upper-right, thumb parallel to the strings over the neck edge */
       if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck - 8, sy + off + 8, phLifeSc("slap_hand"), (S1.rot || -22) + 6 * strike, mix * (1 - popMix));
@@ -1615,6 +1622,7 @@
       if (pull.p > 0.5 && mix > 0.5) { ctx.save(); setStage(); ctx.beginPath(); ctx.rect(xNeck - 90, 0, 150, TH); ctx.clip(); drawStrings(t, null, pull.s); ctx.restore(); }
       return;
     }
+    if (window.XBassHandsGL) return;
     if (popMix < 0.98) drawLayer("slap_thumb", A1, mix * (1 - popMix), { a: 0.5, dx: 10 + 6 * (1 - strike), dy: 16 + 8 * (1 - strike) });
     if (popMix > 0.02) drawLayer("slap_pop", A2, mix * popMix, { a: 0.5, dx: 10 + 30 * (sc - 1) * 10, dy: 16 + 50 * (sc - 1) * 10 });
     // hooked string passes over the fingertip while it is pulled
@@ -1958,14 +1966,19 @@
     if (press >= 0 && vOn > 0) { bend.s = string; bend.a = 2.4 * vib5; bend.x = info[press].tip[0]; }
     dbg.press = press; dbg.tips = info.map((q) => q.tip.map((v) => +v.toFixed(1))); dbg.tg = tg.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]);
     dbg.fretX = shapeNow.frets && press >= 0 ? [+wireB(shapeNow.frets[press]).toFixed(1), +wireB(shapeNow.frets[press] - 1).toFixed(1)] : null; dbg.sy = sy;
+    dbg.fretPose = { hx: hx, hy: hy, press: press, string: string, sy: sy, frets: (shapeNow.frets || [1, 2, 3, 4]).slice(), xs: xs.slice(), still: still, tilt: tilt };
     /* 5.0.0: the flat dorsal fret photo read as stiff sausages pointing straight up. Use the articulated
        fretting rig so fingers 1-2-3-4 arch over the strings, enter from below the neck, and the pressing
        pad lands just behind the fret wire. */
     const phF = null;
     let phPl = null;
+    if (window.XBassHandsGL) {
+      dbg.thumb = null;
+    } else {
     if (peek > 0.03) { drawThumb(A, dt, s, peek, boardTop, grip, tilt); setStage(); } else dbg.thumb = null;
     drawLayer("f_palm", A, 1, { a: 0.5, dx: 9, dy: 14 });
     drawCradle(A, grip, still);
+    }
     // contact: pad shadow + ambient occlusion on the board, the string pressed down to the wood behind the fret wire
     info.forEach(function (q) {
       const k = clamp(1 - q.lift / 0.6, 0, 1);
@@ -2002,15 +2015,18 @@
       ctx.globalAlpha = 1;
       }
     });
-    if (phPl) phWarpFret(ph.fret_hand, PHC.fret_hand.tips, phPl.solverTips, phPl.wrist, phPl.sc, phPl.rot, phPl.a0, phPl.tgt);
+    if (window.XBassHandsGL) {
+      /* 5.0.1: 3D WebGL fretting hand is composited by hands3d.js */
+    } else if (phPl) phWarpFret(ph.fret_hand, PHC.fret_hand.tips, phPl.solverTips, phPl.wrist, phPl.sc, phPl.rot, phPl.a0, phPl.tgt);
     else drawWebs(info);
     // fingers back to front: pinky first; arched joints shaded on pressing and hovering fingers
-    for (let k = 3; k >= 0 && !phPl; k--) {
+    for (let k = 3; k >= 0 && !phPl && !window.XBassHandsGL; k--) {
       const q = info[k];
       const bendK = clamp(0.35 + 0.65 * (1 - q.lift) + (1 - q.a) * 1.5, 0, 1);
       drawFingerShaded("f_" + q.f, q.A, bendK, q.pressing ? Math.min(1.4, 1 - q.lift + 0.5 * onK) : 0, { a: 0.62 - 0.26 * q.lift, dx: 2 + 8 * q.lift, dy: 3 + 12 * q.lift });
       if (look.rings && (q.f === 3 || q.f === 1)) drawRing(q.A, FK[q.f].slice(0, 2), FK[q.f].slice(2, 4), q.f === 3 ? 0.1 : 0.09);
     }
+    if (!window.XBassHandsGL) {
     // forearm falls off into the studio shadow at the panel's lower edge (no hard sprite cut-off)
     setStage();
     info.forEach(function (q) {
@@ -2024,6 +2040,7 @@
     const fo = ctx.createLinearGradient(0, BOT + BH - 18, 0, BOT + BH + 40);
     fo.addColorStop(0, "rgba(4,6,12,0)"); fo.addColorStop(0.35, "rgba(4,6,12,.28)"); fo.addColorStop(1, "rgba(4,6,12,.9)");
     ctx.fillStyle = fo; ctx.fillRect(0, BOT + BH - 18, W, 58);
+    }
     // finger badges
     if (look.numbers) {
       // bunched fingertips (adjacent tight frets): nudge badges apart so numbers never overlap
@@ -2273,9 +2290,12 @@
   frame = function (o) {
     frame0(o);
     if (cv && ctx && o) drawTapGlow(o.t || 0);
+    lastFrame = o || lastFrame;
   };
   window.XBassStage33 = {
     mount: mount, frame: frame, resize: resize, setLook: setLook, hit: hit, pluck: pluckNow, handArt: handArt, artSpots: function () { return { box: [200, -340, 750, 905], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 2, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 150], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.17), wrist: [TSPOT.p_palm.wrist[0], -92], fing: ["p", "r", "m", "i"].map((f) => PK[f].slice(0, 2).map((v, i) => v + (PK[f][i + 2] - v) * 0.17 * 1.12)), thumb: TH_P1.slice(), side: TSPOT.p_palm.side, tips: [(PK.i[2] + PK.m[2]) / 2, (PK.i[3] + PK.m[3]) / 2] }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
+    view: function () { return { fit: fit, fitTop: fitTop, fitBot: fitBot, portraitSplit: portraitSplit, dpr: dpr, canvas: cv, last: lastFrame, BOT: BOT, TH: TH, BH: BH, W: W, H: H, NS: NS }; },
+    pressX: pressX, wireB: wireB,
     motion: function () { return { stillF: mot.stillF, stillP: mot.stillP, rest: mot.rest, actF: mot.actF, actP: mot.actP, energy: motionEnergy() }; }
   };
 })();
