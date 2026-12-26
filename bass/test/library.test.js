@@ -13,7 +13,7 @@ const block = src.slice(cueStart, end) + "\nthis.LIBRARY = LIBRARY;";
 const ctx = { LIBRARY: null };
 vm.runInNewContext(block, ctx);
 const LIBRARY = ctx.LIBRARY;
-assert.strictEqual(LIBRARY.length, 12);
+assert.strictEqual(LIBRARY.length, 18);
 
 const OPEN = [28, 33, 38, 43];
 function midi(n) { return OPEN[n.string] + n.fret; }
@@ -61,12 +61,43 @@ const comeasyou = LIBRARY.find((s) => s.id === "comeasyou");
 assert.ok(comeasyou, "Come As You Are");
 assert.strictEqual(JSON.stringify(firstPitches(comeasyou, 8)), JSON.stringify([28, 28, 31, 31, 33, 33, 31, 31]));
 
+const psycho = LIBRARY.find((s) => s.id === "psycho");
+assert.ok(psycho, "Psycho Killer");
+assert.strictEqual(JSON.stringify(firstPitches(psycho, 8)), JSON.stringify([33, 33, 33, 33, 33, 33, 33, 33]));
+
+const superfreak = LIBRARY.find((s) => s.id === "superfreak");
+assert.ok(superfreak, "Super Freak");
+assert.strictEqual(JSON.stringify(firstPitches(superfreak, 8)), JSON.stringify([28, 28, 31, 33, 31, 28, 31, 33]));
+
+const hysteria = LIBRARY.find((s) => s.id === "hysteria");
+assert.ok(hysteria, "Hysteria");
+assert.strictEqual(JSON.stringify(firstPitches(hysteria, 8)), JSON.stringify([38, 38, 38, 38, 38, 38, 38, 38]));
+
+const longview = LIBRARY.find((s) => s.id === "longview");
+assert.ok(longview, "Longview");
+assert.strictEqual(JSON.stringify(firstPitches(longview, 8)), JSON.stringify([31, 31, 31, 31, 31, 31, 33, 31]));
+
+const sunshine = LIBRARY.find((s) => s.id === "sunshine");
+assert.ok(sunshine, "Sunshine of Your Love");
+assert.strictEqual(JSON.stringify(firstPitches(sunshine, 8)), JSON.stringify([38, 38, 41, 38, 36, 36, 33, 31]));
+
+const withyou = LIBRARY.find((s) => s.id === "withyou");
+assert.ok(withyou, "With or Without You");
+assert.strictEqual(JSON.stringify(firstPitches(withyou, 8)), JSON.stringify([38, 38, 38, 38, 33, 33, 33, 33]));
+
+const ids = LIBRARY.map((s) => s.id);
+assert.strictEqual(new Set(ids).size, ids.length, "unique song ids");
+const titles = LIBRARY.map((s) => s.title.toLowerCase());
+assert.strictEqual(new Set(titles).size, titles.length, "unique song titles");
+
 LIBRARY.forEach((song) => {
   assert.ok(song.lyrics && song.lyrics.length >= 4, song.id + " has built-in timed lyrics");
   assert.ok(/^[A-Za-z0-9_-]{11}$/.test(song.video || ""), song.id + " video id");
   assert.ok(Array.isArray(song.videos) && song.videos.length >= 1, song.id + " fallback ids");
   song.videos.forEach((id) => assert.ok(/^[A-Za-z0-9_-]{11}$/.test(id), song.id + " fallback " + id));
   assert.ok(song.videos.indexOf(song.video) === 0, song.id + " primary video first");
+  assert.ok(song.bpm > 40 && song.bpm < 220, song.id + " bpm");
+  assert.ok(["EASY", "MEDIUM", "PRO"].indexOf(song.difficulty) >= 0, song.id + " difficulty");
   const first = song.notes.find((n) => n && !n.rest);
   assert.ok(first, song.id + " has a first bass note");
   assert.ok(Math.abs((song.firstBassNoteSec || 0) - first.t) < 0.08, song.id + " firstBassNoteSec matches chart");
