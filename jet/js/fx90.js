@@ -1,7 +1,7 @@
-// Build 91: photoreal volumetric explosions + Prandtl-Glauert vapor cone, oasis sun shimmer.
+// Build 96: multi-stage fiery explosions + Prandtl-Glauert vapor cone, oasis sun shimmer.
 import * as THREE from "three";
 
-const BOOMS = 6;
+const BOOMS = 8;
 const MACH_OPACITY_MAX = 0.28;
 
 function canvasTex(draw, size = 256) {
@@ -222,7 +222,7 @@ export function createCinemaFx(scene) {
 
   function spawnBoom(p, size = 18, big = 1, hold = false) {
     const b = pool.find((x) => !x.active) || pool[0];
-    b.active = true; b.hold = !!hold; b.t = hold ? 0.38 : 0; b.life = 2.15 + big * 0.35; b.size = size * (0.92 + big * 0.18);
+    b.active = true; b.hold = !!hold; b.t = hold ? 0.38 : 0; b.life = 2.45 + big * 0.42; b.size = size * (1.05 + big * 0.22);
     b.g.visible = true; b.g.position.copy(p);
     if (b.g.parent !== scene) scene.add(b.g);
     for (const s of b.sparks) {
@@ -244,19 +244,20 @@ export function createCinemaFx(scene) {
       if (!b.hold) b.t += dt;
       const k = Math.min(1, b.t / b.life);
       const s = b.size;
-      const flashK = Math.max(0, 1 - b.t / 0.14);
-      b.flash.scale.setScalar(s * (0.42 + (1 - flashK) * 0.28));
-      b.flash.material.opacity = 0.78 * flashK;
-      b.flash.visible = flashK > 0.02;
-      const coreK = Math.max(0, 1 - k * 1.35);
-      b.core.scale.setScalar(s * (0.46 + k * 0.42));
-      b.core.material.opacity = 0.88 * Math.max(coreK, b.hold ? 0.70 : 0);
-      b.core.material.color.setHex(k < 0.22 ? 0xfff4d0 : k < 0.5 ? 0xffc070 : 0xff8a40);
-      const fireK = Math.max(0, 1 - k * 1.08);
-      b.fire.scale.setScalar(s * (0.95 + k * 0.95));
-      b.fire.material.opacity = 0.96 * Math.max(fireK, b.hold ? 0.90 : 0);
-      b.fire2.scale.setScalar(s * (0.78 + k * 1.15));
-      b.fire2.material.opacity = 0.78 * Math.max(fireK * 0.9, b.hold ? 0.76 : 0);
+      const flashK = Math.max(0, 1 - b.t / 0.16);
+      const second = Math.max(0, 1 - Math.abs(b.t - 0.22) / 0.12);
+      b.flash.scale.setScalar(s * (0.52 + (1 - flashK) * 0.38 + second * 0.22));
+      b.flash.material.opacity = Math.min(1, 0.92 * flashK + 0.55 * second);
+      b.flash.visible = flashK > 0.02 || second > 0.04;
+      const coreK = Math.max(0, 1 - k * 1.22);
+      b.core.scale.setScalar(s * (0.54 + k * 0.52));
+      b.core.material.opacity = 0.94 * Math.max(coreK, b.hold ? 0.74 : 0);
+      b.core.material.color.setHex(k < 0.18 ? 0xfff8e8 : k < 0.42 ? 0xffc070 : 0xff7a30);
+      const fireK = Math.max(0, 1 - k * 1.02);
+      b.fire.scale.setScalar(s * (1.08 + k * 1.12));
+      b.fire.material.opacity = 0.98 * Math.max(fireK, b.hold ? 0.90 : 0);
+      b.fire2.scale.setScalar(s * (0.88 + k * 1.28));
+      b.fire2.material.opacity = 0.84 * Math.max(fireK * 0.9, b.hold ? 0.76 : 0);
       b.fire2.material.rotation = b.t * 0.35;
       b.fire.material.rotation = -b.t * 0.22;
       for (let i = 0; i < b.puffs.length; i++) {
@@ -278,8 +279,8 @@ export function createCinemaFx(scene) {
         const sm = b.smokes[i];
         const sk = Math.min(1, Math.max(0, (b.t - 0.10) / 1.6));
         sm.position.set(((i % 3) - 1) * s * 0.22, s * (0.18 + sk * 2.2) + i * 0.35, ((i % 2) - 0.5) * s * 0.20);
-        sm.scale.setScalar(s * (0.55 + sk * 1.15));
-        sm.material.opacity = 0.62 * sk * (1 - k * 0.45);
+        sm.scale.setScalar(s * (0.62 + sk * 1.35));
+        sm.material.opacity = 0.74 * sk * (1 - k * 0.42);
         sm.material.rotation = b.t * (0.12 + i * 0.03);
       }
       if (!b.hold && k >= 1) { b.active = false; b.g.visible = false; if (b.g.parent) b.g.parent.remove(b.g); }
@@ -292,7 +293,7 @@ export function createCinemaFx(scene) {
   }
 
   function tickMach(dt, { plane, player, throttle = 0, boost = 0, craft = "jet", crashing = false, audio } = {}) {
-    const liveCraft = craft === "jet" || craft === "roadster" || craft === "spacecraft";
+    const liveCraft = craft === "jet" || craft === "spacecraft";
     const live = !!(plane && player && !crashing && liveCraft && plane.visible);
     attachMach(live ? plane : null);
     const want = live && (throttle > 0.9 || boost);
@@ -301,11 +302,12 @@ export function createCinemaFx(scene) {
     const t = performance.now() * 0.001;
     const pulse = 0.90 + 0.10 * Math.sin((player ? player.speed : 0) * 0.04 + t * 8);
     const k = Math.min(1, machK * pulse);
-    coneMat.opacity = MACH_OPACITY_MAX * k;
-    mistMat.opacity = MACH_OPACITY_MAX * 0.72 * k;
-    diskMat.opacity = MACH_OPACITY_MAX * 0.64 * k;
+    coneMat.opacity = (craft === "roadster" ? 0.10 : MACH_OPACITY_MAX) * k;
+    mistMat.opacity = (craft === "roadster" ? 0.06 : MACH_OPACITY_MAX * 0.72) * k;
+    diskMat.opacity = craft === "roadster" ? 0 : MACH_OPACITY_MAX * 0.64 * k;
     cone.scale.setScalar(0.94 + machK * 0.12 + (boost ? 0.06 : 0));
     mist.scale.setScalar(1 + 0.04 * Math.sin(t * 6));
+    disk.visible = craft !== "roadster";
     disk.scale.setScalar(0.96 + machK * 0.10);
     if (want && !machWhoosh) {
       machWhoosh = true;

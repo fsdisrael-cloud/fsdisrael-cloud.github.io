@@ -482,6 +482,7 @@ export function createAudio() {
       o.start(); n.start();
       // b25: layered turbofan: detuned sub oscillator (deep growl) + a rising compressor whine that follows the throttle
       const o2 = ctx.createOscillator(); o2.type = "triangle"; o2.frequency.value = 38; const o2g = ctx.createGain(); o2g.gain.value = 0.7; o2.connect(o2g); o2g.connect(of); o2.start();
+      const o3 = ctx.createOscillator(); o3.type = "sawtooth"; o3.frequency.value = 74; const o3g = ctx.createGain(); o3g.gain.value = 0.18; o3.connect(o3g); o3g.connect(of); o3.start();
       const wh = ctx.createOscillator(); wh.type = "sine"; wh.frequency.value = 900; const whg = ctx.createGain(); whg.gain.value = 0; wh.connect(whg); whg.connect(g); wh.start(); const wh2 = ctx.createOscillator(); wh2.type = "sine"; wh2.frequency.value = 1400; const wh2g = ctx.createGain(); wh2g.gain.value = 0.45; wh2.connect(wh2g); wh2g.connect(whg); wh2.start();
       // wind / airflow: rush that rises with speed, plus a low buffet that pulses with G-load
       const w = ctx.createBufferSource(); w.buffer = noiseBuf; w.loop = true; w.playbackRate.value = 0.83;
@@ -502,7 +503,7 @@ export function createAudio() {
       const crf = ctx.createBiquadFilter(); crf.type = "bandpass"; crf.frequency.value = 1800; crf.Q.value = 0.7;
       const crg = ctx.createGain(); crg.gain.value = 0;
       cr.connect(crf); crf.connect(crg); crg.connect(g); cr.start();
-      engine = { o, of, n, nf, g, w, wf, wg, tw, twf, twg, b, bg, lfo, lg, ab: null, o2, wh, whg, wh2, cr, crf, crg, lastTurn: 0, lastThr: 0 };
+      engine = { o, of, n, nf, g, w, wf, wg, tw, twf, twg, b, bg, lfo, lg, ab: null, o2, o3, wh, whg, wh2, cr, crf, crg, lastTurn: 0, lastThr: 0 };
       nf.Q.value = 0.35;
       } catch { engine = null; }
     },
@@ -601,11 +602,12 @@ export function createAudio() {
           return;
         }
         // jet turbine + afterburner crackle
-        set(engine.o.frequency, 32 + thr * 70 + thr * thr * 98 + abK * 28, 0.15);
-        set(engine.o2.frequency, 20 + thr * 36 + abK * 16, 0.15);
-        set(engine.nf.frequency, 160 + thr * 540 + thr * thr * 640 + abK * 280, 0.14);
-        set(engine.of.frequency, (cockpit ? 120 : 180) + thr * 310 + thr * thr * 250 + abK * 160, 0.16);
-        set(engine.g.gain, ((cockpit ? 0.05 : 0.074) + thr * 0.1 + thr * thr * 0.13 + abK * 0.09) * gK * 0.72, 0.12);
+        set(engine.o.frequency, 28 + thr * 64 + thr * thr * 92 + abK * 34, 0.15);
+        set(engine.o2.frequency, 16 + thr * 32 + abK * 18, 0.15);
+        if (engine.o3) set(engine.o3.frequency, 31 + thr * 70 + thr * thr * 96 + abK * 30, 0.15);
+        set(engine.nf.frequency, 140 + thr * 500 + thr * thr * 620 + abK * 320, 0.14);
+        set(engine.of.frequency, (cockpit ? 110 : 160) + thr * 290 + thr * thr * 240 + abK * 180, 0.16);
+        set(engine.g.gain, ((cockpit ? 0.054 : 0.080) + thr * 0.11 + thr * thr * 0.14 + abK * 0.12) * gK * 0.78, 0.12);
         set(engine.nf.Q, 0.3 + thr * 0.58 + abK * 0.4, 0.18);
         set(engine.wh.frequency, 150 + thr * 280 + thr * thr * 250, 0.12);
         if (engine.wh2) set(engine.wh2.frequency, (220 + thr * 400 + thr * thr * 360) * 1.5, 0.12);
@@ -630,7 +632,7 @@ export function createAudio() {
       if (!engine) return;
       const e = engine; engine = null;
       try { e.g.gain.cancelScheduledValues(ctx.currentTime); e.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1); } catch { /* ignore */ }
-      setTimeout(() => { try { e.o.stop(); e.o2 && e.o2.stop(); e.wh && e.wh.stop(); e.wh2 && e.wh2.stop(); e.n.stop(); e.w.stop(); e.tw && e.tw.stop(); e.b.stop(); e.lfo.stop(); e.cr && e.cr.stop(); e.g.disconnect(); e.wg.disconnect(); e.twg && e.twg.disconnect(); e.bg.disconnect(); e.crg && e.crg.disconnect(); if (e.ab) { e.ab.n.stop(); e.ab.g.disconnect(); } } catch { /* ignore */ } }, 400);
+      setTimeout(() => { try { e.o.stop(); e.o2 && e.o2.stop(); e.o3 && e.o3.stop(); e.wh && e.wh.stop(); e.wh2 && e.wh2.stop(); e.n.stop(); e.w.stop(); e.tw && e.tw.stop(); e.b.stop(); e.lfo.stop(); e.cr && e.cr.stop(); e.g.disconnect(); e.wg.disconnect(); e.twg && e.twg.disconnect(); e.bg.disconnect(); e.crg && e.crg.disconnect(); if (e.ab) { e.ab.n.stop(); e.ab.g.disconnect(); } } catch { /* ignore */ } }, 400);
     },
     gun(craft) {
       if (!ctx || !sfxOn || ctx.state !== "running") return; const now = ctx.currentTime; gunT = now;
@@ -642,7 +644,7 @@ export function createAudio() {
       }
       if (!gunTimer) { const chk = () => { if (!ctx || ctx.currentTime - gunT > 0.14) gunStop(); else gunTimer = setTimeout(chk, 50); }; gunTimer = setTimeout(chk, 90); }
     },
-    rocket() { if (titleMix) return; noise({ dur: 0.11, peak: 0.5, type: "bandpass", f0: 2800, f1: 620, q: 1.2, a: 0.002, prio: 2 }); play("rocket", { gain: 1.08, rate: 1.04, rate2: 0.74, lp: 7200, lp2: 1600, prio: 2 }); tone({ f0: 92, f1: 38, dur: 0.22, peak: 0.18, type: "sine", a: 0.004, prio: 2 }); },
+    rocket() { if (titleMix) return; noise({ dur: 0.16, peak: 0.58, type: "bandpass", f0: 3200, f1: 480, q: 1.05, a: 0.002, prio: 2 }); noise({ dur: 0.42, peak: 0.28, type: "lowpass", f0: 900, f1: 180, a: 0.01, prio: 2 }); play("rocket", { gain: 1.16, rate: 1.06, rate2: 0.72, lp: 7600, lp2: 1500, prio: 2 }); tone({ f0: 78, f1: 28, dur: 0.28, peak: 0.24, type: "sine", a: 0.004, prio: 2 }); },
     /** enemy jet streaking past: doppler roar (pitch falls as it passes); gain by closeness */
     flyby(gain = 0.7) { play("pass", { gain, rate: 1.28, rate2: 0.72, lp: 14000, lp2: 3000, prio: 2 }); },
     bomb() { if (titleMix) return; play("bomb", { gain: 0.55, rate: 0.96, rate2: 0.8, lp: 4800, lp2: 1800, prio: 2 }); },
@@ -653,9 +655,10 @@ export function createAudio() {
       if (dist < 1800 && big >= 0.9) duck(big >= 1.5 ? 0.3 : 0.55, big >= 1.5 ? 1.2 : 0.7);
       const d = Math.max(0, dist), v = Math.max(0.12, 1 - d / 3500), lpf = Math.max(900, 17000 * Math.exp(-d / 1100));
       const rate = Math.max(0.62, 1.12 - 0.22 * Math.min(2.5, big));
-      play(Math.random() < 0.5 ? "boomA" : "boomB", { gain: Math.min(1.0, (0.34 + 0.48 * Math.min(2, big)) * v * 1.45), rate: rate * (0.9 + Math.random() * 0.1), lp: lpf, lp2: lpf * 0.35, delay: Math.min(1.4, d / 2600), prio: 2 });
-      if (big >= 1) tone({ f0: 42, f1: 18, dur: 0.85, peak: 0.34 * v, type: "sine", a: 0.008, delay: Math.min(1.4, d / 2600), prio: 2 });
-      if (big >= 1) tone({ f0: 28, f1: 16, dur: 1.15, peak: 0.22 * v, type: "sine", a: 0.02, delay: Math.min(1.4, d / 2600) + 0.04, prio: 2 });
+      play(Math.random() < 0.5 ? "boomA" : "boomB", { gain: Math.min(1.0, (0.40 + 0.52 * Math.min(2, big)) * v * 1.5), rate: rate * (0.88 + Math.random() * 0.1), lp: lpf, lp2: lpf * 0.32, delay: Math.min(1.4, d / 2600), prio: 2 });
+      if (big >= 0.8) tone({ f0: 36, f1: 14, dur: 0.95, peak: 0.42 * v, type: "sine", a: 0.006, delay: Math.min(1.4, d / 2600), prio: 2 });
+      if (big >= 1) tone({ f0: 22, f1: 12, dur: 1.28, peak: 0.30 * v, type: "sine", a: 0.016, delay: Math.min(1.4, d / 2600) + 0.04, prio: 2 });
+      if (big >= 1) noise({ dur: 0.22, peak: 0.28 * v, type: "lowpass", f0: 180, f1: 40, a: 0.002, delay: Math.min(1.4, d / 2600), prio: 2 });
       if (big >= 1.2 && d < 2500) play(Math.random() < 0.5 ? "boomB" : "boomA", { gain: 0.5 * v, rate: rate * 0.7, lp: lpf * 0.6, delay: 0.05 + Math.min(1.4, d / 2600), prio: 2 });
     },
     /** enemy rounds striking you: quieter, more distant, rate-limited */
@@ -666,9 +669,11 @@ export function createAudio() {
     seeker(on) {
       if (!ctx || held || ctx.state !== "running") return;
       if (!seekerNode) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = 960; g.gain.value = 0; o.connect(g); g.connect(sfxGain); o.start(); seekerNode = { o, g }; }
-      seekerNode.g.gain.setTargetAtTime(on && sfxOn ? 0.025 : 0, ctx.currentTime, 0.035);
+      const pulse = on && sfxOn ? (0.012 + 0.028 * (0.5 + 0.5 * Math.sin(ctx.currentTime * 22))) : 0;
+      seekerNode.o.frequency.setTargetAtTime(on ? 740 + 180 * (0.5 + 0.5 * Math.sin(ctx.currentTime * 11)) : 740, ctx.currentTime, 0.04);
+      seekerNode.g.gain.setTargetAtTime(pulse, ctx.currentTime, 0.02);
     },
-    lock() { if (!gate("lock", 700)) return; tone({ f0: 880, dur: 0.06, peak: 0.10, type: "triangle", a: 0.004 }); tone({ f0: 1180, dur: 0.06, peak: 0.10, type: "triangle", a: 0.004, delay: 0.08 }); tone({ f0: 1680, dur: 0.18, peak: 0.12, type: "triangle", a: 0.006, delay: 0.16 }); },
+    lock() { if (!gate("lock", 700)) return; tone({ f0: 620, dur: 0.05, peak: 0.12, type: "square", a: 0.003 }); tone({ f0: 980, dur: 0.06, peak: 0.13, type: "square", a: 0.003, delay: 0.06 }); tone({ f0: 1480, dur: 0.08, peak: 0.14, type: "triangle", a: 0.004, delay: 0.13 }); tone({ f0: 1960, dur: 0.22, peak: 0.12, type: "sine", a: 0.006, delay: 0.20 }); },
     rwr(v = 0.2, f = 980) {
       if (!ctx || !sfxOn || held || ctx.state !== "running") return;
       const peak = Math.min(0.22, Math.max(0.18, v || 0.2));
@@ -698,7 +703,7 @@ export function createAudio() {
       if (!engine || !ctx) return;
       try {
         if (!engine.ab) { const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; n.playbackRate.value = 0.6; const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 520; const g = ctx.createGain(); g.gain.value = 0; n.connect(f); f.connect(g); g.connect(sfxGain); n.start(); engine.ab = { n, g }; }
-        engine.ab.g.gain.setTargetAtTime(on ? 0.52 : 0, ctx.currentTime, on ? 0.1 : 0.32); if (on && !engine.abKick) { engine.abKick = true; try { const n2 = ctx.currentTime; const k = ctx.createOscillator(); k.type = 'sine'; k.frequency.setValueAtTime(78, n2); k.frequency.exponentialRampToValueAtTime(28, n2 + 0.7); const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, n2); kg.gain.exponentialRampToValueAtTime(0.42, n2 + 0.05); kg.gain.exponentialRampToValueAtTime(0.0001, n2 + 0.75); k.connect(kg); kg.connect(sfxGain); k.start(n2); k.stop(n2 + 0.85); } catch {} } if (!on) engine.abKick = false;
+        engine.ab.g.gain.setTargetAtTime(on ? 0.62 : 0, ctx.currentTime, on ? 0.1 : 0.32); if (on && !engine.abKick) { engine.abKick = true; try { const n2 = ctx.currentTime; const k = ctx.createOscillator(); k.type = 'sine'; k.frequency.setValueAtTime(62, n2); k.frequency.exponentialRampToValueAtTime(22, n2 + 0.78); const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, n2); kg.gain.exponentialRampToValueAtTime(0.50, n2 + 0.05); kg.gain.exponentialRampToValueAtTime(0.0001, n2 + 0.82); k.connect(kg); kg.connect(sfxGain); k.start(n2); k.stop(n2 + 0.9); } catch {} } if (!on) engine.abKick = false;
       } catch { /* ignore */ }
     },
     /** b24: cockpit voice: "MISSILE" and wingman callouts (speech synthesis; cancelled when you leave the app) */
@@ -795,9 +800,10 @@ export function createAudio() {
     click() {
       try {
         if (!gate("click", 70)) return;
-        noise({ dur: 0.028, peak: 0.34, type: "highpass", f0: 2400, f1: 1400, a: 0.001, prio: 2 });
-        tone({ f0: 1860, f1: 420, dur: 0.045, peak: 0.16, type: "square", a: 0.001, prio: 2 });
-        tone({ f0: 240, f1: 90, dur: 0.055, peak: 0.12, type: "triangle", a: 0.001, delay: 0.008, prio: 2 });
+        noise({ dur: 0.022, peak: 0.40, type: "highpass", f0: 2800, f1: 1500, a: 0.001, prio: 2 });
+        tone({ f0: 2140, f1: 380, dur: 0.038, peak: 0.18, type: "square", a: 0.001, prio: 2 });
+        tone({ f0: 280, f1: 78, dur: 0.048, peak: 0.16, type: "triangle", a: 0.001, delay: 0.006, prio: 2 });
+        noise({ dur: 0.018, peak: 0.18, type: "bandpass", f0: 1600, q: 2.2, a: 0.001, delay: 0.012, prio: 2 });
       } catch { /* iOS Safari may reject a click transient */ }
     },
     win() { [0, 4, 7, 12, 16].forEach((s, i) => tone({ f0: 523.25 * 2 ** (s / 12), dur: 0.35, peak: 0.13, type: "sine", delay: i * 0.11 })); this.chime?.(); },
