@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.0.4", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.0.5", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -668,11 +668,11 @@
     const botY = topH + gap;
     const botH = h - botY;
     let bw = Math.min(W, Math.max(520, TH * (w / Math.max(1, topH))));
-    /* 5.0.4: keep the larger right plucking hand and pickup inside the portrait body panel. */
+    /* 5.0.5: keep the larger right plucking hand and pickup inside the portrait body panel. */
     const bx = clamp(820 - bw / 2, 0, W - bw);
     fitTop = panelFit(w, topH, 0, bx, 0, bw, TH);
     let nw = Math.min(W, Math.max(400, BH * (w / Math.max(1, botH))));
-    /* 5.0.4: frame the portrait neck around the four fretting fingertips so frets 1–2
+    /* 5.0.5: frame the portrait neck around the four fretting fingertips so frets 1–2
        never push the arched claw off the 390px right edge. */
     const pose = dbg.fretPose;
     const xs = pose && pose.xs && pose.xs.length ? pose.xs : null;

@@ -63,6 +63,14 @@ assert.strictEqual(JSON.stringify(firstPitches(comeasyou, 8)), JSON.stringify([2
 
 LIBRARY.forEach((song) => {
   assert.ok(song.lyrics && song.lyrics.length >= 4, song.id + " has built-in timed lyrics");
+  assert.ok(/^[A-Za-z0-9_-]{11}$/.test(song.video || ""), song.id + " video id");
+  assert.ok(Array.isArray(song.videos) && song.videos.length >= 1, song.id + " fallback ids");
+  song.videos.forEach((id) => assert.ok(/^[A-Za-z0-9_-]{11}$/.test(id), song.id + " fallback " + id));
+  assert.ok(song.videos.indexOf(song.video) === 0, song.id + " primary video first");
+  const first = song.notes.find((n) => n && !n.rest);
+  assert.ok(first, song.id + " has a first bass note");
+  assert.ok(Math.abs((song.firstBassNoteSec || 0) - first.t) < 0.08, song.id + " firstBassNoteSec matches chart");
+  assert.ok(song.lyrics[0].t >= (song.vocalLyricSec || 0) - 0.05, song.id + " lyrics wait for vocal entry");
   song.notes.forEach((n) => {
     if (n.rest) return;
     assert.ok(n.string >= 0 && n.string <= 3, song.id + " string");
