@@ -637,8 +637,8 @@ export function createAudio() {
       if (!gunV) {
         const chop = craft === "chopper";
         gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: chop ? 2400 : 9800, rate: chop ? 0.62 : 1.38 });
-        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.82 : 0.86, now + 0.008); }
-        if (!chop) { noise({ dur: 0.08, peak: 0.22, type: "lowpass", f0: 180, f1: 70, a: 0.002, prio: 2 }); }
+        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.88 : 0.96, now + 0.006); }
+        if (!chop) { noise({ dur: 0.09, peak: 0.30, type: "lowpass", f0: 220, f1: 80, a: 0.002, prio: 2 }); tone({ f0: 140, f1: 70, dur: 0.05, peak: 0.10, type: "square", a: 0.002, prio: 2 }); }
       }
       if (!gunTimer) { const chk = () => { if (!ctx || ctx.currentTime - gunT > 0.14) gunStop(); else gunTimer = setTimeout(chk, 50); }; gunTimer = setTimeout(chk, 90); }
     },
@@ -668,7 +668,7 @@ export function createAudio() {
       if (!seekerNode) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = 960; g.gain.value = 0; o.connect(g); g.connect(sfxGain); o.start(); seekerNode = { o, g }; }
       seekerNode.g.gain.setTargetAtTime(on && sfxOn ? 0.025 : 0, ctx.currentTime, 0.035);
     },
-    lock() { if (!gate("lock", 900)) return; tone({ f0: 920, dur: 0.07, peak: 0.08, type: "triangle", a: 0.005 }); tone({ f0: 1540, dur: 0.16, peak: 0.09, type: "triangle", a: 0.007, delay: 0.07 }); },
+    lock() { if (!gate("lock", 700)) return; tone({ f0: 880, dur: 0.06, peak: 0.10, type: "triangle", a: 0.004 }); tone({ f0: 1180, dur: 0.06, peak: 0.10, type: "triangle", a: 0.004, delay: 0.08 }); tone({ f0: 1680, dur: 0.18, peak: 0.12, type: "triangle", a: 0.006, delay: 0.16 }); },
     rwr(v = 0.2, f = 980) {
       if (!ctx || !sfxOn || held || ctx.state !== "running") return;
       const peak = Math.min(0.22, Math.max(0.18, v || 0.2));

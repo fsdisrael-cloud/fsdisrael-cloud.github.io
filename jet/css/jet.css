@@ -4258,3 +4258,70 @@ body.in-game #wcam.wcam canvas {
   -webkit-filter: none !important;
 }
 
+/* ===== Build 95: bronze-gold weapon / brake / flares + opening top-bar gap ===== */
+body.in-game .wbtn,
+body.in-game .abtn,
+body.in-game .tgt-b,
+body.in-game .orb,
+body.in-game #btn-moab.w-moab,
+body.in-game #btn-shield.w-shield,
+body.in-game .weapons .wbtn,
+body.in-game #aux .abtn {
+  background-color: #2c1e14 !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 226, 160, 0.18), rgba(255,255,255,0) 22%, rgba(0,0,0,.40) 100%),
+    repeating-linear-gradient(180deg, rgba(255,220,160,.05) 0 1px, rgba(0,0,0,.12) 1px 2px),
+    linear-gradient(180deg, #4a3423 0%, #2c1e14 48%, #1a110b 100%) !important;
+  border: 1.6px solid #e5c16c !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 170, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 0 0 1px #b68831,
+    0 6px 14px rgba(0, 0, 0, 0.55) !important;
+  color: #f3ddb0 !important;
+  text-shadow: 0 1px 0 rgba(255, 230, 180, 0.45), 0 -1px 0 rgba(0, 0, 0, 0.85) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.in-game .wbtn .cnt,
+body.in-game .orb .cnt,
+body.in-game .abtn em,
+body.in-game .wbtn em {
+  color: #f6e2b4 !important;
+  text-shadow: 0 1px 0 rgba(255, 230, 180, 0.5), 0 -1px 0 #1a110b !important;
+}
+body.in-game .wbtn .ring { filter: drop-shadow(0 0 4px rgba(229, 193, 108, 0.45)) !important; }
+body.in-game #btn-moab.w-moab,
+body.in-game #btn-shield.w-shield {
+  animation: none !important;
+}
+body.on-title .t26-lang,
+body.on-title .t26 .t26-lang {
+  left: calc(env(safe-area-inset-left, 0px) + 10px) !important;
+}
+body.on-title .t26-langbtn {
+  max-width: 112px !important;
+  min-width: 104px !important;
+  padding: 8px 8px !important;
+}
+body.on-title #sec-links.sec-links,
+body.on-title .sec-links {
+  left: calc(env(safe-area-inset-left, 0px) + 128px) !important;
+  right: calc(env(safe-area-inset-right, 0px) + 82px) !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+}
+body.on-title #sec-links .slink {
+  min-width: 70px !important;
+  padding: 0 8px !important;
+}
+body.on-title #btn-settings.gear {
+  width: 64px !important;
+  min-width: 64px !important;
+}
+@media (orientation: portrait) {
+  body.on-title #sec-links.sec-links {
+    left: calc(env(safe-area-inset-left, 0px) + 128px) !important;
+  }
+}
+

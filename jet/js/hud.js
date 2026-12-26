@@ -159,6 +159,12 @@ export function createHud() {
     hline(ax + gap, ay, ax + arm, ay, bore, locked ? 1.9 : 1.55);
     hline(ax, ay - arm, ax, ay - gap, bore, locked ? 1.9 : 1.55);
     hline(ax, ay + gap, ax, ay + arm, bore, locked ? 1.9 : 1.55);
+    const lockHud = s.lockTarget?.alive ? s.lockTarget : (s.lockCand?.alive ? s.lockCand : null);
+    if (lockHud) {
+      const ld = Math.round(lockHud.pos.distanceTo(s.player.pos));
+      const nm = lockHud.heli ? "CHOPPER" : String(lockHud.kind || "TGT").toUpperCase();
+      label(ax, ay + 22 * sc, `${locked ? "LOCK" : "LOCKING"}: ${nm} ${ld}M`, locked ? "#ff4a4a" : "#ffb52e", 11);
+    }
     if (s.viewMode === "cockpit") {
       const pitch = (P.pitch || 0) * 180 / Math.PI;
       const bank = P.bank || 0;
@@ -333,14 +339,15 @@ export function createHud() {
       const color = COL[t.kind] || "#fff";
       if (pr.on && d < 9000) {
         const air = t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon";
-        if (t === s.lockTarget && s.lockTime > 0) {
-          const locked = true;
-          const k = 1;
-          const R = Math.max(16, Math.min(34, 2200 / Math.max(d, 1) * (t.radius / 8) + 10));
-          const col = lockKindColor(t);
+        if (t === s.lockTarget || t === s.lockCand) {
+          const locked = t === s.lockTarget;
+          const k = locked ? 1 : Math.min(1, (s.lockTime || 0) / 0.12);
+          const R = Math.max(18, Math.min(38, 2200 / Math.max(d, 1) * (t.radius / 8) + 12));
+          const col = locked ? "#ff3b3b" : "#ffb52e";
           const self = project(s.player.pos, cam);
           const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 54 : 46);
           if (!overJet) lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
+          if (!overJet) label(pr.x, pr.y + R + 12, Math.round(d) + "M", col, 11);
           if (!overJet && (locked || k > 0.35) && ch.on) {
             ctx.save();
             const dx = pr.x - ch.x, dy = pr.y - ch.y, len = Math.hypot(dx, dy) || 1;
@@ -369,8 +376,7 @@ export function createHud() {
         if (t === s.lockTarget || t === s.lockCand) {
           // lock reticle already drawn above — never stamp a second bracket
         }
-      } else if (t.kind === "jet") arrows.push({ t, d: d * 0.6, dist: d, pr });
-      else if (t.objective) arrows.push({ t, d, pr });
+      } else if (t.kind !== "ally" && t.kind !== "balloon") arrows.push({ t, d, dist: d, pr });
     }
     // A soft lead/pursuit cue rewards aiming ahead instead of magnetically snapping shots.
     const pursuit = s.lockTarget || s.lockCand;
@@ -379,32 +385,29 @@ export function createHud() {
       const lead = project(v, cam), target = project(pursuit.pos, cam);
       if (lead.on && target.on) { ctx.save(); ctx.strokeStyle = "rgba(160,230,220,.45)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(target.x,target.y); ctx.lineTo(lead.x,lead.y); ctx.stroke(); ctx.beginPath(); ctx.arc(lead.x, lead.y, 5.2, 0, Math.PI * 2); ctx.lineWidth = 1.15; ctx.strokeStyle = "#b8f0e6"; ctx.stroke(); ctx.restore(); }
     }
-    // b85: at most 2 subtle 6px diamond pips for the nearest unlocked threats
     {
-      const locked = s.lockTarget;
-      const cand = s.lockCand;
-      const pips = [];
       for (const t of s.targets) {
-        if (!t.alive || t === locked || t === cand) continue;
+        if (!t.alive || t.submerged || t === s.lockTarget || t === s.lockCand) continue;
         const d = t.pos.distanceTo(s.player.pos);
-        if (d > 4200) continue;
+        if (d > 6500) continue;
         const pr = project(t.pos, cam);
         if (!pr.on) continue;
-        pips.push({ t, d, pr });
-      }
-      pips.sort((a, b) => a.d - b.d);
-      for (const pip of pips.slice(0, 2)) {
+        const air = t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon" || t.heli;
+        const sea = t.kind === "ship" || t.kind === "sub";
+        const col = air ? "#ff2a2a" : sea ? "#3de8ff" : "#ffd24a";
+        const R = air ? 13 : 11;
         ctx.save();
-        ctx.globalAlpha = 0.82;
-        ctx.strokeStyle = lockKindColor(pip.t);
-        ctx.lineWidth = 1.15;
+        ctx.globalAlpha = 0.98;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.1;
         ctx.beginPath();
-        ctx.moveTo(pip.pr.x, pip.pr.y - 6);
-        ctx.lineTo(pip.pr.x + 6, pip.pr.y);
-        ctx.lineTo(pip.pr.x, pip.pr.y + 6);
-        ctx.lineTo(pip.pr.x - 6, pip.pr.y);
-        ctx.closePath();
+        if (air || sea) {
+          ctx.moveTo(pr.x, pr.y - R); ctx.lineTo(pr.x + R, pr.y); ctx.lineTo(pr.x, pr.y + R); ctx.lineTo(pr.x - R, pr.y); ctx.closePath();
+        } else {
+          ctx.rect(pr.x - R, pr.y - R, R * 2, R * 2);
+        }
         ctx.stroke();
+        label(pr.x, pr.y + R + 11, Math.round(d) + "M", col, 11);
         ctx.restore();
       }
     }
@@ -449,7 +452,11 @@ export function createHud() {
       else arrows.push({ t: { kind: "ring", pos: r.pos }, d: r.pos.distanceTo(s.player.pos), pr });
     }
     arrows.sort((a, b) => a.d - b.d);
-    arrows.slice(0, 3).forEach((a) => edgeArrow(a.t.pos, cam, a.t.kind === "jet" ? "#ff4a4a" : "#7dffb4"));
+    arrows.slice(0, 8).forEach((a) => {
+      const air = a.t.kind === "jet" || a.t.kind === "boss" || a.t.heli;
+      const sea = a.t.kind === "ship" || a.t.kind === "sub";
+      edgeArrow(a.t.pos, cam, air ? "#ff2a2a" : sea ? "#3de8ff" : a.t.kind === "ring" || a.t.kind === "pad" ? "#7dffb4" : "#ffd24a");
+    });
     // Build 89: always-on threat chevron for locked / nearest jet
     {
       const threat = (s.lockTarget && s.lockTarget.alive ? s.lockTarget : null) || s.targets.filter((t) => t.alive && (t.kind === "jet" || t.heli)).sort((a, b) => a.pos.distanceTo(s.player.pos) - b.pos.distanceTo(s.player.pos))[0];
@@ -579,7 +586,7 @@ export function createHud() {
     ctx.save();
     ctx.translate(x, y); ctx.rotate(ang);
     ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4.5, -4.2); ctx.lineTo(-2.2, 0); ctx.lineTo(-4.5, 4.2); ctx.closePath();
-    ctx.lineWidth = 1.05; ctx.strokeStyle = color; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.lineWidth = 2.2; ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineJoin = "round"; ctx.fill(); ctx.stroke();
     ctx.restore();
   }
   function threatChevron(p, cam) {

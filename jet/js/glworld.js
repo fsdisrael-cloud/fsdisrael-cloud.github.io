@@ -24,8 +24,8 @@ export function fogForMission(levelNo, storm, t) {
 
 export function fogColorFor(storm, dayish) {
   if (storm) return new THREE.Color(0x1a2230);
-  if (!dayish) return new THREE.Color(0xc9a888);
-  return new THREE.Color(0xa8cce4);
+  if (!dayish) return new THREE.Color(0xa8cce4);
+  return new THREE.Color(0xb8d4ee);
 }
 
 function skyHash(x, y) {

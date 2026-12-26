@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=94b";
-import { createHud } from "./hud.js?v=93i";
-import { createControls } from "./controls.js?v=94a";
+import { createGame } from "./game.js?v=95f";
+import { createHud } from "./hud.js?v=95f";
+import { createControls } from "./controls.js?v=95f";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=94b";
+import { createAudio, trackFor } from "./audio.js?v=95d";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
 import { readTod, writeTod } from "./tod93.js?v=93a";
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 94;
+const BUILD = 95;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -133,11 +133,11 @@ const game = createGame({
     onEmpty: (kind) => { const b = document.querySelector(kind === "bomb" ? ".w-bomb" : ".w-msl"); if (b) { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); } },
     onHit: (kill) => { const h = $("hitmark"); if (!h) return; h.classList.toggle("kill", !!kill); h.classList.remove("on"); void h.offsetWidth; h.classList.add("on"); },
     onPop: (pts, combo, kind) => {
-      if (pts >= 0) { const sp = $("splash"); if (sp) { sp.textContent = kind === "jet" ? "SPLASH ONE" : "TARGET DESTROYED"; sp.classList.remove("on"); void sp.offsetWidth; sp.classList.add("on"); } }
+      if (pts >= 0) { const sp = $("splash"); if (sp) { sp.textContent = `+${pts} TARGET DESTROYED`; sp.classList.remove("on"); void sp.offsetWidth; sp.classList.add("on"); } }
       const box = $("popups"); if (!box) return;
       const d = document.createElement("div"); d.className = "pop" + (pts < 0 ? " bad" : combo >= 3 ? " big" : "") + (combo >= 2 && pts >= 0 ? " streak" : "");
       const SK = ["", "", "DOUBLE KILL", "TRIPLE KILL", "QUAD KILL", "RAMPAGE", "RAMPAGE", "UNSTOPPABLE", "UNSTOPPABLE", "UNSTOPPABLE", "GODLIKE"];
-      d.innerHTML = pts < 0 ? `<b>-${-pts}</b><i>FRIENDLY HIT</i>` : `<b>+${pts}</b>${combo >= 2 ? `<i>${SK[Math.min(combo, 10)]} - COMBO x${combo}</i>` : ""}`;
+      d.innerHTML = pts < 0 ? `<b>-${-pts}</b><i>FRIENDLY HIT</i>` : `<b>+${pts} TARGET DESTROYED</b>${combo >= 2 ? `<i>${SK[Math.min(combo, 10)]} - COMBO x${combo}</i>` : ""}`;
       box.appendChild(d); setTimeout(() => d.remove(), 1300); while (box.children.length > 4) box.firstChild.remove();
     },
     onLoading: (t, p) => { if (typeof p === "number") lastProg = p; if (t) lastText = t; loading.set(p, t); },

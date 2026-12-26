@@ -9,7 +9,7 @@ export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
 
 const TOD = {
-      day: { elev: 16, az: 248, top: 0x0a2f78, hor: 0xe8b888, bot: 0x1a4a78, sun: 0xffc878, sunI: 2.55, hs: 0xffe0b0, hg: 0x1a3a58, hI: 1.05, fog: 0xc8a878, tint: 0xffe2c0, cloud: 0xffe6c4, exp: 0.94, stars: 0 },
+      day: { elev: 16, az: 248, top: 0x0a2f78, hor: 0xb8d4ee, bot: 0x1a4a78, sun: 0xffc878, sunI: 2.55, hs: 0xd8ecf8, hg: 0x1a3a58, hI: 1.05, fog: 0xb8d4ee, tint: 0xffe2c0, cloud: 0xffe6c4, exp: 0.94, stars: 0 },
   dawn: { elev: 11, az: 85, top: 0x2a3a78, hor: 0xff9a62, bot: 0xffc090, sun: 0xffb070, sunI: 1.95, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.9, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.02, stars: 0.12 },
   dusk: { elev: 5, az: 252, top: 0x050814, hor: 0xff6e2c, bot: 0x0c1018, sun: 0xff9a48, sunI: 1.85, hs: 0x8aa0b8, hg: 0x1a1814, hI: 1.05, fog: 0x141820, tint: 0xc8b8a8, cloud: 0xc5ced8, exp: 0.98, stars: 0.35 },
   night: { elev: 22, az: 200, top: 0x040814, hor: 0x0c1730, bot: 0x050910, sun: 0x8aa0c0, sunI: 0.38, hs: 0x1a2838, hg: 0x080c12, hI: 0.28, fog: 0x0c1730, tint: 0x4a5564, cloud: 0x1a2430, exp: 0.64, stars: 1.0 },
@@ -51,7 +51,7 @@ export function createSky(scene, renderer) {
       stars: { value: 0 }, night: { value: 0 }, over: { value: 0 }, flash: { value: 0 }, uCam: { value: new THREE.Vector3() }, uT: { value: 0 }, uSur: style.uSur, uTime: style.uTime, uPsy: psy.uPsy, uPsyAmt: psy.uPsyAmt,
       uSky: { value: (() => { const t = new THREE.DataTexture(new Uint8Array([120, 170, 220, 255]), 1, 1); t.needsUpdate = true; return t; })() }, uPhoto: { value: 0 },
       uBiome: { value: 0 }, uLava: { value: 0 }, uNeon: { value: 0 }, uSpace: { value: 0 },
-      uFogC: { value: new THREE.Color(0xc8a878) },
+      uFogC: { value: new THREE.Color(0xb8d4ee) },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
     fragmentShader: `
@@ -76,11 +76,15 @@ export function createSky(scene, renderer) {
           vec3 horSample = texture2D(uSky, vec2(uu, 0.50)).rgb;
           float horLum = dot(horSample, vec3(0.30, 0.59, 0.11));
           horSample *= mix(1.18, 1.02, smoothstep(0.08, 0.42, horLum));
-          vec3 atmos = mix(uFogC, horSample, 0.78);
-          float band = 1.0 - smoothstep(0.0, 0.08, abs(vv - 0.5));
-          photo = mix(photo, atmos, band * 0.10);
-          float horizonBand = 1.0 - smoothstep(-0.02, 0.10, d.y);
-          photo = mix(photo, atmos, horizonBand * 0.06);
+          float horBeige = smoothstep(0.04, 0.16, horSample.r - horSample.b);
+          horSample = mix(horSample, uFogC, horBeige);
+          vec3 atmos = mix(uFogC, horSample, 0.28);
+          float band = 1.0 - smoothstep(0.0, 0.12, abs(vv - 0.5));
+          photo = mix(photo, atmos, band * 0.88);
+          float photoBeige = smoothstep(0.05, 0.18, photo.r - photo.b) * band;
+          photo = mix(photo, atmos, photoBeige);
+          float horizonBand = 1.0 - smoothstep(-0.02, 0.14, d.y);
+          photo = mix(photo, atmos, horizonBand * 0.72);
           photo += vec3(0.85, 0.9, 1.0) * flash;
           gl_FragColor = vec4(photo, 1.0);
           #include <tonemapping_fragment>

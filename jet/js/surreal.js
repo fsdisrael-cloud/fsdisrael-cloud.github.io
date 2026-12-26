@@ -106,7 +106,7 @@ export function patchTerrain(mat) {
           vec3 volcanic = mix(vec3(0.28, 0.24, 0.20), vec3(0.46, 0.40, 0.32), n1.g);
           vec3 jungle = mix(vec3(0.16, 0.24, 0.12), vec3(0.28, 0.34, 0.16), n2.r);
           vec3 olive = mix(jungle, vec3(0.34, 0.32, 0.20), 0.28 + 0.22 * n1.r);
-          vec3 beach = vec3(0.78, 0.70, 0.50);
+          vec3 beach = vec3(0.46, 0.52, 0.54);
           float shore = (1.0 - smoothstep(0.3, 7.0, vWP.y)) * (wat ? 0.0 : 1.0);
           if (uDesert > 0.5) {
             vec3 sandC = mix(vec3(0.62, 0.28, 0.12), vec3(0.78, 0.40, 0.16), n1.g);
