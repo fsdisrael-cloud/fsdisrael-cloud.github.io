@@ -317,13 +317,33 @@ html:not(.portrait) #song-list.recents { grid-template-columns: repeat(4, minmax
   background: #0a0c10;
   box-shadow: 0 0 0 1px rgba(197,206,216,.55), 0 8px 22px rgba(0,0,0,.5);
   pointer-events: auto;
+  cursor: pointer;
 }
 #view-play .media-slot:empty { display: none; }
+#view-play .media-slot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+#view-play .media-slot.pip-collapsed {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px;
+}
+#view-play .media-slot.pip-collapsed iframe,
+#view-play .media-slot.pip-collapsed video {
+  opacity: 0;
+}
 html.portrait #view-play .media-slot {
-  top: max(4px, env(safe-area-inset-top, 0px));
-  right: 34px;
-  width: 86px;
-  height: 48px;
+  top: calc(36px + env(safe-area-inset-top, 0px));
+  right: 6px;
+  width: 92px;
+  height: 52px;
+}
+html.portrait #view-play .media-slot.pip-collapsed {
+  top: calc(36px + env(safe-area-inset-top, 0px));
+  right: 6px;
 }
 html.portrait #view-play .live-pill { max-width: calc(100% - 148px); }
 
