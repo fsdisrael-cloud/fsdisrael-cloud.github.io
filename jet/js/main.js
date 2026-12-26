@@ -1,19 +1,19 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=203d";
-import { createHud } from "./hud.js?v=203b";
-import { createControls } from "./controls.js?v=95f";
+import { createGame } from "./game.js?v=204c";
+import { createHud } from "./hud.js?v=204a";
+import { createControls } from "./controls.js?v=204a";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=203a";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
-import { readTod, writeTod } from "./tod93.js?v=203a";
+import { readTod, writeTod } from "./tod93.js?v=204a";
 import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=203a";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
 import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=94a";
-import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=203a";
+import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=204a";
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 103;
+const BUILD = 104;
 function verLabel(n) {
   const b = +n || 0;
   if (b >= 100) return "V 2." + String(b - 100).padStart(2, "0");
@@ -788,30 +788,42 @@ requestAnimationFrame(frame);
     if (n - (openSceneJet.at || 0) < 280) return;
     openSceneJet.at = n;
     const cur = currentCraft();
-    const jets = TITLE_JETS.map((k) => `<button type="button" class="era-jet" data-jet="${k}">${(JET_TYPES[k]?.name || k).toUpperCase()}</button>`).join("");
-    const cards = CRAFT_ERAS.map((c) => `<button type="button" class="era-card${c.id === cur ? " on" : ""}" data-craft="${c.id}"><small>${c.era}</small><b>${c.name}</b></button>`).join("");
-    const curScene = readScenePreset();
-    const scenes = SCENE_PRESETS.map((s) => `<button type="button" class="era-terrain${s.id === curScene ? " on" : ""}" data-scene="${s.id}">${s.name}</button>`).join("");
-    const tod = readTod();
-    const roadThumb = `<svg class="era-road-thumb" viewBox="0 0 120 64" aria-hidden="true"><path d="M8 40 L28 28 L78 24 L108 34 L112 42 L18 46 Z" fill="#f3f1ea"/><path d="M34 28 C48 16 78 16 90 28 L86 34 L40 34 Z" fill="#c8922a"/><rect x="86" y="36" width="24" height="3" fill="#ff2030"/><circle cx="36" cy="46" r="7" fill="#1a1d22"/><circle cx="92" cy="46" r="7" fill="#1a1d22"/><rect x="96" y="40" width="3" height="3" fill="#8ad4ff"/><rect x="101" y="40" width="3" height="3" fill="#8ad4ff"/><rect x="106" y="40" width="3" height="3" fill="#8ad4ff"/></svg>`;
-    showPanel("SCENE & JET", `<div class="era-pick" id="era-pick"><div class="era-head"><b>SCENE &amp; JET</b></div><div class="era-tod"><button type="button" data-tod="day" class="${tod === "day" ? "on" : ""}">DAY</button><button type="button" data-tod="night" class="${tod === "night" ? "on" : ""}">NIGHT</button></div><div class="era-terrains" id="era-terrains">${scenes}</div><div class="era-grid">${cards.replace('data-craft="roadster"', 'data-craft="roadster"')}</div><div class="era-road-preview">${roadThumb}<span>2026 ROADSTER 2 · ROCKET</span></div><div class="era-favs" id="era-favs">${jets}</div><div class="era-scene"><button type="button" id="era-prev">PREV SCENE</button><button type="button" id="era-next">NEW SCENE</button></div></div>`);
+    const thumbs = {
+      jet: `<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M10 36 L46 30 L78 18 L112 32 L78 36 L50 46 Z" fill="#c9d3de"/><path d="M46 30 L58 14 L70 30" fill="#8a97a6"/></svg>`,
+      wright: `<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="18" y="28" width="84" height="6" fill="#d8c39a"/><rect x="28" y="20" width="64" height="4" fill="#efe2c4"/><path d="M56 34 L64 48 L52 48 Z" fill="#b08958"/></svg>`,
+      warbird: `<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M12 34 L50 30 L86 22 L110 32 L84 36 L48 44 Z" fill="#8f9a62"/><circle cx="96" cy="32" r="4" fill="#2a2e22"/></svg>`,
+      chopper: `<svg viewBox="0 0 120 64" aria-hidden="true"><ellipse cx="58" cy="34" rx="28" ry="10" fill="#6d7a58"/><rect x="18" y="22" width="84" height="3" fill="#cfd6c4"/><rect x="82" y="32" width="22" height="3" fill="#9aa38c"/></svg>`,
+      roadster: `<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M8 40 L28 28 L78 24 L108 34 L112 42 L18 46 Z" fill="#f3f1ea"/><path d="M34 28 C48 16 78 16 90 28 L86 34 L40 34 Z" fill="#c8922a"/><circle cx="36" cy="46" r="7" fill="#1a1d22"/><circle cx="92" cy="46" r="7" fill="#1a1d22"/></svg>`,
+      spacecraft: `<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M16 40 L60 16 L104 40 L60 48 Z" fill="#d7e6f5"/><path d="M60 16 L68 40 L52 40 Z" fill="#7aa0c8"/></svg>`,
+    };
+    const craftTags = { jet: "STEALTH AIR FRAME", wright: "FIRST POWERED FLIGHT", warbird: "WW2 PROP FIGHTER", chopper: "CLOSE AIR SUPPORT", roadster: "ROCKET ROADSTER", spacecraft: "ORBITAL SPACEPLANE" };
+    const sceneThumb = {
+      island: "linear-gradient(180deg,#7ec8e8,#2f7a4a 62%,#1d4d78)",
+      desert: "linear-gradient(180deg,#f0c27a,#c4843a 55%,#6a8f4a)",
+      city: "linear-gradient(180deg,#8ec4e8,#6a7c90 50%,#3a4654)",
+      citynight: "linear-gradient(180deg,#12183a,#1a2458 50%,#0a1024)",
+      carrier: "linear-gradient(180deg,#1a2430,#243848 55%,#0c141c)",
+    };
+    const cards = CRAFT_ERAS.map((c) => `<button type="button" class="era-card sj-card${c.id === cur ? " on" : ""}" data-craft="${c.id}"><i class="sj-thumb">${thumbs[c.id] || ""}</i><small>${c.era}</small><b>${c.id === "roadster" ? "2026 TESLA ROADSTER ROCKET" : c.name}</b><em>${craftTags[c.id] || c.era}</em></button>`).join("");
+    const curScene = readScenePreset() || "island";
+    const scenes = SCENE_PRESETS.map((s) => `<button type="button" class="era-terrain sj-card${s.id === curScene ? " on" : ""}" data-scene="${s.id}"><i class="sj-thumb" style="background:${sceneThumb[s.id] || "#243040"}"></i><b>${s.name}</b><em>${s.tag || ""}</em></button>`).join("");
+    showPanel("SCENE & JET", `<div class="era-pick sj-pick" id="era-pick"><div class="era-head"><b>SCENE &amp; JET</b></div><div class="sj-tabs"><button type="button" class="sj-tab on" data-tab="scenes">SCENES</button><button type="button" class="sj-tab" data-tab="aircraft">AIRCRAFT</button></div><div class="sj-panel" data-panel="scenes"><div class="era-terrains sj-grid" id="era-terrains">${scenes}</div></div><div class="sj-panel hidden" data-panel="aircraft"><div class="era-grid sj-grid">${cards}</div></div><button type="button" class="sj-fly" id="era-fly">FLY NOW</button></div>`);
     const close = () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); syncMenuNav(); };
     document.getElementById("era-pick")?.addEventListener("click", (ev) => {
-      const todBtn = ev.target.closest("button[data-tod]");
+      const tabBtn = ev.target.closest("button[data-tab]");
       const sceneBtn = ev.target.closest("button[data-scene]");
       const craftBtn = ev.target.closest("button[data-craft]");
-      const jetBtn = ev.target.closest("button[data-jet]");
-      if (todBtn) {
-        writeTod(todBtn.dataset.tod);
-        document.querySelectorAll("#era-pick [data-tod]").forEach((b) => b.classList.toggle("on", b.dataset.tod === readTod()));
-        const lab = $("tod-lbl"); if (lab) lab.textContent = readTod() === "night" ? "NIGHT" : "DAY";
+      const flyBtn = ev.target.closest("#era-fly");
+      if (tabBtn) {
+        document.querySelectorAll("#era-pick .sj-tab").forEach((b) => b.classList.toggle("on", b === tabBtn));
+        document.querySelectorAll("#era-pick .sj-panel").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== tabBtn.dataset.tab));
         return;
       }
       if (sceneBtn) {
         writeScenePreset(sceneBtn.dataset.scene);
+        if (sceneBtn.dataset.scene === "citynight" || sceneBtn.dataset.scene === "carrier") writeTod("night");
+        else writeTod("day");
         document.querySelectorAll("#era-pick .era-terrain").forEach((b) => b.classList.toggle("on", b.dataset.scene === sceneBtn.dataset.scene));
-        close();
-        reroll(1);
         return;
       }
       if (craftBtn) {
@@ -819,18 +831,19 @@ requestAnimationFrame(frame);
         try { sessionStorage.setItem("jet-craft-session", id); } catch { /* ignore */ }
         game.setCraft?.(id);
         document.querySelectorAll("#era-pick .era-card").forEach((b) => b.classList.toggle("on", b.dataset.craft === id));
-        if (id !== "jet") close();
         return;
       }
-      if (jetBtn) {
-        try { sessionStorage.setItem("jet-craft-session", "jet"); sessionStorage.setItem("jet-title-jet", jetBtn.dataset.jet); } catch { /* ignore */ }
-        game.setCraft?.("jet");
+      if (flyBtn) {
+        ev.preventDefault();
+        snapNavBlack();
         close();
-        reroll(1);
+        (async () => {
+          try { await reroll(1); } catch { /* ignore */ }
+          for (let i = 0; i < 80 && !(preloadReady && state === "title"); i++) await new Promise((r) => setTimeout(r, 100));
+          if (preloadReady && state === "title") { clearSave(); play(); }
+        })();
       }
     });
-    document.getElementById("era-prev")?.addEventListener("click", (ev) => { ev.stopPropagation(); close(); reroll(-1); });
-    document.getElementById("era-next")?.addEventListener("click", (ev) => { ev.stopPropagation(); close(); reroll(1); });
   }
   const pickScene = (e) => openSceneJet(e);
   $("scene-label")?.addEventListener("pointerup", pickScene);
@@ -916,13 +929,19 @@ function bindTap(id, fn) {
   b.addEventListener("pointerdown", fire);
   b.addEventListener("touchstart", fire, { passive: false });
 }
-bindTap("btn-moab", () => game.dropMoab?.());
-bindTap("btn-shield", () => game.armShield?.());
+bindTap("btn-moab", () => { try { controls.selectWeapon?.("moab"); } catch { /* ignore */ } game.dropMoab?.(); });
+bindTap("btn-shield", () => { try { controls.selectWeapon?.("shield"); } catch { /* ignore */ } game.armShield?.(); });
 $("btn-exit")?.addEventListener("click", (e) => { e.stopPropagation(); $("exit-ask").classList.remove("hidden"); });
 $("exit-no")?.addEventListener("click", () => $("exit-ask").classList.add("hidden"));
 $("exit-yes")?.addEventListener("click", () => location.reload());
 $("btn-takeoff")?.addEventListener("click", () => { controls.calibrate(); game.takeoff(); });   // b31: tilt neutral = how you hold the phone at takeoff
 bindTap("btn-autoland", () => game.autoLand());
+{
+  const chute = $("eject-status");
+  const skip = (e) => { e?.preventDefault?.(); e?.stopPropagation?.(); try { game.dbg.skipEject?.(); } catch { /* ignore */ } };
+  chute?.addEventListener("pointerup", skip);
+  chute?.addEventListener("click", skip);
+}
 {
   $("btn-roll")?.remove();
 }

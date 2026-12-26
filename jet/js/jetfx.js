@@ -231,9 +231,25 @@ export function createJetFx(scene) {
     };
   }
 
+  function hide() {
+    lexOp = 0; tipOp = 0; boomT = 0;
+    histL.length = 0; histR.length = 0; histTL.length = 0; histTR.length = 0;
+    lexL.visible = lexR.visible = tipL.visible = tipR.visible = false;
+    lexL.material.uniforms.uOp.value = 0;
+    lexR.material.uniforms.uOp.value = 0;
+    tipL.material.uniforms.uOp.value = 0;
+    tipR.material.uniforms.uOp.value = 0;
+    for (const d of diamonds) { d.visible = false; d.material.uniforms.uK.value = 0; }
+    boom.visible = false;
+    groupHideSafe();
+  }
+  function groupHideSafe() {
+    try { lexL.geometry.attributes.position.needsUpdate = true; } catch { /* ignore */ }
+  }
+
   function dispose() {
     scene.remove(lexL, lexR, tipL, tipR, boom);
   }
 
-  return { update, attach, dispose, diamonds };
+  return { update, attach, hide, dispose, diamonds };
 }

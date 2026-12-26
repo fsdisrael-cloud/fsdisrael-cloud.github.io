@@ -105,7 +105,7 @@ body.eject-cine.in-game .btn-cam {
   visibility: hidden !important;
   opacity: 0 !important;
 }
-#eject-status { display: none; position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 40; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); background: rgba(8,10,14,.72); color: #f4f7fb; font: 700 12px "Fredoka", sans-serif; letter-spacing: .08em; }
+#eject-status { display: none; position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 40; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); background: rgba(8,10,14,.72); color: #f4f7fb; font: 700 12px "Fredoka", sans-serif; letter-spacing: .08em; pointer-events: auto; }
 body.eject-chute.in-game #eject-status { display: block; }
 body.on-title .hud { display: none; }
 .radar-wrap { position: absolute; left: calc(var(--safe-l) + 10px); top: calc(var(--safe-t) + 10px); width: var(--radar); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -4446,6 +4446,56 @@ body.on-title.menu-sub .settings .toggles {
   .era-card { min-height: 50px !important; }
   .era-jet { min-height: 32px !important; }
 }
+
+/* V 2.04: selected weapon, clean SCENE & JET selector */
+body.in-game .wbtn.sel {
+  box-shadow: 0 0 0 2px #e5c16c, 0 0 14px rgba(229,193,108,.55), inset 0 1px 0 rgba(255,226,170,.45) !important;
+}
+.panel-card:has(.sj-pick) h2 { display: none !important; }
+.sj-pick { display: flex; flex-direction: column; gap: 10px; }
+.sj-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sj-tab, .sj-fly, .sj-card {
+  border-radius: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+.sj-tab {
+  min-height: 40px;
+  background-color: #2c1e14 !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 226, 160, 0.16), rgba(255,255,255,0) 22%, rgba(0,0,0,.38) 100%),
+    var(--bronze, none),
+    linear-gradient(180deg, #4a3423 0%, #2c1e14 48%, #1a110b 100%) !important;
+  border: 1.6px solid #e5c16c !important;
+  color: #f3ddb0 !important;
+}
+.sj-tab.on { box-shadow: 0 0 0 2px #ffe7a8, 0 0 12px rgba(229,193,108,.45) !important; }
+.sj-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sj-card {
+  min-height: 92px !important;
+  padding: 8px !important;
+  text-align: left !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+.sj-card.on { border-color: #ffe7a8 !important; box-shadow: 0 0 0 2px #e5c16c, 0 0 14px rgba(229,193,108,.5) !important; }
+.sj-thumb {
+  display: block; width: 100%; height: 42px; border-radius: 7px; overflow: hidden;
+  background: #1a110b; border: 1px solid rgba(229,193,108,.35);
+}
+.sj-thumb svg { width: 100%; height: 100%; display: block; }
+.sj-card b { font-size: 12px; letter-spacing: .05em; }
+.sj-card em, .sj-card small { font-style: normal; font-size: 10px; letter-spacing: .12em; opacity: .82; }
+.sj-fly {
+  min-height: 48px; width: 100%;
+  background: linear-gradient(180deg, #f0d48a, #c8962e 48%, #8a6418) !important;
+  color: #2a1a08 !important;
+  border: 1.8px solid #ffe7a8 !important;
+  font-size: 16px;
+  text-shadow: 0 1px 0 rgba(255,240,200,.55) !important;
+}
+.sj-panel.hidden { display: none !important; }
 
 /* V 2.03: keep AIR / GROUND / SEA on one row, and park kill flashes above the reticle. */
 body.in-game .tgt-tally,

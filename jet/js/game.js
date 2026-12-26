@@ -22,18 +22,18 @@ import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=87d";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=89a";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
 import { biomeForLevel } from "./biomes.js?v=203a";
-import { createSceneDressing } from "./scenes89.js?v=203a";
+import { createSceneDressing } from "./scenes89.js?v=204a";
 import { dressTarget, seatTarget, tickTargetSignature, reseatMoving } from "./targets89.js?v=89p";
 import { attachJetSignature, tickJetSignature, addGiftShaft, tickGiftShaft, corridorGiftPoint } from "./combat89.js?v=203a";
-import { enhanceEjectRig, makeMilitaryChute, setChuteStage, ejectCameraBetweenLegs, ejectCameraChute } from "./eject89.js?v=203a";
+import { enhanceEjectRig, makeMilitaryChute, setChuteStage, ejectCameraBetweenLegs, ejectCameraChute } from "./eject89.js?v=204c";
 import { createCinemaFx } from "./fx90.js?v=203a";
-import { dressRedAce, tickRedAce, killCallout, showArcadeCallout, showComboHud, wavePlan, rankForWave, saveBestRun, showWaveBanner, hideWaveBanner } from "./combat90.js?v=203a";
+import { dressRedAce, tickRedAce, killCallout, showArcadeCallout, showComboHud, wavePlan, rankForWave, saveBestRun, showWaveBanner, hideWaveBanner } from "./combat90.js?v=204a";
 
 import { noseCamPose, noseCamFov, boomCamPose } from "./mslcam90.js?v=90a";
-import { createJetFx } from "./jetfx.js?v=203a";
+import { createJetFx } from "./jetfx.js?v=204b";
 import { createStormCarrierFx } from "./storm92.js?v=203a";
 import { createMoabFx } from "./moab93.js?v=203a";
-import { readTod } from "./tod93.js?v=203a";
+import { readTod } from "./tod93.js?v=204a";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=88a";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
@@ -1636,8 +1636,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     return _trkSt;
   }
   let relT = 0, loopT = 0, holdT = 0, brkV = 0, smPR = 0, smRR = 0, smYawR = 0, stickIdle = 0;
-  // b64: continuous 360 roll. Hold the stick fully sideways (or push it past the rim, or Q/E) = the jet keeps rolling about its nose, no angle limit.
-  const ROLL_MAX = 4.3, ROLL_EDGE = 0.93, ROLL_HOLD = 0.34;
+  // V 2.04: stick left/right banks the jet crisply to ±70°, then returns to level on release.
+  const ROLL_MAX = 5.6, ROLL_EDGE = 0.93, ROLL_HOLD = 0.34, BANK_MAX = 1.22;
   let rollRate = 0, edgeHold = 0, rollAcc = 0, wasRolling = false;
   // ---------- build 54: arcade flight. Heading rate comes from the stick, not from leftover bank.
   // Hands off = straight and wings-level. A released turn eases out. Upside-down always rolls upright.
@@ -1692,24 +1692,22 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     smPR = _coast.pitch;
     const stickMag = Math.hypot(st.pitch, st.roll);
     if (stickMag > 0.05) stickIdle = 0; else stickIdle += dt;
-    // b64: roll request (continuous barrel roll) - full stick held sideways, stick pushed past its rim, tilt past full, or Q/E
     const rk = 0;
     edgeHold = 0;
-    const rollWant = rk;   // barrel rolls only from a double fast side-flick
-    // b71: TRUE continuous body-axis roll rate from the stick. No bank-angle target, no angle cap anywhere:
-    // small nudges = slow silky fine roll, hard push = fast free roll through 90/180/360 for as long as it is held.
-    const rollMag = Math.abs(st.roll);
-    const rollCmd = rollWant || (rollMag > 0.02 ? Math.sign(st.roll) * Math.pow(Math.min(1, (rollMag - 0.02) / 0.98), 1.15) : 0);
-    if (rollCmd) rollRate += (rollCmd * ROLL_MAX - rollRate) * (1 - Math.exp(-dt * (Math.sign(rollRate) === Math.sign(rollCmd) || !rollRate ? 16 : 18)));
-    else rollRate *= Math.exp(-dt * 7.5);
-    if (!rollWant && !rollCmd && Math.abs(player.bank) > 0.12) {
-      rollRate += -player.bank * 0.85 * dt * 10;
-    }
+    const rollWant = rk;
+    // V 2.04: bank-angle target from the stick. Full left/right = ±70° wing bank, snappy follow, level on release.
+    const wantBank = THREE.MathUtils.clamp(st.roll, -1, 1) * BANK_MAX;
+    let bankErr = wantBank - (player.bank || 0);
+    while (bankErr > Math.PI) bankErr -= Math.PI * 2;
+    while (bankErr < -Math.PI) bankErr += Math.PI * 2;
+    const targetRate = THREE.MathUtils.clamp(bankErr * 18, -ROLL_MAX, ROLL_MAX);
+    rollRate += (targetRate - rollRate) * (1 - Math.exp(-dt * 26));
+    if (Math.abs(st.roll) < 0.04 && Math.abs(player.bank) < 0.02 && Math.abs(rollRate) < 0.08) rollRate = 0;
     const rolling = Math.abs(rollRate) > 0.3;
     // b72: removed abrupt one-shot whoosh on roll; continuous turn-wind rush now runs smoothly inside audio.updateEngine
     wasRolling = rolling;
     // b72: snappy, responsive hard fast turns (no sluggish rolling penalty)
-    const yawIn = st.roll * (1 - 0.18 * brkV) * (rollWant ? 0.55 : 1);
+    const yawIn = st.roll * (1 - 0.12 * brkV) * (rollWant ? 0.55 : 1);
     // b72: continuous coordinated bank-to-turn: whenever the plane is rolled, it ALWAYS advances/carves into the banked direction,
     // even with stick neutral (gentle coordinated carve), and carves noticeably tighter when pulling back or pushing into the turn.
     const bankSin = Math.sin(player.bank);
@@ -1717,8 +1715,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const bankTurn = (!rollWant && Math.abs(bankSin) > 0.04)
       ? -bankSin * Math.max(0.28, Math.abs(Math.cos(player.pitch))) * (0.74 + pitchBoost)
       : 0;
-    const yawCmd = -yawIn * 2.35 + bankTurn + bankToTurn(player.bank, Math.max(0, st.pitch), 2.05);
-    const yk = 1 - Math.exp(-dt * (Math.abs(yawIn) > 0.65 ? 28 : Math.abs(yawIn) > 0.04 ? 20 : 7));
+    const yawCmd = -yawIn * 2.85 + bankTurn + bankToTurn(player.bank, Math.max(0, st.pitch), 2.35);
+    const yk = 1 - Math.exp(-dt * (Math.abs(yawIn) > 0.65 ? 34 : Math.abs(yawIn) > 0.04 ? 26 : 9));
     smYawR += (yawCmd - smYawR) * yk;
     // b72: smoother target-finding & alignment assist (works for air lock OR nearest ground orange lock)
     const easy = ((L && L.n) || 1) <= 10;
@@ -1738,11 +1736,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       }
     }
     if (stickMag < 0.04) {
-      rollRate *= Math.exp(-dt * 8);
-      smYawR *= Math.exp(-dt * 7);
-      smPR *= Math.exp(-dt * 5.5);
-      if (Math.abs(player.bank) > 0.04) rotBody(AZN, -player.bank * Math.min(1, dt * 2.4));
-      if (Math.abs(player.pitch) > 0.03) { smPR += -player.pitch * Math.min(1, dt * 1.6); }
+      smYawR *= Math.exp(-dt * 8);
+      smPR *= Math.exp(-dt * 6.2);
+      if (Math.abs(player.pitch) > 0.03) { smPR += -player.pitch * Math.min(1, dt * 1.8); }
     }
     const q = player.q;
     _flightQ[0] = q.x; _flightQ[1] = q.y; _flightQ[2] = q.z; _flightQ[3] = q.w;
@@ -2323,6 +2319,41 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   // ---------- b26 EJECTION: before EVERY respawn the pilot ejects (movie style: camera revolves + zooms out, canopy blows, seat rockets, chute opens) ----------
   let fuelV = 1;
   let ejRig = null, ejCan = null;
+  function hideDetachedJetFx() {
+    try {
+      const u = plane && plane.userData;
+      if (u) {
+        u.burn?.(0, 0, 0);
+        if (u.flame) u.flame.visible = false;
+        if (u.core) u.core.visible = false;
+      }
+      if (plane) plane.traverse((o) => {
+        if (!o) return;
+        if (o === u?.flame || o === u?.core) { o.visible = false; return; }
+        const n = o.name || "";
+        if (/flame|burn|plume|abFlame|afterburn|vapor|ribbon|contrail|mach/i.test(n)) o.visible = false;
+        if (o.isSprite && o.parent === plane) o.visible = false;
+      });
+      if (u?.flame) u.flame.visible = false;
+      if (u?.core) u.core.visible = false;
+    } catch { /* ignore */ }
+    try { cinema.hide(); } catch { /* ignore */ }
+    try { jetFx.hide?.(); } catch { /* ignore */ }
+    try { cinemaFx.tickMach?.(0.016, { plane, player, throttle: 0, boost: 0, craft, crashing: true }); cinemaFx.clear?.(); } catch { /* ignore */ }
+  }
+  function clearDetachedJetTrails() {
+    try { rbClear(); wtRb = [null, null]; wtOn = false; } catch { /* ignore */ }
+  }
+  function showJetFx() {
+    try {
+      const u = plane && plane.userData;
+      if (u) {
+        if (u.flame) u.flame.visible = true;
+        if (u.core) u.core.visible = true;
+      }
+      if (plane) plane.traverse((o) => { if (o?.isSprite && o.parent === plane) o.visible = true; });
+    } catch { /* ignore */ }
+  }
   function ejBuild() {
     if (ejRig) return ejRig;
     const root = new THREE.Group(), seat = createSeat(), pilot = createPilot(), chute = makeMilitaryChute();
@@ -2336,6 +2367,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (ejRig) ejRig.root.visible = false;
     if (ejCan) { scene.remove(ejCan.m); ejCan = null; }
     if (plane) { plane.visible = viewMode !== "cockpit"; const u = plane.userData; if (u.canopy) u.canopy.visible = viewMode !== "cockpit"; if (u.pilot) u.pilot.visible = craft === "roadster" ? false : viewMode !== "cockpit"; }
+    showJetFx();
     events.onFade?.(false);
     try {
       document.body.classList.remove("eject-cine");
@@ -2351,6 +2383,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     c.cp = viewMode === "cockpit" ? 1.25 : 0;
     c.endAt = Math.max(endAt, 9.6); c.ang0 = Math.random() * 6.28; c.foc = c.p.clone(); c.camR = 30;
     setAlert(lives > 0 ? "EJECT! EJECT!" : "EJECT!", 2.4); audio.say?.("eject"); events.toast?.("EJECT!", "bad");
+    hideDetachedJetFx();
+    clearDetachedJetTrails();
+    try { controls.setEnabled(false); } catch { /* ignore */ }
     try {
       document.body.classList.add("eject-cine");
       for (const id of ["stick", "thr", "weapons", "aux", "btn-autoland", "eject-handles", "btn-eject", "btn-six", "hud-canvas", "settings"]) {
@@ -2379,14 +2414,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       c.pv.y -= 38 * dt; c.pv.multiplyScalar(1 - 0.02 * dt);
       c.pv.addScaledVector(fwdFrom(player.yaw, player.pitch, tA), -18 * dt);
       plane.position.addScaledVector(c.pv, dt); player.pos.copy(plane.position); player.vel.copy(c.pv);
-      plane.visible = true;   // stricken jet stays visible during eject cinema
+      plane.visible = !(c.ej && c.ej.st >= 2);
+      hideDetachedJetFx();
       if (!(c.cp > 0 && T < c.cp)) { plane.rotateZ(dt * (2.6 + T * 1.6)); plane.rotateX(-dt * 0.55); }
       c.p.copy(plane.position);
       if (c.cp > 0 && T < c.cp) { /* still in the cockpit: no fireball in your face yet */ } else {
       tA.set(0, 0, 4).applyQuaternion(plane.quaternion).add(plane.position);
-      fx(tA, tB.set((Math.random() - 0.5) * 6, 3 + Math.random() * 5, (Math.random() - 0.5) * 6), 6 + Math.random() * 5, 0.5, 0xff8a2a, 0, 1);
-      puff(tA, tC.set((Math.random() - 0.5) * 4, 5, (Math.random() - 0.5) * 4), 6, 22, 2.2, Math.random() < 0.5 ? 0x222226 : 0x45454a);
-      if (Math.random() < dt * 2.2) explode(tA.copy(plane.position).add(tB.set((Math.random() - 0.5) * 8, 1, (Math.random() - 0.5) * 8)), 7, 0.55);
+      if (Math.random() < 0.45) fx(tA, tB.set((Math.random() - 0.5) * 6, 3 + Math.random() * 5, (Math.random() - 0.5) * 6), 6 + Math.random() * 5, 0.5, 0xff8a2a, 0, 1);
+      if (Math.random() < 0.35) puff(tA, tC.set((Math.random() - 0.5) * 4, 5, (Math.random() - 0.5) * 4), 6, 22, 2.2, Math.random() < 0.5 ? 0x222226 : 0x45454a);
       }
       const gy = groundAt(plane.position.x, plane.position.z);
       if (e.st >= 1 && T < e.fireAt + 1.6) { plane.position.y -= 28 * dt; plane.position.addScaledVector(fwdFrom(player.yaw, 0, tB), -36 * dt); }
@@ -2419,7 +2454,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       if (e.st === 1 || e.st === 1.5) {
         e.vel.y -= 24 * dt; e.pos.addScaledVector(e.vel, dt);
         if (T < e.fireAt + 1.12) { tA.set(0, -3.4, 0.2).applyQuaternion(rig.root.quaternion).add(e.pos); fx(tA, tB.set(0, -28, 0), 3.2, 0.6, 0.28, 0xff7a22, 0, 1); fx(tA, tB.set(0, -18, 0), 1.8, 0.4, 0.18, 0xfff0c0, 0, 1); puff(tA, tC.set((Math.random() - 0.5) * 3, -10, (Math.random() - 0.5) * 3), 2.4, 9, 1.6, 0xf2f2f2); }
-        if (rig.rockets) for (const rk of rig.rockets) { rk.visible = T < e.fireAt + 1.12; rk.scale.setScalar(0.92 + Math.random() * 0.18); }
+        if (rig.rockets) for (const rk of rig.rockets) { rk.visible = T < e.fireAt + 1.12; rk.scale.setScalar(0.72); }
+        rig.root.traverse((o) => { if (o.name === "rocketView89" || o.name === "rocketSmoke89" || o.name === "rocket89" || o.name === "rocketView90" || o.name === "rocketSmoke90") { if (e.st >= 1.5 || T >= e.fireAt + 1.12) o.visible = false; } });
         rig.root.rotation.x = 0.12; rig.root.rotation.z *= Math.exp(-dt * 3);
         e.vel.y += 18 * dt;
         e.vel.addScaledVector(fwdFrom(player.yaw, 0.2, tB), 22 * dt);
@@ -2444,6 +2480,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         if (rig.cineLegs) rig.cineLegs.visible = false;
         rig.root.traverse((o) => { if (o.name === "rocketView89" || o.name === "rocketSmoke89" || o.name === "rocket89" || o.name === "rocketView90" || o.name === "rocketSmoke90") o.visible = false; });
         try { document.body.classList.add("eject-chute"); const st = document.getElementById("eject-status"); if (st) st.textContent = "CHUTE OPEN"; } catch { /* ignore */ }
+        if (plane) plane.visible = false;
+        hideDetachedJetFx();
+        if (ejRig) ejRig.root.traverse((o) => {
+          if (!o) return;
+          if (o.name === "rocket89" || o.name === "rocketView89" || o.name === "rocketView90" || o.name === "rocketSmoke89" || o.name === "rocketSmoke90") o.visible = false;
+          if (o.isMesh && o.geometry && /ConeGeometry/i.test(o.geometry.type || "")) o.visible = false;
+        });
+        if (ejRig?.rockets) for (const rk of ejRig.rockets) rk.visible = false;
+        if (ejRig?.pilotChute) ejRig.pilotChute.visible = false;
         e.vel.y += (-6.4 - e.vel.y) * (1 - Math.exp(-dt * 1.7)); e.vel.x *= Math.exp(-dt * 0.72); e.vel.z *= Math.exp(-dt * 0.72); e.vel.x += 2.1 * dt; e.vel.z += 1.15 * dt;
         if (!e.land) {
           e.pos.addScaledVector(e.vel, dt);
@@ -2540,10 +2585,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     player.speed = 115; player.hp = 100; ejClean(); ops = null; camCut = null; gearAnim = gearWant = 0; plane.userData.setGear?.(0); fuelV = Math.max(fuelV, 0.6);
     player.vel.set(0, 0, -1).applyQuaternion(player.q).multiplyScalar(player.speed);
     plane.visible = true;
+    showJetFx();
     updatePlaneTransform();
     invulnUntil = elapsed + 2.5;
     crashing = null;
-    controls.resetLook();
+    try { controls.setEnabled(true); controls.resetLook(); controls._joy?.(null); } catch { /* ignore */ }
     snapCamera();
     audio.respawn();
     if (strip) parkAtStart();
@@ -2582,7 +2628,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const look = controls.look;
     const portrait = innerHeight > innerWidth;
     const cpre = !!(crashing && crashing.ej && crashing.cp > 0 && crashing.t < crashing.cp);   // b26: first-person eject: the hand pulls the handle, then the camera cuts out
-    if (crashing && crashing.ej && !cpre) { if (crashing.cp > 0) { setCockpitMode(plane, false); hideMuzzleFlash(); crashing.cp = 0; } ejCamera(crashing, dt); }
+    if (crashing && crashing.ej && !cpre) { if (crashing.cp > 0) { setCockpitMode(plane, false); hideMuzzleFlash(); crashing.cp = 0; } hideDetachedJetFx(); ejCamera(crashing, dt); }
     else if (crashing && !cpre) {
       // hold the camera, look at the fireball and drift back a little
       camera.near = 0.5;
@@ -2610,45 +2656,28 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       camQ.copy(player.q);
       plane.userData.hands?.update(dt, controls.stick, throttle, controls.gunHeld() ? 1 : 0, cpre ? Math.min(1, crashing.t / (crashing.cp - 0.1)) : 0);
     } else {
+      // V 2.04: locked chase camera. No roll lag, no sway, no FOV surge. Jet stays middle-lower and visibly banks.
       camera.near = 0.5;
-      camSurge += (throttle - camSurge) * (1 - Math.exp(-dt * 1.6));
-      const boostK = (controls.boost() || throttle > 0.94) ? 1 : 0;
-      const abWant = Math.max(boostK, THREE.MathUtils.clamp((throttle - 0.78) / 0.22, 0, 1));
-      fovAb += (abWant - fovAb) * (snap ? 1 : 1 - Math.exp(-dt * 3.2));
-      const cine = cinema.update({ plane, speed: player.speed, boost: boostK, rolling: !!(maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2, craft, elapsed, audio, inCloud });
-      const spdK = THREE.MathUtils.clamp((player.speed - 140) / 240, 0, 1);
-      camera.fov = (portrait ? 56 : 50) + spdK * 16 + fovAb * 8.5 + gload * 1.2 + (cine.fov || 0) * 0.22 + (Math.max(0, controls.stick.pitch) > 0.55 ? 3 : 0);
-      const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 11.4 : 10.0) : craft === "chopper" ? (portrait ? 34 : 28) : craft === "wright" ? (portrait ? 16.8 : 14.6) : craft === "spacecraft" ? (portrait ? 15.4 : 13.4) : craft === "warbird" ? (portrait ? 14.2 : 12.4) : (portrait ? 12.2 : 10.8)) + (camSurge - 0.35) * 2.4 + gload * 0.6 + boostK * 0.9;
-      const rollingNow = (maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2;
-      const camLag = rollingNow ? 5.4 : Math.max(5.2, (assist ? 5.8 : 6.2) - gload * 0.4);
-      camQ.slerp(player.q, snap ? 1 : 1 - Math.exp(-dt * camLag));
-      camBank += ((player.bank || 0) - camBank) * (snap ? 1 : 1 - Math.exp(-dt * 4.6));
+      cinema.update({ plane, speed: player.speed, boost: 0, rolling: false, craft, elapsed, audio, inCloud });
+      camera.fov = portrait ? 56 : 50;
+      const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 11.4 : 10.0) : craft === "chopper" ? (portrait ? 34 : 28) : craft === "wright" ? (portrait ? 16.8 : 14.6) : craft === "spacecraft" ? (portrait ? 15.4 : 13.4) : craft === "warbird" ? (portrait ? 14.2 : 12.4) : (portrait ? 12.2 : 10.8));
+      _eu.set(player.pitch || 0, player.yaw || 0, 0, "YXZ");
+      camQ.setFromEuler(_eu);
       let el = (craft === "chopper" ? 0.32 : 0.35) - look.pitch, az = look.yaw;
-      if (maneuver && maneuver.kind === "roll") { az += maneuver.dir * Math.min(1.2, maneuver.t * 1.6); el += 0.08; }
-      if (killCamT > 0) { killCamT -= dt; az += 0.55; el += 0.12; }
+      if (killCamT > 0) { killCamT -= dt; az += 0.35; }
       const ce = Math.cos(el);
       tA.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce).multiplyScalar(dist).applyQuaternion(camQ);
-      const bank = camBank, pitch = player.pitch || 0;
-      _camR.set(1, 0, 0).applyQuaternion(camQ);
-      _camU.set(0, 1, 0).applyQuaternion(camQ);
-      tA.addScaledVector(_camR, Math.sin(bank) * dist * 0.46 + (portrait ? 0.35 : 0.55));
-      tA.addScaledVector(_camU, pitch * dist * 0.06 + dist * (portrait ? 0.10 : 0.08));
-      const want = tB.copy(player.pos).add(tA);
-      const follow = 6.4 + Math.min(5.5, Math.max(0, (player.speed || 0) - 190) * 0.018);
-      const stiff = snap ? 1 : 1 - Math.exp(-dt * follow);
-      camera.position.lerp(want, stiff);
-      if (!snap && camera.position.distanceTo(want) > dist * 0.72) camera.position.lerp(want, 0.26);
-      camera.position.y -= gload * 0.28;
-      camera.rotateZ = camera.rotateZ;
+      camera.position.copy(player.pos).add(tA);
+      camera.position.y += portrait ? 0.55 : 0.35;
       const gy = groundAt(camera.position.x, camera.position.z) + 4;
       if (camera.position.y < gy) camera.position.y = gy;
-      const lookAhead = 18 * Math.max(0, 1 - Math.abs(look.yaw));
+      camera.up.set(0, 1, 0);
       _camF.set(0, 0, -1).applyQuaternion(camQ);
-      tC.copy(player.pos).addScaledVector(_camF, lookAhead);
-      tC.addScaledVector(_camR, -Math.sin(bank) * 5.2 + (portrait ? 0.25 : 0.4));
-      tC.addScaledVector(_camU, pitch * 2.2 + (craft === "chopper" ? (portrait ? -2.4 : -1.8) : craft === "roadster" ? (portrait ? -0.55 : -0.35) : craft === "wright" ? (portrait ? -0.15 : -0.25) : (portrait ? -0.35 : -0.55)));
-      camera.up.copy(_camU).addScaledVector(_camR, Math.sin(bank) * 0.38);
+      tC.copy(player.pos).addScaledVector(_camF, 14 * Math.max(0, 1 - Math.abs(look.yaw)));
+      tC.y += portrait ? 1.15 : 0.75;
       camera.lookAt(tC);
+      camBank = 0;
+      fovAb = 0;
     }
     if (shake > 0) {
       const micro = shake < 0.55 ? 0.72 : 1;
@@ -3604,6 +3633,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   let frameDt = 0.016;
   function update(dt) {
     if (!running) return;
+    dt = Math.min(0.05, Math.max(0.001, Number.isFinite(dt) ? dt : 0.016));
     const rdt = dt;
     frameDt = rdt;
     if (slowT > 0) { slowT -= dt; dt *= 0.3; }
@@ -3624,11 +3654,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       audio.seeker?.(false);
       // timer paused while the crash plays; level progress is kept
       controls.consumeLoop(); controls.consumeRocket(); controls.consumeBomb(); controls.consumeView();
+      controls.consumeMoab?.(); controls.consumeShield?.();
       heat = Math.max(0, heat - dt / HEAT_DOWN);
+      hideDetachedJetFx();
       updateCrash(dt);
-      updateTargets(dt); updateProjectiles(dt); updateEffects(dt);
+      hideDetachedJetFx();
+      updateEffects(dt);
       if (alertTimer > 0) { alertTimer -= dt; if (alertTimer <= 0) alertMsg = null; }
-      dream.update(dt, player.pos);
+      try { cinema.hide(); } catch { /* ignore */ }
       updateCamera(dt);
       sky.update(dt, camera.position, player.vel);
       return;
@@ -3699,6 +3732,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     rockReq -= rdt; bombReq -= rdt;
     if (rockReq > 0 && allowed.includes("rocket") && fireRocket()) rockReq = 0;
     if (bombReq > 0 && allowed.includes("bomb") && dropBomb()) bombReq = 0;
+    if (controls.consumeMoab?.()) dropMoab();
+    if (controls.consumeShield?.()) armShield();
     if (controls.consumeFlare && controls.consumeFlare()) { if (player.flares > 0 && elapsed - flareAt > 0.45) deployFlares(null, true); else if (player.flares <= 0) { audio.empty(); events.toast?.("No flares left"); } }
     { const tg = controls.consumeTgt ? controls.consumeTgt() : 0; if (tg) cycleTgt(tg); }
     // slow refill, one at a time, whenever below max (timer only runs while below max)
@@ -5873,6 +5908,35 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         return { live: moabFx.live(), at: p.toArray() };
       },
       b203Cam: () => ({ view: viewMode, fov: camera.fov, near: camera.near, throttle, fovAb }),
+      b204State: () => {
+        const p = plane ? plane.position.clone().project(camera) : null;
+        return {
+          bank: player?.bank || 0,
+          roll: player?.bank || 0,
+          pitch: player?.pitch || 0,
+          rockets: player?.rockets ?? 0,
+          bombs: player?.bombs ?? 0,
+          shots: stats.shots,
+          fov: camera.fov,
+          camUpY: camera.up.y,
+          jetNdcX: p ? p.x : 0,
+          jetNdcY: p ? p.y : 0,
+          crashing: !!crashing,
+          chute: !!(crashing && crashing.ej && crashing.ej.st >= 2),
+          flame: !!(plane?.userData?.flame?.visible),
+        };
+      },
+      b204Roll: (dir = 1) => {
+        if (!player) return null;
+        ops = null;
+        setView("chase");
+        controls._joy?.(dir * 0.92, 0);
+        return true;
+      },
+      skipEject: () => {
+        if (crashing) crashing.t = (crashing.endAt || 9.6) - 0.02;
+        return true;
+      },
       b203CityNight: () => {
         if (!player) return null;
         ops = null;

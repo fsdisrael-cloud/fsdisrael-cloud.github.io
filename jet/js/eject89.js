@@ -8,49 +8,15 @@ export function enhanceEjectRig(rig) {
   const coreM = new THREE.MeshBasicMaterial({ color: 0xfff4d0, transparent: true, opacity: 0.95, fog: false, blending: THREE.AdditiveBlending, depthWrite: false });
   rig.rockets = [];
   for (const x of [-0.18, 0.18]) {
-    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.055, 2.8, 18), flameM.clone());
-    plume.position.set(x, -2.05, 0.08);
+    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.045, 1.15, 12), flameM.clone());
+    plume.position.set(x, -1.35, 0.08);
     plume.rotation.x = Math.PI;
     plume.name = "rocket89";
     rig.seat.add(plume);
     const core = new THREE.Mesh(new THREE.ConeGeometry(0.022, 1.7, 14), coreM);
     core.position.set(x, -1.72, 0.08);
     core.rotation.x = Math.PI;
-    const viewFlame = new THREE.Mesh(new THREE.ConeGeometry(0.045, 1.15, 14), flameM.clone());
-    viewFlame.scale.set(1.6, 1.35, 1.6);
-    viewFlame.position.set(x * 0.55, -1.55, -1.05);
-    viewFlame.rotation.x = Math.PI * 0.92;
-    viewFlame.name = "rocketView89";
-    rig.root.add(viewFlame);
-    const blast = new THREE.Mesh(new THREE.ConeGeometry(0.085, 2.35, 16), flameM.clone());
-    blast.material.opacity = 0.96;
-    blast.scale.set(2.35, 2.05, 2.35);
-    blast.material.color.setHex(0xffb040);
-    blast.position.set(x * 1.15, -1.92, -0.92);
-    blast.rotation.x = Math.PI * 0.96;
-    blast.name = "rocketView90";
-    rig.root.add(blast);
-    const blastCore = new THREE.Mesh(new THREE.ConeGeometry(0.038, 1.55, 12), coreM.clone());
-    blastCore.position.set(x * 1.15, -1.72, -0.88);
-    blastCore.rotation.x = Math.PI * 0.96;
-    blastCore.name = "rocketView90";
-    rig.root.add(blastCore);
-    const smoke = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0xf7f4ee, transparent: true, opacity: 0.5, depthWrite: false, fog: false })
-    );
-    smoke.scale.setScalar(1.8);
-    smoke.position.set(x * 0.55, -2.15, -1.35);
-    smoke.name = "rocketSmoke89";
-    rig.root.add(smoke);
-    const smoke90 = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0xf4efe6, transparent: true, opacity: 0.62, depthWrite: false, fog: false })
-    );
-    smoke90.scale.set(2.4, 3.1, 2.4);
-    smoke90.position.set(x * 1.2, -2.55, -1.15);
-    smoke90.name = "rocketSmoke90";
-    rig.root.add(smoke90);
+    // V 2.04: skip oversized camera-facing rocket cards that stretched into jagged screen strips.
     rig.seat.add(core);
     rig.rockets.push(plume);
   }
@@ -124,13 +90,14 @@ export function makeMilitaryChute() {
   g.add(vent);
   const pts = [];
   const base = R * Math.sin(Math.PI * 0.50), by = R * Math.cos(Math.PI * 0.50) * (H / R);
-  const shoulderY = -7.55;
+  const shoulderY = -3.65;
   for (let i = 0; i < N; i++) {
     const a = ((i + 0.5) / N) * Math.PI * 2;
-    pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.22 : -0.22), shoulderY, 0.04));
+    pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.18 : -0.18), shoulderY, 0.04));
   }
-  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xefece2, transparent: true, opacity: 0.92 }));
-  lines.frustumCulled = false;
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xefece2, transparent: true, opacity: 0.78 }));
+  lines.frustumCulled = true;
+  lines.name = "chuteLines";
   g.add(lines);
   const riserM = new THREE.MeshStandardMaterial({ color: 0x2a2c28, roughness: 0.55 });
   const riserL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.42, 6), riserM);
