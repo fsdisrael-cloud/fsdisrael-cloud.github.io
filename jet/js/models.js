@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=68";
 import { patchDetail, missileTex } from "./tex.js?v=85b";
-import { runwayMaps } from "./glworld.js?v=201a";
+import { runwayMaps } from "./glworld.js?v=202a";
 
 const PI = Math.PI;
 

@@ -1,7 +1,7 @@
 // Build 86: photoreal sky domes + PMREM. Loads the three biome equirects and
 // the titanium / terrain / armour skins, then builds environment reflections.
 import * as THREE from "three";
-import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=201a";
+import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=202a";
 
 const TEX = {
   skyGolden: new URL("../assets/sky_golden.jpg?v=86", import.meta.url).href,

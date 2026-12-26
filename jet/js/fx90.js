@@ -352,14 +352,15 @@ export function makeOasisLakeMaterial() {
         vec3 V = normalize(uCam - vWP);
         vec3 N = normalize(vN);
         float ripple = sin(vWP.x * 0.085 + uTime * 1.6) * 0.5 + sin(vWP.z * 0.11 - uTime * 1.3) * 0.5;
-        N = normalize(N + vec3(ripple * 0.08, 0.0, ripple * 0.06));
+        float shimmer = sin(vWP.x * 0.21 - uTime * 2.1) * 0.5 + sin(vWP.z * 0.19 + uTime * 1.7) * 0.5;
+        N = normalize(N + vec3(ripple * 0.09 + shimmer * 0.03, 0.0, ripple * 0.07));
         vec3 H = normalize(uSun + V);
         float spec = pow(max(dot(N, H), 0.0), 180.0);
         float spark = pow(max(dot(N, H), 0.0), 640.0);
         float path = pow(max(dot(reflect(-uSun, N), V), 0.0), 22.0);
-        vec3 deep = vec3(0.02, 0.42, 0.48);
-        vec3 shallow = vec3(0.10, 0.82, 0.78);
-        vec3 col = mix(deep, shallow, 0.52 + 0.22 * ripple);
+        vec3 deep = vec3(0.02, 0.46, 0.52);
+        vec3 shallow = vec3(0.12, 0.86, 0.82);
+        vec3 col = mix(deep, shallow, 0.54 + 0.22 * ripple + 0.08 * shimmer);
         col += vec3(1.0, 0.94, 0.74) * (spec * 2.8 + spark * 5.4 + path * 2.1);
         gl_FragColor = vec4(col, 0.95);
       }`,
