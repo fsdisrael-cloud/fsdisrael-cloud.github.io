@@ -339,7 +339,7 @@ html.portrait #view-tuner .str-btns { padding: 8px 0 max(12px, env(safe-area-ins
   #btn-tuner-play { display: none; }
 }
 
-/* 5.0.1 slim Learn chrome: bass body + neck own the page */
+/* 5.0.2 slim Learn chrome: bass body + neck own the page */
 #view-play {
   display: none;
   flex-direction: column;
@@ -532,19 +532,25 @@ html.portrait #view-play .lyric-word, html.portrait #view-play .lyric-ph { font-
   font-weight: 800;
 }
 html.portrait #view-play .play-title { max-width: 28vw; }
-html.portrait #view-play .slim-bot { gap: 3px; }
+html.portrait #view-play .transport.slim-bot {
+  gap: 1px;
+  padding: 0 max(5px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left));
+}
+html.portrait #view-play .slim-bot { gap: 1px; }
 html.portrait #view-play .slim-bot .pill,
-html.portrait #view-play .slim-bot .learn-tog { padding: 0 5px; font-size: 9px; }
-html.portrait #view-play .mode-pill .learn-tog { min-width: 40px; }
+html.portrait #view-play .slim-bot .learn-tog { padding: 0 3px; font-size: 9px; }
+html.portrait #view-play .mode-pill { gap: 2px; }
+html.portrait #view-play .mode-pill .learn-tog { min-width: 36px; padding: 0 4px; }
 html.portrait #view-play .slim-bot .bpm button { width: 20px; height: 20px; }
 html.portrait #view-play .slim-bot #bpm-tap { display: none; }
+html.portrait #view-play #btn-jam { min-width: 42px; }
 @media (max-height: 430px) {
   #view-play .top-band.slim-top { height: 26px; min-height: 26px; max-height: 26px; }
   #view-play .slim-rail { height: 24px; min-height: 24px; max-height: 24px; }
   #view-play .transport.slim-bot { height: 40px; min-height: 40px; max-height: 40px; }
 }
 
-/* 5.0.1: keep Learn + Tuner headers inside 390px with no clipping or wrap */
+/* 5.0.2: keep Learn + Tuner headers inside 390px with no clipping or wrap */
 html.portrait #view-play .top-band {
   flex-wrap: wrap;
   align-items: center;
