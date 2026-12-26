@@ -308,9 +308,9 @@ export function createSky(scene, renderer) {
       attribute float aEnd; uniform float uTime, uLen; uniform vec3 uCam, uVel; varying float vA;
       void main(){
         vec3 p = position; float B = ${BOX.toFixed(1)};
-        p.y -= uTime * 70.0; p.x += uTime * 8.0;
+        p.y -= uTime * 78.0; p.x += uTime * 22.0; p.z += uTime * 6.0;
         p = mod(p - uCam, B) - B * 0.5 + uCam;
-        vec3 streak = vec3(-8.0, 70.0, 0.0) * 0.022 * uLen + uVel * 0.02;
+        vec3 streak = vec3(-22.0, 78.0, -6.0) * 0.028 * uLen + uVel * 0.02;
         p += streak * aEnd;
         vA = 1.0 - aEnd * 0.6;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -349,7 +349,7 @@ export function createSky(scene, renderer) {
   let state = { time: "day", weather: "clear" };
   let flash = 0, nextBolt = 5, baseHemi = 1, baseSun = 1, baseAmb = 0.2;
   let terrainMats = [];
-  let onThunder = null;
+  let onThunder = null, onBolt = null;
   const t0 = performance.now();
 
   let lastArgs = null;
@@ -414,8 +414,9 @@ export function createSky(scene, renderer) {
     cloudMat.emissive.copy(ct).multiplyScalar(time === "night" ? 0.34 : 0.28);
     buildClouds(Math.max(W.clouds, 28), center, half, weather === "storm" || over > 0.35 || time === "dusk", seed, 14);
     rain.visible = W.rain > 0;
-    rainMat.uniforms.uOp.value = 0.16 + 0.1 * Math.min(1, W.rain - 0.5);
-    rainMat.uniforms.uCol.value.setHex(time === "night" ? 0x8aa0d0 : 0xd8e4ff);
+    rainMat.uniforms.uOp.value = weather === "storm" ? 0.42 : 0.16 + 0.1 * Math.min(1, W.rain - 0.5);
+    rainMat.uniforms.uLen.value = weather === "storm" ? 1.55 : 1;
+    rainMat.uniforms.uCol.value.setHex(weather === "storm" ? 0xc5dcff : time === "night" ? 0x8aa0d0 : 0xd8e4ff);
     snow.visible = W.snow > 0;
     nextBolt = 3 + Math.random() * 5;
     return { fogColor: fogCol, sunDir: dir };
@@ -435,8 +436,9 @@ export function createSky(scene, renderer) {
     if (WX[state.weather]?.lightning) {
       nextBolt -= dt;
       if (nextBolt <= 0) {
-        flash = 1; nextBolt = state.weather === "storm" ? 3.5 + Math.random() * 7 : 9 + Math.random() * 12;
-        const delay = 0.3 + Math.random() * 1.8;
+        flash = 1; nextBolt = state.weather === "storm" ? 3.2 + Math.random() * 6.2 : 9 + Math.random() * 12;
+        try { onBolt?.(camPos); } catch { /* ignore */ }
+        const delay = 0.35 + Math.random() * 1.9;
         setTimeout(() => onThunder?.(), delay * 1000);
       }
     }
@@ -468,6 +470,8 @@ export function createSky(scene, renderer) {
     },
     reapply() { if (lastArgs) apply(...lastArgs); },
     setThunderHandler(fn) { onThunder = fn; },
+    setBoltHandler(fn) { onBolt = fn; },
+    forceFlash() { flash = 1; skyMat.uniforms.flash.value = 0.85; },
     isNight: () => state.time === "night",
     applyBiome(b) {
       if (!b) return;

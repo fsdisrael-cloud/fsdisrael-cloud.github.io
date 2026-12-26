@@ -95,7 +95,7 @@ export function createAudio() {
     const c = ctx;
     try { master.gain.cancelScheduledValues(0); master.gain.setValueAtTime(0, c.currentTime); } catch { /* ignore */ }
     if (tech) { try { clearInterval(tech.timer); } catch { /* ignore */ } tech = null; }
-    if (engine) { try { engine.o.stop(); engine.n.stop(); engine.o2 && engine.o2.stop(); engine.wh && engine.wh.stop(); engine.w && engine.w.stop(); engine.tw && engine.tw.stop(); engine.b && engine.b.stop(); engine.lfo && engine.lfo.stop(); engine.ab && engine.ab.n.stop(); } catch { /* ignore */ } engine = null; }
+    if (engine) { try { engine.o.stop(); engine.n.stop(); engine.o2 && engine.o2.stop(); engine.wh && engine.wh.stop(); engine.wh2 && engine.wh2.stop(); engine.w && engine.w.stop(); engine.tw && engine.tw.stop(); engine.b && engine.b.stop(); engine.lfo && engine.lfo.stop(); engine.cr && engine.cr.stop(); engine.ab && engine.ab.n.stop(); } catch { /* ignore */ } engine = null; }
     if (current) { try { current.src.stop(); } catch { /* ignore */ } current = null; }
     // suspend first (instant), then close the context for good; a fresh one is built on CONT / NEW (inside the tap)
     try { const r = c.suspend(); if (r && r.then) r.then(() => { try { return c.close(); } catch { /* ignore */ } }).catch(() => {}); } catch { /* ignore */ }
@@ -487,7 +487,12 @@ export function createAudio() {
       const twg = ctx.createGain(); twg.gain.value = 0;
       tw.connect(twf); twf.connect(twg); twg.connect(sfxGain); tw.start();
       w.start(); b.start(0, 0.7); lfo.start();
-      engine = { o, of, n, nf, g, w, wf, wg, tw, twf, twg, b, bg, lfo, lg, ab: null, o2, wh, whg, wh2 };
+      // b92: crackle / blade-slap layer (bandpassed noise gated by the LFO)
+      const cr = ctx.createBufferSource(); cr.buffer = noiseBuf; cr.loop = true; cr.playbackRate.value = 1.15;
+      const crf = ctx.createBiquadFilter(); crf.type = "bandpass"; crf.frequency.value = 1800; crf.Q.value = 0.7;
+      const crg = ctx.createGain(); crg.gain.value = 0;
+      cr.connect(crf); crf.connect(crg); crg.connect(g); cr.start();
+      engine = { o, of, n, nf, g, w, wf, wg, tw, twf, twg, b, bg, lfo, lg, ab: null, o2, wh, whg, wh2, cr, crf, crg, lastTurn: 0, lastThr: 0 };
       nf.Q.value = 0.35;
       } catch { engine = null; }
     },
@@ -503,92 +508,98 @@ export function createAudio() {
         const abK = Math.max(0, (thr - 0.72) / 0.28);
         const sk = Math.max(0, Math.min(1, (speed - 100) / 260)), ld = Math.max(0, Math.min(1, load));
         if (craft === "chopper") {
-          set(engine.o.frequency, 18 + thr * 10, 0.12);
-          set(engine.o2.frequency, 36 + thr * 14, 0.12);
-          set(engine.nf.frequency, 90 + thr * 80, 0.14);
-          set(engine.of.frequency, 70 + thr * 40, 0.16);
-          set(engine.g.gain, (0.05 + thr * 0.08) * gK, 0.12);
-          set(engine.nf.Q, 0.8, 0.18);
-          set(engine.wh.frequency, 210 + thr * 90, 0.12);
-          if (engine.wh2) set(engine.wh2.frequency, 420 + thr * 80, 0.12);
-          set(engine.whg.gain, (0.008 + thr * 0.01) * gK, 0.14);
-          set(engine.wf.frequency, 140 + sk * 80, 0.15);
-          set(engine.wg.gain, (0.02 + sk * 0.04) * gK, 0.15);
-          set(engine.bg.gain, (0.08 + thr * 0.1 + ld * 0.06) * gK, 0.12);
-          set(engine.lg.gain, 0.22 + thr * 0.18, 0.1);
-          set(engine.lfo.frequency, 16 + thr * 6, 0.12);
+          set(engine.o.frequency, 16 + thr * 9, 0.12);
+          set(engine.o2.frequency, 32 + thr * 12, 0.12);
+          set(engine.nf.frequency, 70 + thr * 70, 0.14);
+          set(engine.of.frequency, 58 + thr * 36, 0.16);
+          set(engine.g.gain, (0.055 + thr * 0.09) * gK, 0.12);
+          set(engine.nf.Q, 1.05, 0.18);
+          set(engine.wh.frequency, 90 + thr * 40, 0.12);
+          if (engine.wh2) set(engine.wh2.frequency, 180 + thr * 50, 0.12);
+          set(engine.whg.gain, (0.004 + thr * 0.006) * gK, 0.14);
+          set(engine.wf.frequency, 120 + sk * 70, 0.15);
+          set(engine.wg.gain, (0.018 + sk * 0.035) * gK, 0.15);
+          set(engine.bg.gain, (0.12 + thr * 0.14 + ld * 0.08) * gK, 0.1);
+          set(engine.lg.gain, 0.34 + thr * 0.22, 0.08);
+          set(engine.lfo.frequency, 11.5 + thr * 5.5, 0.1);
+          if (engine.crg) { set(engine.crf.frequency, 240 + thr * 80, 0.12); set(engine.crg.gain, (0.08 + thr * 0.1) * gK, 0.1); }
           if (engine.twg) set(engine.twg.gain, 0.02 * gK, 0.2);
           return;
         }
         if (craft === "wright" || craft === "warbird") {
           const radial = craft === "warbird";
-          set(engine.o.frequency, (radial ? 42 : 28) + thr * (radial ? 70 : 48), 0.12);
-          set(engine.o2.frequency, (radial ? 84 : 56) + thr * (radial ? 90 : 62), 0.12);
-          set(engine.nf.frequency, (radial ? 220 : 140) + thr * (radial ? 280 : 180), 0.14);
-          set(engine.of.frequency, (radial ? 160 : 110) + thr * 90, 0.16);
-          set(engine.g.gain, (0.04 + thr * 0.07) * gK, 0.12);
-          set(engine.nf.Q, 0.7, 0.18);
-          set(engine.wh.frequency, (radial ? 180 : 120) + thr * 80, 0.12);
-          if (engine.wh2) set(engine.wh2.frequency, (radial ? 360 : 240) + thr * 90, 0.12);
-          set(engine.whg.gain, (0.01 + thr * 0.016) * gK, 0.14);
-          set(engine.wf.frequency, 180 + sk * 90, 0.15);
-          set(engine.wg.gain, (0.018 + sk * 0.03) * gK, 0.15);
-          set(engine.bg.gain, (0.05 + thr * 0.08) * gK, 0.12);
-          set(engine.lg.gain, 0.16 + thr * 0.12, 0.1);
-          set(engine.lfo.frequency, radial ? 28 + thr * 10 : 18 + thr * 8, 0.12);
+          set(engine.o.frequency, (radial ? 38 : 24) + thr * (radial ? 78 : 54), 0.1);
+          set(engine.o2.frequency, (radial ? 76 : 48) + thr * (radial ? 96 : 68), 0.1);
+          set(engine.nf.frequency, (radial ? 180 : 120) + thr * (radial ? 260 : 170), 0.12);
+          set(engine.of.frequency, (radial ? 150 : 100) + thr * 100, 0.14);
+          set(engine.g.gain, (0.05 + thr * 0.085) * gK, 0.12);
+          set(engine.nf.Q, 0.85, 0.16);
+          set(engine.wh.frequency, (radial ? 160 : 110) + thr * 90, 0.12);
+          if (engine.wh2) set(engine.wh2.frequency, (radial ? 320 : 220) + thr * 100, 0.12);
+          set(engine.whg.gain, (0.012 + thr * 0.02) * gK, 0.14);
+          set(engine.wf.frequency, 170 + sk * 90, 0.15);
+          set(engine.wg.gain, (0.02 + sk * 0.032) * gK, 0.15);
+          set(engine.bg.gain, (0.07 + thr * 0.1) * gK, 0.1);
+          set(engine.lg.gain, 0.22 + thr * 0.16, 0.08);
+          set(engine.lfo.frequency, radial ? 32 + thr * 14 : 16 + thr * 10, 0.1);
+          if (engine.crg) { set(engine.crf.frequency, radial ? 420 : 280, 0.12); set(engine.crg.gain, (0.03 + thr * 0.04) * gK, 0.12); }
           if (engine.twg) set(engine.twg.gain, 0.015 * gK, 0.2);
           return;
         }
         if (craft === "spacecraft") {
-          set(engine.o.frequency, 70 + thr * 160 + sk * 60, 0.12);
-          set(engine.o2.frequency, 140 + thr * 220, 0.12);
-          set(engine.nf.frequency, 900 + thr * 1400, 0.12);
-          set(engine.of.frequency, 600 + thr * 500, 0.14);
-          set(engine.g.gain, (0.02 + thr * 0.045) * gK, 0.12);
-          set(engine.nf.Q, 1.6, 0.16);
-          set(engine.wh.frequency, 520 + thr * 480, 0.1);
-          if (engine.wh2) set(engine.wh2.frequency, 1040 + thr * 640, 0.1);
-          set(engine.whg.gain, (0.014 + thr * 0.022) * gK, 0.12);
-          set(engine.wf.frequency, 1600 + sk * 800, 0.12);
-          set(engine.wg.gain, (0.028 + sk * 0.07) * gK, 0.12);
-          set(engine.bg.gain, 0.012 * gK, 0.15);
-          set(engine.lg.gain, 0.03, 0.15);
-          set(engine.lfo.frequency, 18, 0.2);
+          set(engine.o.frequency, 48 + thr * 120 + sk * 50, 0.12);
+          set(engine.o2.frequency, 28 + thr * 70, 0.12);
+          set(engine.nf.frequency, 420 + thr * 980, 0.12);
+          set(engine.of.frequency, 280 + thr * 420, 0.14);
+          set(engine.g.gain, (0.028 + thr * 0.06 + abK * 0.04) * gK, 0.12);
+          set(engine.nf.Q, 0.7, 0.16);
+          set(engine.wh.frequency, 380 + thr * 420, 0.1);
+          if (engine.wh2) set(engine.wh2.frequency, 760 + thr * 540, 0.1);
+          set(engine.whg.gain, (0.01 + thr * 0.02) * gK, 0.12);
+          set(engine.wf.frequency, 900 + sk * 700, 0.12);
+          set(engine.wg.gain, (0.03 + sk * 0.08) * gK, 0.12);
+          set(engine.bg.gain, 0.02 * gK, 0.15);
+          set(engine.lg.gain, 0.04, 0.15);
+          set(engine.lfo.frequency, 14, 0.2);
+          if (engine.crg) { set(engine.crf.frequency, 1600 + abK * 900, 0.12); set(engine.crg.gain, (0.012 + thr * 0.03 + abK * 0.05) * gK, 0.12); }
           if (engine.twg) set(engine.twg.gain, (0.03 + (turnLoad || 0) * 0.08) * gK, 0.16);
           return;
         }
         if (craft === "roadster") {
-          set(engine.o.frequency, 90 + thr * 220 + sk * 80, 0.12);
-          set(engine.o2.frequency, 180 + thr * 260, 0.12);
-          set(engine.nf.frequency, 1400 + thr * 1800, 0.12);
-          set(engine.of.frequency, 900 + thr * 700, 0.14);
-          set(engine.g.gain, (0.018 + thr * 0.04) * gK, 0.12);
-          set(engine.nf.Q, 1.4, 0.16);
-          set(engine.wh.frequency, 640 + thr * 520, 0.1);
-          if (engine.wh2) set(engine.wh2.frequency, 1280 + thr * 700, 0.1);
-          set(engine.whg.gain, (0.012 + thr * 0.02) * gK, 0.12);
-          set(engine.wf.frequency, 1800 + sk * 900, 0.12);
-          set(engine.wg.gain, (0.03 + sk * 0.08 + (turnLoad || 0) * 0.06) * gK, 0.12);
-          set(engine.bg.gain, 0.01 * gK, 0.15);
+          set(engine.o.frequency, 70 + thr * 90 + sk * 40, 0.12);
+          set(engine.o2.frequency, 140 + thr * 80, 0.12);
+          set(engine.nf.frequency, 2200 + thr * 1600, 0.1);
+          set(engine.of.frequency, 1400 + thr * 600, 0.12);
+          set(engine.g.gain, (0.022 + thr * 0.05 + abK * 0.04) * gK, 0.12);
+          set(engine.nf.Q, 0.55, 0.14);
+          set(engine.wh.frequency, 1800 + thr * 900, 0.1);
+          if (engine.wh2) set(engine.wh2.frequency, 3200 + thr * 800, 0.1);
+          set(engine.whg.gain, (0.008 + thr * 0.016) * gK, 0.12);
+          set(engine.wf.frequency, 2600 + sk * 900, 0.1);
+          set(engine.wg.gain, (0.045 + sk * 0.09 + (turnLoad || 0) * 0.05) * gK, 0.12);
+          set(engine.bg.gain, 0.012 * gK, 0.15);
           set(engine.lg.gain, 0.02, 0.15);
-          set(engine.lfo.frequency, 22, 0.2);
+          set(engine.lfo.frequency, 18, 0.2);
+          if (engine.crg) { set(engine.crf.frequency, 3400, 0.1); set(engine.crg.gain, (0.02 + thr * 0.04 + abK * 0.06) * gK, 0.1); }
           if (engine.twg) {
             const tl = Math.max(0, Math.min(1, turnLoad));
-            set(engine.twf.frequency, 2200 + tl * 800, 0.16);
-            set(engine.twg.gain, (0.04 + tl * 0.1) * gK, 0.16);
+            set(engine.twf.frequency, 2800 + tl * 900, 0.14);
+            set(engine.twg.gain, (0.05 + tl * 0.12) * gK, 0.14);
+            if (tl > 0.42 && (engine.lastTurn || 0) <= 0.42) this.rcsPuff?.();
+            engine.lastTurn = tl;
           }
           return;
         }
-        // jet turbine + afterburner
-        set(engine.o.frequency, 38 + thr * 76 + thr * thr * 105 + abK * 24, 0.15);
-        set(engine.o2.frequency, 24 + thr * 40 + abK * 14, 0.15);
-        set(engine.nf.frequency, 180 + thr * 520 + thr * thr * 620 + abK * 260, 0.14);
-        set(engine.of.frequency, (cockpit ? 130 : 190) + thr * 300 + thr * thr * 240 + abK * 140, 0.16);
-        set(engine.g.gain, ((cockpit ? 0.045 : 0.068) + thr * 0.09 + thr * thr * 0.12 + abK * 0.07) * gK * 0.7, 0.12);
-        set(engine.nf.Q, 0.32 + thr * 0.62 + abK * 0.35, 0.18);
-        set(engine.wh.frequency, 170 + thr * 300 + thr * thr * 260, 0.12);
-        if (engine.wh2) set(engine.wh2.frequency, (240 + thr * 420 + thr * thr * 380) * 1.5, 0.12);
-        set(engine.whg.gain, ((cockpit ? 0.002 : 0.004) + thr * thr * 0.014) * gK * 0.25, 0.14);
+        // jet turbine + afterburner crackle
+        set(engine.o.frequency, 32 + thr * 70 + thr * thr * 98 + abK * 28, 0.15);
+        set(engine.o2.frequency, 20 + thr * 36 + abK * 16, 0.15);
+        set(engine.nf.frequency, 160 + thr * 540 + thr * thr * 640 + abK * 280, 0.14);
+        set(engine.of.frequency, (cockpit ? 120 : 180) + thr * 310 + thr * thr * 250 + abK * 160, 0.16);
+        set(engine.g.gain, ((cockpit ? 0.05 : 0.074) + thr * 0.1 + thr * thr * 0.13 + abK * 0.09) * gK * 0.72, 0.12);
+        set(engine.nf.Q, 0.3 + thr * 0.58 + abK * 0.4, 0.18);
+        set(engine.wh.frequency, 150 + thr * 280 + thr * thr * 250, 0.12);
+        if (engine.wh2) set(engine.wh2.frequency, (220 + thr * 400 + thr * thr * 360) * 1.5, 0.12);
+        set(engine.whg.gain, ((cockpit ? 0.003 : 0.005) + thr * thr * 0.016) * gK * 0.28, 0.14);
         set(engine.wf.frequency, 300 + sk * sk * 900 + ld * 300, 0.15);
         set(engine.wg.gain, ((cockpit ? 0.025 : 0.04) + sk * sk * 0.16 + ld * 0.07) * gK * 0.7 * 0.35, 0.15);
         if (engine.twg) {
@@ -597,27 +608,31 @@ export function createAudio() {
           set(engine.twf.frequency, 280 + tl * 640 + sk * 180, 0.2);
           set(engine.twg.gain, tl * tl * (cockpit ? 0.14 : 0.18) * gK, tc);
         }
-        set(engine.bg.gain, (0.018 + sk * 0.045 + ld * 0.12) * gK, 0.15);
+        set(engine.bg.gain, (0.02 + sk * 0.05 + ld * 0.12) * gK, 0.15);
         set(engine.lg.gain, ld * 0.12 + sk * 0.02, 0.15);
         set(engine.lfo.frequency, 7 + sk * 6 + ld * 5, 0.2);
+        if (engine.crg) { set(engine.crf.frequency, 1400 + abK * 1200, 0.12); set(engine.crg.gain, (0.008 + thr * 0.02 + abK * 0.07) * gK, 0.12); }
+        if (thr >= 0.9 && (engine.lastThr || 0) < 0.9) this.sonicBoom?.();
+        engine.lastThr = thr;
       } catch { /* ignore */ }
     },
     stopEngine() {
       if (!engine) return;
       const e = engine; engine = null;
       try { e.g.gain.cancelScheduledValues(ctx.currentTime); e.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1); } catch { /* ignore */ }
-      setTimeout(() => { try { e.o.stop(); e.o2 && e.o2.stop(); e.wh && e.wh.stop(); e.wh2 && e.wh2.stop(); e.n.stop(); e.w.stop(); e.tw && e.tw.stop(); e.b.stop(); e.lfo.stop(); e.g.disconnect(); e.wg.disconnect(); e.twg && e.twg.disconnect(); e.bg.disconnect(); if (e.ab) { e.ab.n.stop(); e.ab.g.disconnect(); } } catch { /* ignore */ } }, 400);
+      setTimeout(() => { try { e.o.stop(); e.o2 && e.o2.stop(); e.wh && e.wh.stop(); e.wh2 && e.wh2.stop(); e.n.stop(); e.w.stop(); e.tw && e.tw.stop(); e.b.stop(); e.lfo.stop(); e.cr && e.cr.stop(); e.g.disconnect(); e.wg.disconnect(); e.twg && e.twg.disconnect(); e.bg.disconnect(); e.crg && e.crg.disconnect(); if (e.ab) { e.ab.n.stop(); e.ab.g.disconnect(); } } catch { /* ignore */ } }, 400);
     },
     gun(craft) {
       if (!ctx || !sfxOn || ctx.state !== "running") return; const now = ctx.currentTime; gunT = now;
       if (!gunV) {
         const chop = craft === "chopper";
-        gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: chop ? 2400 : 8800, rate: chop ? 0.62 : 1 });
-        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.82 : 0.74, now + 0.01); }
+        gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: chop ? 2400 : 9800, rate: chop ? 0.62 : 1.38 });
+        if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.82 : 0.86, now + 0.008); }
+        if (!chop) { noise({ dur: 0.08, peak: 0.22, type: "lowpass", f0: 180, f1: 70, a: 0.002, prio: 2 }); }
       }
       if (!gunTimer) { const chk = () => { if (!ctx || ctx.currentTime - gunT > 0.14) gunStop(); else gunTimer = setTimeout(chk, 50); }; gunTimer = setTimeout(chk, 90); }
     },
-    rocket() { if (titleMix) return; noise({ dur: 0.09, peak: 0.42, type: "bandpass", f0: 2400, f1: 700, q: 1.4, a: 0.003, prio: 2 }); play("rocket", { gain: 1.0, rate: 0.98, rate2: 0.76, lp: 6200, lp2: 1800, prio: 2 }); },
+    rocket() { if (titleMix) return; noise({ dur: 0.11, peak: 0.5, type: "bandpass", f0: 2800, f1: 620, q: 1.2, a: 0.002, prio: 2 }); play("rocket", { gain: 1.08, rate: 1.04, rate2: 0.74, lp: 7200, lp2: 1600, prio: 2 }); tone({ f0: 92, f1: 38, dur: 0.22, peak: 0.18, type: "sine", a: 0.004, prio: 2 }); },
     /** enemy jet streaking past: doppler roar (pitch falls as it passes); gain by closeness */
     flyby(gain = 0.7) { play("pass", { gain, rate: 1.28, rate2: 0.72, lp: 14000, lp2: 3000, prio: 2 }); },
     bomb() { if (titleMix) return; play("bomb", { gain: 0.55, rate: 0.96, rate2: 0.8, lp: 4800, lp2: 1800, prio: 2 }); },
@@ -629,7 +644,8 @@ export function createAudio() {
       const d = Math.max(0, dist), v = Math.max(0.12, 1 - d / 3500), lpf = Math.max(900, 17000 * Math.exp(-d / 1100));
       const rate = Math.max(0.62, 1.12 - 0.22 * Math.min(2.5, big));
       play(Math.random() < 0.5 ? "boomA" : "boomB", { gain: Math.min(1.0, (0.34 + 0.48 * Math.min(2, big)) * v * 1.45), rate: rate * (0.9 + Math.random() * 0.1), lp: lpf, lp2: lpf * 0.35, delay: Math.min(1.4, d / 2600), prio: 2 });
-      if (big >= 1) tone({ f0: 48, f1: 22, dur: 0.55, peak: 0.22 * v, type: "sine", a: 0.01, delay: Math.min(1.4, d / 2600), prio: 2 });
+      if (big >= 1) tone({ f0: 42, f1: 18, dur: 0.85, peak: 0.34 * v, type: "sine", a: 0.008, delay: Math.min(1.4, d / 2600), prio: 2 });
+      if (big >= 1) tone({ f0: 28, f1: 16, dur: 1.15, peak: 0.22 * v, type: "sine", a: 0.02, delay: Math.min(1.4, d / 2600) + 0.04, prio: 2 });
       if (big >= 1.2 && d < 2500) play(Math.random() < 0.5 ? "boomB" : "boomA", { gain: 0.5 * v, rate: rate * 0.7, lp: lpf * 0.6, delay: 0.05 + Math.min(1.4, d / 2600), prio: 2 });
     },
     /** enemy rounds striking you: quieter, more distant, rate-limited */
@@ -700,8 +716,8 @@ export function createAudio() {
     /** ejection seat fire: sharp bang + rocket hiss */
     seatFire() { noise({ dur: 0.18, peak: 0.6, type: "lowpass", f0: 3000, f1: 300, a: 0.001, prio: 2 }); tone({ f0: 90, f1: 30, dur: 0.4, peak: 0.5, a: 0.001, prio: 2 }); noise({ dur: 1.1, peak: 0.25, type: "bandpass", f0: 1400, f1: 3200, q: 0.8, a: 0.04 }); },
     chuteOpen() { noise({ dur: 0.35, peak: 0.4, type: "bandpass", f0: 600, f1: 200, q: 0.7, a: 0.01, prio: 2 }); tone({ f0: 140, f1: 55, dur: 0.3, peak: 0.25, a: 0.004 }); },
-    thunder() { noise({ dur: 3.2, peak: 0.7, type: "lowpass", f0: 400, f1: 60, a: 0.08, rate: 0.5 }); tone({ f0: 55, f1: 30, dur: 2.4, peak: 0.35, type: "sine", a: 0.1 }); },
-    sonicBoom() { if (!gate("boom", 1800)) return; noise({ dur: 0.55, peak: 0.55, type: "lowpass", f0: 1800, f1: 80, a: 0.002, prio: 2 }); tone({ f0: 90, f1: 28, dur: 0.7, peak: 0.42, type: "sine", a: 0.004 }); },
+    thunder() { noise({ dur: 3.6, peak: 0.62, type: "lowpass", f0: 280, f1: 48, a: 0.12, rate: 0.42 }); tone({ f0: 48, f1: 24, dur: 2.8, peak: 0.32, type: "sine", a: 0.14 }); noise({ dur: 2.2, peak: 0.28, type: "lowpass", f0: 160, f1: 40, a: 0.2, delay: 0.45, rate: 0.38 }); },
+    sonicBoom() { if (!gate("boom", 1800)) return; noise({ dur: 0.42, peak: 0.62, type: "lowpass", f0: 1600, f1: 70, a: 0.001, prio: 2 }); tone({ f0: 78, f1: 24, dur: 0.62, peak: 0.5, type: "sine", a: 0.002 }); tone({ f0: 36, f1: 18, dur: 0.9, peak: 0.28, type: "sine", a: 0.01, delay: 0.04 }); },
     crash() {
       duck(0.15, 2.2);
       play("boomA", { gain: 1.0, rate: 0.62, lp: 16000, lp2: 700, prio: 2 }); play("boomB", { gain: 0.9, rate: 0.85, delay: 0.12, prio: 2 });
@@ -725,6 +741,18 @@ export function createAudio() {
       noise({ dur: 0.16, peak: 0.22, type: "bandpass", f0: 420, f1: 1900, q: 0.7, a: 0.012, prio: 1 });
       noise({ dur: 0.05, peak: 0.32, type: "highpass", f0: 2400, a: 0.001, delay: 0.07, prio: 1 });
       tone({ f0: 480, f1: 140, dur: 0.11, peak: 0.1, type: "sine", a: 0.002, delay: 0.06, prio: 1 });
+      this.chime?.();
+    },
+    chime() {
+      if (!gate("chime", 700)) return;
+      tone({ f0: 784, dur: 0.18, peak: 0.09, type: "sine", a: 0.008, prio: 1 });
+      tone({ f0: 1175, dur: 0.28, peak: 0.08, type: "sine", a: 0.01, delay: 0.09, prio: 1 });
+      tone({ f0: 1568, dur: 0.36, peak: 0.06, type: "sine", a: 0.012, delay: 0.18, prio: 1 });
+    },
+    rcsPuff() {
+      if (!gate("rcs", 90)) return;
+      noise({ dur: 0.045, peak: 0.28, type: "highpass", f0: 2800, f1: 1400, a: 0.001, prio: 1 });
+      tone({ f0: 420, f1: 180, dur: 0.05, peak: 0.08, type: "sine", a: 0.002, prio: 1 });
     },
     reload(kind = "missile") { if (!gate("rl", 600)) return; tone({ f0: kind === "bomb" ? 330 : 560, dur: 0.1, peak: 0.03, a: 0.02, prio: 0 }); },
     empty() { if (!gate("em", 700)) return; tone({ f0: 200, dur: 0.08, peak: 0.035, prio: 0 }); },
@@ -755,7 +783,7 @@ export function createAudio() {
     },
     preloadVoice() { if (ensure()) load("pullup").catch(() => {}); },
     click() { if (!gate("click", 90)) return; tone({ f0: 640, f1: 800, dur: 0.07, peak: 0.05, a: 0.015 }); },
-    win() { [0, 4, 7, 12, 16].forEach((s, i) => tone({ f0: 523.25 * 2 ** (s / 12), dur: 0.35, peak: 0.13, type: "sine", delay: i * 0.11 })); },
+    win() { [0, 4, 7, 12, 16].forEach((s, i) => tone({ f0: 523.25 * 2 ** (s / 12), dur: 0.35, peak: 0.13, type: "sine", delay: i * 0.11 })); this.chime?.(); },
     lose() { [7, 4, 0].forEach((s, i) => tone({ f0: 392 * 2 ** (s / 12), dur: 0.4, peak: 0.12, type: "sine", delay: i * 0.16 })); },
   };
 }
