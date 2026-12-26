@@ -1,4 +1,4 @@
-/* X-BASS 5.0.7: taut steel-string vibration, under-finger fret glow, studio screens. */
+/* X-BASS 5.0.8: taut steel-string vibration, under-finger fret glow, studio screens. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -721,8 +721,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.0.7"),
-      loader.loadAsync("assets/hands/right.glb?v=5.0.7")
+      loader.loadAsync("assets/hands/left.glb?v=5.0.8"),
+      loader.loadAsync("assets/hands/right.glb?v=5.0.8")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };

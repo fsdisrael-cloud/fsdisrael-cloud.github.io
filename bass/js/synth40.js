@@ -1,4 +1,4 @@
-/* X-BASS 5.0.7 studio bass + drum kit.
+/* X-BASS 5.0.8 studio bass + drum kit.
    Distinct FINGER / PICK / SLAP amp profiles, fret-slide noise, tube warmth, cabinet + glue.
    Kit: punchy kick, snare with body + wires, closed hat with metallic partials.
    AudioContext starts inside the first user gesture (iPhone safe). */
@@ -285,8 +285,24 @@
     return true;
   }
 
+  function clickDrum(when, accent) {
+    if (!ac && !build()) return false;
+    if (ac.state !== "running") { try { ac.resume(); } catch (e) {} }
+    const t0 = ac.currentTime + Math.max(0, when || 0) + 0.002;
+    const o = ac.createOscillator(); o.type = "triangle";
+    o.frequency.value = accent ? 1680 : 1120;
+    const g = ac.createGain(); envHit(g, t0, accent ? 0.34 : 0.22, 0.002, 0.055);
+    o.connect(g); g.connect(drumBus); o.start(t0); o.stop(t0 + 0.06);
+    const nse = noiseBurst(0.02, 2.4);
+    const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = accent ? 2400 : 1750; bp.Q.value = 1.4;
+    const ng = ac.createGain(); envHit(ng, t0, accent ? 0.16 : 0.1, 0.001, 0.03);
+    nse.connect(bp); bp.connect(ng); ng.connect(drumBus);
+    nse.start(t0); nse.stop(t0 + 0.032);
+    return true;
+  }
+
   window.XBassSynth40 = {
-    unlock: unlock, pluck: pluck, slide: slide, drum: drum, hz: hz,
+    unlock: unlock, pluck: pluck, slide: slide, drum: drum, click: clickDrum, hz: hz,
     ready: function () { return !!ac && ac.state === "running"; },
     ctx: function () { return ac; }
   };
