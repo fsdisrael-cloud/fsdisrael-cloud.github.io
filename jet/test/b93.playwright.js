@@ -195,7 +195,7 @@ async function main() {
     assert.ok(opening.levels && opening.settings, "LEVELS or SETTINGS missing");
     assert.ok(opening.settings.left - opening.levels.right >= 8, "LEVELS overlaps SETTINGS");
     assert.ok(opening.scrollW <= opening.innerW + 0.5, "opening screen overflows right edge");
-    assert.ok(/99/.test(opening.ver), "version badge is not V 1.99");
+    assert.ok(/2\.00|100/.test(opening.ver), "version badge is not V 2.00");
     await shot(page, "b93_opening_screen.png");
     report.opening = opening;
     await page.close();

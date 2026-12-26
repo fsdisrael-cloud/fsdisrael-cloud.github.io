@@ -1,9 +1,9 @@
-// Build 99: high-G wingtip condensation ribbons, Mach diamonds, LEX vapor, sonic boom.
+// Build 200: whisper-thin translucent wingtip vapor wisps, Mach diamonds, LEX vapor, sonic boom.
 import * as THREE from "three";
 
 const LEX_SEGS = 36;
 
-function ribbonMesh(color) {
+function ribbonMesh(color, wisp = false) {
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(LEX_SEGS * 2 * 3);
   const uv = new Float32Array(LEX_SEGS * 2 * 2);
@@ -22,10 +22,17 @@ function ribbonMesh(color) {
   geo.setIndex(idx);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-    blending: THREE.AdditiveBlending,
+    blending: wisp ? THREE.NormalBlending : THREE.AdditiveBlending,
     uniforms: { uOp: { value: 0 }, uT: { value: 0 }, uCol: { value: new THREE.Color(color) } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `
+    fragmentShader: wisp ? `
+      varying vec2 vUv; uniform float uOp, uT; uniform vec3 uCol;
+      void main(){
+        float edge = smoothstep(0.0, 0.28, vUv.x) * smoothstep(1.0, 0.72, vUv.x);
+        float along = smoothstep(0.0, 0.04, vUv.y) * (1.0 - smoothstep(0.42, 1.0, vUv.y));
+        float twist = 0.70 + 0.30 * sin(vUv.y * 18.0 + uT * 5.4 + vUv.x * 3.2);
+        gl_FragColor = vec4(uCol * 1.04, min(0.35, uOp) * edge * along * twist);
+      }` : `
       varying vec2 vUv; uniform float uOp, uT; uniform vec3 uCol;
       void main(){
         float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
@@ -81,10 +88,10 @@ function diamondCone() {
 }
 
 export function createJetFx(scene) {
-  const lexL = ribbonMesh(0xf4fbff);
-  const lexR = ribbonMesh(0xf4fbff);
-  const tipL = ribbonMesh(0xf7fbff);
-  const tipR = ribbonMesh(0xf7fbff);
+  const lexL = ribbonMesh(0xf4fbff, false);
+  const lexR = ribbonMesh(0xf4fbff, false);
+  const tipL = ribbonMesh(0xf7fbff, true);
+  const tipR = ribbonMesh(0xf7fbff, true);
   scene.add(lexL, lexR, tipL, tipR);
   const diamonds = [diamondCone(), diamondCone()];
   diamonds[0].position.x = -0.9;
@@ -102,12 +109,12 @@ export function createJetFx(scene) {
   let lexOp = 0, tipOp = 0, boomT = 0, boomCd = 0, lastMach = false;
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _r = new THREE.Vector3(), _f = new THREE.Vector3();
 
-  function writeRibbon(mesh, hist, origin, right, width0) {
+  function writeRibbon(mesh, hist, origin, right, width0, thin = false) {
     const pos = mesh.geometry.attributes.position.array;
     const n = Math.min(LEX_SEGS, hist.length);
     for (let i = 0; i < LEX_SEGS; i++) {
       const p = hist[Math.min(i, n - 1)] || origin;
-      const w = width0 * (0.35 + 0.9 * (i / (LEX_SEGS - 1)));
+      const w = thin ? width0 * (0.55 + 0.20 * (i / (LEX_SEGS - 1))) : width0 * (0.35 + 0.9 * (i / (LEX_SEGS - 1)));
       pos[i * 6] = p.x - right.x * w; pos[i * 6 + 1] = p.y - right.y * w; pos[i * 6 + 2] = p.z - right.z * w;
       pos[i * 6 + 3] = p.x + right.x * w; pos[i * 6 + 4] = p.y + right.y * w; pos[i * 6 + 5] = p.z + right.z * w;
     }
@@ -144,7 +151,7 @@ export function createJetFx(scene) {
     const pitchAbs = Math.abs(state?.pitch || 0);
     const turning = bankAbs > 0.22 || pitchAbs > 0.22 || Math.abs(state?.gload || 0) > 0.34;
     const wantTip = live && humidity > 0.12 && turning;
-    const tipWant = wantTip ? Math.min(0.88, 0.34 + bankAbs * 0.72 + pitchAbs * 0.42 + Math.max(0, (state?.gload || 0) - 0.28) * 0.55) * humidity : 0;
+    const tipWant = wantTip ? Math.min(0.32, 0.12 + bankAbs * 0.18 + pitchAbs * 0.10 + Math.max(0, (state?.gload || 0) - 0.28) * 0.12) * humidity : 0;
     tipOp += (tipWant - tipOp) * (1 - Math.exp(-dt * (wantTip ? 9.2 : 2.4)));
     tipL.material.uniforms.uOp.value = tipOp;
     tipR.material.uniforms.uOp.value = tipOp;
@@ -177,8 +184,8 @@ export function createJetFx(scene) {
         histTL.unshift(_a.clone()); histTR.unshift(_b.clone());
         if (histTL.length > LEX_SEGS) histTL.length = LEX_SEGS;
         if (histTR.length > LEX_SEGS) histTR.length = LEX_SEGS;
-        writeRibbon(tipL, histTL, _a, _r, 1.25 + bankAbs * 0.88 + pitchAbs * 0.38);
-        writeRibbon(tipR, histTR, _b, _r, 1.25 + bankAbs * 0.88 + pitchAbs * 0.38);
+        writeRibbon(tipL, histTL, _a, _r, 0.27 + bankAbs * 0.18 + pitchAbs * 0.08, true);
+        writeRibbon(tipR, histTR, _b, _r, 0.27 + bankAbs * 0.18 + pitchAbs * 0.08, true);
       } else {
         histTL.length = 0; histTR.length = 0;
       }

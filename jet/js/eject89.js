@@ -55,7 +55,7 @@ export function enhanceEjectRig(rig) {
     rig.rockets.push(plume);
   }
   addCineLegs(rig);
-  hideSeatBulk(rig);
+  // Build 200: keep the ejection seat visible so chute cords stay attached to seat/pilot.
   rig.pilotChute = makePilotChute();
   rig.pilotChute.visible = false;
   rig.root.add(rig.pilotChute);
@@ -124,10 +124,10 @@ export function makeMilitaryChute() {
   g.add(vent);
   const pts = [];
   const base = R * Math.sin(Math.PI * 0.50), by = R * Math.cos(Math.PI * 0.50) * (H / R);
-  const shoulderY = -7.28;
+  const shoulderY = -7.55;
   for (let i = 0; i < N; i++) {
     const a = ((i + 0.5) / N) * Math.PI * 2;
-    pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.24 : -0.24), shoulderY, 0.02));
+    pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.22 : -0.22), shoulderY, 0.04));
   }
   const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xefece2, transparent: true, opacity: 0.92 }));
   lines.frustumCulled = false;
