@@ -3,20 +3,20 @@ import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=203a";
 import { createSky } from "./sky.js?v=204d";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=203a";
-import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=204d";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=205d";
+import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=205a";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=203a";
 import { createWrightFlyer } from "./wright.js?v=88c";
 import { createWarbird } from "./warbird.js?v=88c";
 import { createSpacecraft } from "./spacecraft.js?v=88c";
 import { createCinema } from "./cinema.js?v=85a";
-import { createWorldFx } from "./worldfx.js?v=203a";
+import { createWorldFx } from "./worldfx.js?v=205c";
 import { fogForMission, fogColorFor } from "./glworld.js?v=203a";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=95d";
-import { setQuality, FX as FXQ } from "./tex.js?v=85a";
+import { setQuality, FX as FXQ } from "./tex.js?v=205a";
 import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=203a";
 import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=87d";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=89a";
@@ -30,7 +30,7 @@ import { createCinemaFx } from "./fx90.js?v=203a";
 import { dressRedAce, tickRedAce, killCallout, showArcadeCallout, showComboHud, wavePlan, rankForWave, saveBestRun, showWaveBanner, hideWaveBanner } from "./combat90.js?v=204a";
 
 import { noseCamPose, noseCamFov, boomCamPose } from "./mslcam90.js?v=90a";
-import { createJetFx } from "./jetfx.js?v=204b";
+import { createJetFx } from "./jetfx.js?v=205a";
 import { createStormCarrierFx } from "./storm92.js?v=203a";
 import { createMoabFx } from "./moab93.js?v=203a";
 import { readTod } from "./tod93.js?v=204a";
@@ -633,10 +633,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
             if (m.envMapIntensity != null) m.envMapIntensity = 1.05;
             continue;
           }
-          if (m.metalness != null) m.metalness = 0.58;
+          if (m.metalness != null) m.metalness = 0.55;
           if (m.roughness != null) m.roughness = 0.42;
-          if (m.envMapIntensity != null) m.envMapIntensity = 0.82;
-          if (m.clearcoat != null) m.clearcoat = 0.16;
+          if (m.envMapIntensity != null) m.envMapIntensity = 0.92;
+          if (m.clearcoat != null) m.clearcoat = 0.18;
+          m.normalMap = null;
+          m.roughnessMap = null;
+          m.bumpMap = null;
           if (m.emissive) { m.emissive.setHex(0x1c232e); m.emissiveIntensity = 0.05; }
           m.needsUpdate = true;
         }
@@ -5931,6 +5934,46 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       skipEject: () => {
         if (crashing) crashing.t = (crashing.endAt || 9.6) - 0.02;
         return true;
+      },
+      b205Ocean: () => {
+        if (!player) return null;
+        ops = null;
+        setView("chase");
+        const w = waterSpot(player.pos.x, player.pos.z, 1600) || waterSpot(center.x, center.z, half * 0.45) || { x: player.pos.x, z: player.pos.z };
+        player.pos.set(w.x, Math.max(156, groundAt(w.x, w.z) + 172), w.z);
+        player.yaw = 0.55; player.pitch = -0.11; player.bank = 0.02;
+        player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.02, "YXZ"));
+        player.speed = 186; throttle = 0.82;
+        inspectDist = 18;
+        updatePlaneTransform(); snapCamera();
+        try { worldFx.followOcean?.(player.pos, camera.position); } catch { /* ignore */ }
+        return { ocean: true, y: +player.pos.y.toFixed(1) };
+      },
+      b205SeatCam: () => {
+        if (!ejRig?.root) return null;
+        const p = new THREE.Vector3();
+        ejRig.root.getWorldPosition(p);
+        camera.position.set(p.x + 5.8, p.y + 3.4, p.z - 7.2);
+        camera.up.set(0, 1, 0);
+        camera.fov = 38;
+        camera.near = 0.08;
+        camera.lookAt(p.x, p.y + 1.35, p.z);
+        camera.updateProjectionMatrix();
+        return { seat: true, visible: !!ejRig.seat?.visible, x: +p.x.toFixed(1), y: +p.y.toFixed(1) };
+      },
+      b205Mats: () => {
+        let n = 0, rough = 0, metal = 0, noisy = 0;
+        plane?.traverse((o) => {
+          if (!o.isMesh || !o.material || o.material.transparent) return;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (!m || m.userData?.skipSkin) continue;
+            if (m.roughness == null) continue;
+            n++; rough += m.roughness; metal += m.metalness || 0;
+            if (m.normalMap || m.bumpMap) noisy++;
+          }
+        });
+        return { n, roughness: n ? +(rough / n).toFixed(3) : 0, metalness: n ? +(metal / n).toFixed(3) : 0, noisy };
       },
       b203CityNight: () => {
         if (!player) return null;

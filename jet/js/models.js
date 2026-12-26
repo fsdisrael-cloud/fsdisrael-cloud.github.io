@@ -3,7 +3,7 @@
 // Ground units: toon + outline. Illustrated look, readable colours.
 import * as THREE from "three";
 import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=68";
-import { patchDetail, missileTex } from "./tex.js?v=85b";
+import { patchDetail, missileTex } from "./tex.js?v=205a";
 import { runwayMaps } from "./glworld.js?v=203a";
 
 const PI = Math.PI;
@@ -214,11 +214,11 @@ function volFlameMat(kind) {
         float pulse = 0.78 + 0.22 * sin(uT * 18.0 + z * 22.0);
         float core = pow(max(rad, 0.0), 3.4);
         float sheath = pow(max(rad, 0.0), 0.92);
-        vec3 white = vec3(1.55, 1.62, 1.70);
-        vec3 blue = vec3(0.12, 0.48, 1.55);
-        vec3 ice = vec3(0.42, 0.82, 1.70);
-        vec3 gold = vec3(1.72, 0.48, 0.06);
-        vec3 hot = vec3(1.88, 0.62, 0.10);
+        vec3 white = vec3(1.45, 1.58, 1.78);
+        vec3 blue = vec3(0.08, 0.58, 1.95);
+        vec3 ice = vec3(0.38, 0.86, 1.82);
+        vec3 gold = vec3(1.78, 0.62, 0.12);
+        vec3 hot = vec3(1.92, 0.74, 0.18);
         float cells = 7.0;
         float cz = fract(z * cells + uT * 0.62);
         float dmd = abs(vUv.x - 0.5) * 5.2 + abs(cz - 0.5) * 2.35;
@@ -230,11 +230,11 @@ function volFlameMat(kind) {
         if (uKind < 0.5) {
           col = mix(gold, hot, core * 0.38) * flick;
           col = mix(col, ice, diamond * 0.08);
-          alpha = sheath * tip * (1.0 - z * 0.18) * (0.42 + 0.28 * uK);
+          alpha = sheath * tip * (1.0 - z * 0.18) * (0.28 + 0.22 * uK);
         } else if (uKind < 1.5) {
-          col = mix(blue, white, 0.38 + core * 0.50 + diamond * 0.28) * flick;
-          col += ice * ring * 0.78;
-          alpha = core * tip * (0.78 + 0.22 * uK);
+          col = mix(blue, white, 0.22 + core * 0.42 + diamond * 0.22) * flick;
+          col += ice * ring * 0.92;
+          alpha = core * tip * (0.92 + 0.18 * uK);
         } else {
           col = mix(gold, blue, 0.08 + diamond * 0.42) * flick;
           alpha = sheath * tip * (0.18 + 0.14 * uK);
@@ -340,14 +340,14 @@ function buildJet(kind, vk = "", variant = null) {
   const root = new THREE.Group();
   const eK = kind === "ally" ? 0.82 : 0.78;
   const hero = kind === "player";
-  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: hero ? 0.74 : 0.82, roughness: hero ? 0.26 : 0.28, emissive: hero ? 0x1c232e : 0x1a222c, emissiveIntensity: hero ? 0.04 : 0.22, envMapIntensity: hero ? 1.55 : eK * 1.55 }, { kind: "panel", s: 0.18, k: hero ? 0.22 : 0.72 }, hero ? 0xffd09a : 0xc8d8ff, hero ? 0.22 : 0.3)
+  const body = (hero || kind === "enemy") ? heroSkin({ vertexColors: true, metalness: hero ? 0.55 : 0.82, roughness: hero ? 0.42 : 0.28, emissive: hero ? 0x1c232e : 0x1a222c, emissiveIntensity: hero ? 0.03 : 0.22, envMapIntensity: hero ? 1.12 : eK * 1.55 }, { kind: "panel", s: 0.16, k: hero ? 0.10 : 0.72, bump: !hero }, hero ? 0xd8e6f4 : 0xc8d8ff, hero ? 0.16 : 0.3)
     : pbr({ vertexColors: true, metalness: 0.76, roughness: 0.34, emissive: 0x10151c, emissiveIntensity: 0.5, envMapIntensity: eK }, { kind: "panel", s: 0.2, k: 0.5 });
-  const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: hero ? 0.76 : 0.8, roughness: hero ? 0.24 : 0.26, emissive: hero ? 0x1c232e : 0x161c24, emissiveIntensity: hero ? 0.04 : 0.3, envMapIntensity: hero ? 1.62 : eK * 1.48 }, { kind: "panel", s: 0.2, k: hero ? 0.20 : 0.9 }, 0xffd09a, hero ? 0.20 : 0.5)
+  const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: hero ? 0.55 : 0.8, roughness: hero ? 0.42 : 0.26, emissive: hero ? 0x1c232e : 0x161c24, emissiveIntensity: hero ? 0.03 : 0.3, envMapIntensity: hero ? 1.10 : eK * 1.48 }, { kind: "panel", s: 0.18, k: hero ? 0.09 : 0.9, bump: !hero }, hero ? 0xd8e6f4 : 0xffd09a, hero ? 0.14 : 0.5)
     : pbr({ color: pal.wing, metalness: 0.72, roughness: 0.36, emissive: 0x10151c, emissiveIntensity: 0.42, envMapIntensity: eK }, { kind: "panel", s: 0.26, k: 0.5 });
   const darkM = pbr({ color: pal.dark, metalness: 0.7, roughness: 0.5 });
   const metalM = pbr({ color: 0x2a2e34, metalness: 0.96, roughness: 0.28, flatShading: true, envMapIntensity: 1.45 });
   metalM.userData.skipSkin = true;
-  const glassM = hero ? heroSkin({ color: 0x163044, metalness: 0.18, roughness: 0.06, envMapIntensity: 1.55, transparent: true, opacity: 0.82, clearcoat: 1, clearcoatRoughness: 0.03 }, null, 0xb8d8ff, 0.62) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
+  const glassM = hero ? heroSkin({ color: 0xc4a056, metalness: 0.82, roughness: 0.07, envMapIntensity: 1.85, transparent: true, opacity: 0.78, clearcoat: 1, clearcoatRoughness: 0.04 }, null, 0xffe2a0, 0.42) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
   glassM.userData.skipSkin = true;
   const accentM = new THREE.MeshStandardMaterial({ color: pal.glow, emissive: pal.glow, emissiveIntensity: 0.3, metalness: 0.2, roughness: 0.5 });
   const glowM = new THREE.MeshBasicMaterial({ color: kind === "player" ? 0x6a5cff : new THREE.Color(pal.glow).multiplyScalar(kind === "enemy" ? 0.5 : 1), toneMapped: false, fog: false });   // b66: enemy glow strips no longer bloom over the paint
@@ -444,7 +444,7 @@ function buildJet(kind, vk = "", variant = null) {
     const o = new THREE.Mesh(flameGeo, outerM); o.position.set(s * 0.9, -0.02, 6.8);
     o.scale.set(kind === "player" ? 0.62 : 1.12, kind === "player" ? 0.62 : 1.12, kind === "player" ? 9.4 : 12.4);
     const m = new THREE.Mesh(flameGeo, midM); m.position.copy(o.position); m.scale.set(kind === "player" ? 0.28 : 0.46, kind === "player" ? 0.28 : 0.46, kind === "player" ? 6.4 : 8.2);
-    const c = new THREE.Mesh(flameGeo, coreM); c.position.copy(o.position); c.scale.set(kind === "player" ? 0.12 : 0.22, kind === "player" ? 0.12 : 0.22, kind === "player" ? 4.6 : 6.0);
+    const c = new THREE.Mesh(flameGeo, coreM); c.position.copy(o.position); c.scale.set(kind === "player" ? 0.24 : 0.22, kind === "player" ? 0.24 : 0.22, kind === "player" ? 6.2 : 6.0);
     if (kind !== "player" && kind !== "enemy") {
       for (const [z, op] of [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]]) { const dmd = new THREE.Mesh(G.sphere, addMat(0xdff0ff, op)); dmd.scale.set(0.86 * (1 - z * 0.7), 0.86 * (1 - z * 0.7), 0.05); dmd.position.set(0, 0, z); c.add(dmd); }
     }
@@ -1225,16 +1225,36 @@ export function createPilot() {
   g.userData = { head: hd };
   return g;
 }
-/** ejection seat (Martin-Baker style): back pan, headbox, rocket pack + drogue. */
+/** ejection seat (Martin-Baker style): contoured charcoal pan, bolsters, headrest, pull handle, straps, risers. */
 export function createSeat() {
   const g = new THREE.Group();
-  const m = pbr({ color: 0x2a2d31, metalness: 0.7, roughness: 0.45 });
-  const y = pbr({ color: 0xe8c320, metalness: 0.2, roughness: 0.5 });
+  const charcoal = pbr({ color: 0x2a3038, metalness: 0.34, roughness: 0.58, emissive: 0x121820, emissiveIntensity: 0.18 });
+  const gunmetal = pbr({ color: 0x3a424c, metalness: 0.55, roughness: 0.40, emissive: 0x10161c, emissiveIntensity: 0.12 });
+  const pad = pbr({ color: 0x161a1f, metalness: 0.08, roughness: 0.76, emissive: 0x0c1014, emissiveIntensity: 0.10 });
+  const yellow = pbr({ color: 0xe0b41c, metalness: 0.16, roughness: 0.44 });
+  const ink = pbr({ color: 0x101214, metalness: 0.18, roughness: 0.58 });
+  const strap = pbr({ color: 0x1a1d22, metalness: 0.10, roughness: 0.66 });
+  const riser = pbr({ color: 0xd4ccb8, metalness: 0.06, roughness: 0.70 });
   const add = (geo, mat, o = {}) => { const q = new THREE.Mesh(geo, mat); if (o.pos) q.position.set(...o.pos); if (o.rot) q.rotation.set(...o.rot); if (o.scale) q.scale.set(...o.scale); g.add(q); return q; };
-  add(G.box, m, { pos: [0, 0.5, 0.2], scale: [0.5, 0.95, 0.12] });
-  add(G.box, m, { pos: [0, 0.2, -0.1], scale: [0.5, 0.1, 0.5] });
-  add(G.box, y, { pos: [0, 1.15, 0.2], scale: [0.3, 0.2, 0.14] });
-  add(G.cyl, m, { pos: [0, 0.2, 0.34], scale: [0.1, 0.8, 0.1] });
+  add(new THREE.BoxGeometry(0.50, 0.07, 0.46), charcoal, { pos: [0, 0.16, -0.05] });
+  add(new THREE.BoxGeometry(0.42, 0.045, 0.38), pad, { pos: [0, 0.21, -0.06] });
+  add(new THREE.BoxGeometry(0.46, 0.78, 0.09), charcoal, { pos: [0, 0.58, 0.16] });
+  add(new THREE.BoxGeometry(0.36, 0.62, 0.05), pad, { pos: [0, 0.56, 0.10] });
+  for (const s of [-1, 1]) {
+    add(new THREE.CapsuleGeometry(0.055, 0.52, 6, 10), charcoal, { pos: [s * 0.25, 0.52, 0.02] });
+    add(new THREE.CapsuleGeometry(0.038, 0.42, 5, 8), pad, { pos: [s * 0.23, 0.50, -0.03] });
+    add(new THREE.BoxGeometry(0.038, 0.54, 0.016), strap, { pos: [s * 0.09, 0.62, -0.11], rot: [0.08, 0, s * 0.08] });
+    add(new THREE.CylinderGeometry(0.011, 0.013, 0.70, 8), riser, { pos: [s * 0.15, 1.22, 0.00], rot: [0.04, 0, s * 0.10] });
+  }
+  add(new THREE.BoxGeometry(0.24, 0.028, 0.018), strap, { pos: [0, 0.80, -0.12] });
+  add(new THREE.BoxGeometry(0.34, 0.18, 0.12), charcoal, { pos: [0, 1.08, 0.14] });
+  add(new THREE.BoxGeometry(0.26, 0.12, 0.07), pad, { pos: [0, 1.07, 0.08] });
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.07, 0.16, 0.10), charcoal, { pos: [s * 0.18, 1.05, 0.12] });
+  add(new THREE.CylinderGeometry(0.042, 0.048, 0.72, 12), gunmetal, { pos: [0, 0.18, 0.30] });
+  add(new THREE.TorusGeometry(0.058, 0.013, 8, 18), yellow, { pos: [0.20, 0.40, -0.18], rot: [1.2, 0.15, 0.35] });
+  add(new THREE.CylinderGeometry(0.011, 0.011, 0.18, 8), ink, { pos: [0.20, 0.32, -0.13], rot: [0.5, 0, 0.15] });
+  add(new THREE.BoxGeometry(0.08, 0.016, 0.016), yellow, { pos: [0.20, 0.47, -0.20] });
+  add(new THREE.BoxGeometry(0.08, 0.016, 0.016), ink, { pos: [0.20, 0.448, -0.20] });
   return g;
 }
 export function createChute() {

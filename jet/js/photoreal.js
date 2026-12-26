@@ -1,7 +1,7 @@
 // Build 86: photoreal sky domes + PMREM. Loads the three biome equirects and
 // the titanium / terrain / armour skins, then builds environment reflections.
 import * as THREE from "three";
-import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=203a";
+import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=205a";
 
 const TEX = {
   skyGolden: new URL("../assets/sky_golden.jpg?v=86", import.meta.url).href,
@@ -435,22 +435,58 @@ export function patchTriplanar(mat, maps, opts = {}) {
   return mat;
 }
 
+function satinPanelMaps() {
+  if (cache.maps.satin) return cache.maps.satin;
+  const S = 512, c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d");
+  g.fillStyle = "#2a3038";
+  g.fillRect(0, 0, S, S);
+  g.strokeStyle = "rgba(18,22,26,0.55)";
+  g.lineWidth = 1.6;
+  for (let i = 0; i <= 8; i++) {
+    const p = (i / 8) * S + 0.5;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, S); g.stroke();
+    g.beginPath(); g.moveTo(0, p); g.lineTo(S, p); g.stroke();
+  }
+  g.strokeStyle = "rgba(210,218,226,0.10)";
+  g.lineWidth = 1;
+  for (let i = 0; i <= 8; i++) {
+    const p = (i / 8) * S + 2.4;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, S); g.stroke();
+    g.beginPath(); g.moveTo(0, p); g.lineTo(S, p); g.stroke();
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 8;
+  map.needsUpdate = true;
+  cache.maps.satin = { map };
+  return cache.maps.satin;
+}
+
 export function applyJetSkin(root, env) {
   if (!root) return;
-  const maps = cache.maps.jet;
+  const maps = satinPanelMaps();
   root.traverse((o) => {
     if (!o.isMesh || !o.material || o.material.transparent) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) continue;
       if (m.userData.skipSkin) continue;
-      m.metalness = 0.78;
-      m.roughness = 0.34;
-      m.envMapIntensity = 1.05;
-      if (m.color && !m.userData.stealthTint) { m.color.multiplyScalar(0.62); m.userData.stealthTint = 1; }
-      if (m.clearcoat != null) { m.clearcoat = 0.28; m.clearcoatRoughness = 0.22; }
+      m.metalness = 0.55;
+      m.roughness = 0.42;
+      m.envMapIntensity = 0.92;
+      m.normalMap = null;
+      m.roughnessMap = null;
+      m.bumpMap = null;
+      m.map = maps.map;
+      if (m.color && !m.userData.stealthTint) { m.color.setHex(0x2a3038); m.userData.stealthTint = 1; }
+      if (m.clearcoat != null) { m.clearcoat = 0.18; m.clearcoatRoughness = 0.38; }
       if (env) m.envMap = env;
-      if (maps) patchTriplanar(m, maps, { scale: 0.22, mix: 0.55, normalScale: 1.35 });
       m.needsUpdate = true;
     }
   });
