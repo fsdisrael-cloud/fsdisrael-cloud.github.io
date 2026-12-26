@@ -83,12 +83,14 @@ export function createPost(renderer, opts = {}) {
       col = mix(vec3(l), col, 1.02);
       col *= 1.0 - uVig * smoothstep(0.22, 0.72, r2) * 0.55;
       col = mix(col, col * vec3(1.6, 0.35, 0.3), uHurt * smoothstep(0.05, 0.4, r2));
-      if (uNV > 0.5) {   // b26: night-vision goggles - green phosphor, amplified lows, grain, round tube vignette
-        float Ln = dot(col, vec3(0.3, 0.59, 0.11)); Ln = pow(clamp(Ln * 2.4 + 0.04, 0.0, 1.4), 0.72);
-        float gr = hash(vUv * vec2(uAsp * 700.0, 700.0) + uTime * 3.0) * 0.2;
-        vec2 cc = c * vec2(uAsp, 1.0); float tube = 1.0 - smoothstep(0.52, 0.8, length(cc));
-        col = vec3(0.1, 1.0, 0.32) * (Ln + gr * (1.0 - Ln * 0.5)) * tube;
-        col += vec3(0.0, 0.03, 0.01);
+      if (uNV > 0.5) {   // V 2.07: crisp green night-vision with lifted targets and HUD-ready glow
+        float Ln = dot(col, vec3(0.22, 0.70, 0.08)); Ln = pow(clamp(Ln * 2.85 + 0.06, 0.0, 1.55), 0.68);
+        float hot = smoothstep(0.42, 0.92, Ln);
+        float gr = hash(vUv * vec2(uAsp * 820.0, 820.0) + uTime * 2.4) * 0.08;
+        vec2 cc = c * vec2(uAsp, 1.0); float tube = 1.0 - smoothstep(0.62, 0.92, length(cc));
+        col = vec3(0.06, 1.05, 0.28) * (Ln + gr * (1.0 - Ln * 0.45)) * tube;
+        col += vec3(0.04, 0.22, 0.08) * hot;
+        col += vec3(0.0, 0.035, 0.012);
       }
       gl_FragColor = vec4(col, 1.0);
       gl_FragColor.rgb += (hash(vUv * 1000.0 + uTime) - 0.5) / 220.0;

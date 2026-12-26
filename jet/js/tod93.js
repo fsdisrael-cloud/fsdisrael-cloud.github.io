@@ -33,8 +33,8 @@ export function applyTodToRun(run, sceneId) {
     if (run.weather !== "storm") run.weather = "clear";
     return run;
   }
-  if (sceneId === "city") {
-    run.time = "day";
+  if (sceneId === "city" || sceneId === "xitropolin") {
+    run.time = tod === "night" ? "night" : "day";
     if (run.weather !== "storm") run.weather = "clear";
     return run;
   }

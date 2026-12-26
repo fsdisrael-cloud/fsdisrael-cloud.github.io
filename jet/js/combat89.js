@@ -92,6 +92,7 @@ export function corridorGiftPoint(player, groundAt, i) {
   const side = ((i % 3) - 1) * 28;
   const x = player.pos.x + fx * dist - fz * side;
   const z = player.pos.z + fz * dist + fx * side;
-  const y = Math.max((groundAt ? groundAt(x, z) : 0) + 90, player.pos.y + ((i % 3) - 1) * 12);
+  const flyY = player.pos?.y || 220;
+  const y = Math.max((groundAt ? groundAt(x, z) : 0) + 48, flyY + ((i % 3) - 1) * 10);
   return { x, y, z };
 }

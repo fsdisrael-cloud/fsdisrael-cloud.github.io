@@ -1,5 +1,6 @@
-// Build 98: October 2026 Tesla Roadster 2 Rocket trim.
-// Ano White angular wedge, Apollo gold teardrop canopy, flush rear LED bar, fin-free nose and deck, cold-gas plumes.
+// V 2.07: October 2026 Tesla Roadster 2 Rocket.
+// Angular wedge, Ano White, Apollo gold canopy, full-width taillight, active wing,
+// feathered SpaceX cold-gas thrusters, side missile launchers with visible reload.
 import * as THREE from "three";
 
 const PI = Math.PI;
@@ -157,10 +158,24 @@ function makeWheel(tireM, rimM, discM, coverM) {
 
 function puffMesh(mat) {
   const g = new THREE.Group();
-  for (let i = 0; i < 4; i++) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.07 + i * 0.025, 8, 6), mat);
-    puff.position.set((i % 2 ? 0.04 : -0.03), 0.02 * i, 0.05 * i);
-    g.add(puff);
+  const glowTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const ctx = c.getContext("2d");
+    const grd = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+    grd.addColorStop(0, "rgba(230,248,255,0.95)");
+    grd.addColorStop(0.35, "rgba(140,200,255,0.38)");
+    grd.addColorStop(1, "rgba(80,140,220,0)");
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.needsUpdate = true; return t;
+  })();
+  for (let i = 0; i < 5; i++) {
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color: 0xd8f4ff, transparent: true, opacity: 0.0,
+      depthWrite: false, fog: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    }));
+    spr.scale.setScalar(0.22 + i * 0.08);
+    spr.position.set((i % 2 ? 0.03 : -0.02), 0.015 * i, 0.07 * i);
+    g.add(spr);
   }
   g.visible = false;
   return g;
@@ -169,7 +184,7 @@ function puffMesh(mat) {
 export function createRoadster() {
   const root = new THREE.Group();
   const pearlMap = pearlTex();
-  const pearl = pbr({ color: 0xf3f5f7, map: pearlMap, metalness: 0.22, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.022 });
+  const pearl = pbr({ color: 0xf7f8fa, map: pearlMap, metalness: 0.18, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.018 });
   const dark = pbr({ color: 0x0a0c10, metalness: 0.62, roughness: 0.32, clearcoat: 0.22 });
   const glass = pbr({ color: 0xd4a03a, metalness: 0.94, roughness: 0.05, transparent: true, opacity: 0.80, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0x7a5414, emissiveIntensity: 0.22 });
   const carbon = pbr({ color: 0x101318, metalness: 0.5, roughness: 0.38, clearcoat: 0.12 });
@@ -265,9 +280,9 @@ export function createRoadster() {
     w.position.set(x, -0.30, z); root.add(w); wheels.push(w);
   }
 
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.020, 0.024), led);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.028, 0.03), led);
   bar.position.set(0, 0.12, 3.98); root.add(bar);
-  const glow = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.030, 0.018), ledGlow);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.04, 0.022), ledGlow);
   glow.position.set(0, 0.12, 4.00); root.add(glow);
   const valance = new THREE.Mesh(new THREE.SphereGeometry(1.18, 20, 10, 0, PI * 2, PI * 0.42, PI * 0.28), dark);
   valance.scale.set(1.04, 0.20, 0.16); valance.position.set(0, 0.05, 3.94); root.add(valance);
@@ -320,6 +335,25 @@ export function createRoadster() {
   const navL = new THREE.Object3D(); navL.position.set(-1.72, 0.06, 0.3);
   const navR = new THREE.Object3D(); navR.position.set(1.72, 0.06, 0.3);
   root.add(navL, navR);
+
+  const hardMissiles = [];
+  const launchers = [];
+  const mslMat = pbr({ color: 0xd8dee6, metalness: 0.55, roughness: 0.28 });
+  const bayMat = pbr({ color: 0x12151a, metalness: 0.4, roughness: 0.45 });
+  for (const s of [-1, 1]) {
+    const bay = new THREE.Group();
+    bay.position.set(s * 1.78, 0.02, 0.15);
+    root.add(bay);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 1.55), bayMat);
+    bay.add(rail);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 1.35), pearl);
+    door.position.set(s * 0.10, 0.02, 0); bay.add(door);
+    const msl = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.72, 4, 8), mslMat);
+    msl.rotation.x = Math.PI / 2; msl.position.set(s * 0.12, 0.02, 0.08);
+    bay.add(msl);
+    hardMissiles.push(msl);
+    launchers.push({ bay, door, msl, side: s, reload: 0, hide: 0 });
+  }
 
   const flame = new THREE.Group(); const core = new THREE.Group();
   root.add(flame, core);
@@ -394,7 +428,7 @@ export function createRoadster() {
     craft: "roadster",
     flame, core, navL, navR, canopy, pilot, cockpit, radius: 5.6,
     eye: new THREE.Vector3(0, 0.86, 0.34),
-    hardMissiles: [],
+    hardMissiles,
     bodyMeshes,
     setGear() {},
     gearK: () => 0,
@@ -450,11 +484,34 @@ export function createRoadster() {
       attitude.forEach((p, i) => {
         const on = !!firing[i];
         p.visible = on;
-        const s = on ? 0.85 + Math.random() * 0.25 + boost * 0.18 : 0.2;
+        const s = on ? 0.95 + Math.random() * 0.18 + boost * 0.16 : 0.2;
         p.scale.setScalar(s);
-        p.traverse((m) => { if (m.material && m.material.opacity != null) m.material.opacity = on ? 0.22 + Math.random() * 0.10 : 0; });
+        p.traverse((m) => { if (m.material && m.material.opacity != null) m.material.opacity = on ? 0.18 + Math.random() * 0.16 : 0; });
       });
+      for (const L of launchers) {
+        if (L.hide > 0) {
+          L.hide = Math.max(0, L.hide - 0.016);
+          L.msl.visible = false;
+          L.door.rotation.z = L.side * 0.9;
+        } else if (L.reload > 0) {
+          L.reload = Math.max(0, L.reload - 0.016);
+          const k = 1 - L.reload / 1.15;
+          L.door.rotation.z = L.side * (0.9 * (1 - k));
+          L.msl.visible = k > 0.35;
+          L.msl.position.x = L.side * (0.02 + 0.10 * k);
+          L.msl.position.z = 0.08 - (1 - k) * 0.55;
+        } else {
+          L.msl.visible = true;
+          L.door.rotation.z = 0;
+          L.msl.position.set(L.side * 0.12, 0.02, 0.08);
+        }
+      }
       for (const w of wheels) w.rotation.x -= 0.18 + fl * 0.22;
+    },
+    fireSideMissile(i) {
+      const L = launchers[i % launchers.length];
+      if (!L) return;
+      L.hide = 0.18; L.reload = 1.15; L.msl.visible = false;
     },
     ctl(c) {
       stick.pitch = c.pitch || 0;

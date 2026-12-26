@@ -7,6 +7,7 @@ export const SCENE_MISSIONS = {
   desert: { title: "OASIS RAID", obj: "DESTROY DESERT OUTPOSTS & GUARD THE OASIS" },
   carrier: { title: "STORM CARRIER", obj: "DEFEND THE FLEET IN ZERO VISIBILITY" },
   island: { title: "ISLAND ASSAULT", obj: "NEUTRALIZE RADAR BASES & AIR PATROLS" },
+  xitropolin: { title: "XITROPOLIN", obj: "CLEAR DRONES, CHOPPERS, TRUCKS AND COASTAL BOATS" },
 };
 
 export function missionForScene(presetId) {

@@ -1,11 +1,8 @@
 
 /* Local visual preview: cleaner flight HUD, bronze and gold controls. */
 body.in-game #tgt-tally {
-  top: auto !important;
-  bottom: auto !important;
-  opacity: 0.82;
+  opacity: 1;
   transform-origin: center top;
-  scale: 0.82;
 }
 body.in-game #radar {
   border: 1.5px solid #d7b56c !important;
@@ -49,11 +46,10 @@ body.in-game .wbtn.sel {
     transform: translateX(-50%) !important;
   }
   body.in-game #tgt-tally {
-    left: 94px !important;
-    top: 12px !important;
-    transform: none !important;
-    transform-origin: left top !important;
-    scale: .78;
+    left: 50% !important;
+    top: calc(env(safe-area-inset-top) + 10px) !important;
+    transform: translateX(-50%) !important;
+    transform-origin: center top !important;
   }
 }
 

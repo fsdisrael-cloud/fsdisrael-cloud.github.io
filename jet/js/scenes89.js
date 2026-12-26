@@ -11,6 +11,7 @@ export const SCENE_PRESETS = [
   { id: "city", name: "CITY DAY", tag: "DAYLIGHT CITY RAID", biome: "city", carrier: false, time: "day", weather: "clear", place: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
   { id: "citynight", name: "CITY NIGHT", tag: "NEON NIGHT STRIKE", biome: "city", carrier: false, time: "night", weather: "clear", place: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
   { id: "carrier", name: "STORM CARRIER", tag: "FLEET STORM DEFENSE", biome: "night", carrier: true, time: "night", weather: "storm", place: { name: "Hawaii open ocean", lat: 20.8, lon: -156.4, sea: true, biome: "valley" } },
+  { id: "xitropolin", name: "XITROPOLIN", tag: "COASTAL ROADSTER CITY", biome: "city", carrier: false, time: "day", weather: "clear", place: { name: "Xitropolin coast", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
 ];
 
 const PRESET_KEY = "jet-scene-preset-v89";
@@ -41,11 +42,11 @@ export function applyScenePreset(run, presetId) {
   run.place = { ...p.place };
   run.time = p.time;
   run.weather = p.weather;
-  run.scenePreset = p.id === "citynight" ? "city" : p.id;
+  run.scenePreset = p.id === "citynight" ? "city" : p.id === "xitropolin" ? "xitropolin" : p.id;
   applyTodToRun(run, p.id);
-  if (p.id === "city") { run.time = "day"; run.weather = "clear"; }
+  if (p.id === "city" || p.id === "xitropolin") { run.time = "day"; run.weather = "clear"; }
   if (p.id === "citynight") { run.time = "night"; run.weather = "clear"; }
-  run.tgt = p.id === "desert" ? "desert" : (p.id === "city" || p.id === "citynight") ? "navy" : run.tgt;
+  run.tgt = p.id === "desert" ? "desert" : (p.id === "city" || p.id === "citynight" || p.id === "xitropolin") ? "navy" : run.tgt;
   return run;
 }
 

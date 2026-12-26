@@ -17,28 +17,16 @@ function tileTex() {
     if (((x + y) / 16) % 5 === 0) { g.fillStyle = "#1a1d22"; g.fillRect(x + 1, y + 1, 14, 14); g.fillStyle = "#eceff2"; }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 6);
+  t.generateMipmaps = true;
   t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
   return t;
 }
 
 function plasmaMat() {
-  return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-    blending: THREE.AdditiveBlending, toneMapped: false,
-    uniforms: { uT: { value: 0 }, uK: { value: 0.6 } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `
-      varying vec2 vUv; uniform float uT, uK;
-      void main(){
-        float z = vUv.y;
-        float rad = 1.0 - abs(vUv.x - 0.5) * 2.0;
-        float pulse = 0.75 + 0.25 * sin(uT * 18.0 + z * 14.0);
-        vec3 core = vec3(0.55, 1.15, 1.45);
-        vec3 edge = vec3(0.12, 0.45, 1.15);
-        vec3 col = mix(edge, core, rad * rad);
-        float fade = (1.0 - z) * smoothstep(0.0, 0.08, z);
-        gl_FragColor = vec4(col * pulse * 1.45, fade * rad * uK);
-      }`,
+  // V 2.07: MeshBasic plume avoids ShaderMaterial compile stalls that froze Spaceship select.
+  return new THREE.MeshBasicMaterial({
+    color: 0x6ad8ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false,
   });
 }
 
@@ -114,6 +102,7 @@ export function createSpacecraft() {
   root.userData = {
     craft: "spacecraft",
     flame, core, navL, navR, radius: 6.2,
+    canopy: null, pilot: null, cockpit: null, bodyMeshes: [],
     eye: new THREE.Vector3(0, 0.72, -1.15),
     hardMissiles: [],
     setGear() {}, gearK: () => 0, gearLen: 0.6,
@@ -121,8 +110,9 @@ export function createSpacecraft() {
       tNow += 0.016;
       const k = 0.45 + (fl || 0) * 0.7 + (boost || 0) * 0.8;
       for (const e of engines) {
-        e.material.uniforms.uT.value = tNow;
-        e.material.uniforms.uK.value = k;
+        if (e.material?.uniforms?.uT) e.material.uniforms.uT.value = tNow;
+        if (e.material?.uniforms?.uK) e.material.uniforms.uK.value = k;
+        if (e.material && e.material.opacity != null) e.material.opacity = Math.min(0.92, 0.38 + k * 0.4);
         e.scale.set(0.9 + k * 0.35, 0.85 + k * 1.05, 0.9 + k * 0.35);
         e.visible = true;
       }
