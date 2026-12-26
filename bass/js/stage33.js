@@ -140,7 +140,7 @@
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1, lastFrame = null;
   let bgTop = null, bgBot = null, bgTopB = null, bgBotB = null, tinted = {};
   const look = {
-    body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1,
+    body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#1a4fd6", gloss: true, finish: "", skin: 1,
     numbers: true, glow: true, slap: false, autoSlap: true, rings: false, sex: "female", tats: false, bassFinish: "shell"
   };
   const isMale = () => look.sex === "male";
@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.1.3", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.1.4", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
