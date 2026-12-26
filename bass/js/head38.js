@@ -43,7 +43,7 @@
     look = look || {};
     // 4.1: with no neck colour picked the headstock is the model's real natural wood (maple / dark satin / walnut-maple)
     const NAT = { fender: "#d8a45e", musicman: "#d39c58", ibanez: "#4a3426", rick: "#c98c4e" };
-    const body = look.body || "#f2a9bd", neck = look.neck || NAT[model()] || "#d8a45e";
+    const body = look.body || "#8f1828", neck = look.neck || "#343840";
     return hex(look.matchHead ? (look.body || look.neck || body) : neck) || [162, 168, 176];
   }
   const HW = { chrome: ["#f7f9fc", "#c9cfd8", "#7d858f", "#3a4048"], black: ["#8a8f98", "#3b3f46", "#1d2026", "#08090b"] };

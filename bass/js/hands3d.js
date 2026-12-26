@@ -1,4 +1,4 @@
-/* X-BASS 5.1.2: dorsal playing hand, smooth skin, pickup-anchored thumb, open-string lift, crisp studio shadows. */
+/* X-BASS 5.1.3: dorsal playing hand, smooth skin, pickup-anchored thumb, open-string lift, crisp studio shadows. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -195,7 +195,7 @@
 
   function makeNail() {
     return new THREE.MeshPhysicalMaterial({
-      color: 0xe4bba8,
+      color: 0xc9957e,
       roughness: 0.34,
       metalness: 0.0,
       clearcoat: 0.28,
@@ -288,7 +288,7 @@
     shape.quadraticCurveTo(-0.011, 0.004, 0, 0.014);
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.0018, bevelEnabled: true, bevelThickness: 0.0004, bevelSize: 0.0004, bevelSegments: 1 });
     const mat = new THREE.MeshPhysicalMaterial({
-      color: 0xf0d7a4,
+      color: 0xd9dde3,
       roughness: 0.28,
       metalness: 0.08,
       clearcoat: 0.62,
@@ -619,8 +619,10 @@
   function setHandTreeVisible(hand, on) {
     if (!hand) return;
     if (hand.root) hand.root.visible = !!on;
-    ["cuff", "wristPlug", "forearm", "wristBlend"].forEach((k) => { if (hand[k]) hand[k].visible = !!on; });
-    if (hand.nails) hand.nails.forEach((n) => { n.visible = !!on; });
+    ["cuff", "wristPlug", "forearm", "wristBlend"].forEach((k) => { if (hand[k]) hand[k].visible = !!on && !(hand.F && (k === "wristPlug" || k === "wristBlend")) && !(k==="cuff" && hand.hideCuff); });
+    if (hand.nails) hand.nails.forEach((n,i) => { n.visible = !!on && !hand.hidePolish && !(i===0 && hand.hideThumbNail); });
+    if (hand.femaleNails) hand.femaleNails.forEach((n,i) => { n.visible = !!on && !!hand.hidePolish && !(i===0 && hand.hideThumbNail); });
+    if (hand.naturalNails) hand.naturalNails.forEach((n,i) => { n.visible = !!on && !hand.hidePolish && !(i===0 && hand.hideThumbNail); });
     if (hand.knuckles) hand.knuckles.forEach((n) => { n.visible = !!on; });
   }
 
@@ -671,8 +673,10 @@
     if (pluckGlow) pluckGlow.visible = false;
     applyScissor(bot);
     setNeckClip(true);
+    if (left && left.skin) left.skin.userData.u.uClipNeck.value = 1;
     renderer.render(scene, camera);
     setNeckClip(false);
+    if (left && left.skin) left.skin.userData.u.uClipNeck.value = 0;
     setHandTreeVisible(left, false);
     hideScaleDots();
     if (shadowNeck) shadowNeck.visible = false;
@@ -769,7 +773,7 @@
       const lane = spacing * 0.25;
       const ghost = mesh.userData.ghost | 0;
       const amp = lane * (ghost ? 0.18 : 0.86) * life.fade * (0.90 + 0.10 * life.pulse);
-      const thick = Math.max(ghost ? 1.1 : 2.0, ((panel === "bot" ? G.thB[i] : G.thT[i]) || 2) * (fit.s / dpr) * (ghost ? 0.42 : 0.72));
+      const thick = Math.max(ghost ? .4 : .6, ((panel === "bot" ? G.thB[i] : G.thT[i]) || 2) * (fit.s / dpr) * (ghost ? 0.25 : 0.38));
       const w = 2 * Math.PI * (58 + i * 3.2);
       const shimmer = ghost ? Math.sin(life.age * (92 + ghost * 17) + ghost) * lane * 0.12 * life.fade : 0;
       for (let k = 0; k <= segs; k++) {
@@ -840,7 +844,7 @@
 
     const topFit = panelFit(view, "top");
     if (topFit) {
-      const portrait = !!(view.portraitSplit || (hostH > hostW + 8));
+      const portrait = !view.detailSplit && !view.landscapeSplit && !!(view.portraitSplit || (hostH > hostW + 8));
       const shiftX = portrait ? hostW * 0.18 : 0;
       const strY = G.syT[clamp(string, 0, G.syT.length - 1)];
       const pluck = stageToWorld(topFit, dpr, 1048, strY, hostW, hostH);
@@ -879,7 +883,7 @@
   function makeCatcher() {
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.ShadowMaterial({ opacity: 0.22, transparent: true })
+      new THREE.ShadowMaterial({ opacity: 0.32, transparent: true })
     );
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -896,9 +900,9 @@
     const G = XBassStage33.geo;
     let x0, y0, x1, y1;
     if (which === "top") {
-      x0 = 420; y0 = 18; x1 = 1280; y1 = view.TH - 8;
+      x0 = -300; y0 = -300; x1 = 1900; y1 = view.TH + 300;
     } else {
-      x0 = 40; y0 = view.BOT + (G.boardTopB || 20); x1 = G.nut + 20; y1 = view.BOT + (G.boardBotB || 150);
+      x0 = -300; y0 = view.BOT - 300; x1 = 1900; y1 = view.BOT + view.BH + 300;
     }
     const a = stageToWorld(fit, dpr, x0, y0, hostW, hostH);
     const b = stageToWorld(fit, dpr, x1, y1, hostW, hostH);
@@ -922,32 +926,34 @@
     }
     const w = host.clientWidth, h = host.clientHeight;
     if (w < 40 || h < 40) return false;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     if (!renderer) {
       renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, premultipliedAlpha: false });
       renderer.setClearColor(0x000000, 0);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
       if (THREE.LinearFilter) {
         renderer.shadowMap.autoUpdate = true;
       }
       scene = new THREE.Scene();
       camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
       camera.position.set(0, 0, 400);
-      scene.add(new THREE.AmbientLight(0xffe2d0, 0.34));
-      const hemi = new THREE.HemisphereLight(0xfff0e4, 0x3a241c, 0.32);
+      scene.add(new THREE.AmbientLight(0xffeee4, 0.22));
+      const hemi = new THREE.HemisphereLight(0xfff0e4, 0x51443f, 0.28);
       scene.add(hemi);
-      keyLight = new THREE.DirectionalLight(0xffe0c4, 1.88);
-      keyLight.position.set(-120, 190, 250);
+      keyLight = new THREE.DirectionalLight(0xfff0e3, 2.15);
+      keyLight.position.set(-90, 150, 330);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(2048, 2048);
       keyLight.shadow.camera.near = 10;
       keyLight.shadow.camera.far = 900;
-      keyLight.shadow.camera.left = -460;
-      keyLight.shadow.camera.right = 460;
-      keyLight.shadow.camera.top = 460;
-      keyLight.shadow.camera.bottom = -460;
+      keyLight.shadow.camera.left = -900;
+      keyLight.shadow.camera.right = 900;
+      keyLight.shadow.camera.top = 900;
+      keyLight.shadow.camera.bottom = -900;
       keyLight.shadow.bias = -0.00025;
       keyLight.shadow.normalBias = 0.035;
       keyLight.shadow.radius = 4.5;
@@ -971,6 +977,7 @@
       makeNoteFx();
       makeStringMeshes();
       pickMesh = makePick();
+      setupStudioEnvironment();
     }
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
@@ -989,8 +996,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.1.2"),
-      loader.loadAsync("assets/hands/right.glb?v=5.1.2")
+      loader.loadAsync("assets/hands/left.glb?v=5.1.3"),
+      loader.loadAsync("assets/hands/right.glb?v=5.1.3")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1013,6 +1020,8 @@
       right.cuff = addWristCuff("right");
       scene.add(left.root);
       scene.add(right.root);
+      prepareNaturalHand(left, "left");
+      prepareNaturalHand(right, "right");
       ready = true;
     }).catch((err) => {
       loading = false;
@@ -1113,10 +1122,10 @@
     if (!visible || !right || !right.bones) return;
     const thumb = worldOf(right.bones["thumb-tip"]);
     const index = worldOf(right.bones["index-finger-tip"]);
-    pickMesh.position.set(thumb.x * 0.48 + index.x * 0.52, thumb.y * 0.48 + index.y * 0.52 - 0.8, (thumb.z + index.z) * 0.5 + 1.2);
+    pickMesh.position.set(thumb.x * 0.50 + index.x * 0.50, thumb.y * 0.50 + index.y * 0.50 - 0.8, Math.max(thumb.z, index.z) + 5);
     const dx = index.x - thumb.x, dy = index.y - thumb.y;
     pickMesh.rotation.set(0.02, 0.42, Math.atan2(dy, dx) + Math.PI / 2);
-    pickMesh.scale.setScalar(Math.max(430, scale * 0.86));
+    pickMesh.scale.setScalar(scale * 0.62);
   }
 
   function syncKnuckles(hand, scale) {
@@ -1133,7 +1142,7 @@
     });
   }
 
-  function poseLeft(view, o) {
+  function legacyPoseLeft(view, o) {
     const G = XBassStage33.geo;
     const fit = panelFit(view, "bot");
     if (!fit) return;
@@ -1155,7 +1164,7 @@
     const tip = stageToWorld(fit, dpr, px, sy, hostW, hostH);
     const fretSpan = Math.abs(XBassStage33.pressX(4) - XBassStage33.pressX(1)) * tip.px;
     const neckPx = (G.boardBotB - G.boardTopB) * tip.px;
-    const portrait = !!(view.portraitSplit || (hostH > hostW + 8));
+    const portrait = !view.detailSplit && !view.landscapeSplit && !!(view.portraitSplit || (hostH > hostW + 8));
     let scale = Math.max(fretSpan * 6.2, neckPx * 7.6, 980 * tip.px);
     if (portrait) scale = Math.min(scale, Math.max(fretSpan * 4.4, neckPx * 4.2, 680 * tip.px));
     scale *= 0.84;
@@ -1272,7 +1281,7 @@
     if (left.forearm) window.__handDbg.left.forearm = { vis: left.forearm.visible, x: left.forearm.position.x, y: left.forearm.position.y, z: left.forearm.position.z };
   }
 
-  function poseRight(view, o) {
+  function legacyPoseRight(view, o) {
     const G = XBassStage33.geo;
     const fit = panelFit(view, "top");
     if (!fit) return;
@@ -1281,7 +1290,7 @@
     const pose = (XBassStage33.dbg && XBassStage33.dbg.pluckPose) || {};
     const note = o && o.note;
     const string = note && !note.rest ? (note.string | 0) : (pose.string | 0);
-    const portrait = !!(view.portraitSplit || (hostH > hostW + 8));
+    const portrait = !view.detailSplit && !view.landscapeSplit && !!(view.portraitSplit || (hostH > hostW + 8));
     const pickMode = !!(o && o.pick);
     const slapMode = !!(o && o.slap) && !pickMode;
     /* Keep the thumb on the pickup in both orientations; portrait framing must not slide it off the coil. */
@@ -1475,6 +1484,1874 @@
     if (tTip) window.__handDbg.right.thumbTip = worldOf(tTip);
   }
 
+
+  /* Local preview: anatomical rig, dorsal-facing playing hand, continuous wrists. */
+  const V3 = THREE.Vector3;
+  const vec = (x, y, z) => new V3(x || 0, y || 0, z || 0);
+  const tune = window.__handTune = {
+    rightScale: 1.6, leftScale: 1800,
+    rightAngle: 0.10, leftAngle: 0.22, leftRoll: 0.0,
+    rightRoll: 0.0, leftTilt: 0.76, leftWrist: 62
+  };
+
+  function frameQuat(dir, lateral) {
+    const y = dir.clone().normalize();
+    let x = lateral.clone().addScaledVector(y, -lateral.dot(y));
+    if (x.lengthSq() < 1e-8) {
+      x = Math.abs(y.z) < 0.9 ? vec(0, 0, 1).cross(y) : vec(1, 0, 0).cross(y);
+    }
+    x.normalize();
+    const z = new V3().crossVectors(x, y).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  }
+
+  function rootLocal(root, obj) {
+    return root.worldToLocal(obj.getWorldPosition(new V3()));
+  }
+
+  function subdivideHand(mesh) {
+    const g = mesh.geometry;
+    const P = g.attributes.position, UV = g.attributes.uv;
+    const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
+    if (!g.index || !SI || !SW) return;
+    let verts = [];
+    const weld = new Map();
+    const remap = [];
+    for (let i = 0; i < P.count; i++) {
+      const p = [P.getX(i), P.getY(i), P.getZ(i)];
+      const key = p.map(v => Math.round(v * 1e6)).join(",");
+      if (!weld.has(key)) {
+        const w = {};
+        for (let k = 0; k < 4; k++) {
+          const j = SI.getComponent(i, k), v = SW.getComponent(i, k);
+          if (v > 0) w[j] = (w[j] || 0) + v;
+        }
+        weld.set(key, verts.length);
+        verts.push({ p: p, uv: UV ? [UV.getX(i), UV.getY(i)] : [0, 0], w: w });
+      }
+      remap.push(weld.get(key));
+    }
+    let faces = [];
+    for (let i = 0; i < g.index.count; i += 3) {
+      const a = remap[g.index.getX(i)], b = remap[g.index.getX(i + 1)], c = remap[g.index.getX(i + 2)];
+      if (a !== b && b !== c && c !== a) faces.push([a, b, c]);
+    }
+    function blend(list) {
+      const p = [0, 0, 0], w = {};
+      list.forEach(([idx, f]) => {
+        const v = verts[idx];
+        for (let k = 0; k < 3; k++) p[k] += v.p[k] * f;
+        Object.keys(v.w).forEach(j => { w[j] = (w[j] || 0) + v.w[j] * f; });
+      });
+      return { p: p, uv: verts[list[0][0]].uv.slice(), w: w };
+    }
+    for (let level = 0; level < 2; level++) {
+      const edges = new Map();
+      const adj = verts.map(() => new Set());
+      faces.forEach((f, fi) => {
+        for (let k = 0; k < 3; k++) {
+          const a = f[k], b = f[(k + 1) % 3], c = f[(k + 2) % 3];
+          const key = a < b ? a + "_" + b : b + "_" + a;
+          if (!edges.has(key)) edges.set(key, { a: a, b: b, opp: [] });
+          edges.get(key).opp.push(c);
+          adj[a].add(b); adj[b].add(a);
+        }
+      });
+      const next = verts.map((v, i) => {
+        const n = adj[i].size;
+        if (!n) return v;
+        const beta = n === 3 ? 3 / 16 : 3 / (8 * n);
+        const list = [[i, 1 - n * beta]];
+        adj[i].forEach(j => list.push([j, beta]));
+        return blend(list);
+      });
+      edges.forEach(e => {
+        e.index = next.length;
+        if (e.opp.length === 2) next.push(blend([[e.a, .375], [e.b, .375], [e.opp[0], .125], [e.opp[1], .125]]));
+        else next.push(blend([[e.a, .5], [e.b, .5]]));
+      });
+      const ei = (a, b) => edges.get(a < b ? a + "_" + b : b + "_" + a).index;
+      const nf = [];
+      faces.forEach(([a, b, c]) => {
+        const ab = ei(a, b), bc = ei(b, c), ca = ei(c, a);
+        nf.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+      });
+      verts = next; faces = nf;
+    }
+    const pos = [], si = [], sw = [], uv = [], idx = [];
+    verts.forEach(v => {
+      pos.push(...v.p); uv.push(...v.uv);
+      const ws = Object.keys(v.w).map(j => [+j, v.w[j]]).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      const sum = ws.reduce((s, x) => s + x[1], 0) || 1;
+      for (let k = 0; k < 4; k++) {
+        si.push(ws[k] ? ws[k][0] : 0);
+        sw.push(ws[k] ? ws[k][1] / sum : 0);
+      }
+    });
+    faces.forEach(f => idx.push(...f));
+    const ng = new THREE.BufferGeometry();
+    ng.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    ng.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    ng.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(si, 4));
+    ng.setAttribute("skinWeight", new THREE.Float32BufferAttribute(sw, 4));
+    ng.setIndex(idx);
+    ng.computeVertexNormals();
+    mesh.geometry = ng;
+  }
+
+  function skinMaterial(side) {
+    const m = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.49,
+      metalness: 0,
+      sheen: 0.32,
+      sheenRoughness: 0.58,
+      sheenColor: new THREE.Color(0xffc7ad),
+      clearcoat: 0.035,
+      clearcoatRoughness: 0.55,
+      specularIntensity: 0.42,
+      ior: 1.4
+    });
+    const uniforms = {
+      uClipNeck: { value: 0 },
+      uNeck: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uNeckZ: { value: 20 },
+      uTattoo: { value: null },
+      uTatBack: { value: 0 },
+      uTatArm: { value: 0 }
+    };
+    m.userData.u = uniforms;
+    m.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute float wristAlong;\nvarying float vWristAlong;\nattribute vec4 tatCoord;\nvarying vec4 vTatCoord;\nattribute float thumbMask;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSkinRest = position; vTatCoord = tatCoord; vWristAlong = wristAlong; vThumbMask = thumbMask;")
+        .replace("#include <project_vertex>", "vSkinWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vWristAlong;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform sampler2D uTattoo;\nuniform float uTatBack;\nuniform float uTatArm;\nvarying vec4 vTatCoord;\nuniform float uClipNeck;\nuniform vec4 uNeck;\nuniform float uNeckZ;\nfloat skinHash(vec3 p){p=fract(p*0.3183099+vec3(.11,.17,.23));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
+        .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif(vWristAlong < -0.004) discard;\nif(uClipNeck>0.5 && vSkinWorld.x<uNeck.z && vSkinWorld.y<uNeck.x && vSkinWorld.y>uNeck.y && (vSkinWorld.z<uNeckZ || vThumbMask>0.18)) discard;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\nfloat pore=skinHash(floor(vSkinRest*2600.0));\ndiffuseColor.rgb *= 0.975+0.05*pore; if(uTatBack+uTatArm>0.0 && vTatCoord.x>0.0 && vTatCoord.x<1.0 && vTatCoord.y>0.0 && vTatCoord.y<1.0){  vec4 ink=texture2D(uTattoo,vec2((vTatCoord.x+(vTatCoord.w>0.5?1.0:0.0))*0.5,vTatCoord.y));  float inkA=ink.a*(vTatCoord.w>0.5?uTatArm:uTatBack)*smoothstep(0.05,0.45,vTatCoord.z);  diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,inkA); }")
+        .replace("#include <opaque_fragment>",
+          "float skinFacing=clamp(dot(normalize(normal),vec3(0.0,0.0,1.0)),0.0,1.0);\n" +
+          "outgoingLight += diffuseColor.rgb * vec3(0.075,0.026,0.014) * (0.35+0.65*(1.0-skinFacing));\n" +
+          "#include <opaque_fragment>");
+    };
+    m.customProgramCacheKey = () => "xbass-natural-skin-preview";
+    return m;
+  }
+
+  function prepareNaturalHand(hand, side) {
+    const root = hand.root, b = hand.bones;
+    root.position.set(0, 0, 0);
+    root.quaternion.identity();
+    root.scale.set(1, 1, 1);
+    root.updateMatrixWorld(true);
+    hand.side = side;
+    hand.rest = {};
+    Object.keys(b).forEach(n => {
+      hand.rest[n] = {
+        p: rootLocal(root, b[n]),
+        q: b[n].getWorldQuaternion(new THREE.Quaternion()),
+        local: b[n].quaternion.clone()
+      };
+    });
+    const R = n => hand.rest[n].p.clone();
+    const wrist = R("wrist");
+    const F = R("middle-finger-phalanx-proximal").sub(wrist).normalize();
+    let T = R("index-finger-phalanx-proximal").sub(R("pinky-finger-phalanx-proximal"));
+    T.addScaledVector(F, -T.dot(F)).normalize();
+    const D = side === "right" ? new V3().crossVectors(F, T).normalize() : new V3().crossVectors(T, F).normalize();
+    hand.F = F; hand.T = T; hand.D = D; hand.wrist = wrist;
+    hand.localFrame = frameQuat(F, T);
+
+    let mesh = null;
+    root.traverse(o => { if (o.isSkinnedMesh) mesh = o; });
+    hand.mesh = mesh;
+    hand.skin = skinMaterial(side);
+    hand.skin.side = THREE.DoubleSide;
+    if (mesh) {
+      subdivideHand(mesh);
+      mesh.material = hand.skin;
+      const g = mesh.geometry, p = g.attributes.position, no = g.attributes.normal;
+      const colors = new Float32Array(p.count * 3);
+      const base = new THREE.Color(0xd49b79);
+      const blush = new THREE.Color(0xc78368);
+      const palm = new THREE.Color(0xd8a080);
+      const knuckles = [];
+      FINGERS.forEach(f => {
+        const c = CHAINS[f];
+        knuckles.push({ p: R(c[1]), r: .014, a: .48 });
+        knuckles.push({ p: R(c[2]), r: .010, a: .40 });
+        knuckles.push({ p: R(c[3]), r: .007, a: .25 });
+      });
+      knuckles.push({ p: R("thumb-phalanx-distal"), r: .011, a: .3 });
+      const meshToRoot = new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(mesh.matrixWorld);
+      hand.meshToRoot = meshToRoot;
+      const rootVerts = [];
+      for (let i = 0; i < p.count; i++) {
+        const v = vec(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(meshToRoot);
+        const n = vec(no.getX(i), no.getY(i), no.getZ(i)).transformDirection(meshToRoot);
+        rootVerts.push(v);
+        let k = 0;
+        knuckles.forEach(q => {
+          const d = v.distanceToSquared(q.p) / (q.r * q.r);
+          k = Math.max(k, q.a * Math.exp(-d * 1.6));
+        });
+        const dorsal = clamp(n.dot(D) * .5 + .5, 0, 1);
+        const col = palm.clone().lerp(base, dorsal).lerp(blush, Math.min(.8, k * (.75 + .65 * dorsal)));
+        colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
+      }
+      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      const wristAlong = new Float32Array(rootVerts.length);
+      rootVerts.forEach((v,i) => { wristAlong[i] = v.clone().sub(wrist).dot(F); });
+      g.setAttribute("wristAlong", new THREE.BufferAttribute(wristAlong, 1));
+      hand.rootVerts = rootVerts;
+      const thumbMask = new Float32Array(p.count);
+      const thumbBones = CHAINS.thumb.map(n => mesh.skeleton.bones.indexOf(b[n]));
+      const tsi=g.attributes.skinIndex, tsw=g.attributes.skinWeight;
+      if(side==="left") for(let i=0;i<p.count;i++){
+        for(let k=0;k<4;k++) if(thumbBones.indexOf(tsi.getComponent(i,k))>=0) thumbMask[i]+=tsw.getComponent(i,k);
+      }
+      g.setAttribute("thumbMask",new THREE.BufferAttribute(thumbMask,1));
+
+      /* Measure the wrist cross-section in the anatomical frame. */
+      let slices = [];
+      rootVerts.forEach(v => {
+        const d = v.clone().sub(wrist);
+        const along = d.dot(F);
+        if (Math.abs(along + .002) < .004) slices.push([d.dot(T), d.dot(D)]);
+      });
+      if (slices.length) {
+        const ts = slices.map(s => s[0]), ds = slices.map(s => s[1]);
+        const t0 = Math.min(...ts), t1 = Math.max(...ts), d0 = Math.min(...ds), d1 = Math.max(...ds);
+        hand.wristSize = { t: (t1 - t0) / 2, d: (d1 - d0) / 2, ct: (t1 + t0) / 2, cd: (d1 + d0) / 2 };
+      } else hand.wristSize = { t: .026, d: .017, ct: 0, cd: 0 };
+
+      /* Fit small nails to the actual dorsal surface of each distal phalanx. */
+      hand.nailFit = [];
+      NAIL_BONES.forEach((name, fi) => {
+        const a = R(name), tip = R(name.replace("phalanx-distal", "tip"));
+        const dir = tip.clone().sub(a), len = dir.length();
+        dir.normalize();
+        let nd = D.clone();
+        if (fi === 0) {
+          nd = D.clone().multiplyScalar(.65).addScaledVector(T, .75);
+        }
+        nd.addScaledVector(dir, -nd.dot(dir)).normalize();
+        const lateral = new V3().crossVectors(dir, nd).normalize();
+        const center = a.clone().lerp(tip, .48);
+        const boneIndex = mesh.skeleton.bones.indexOf(b[name]);
+        const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+        const samples = [];
+        for (let i = 0; i < rootVerts.length; i++) {
+          let weight = 0;
+          for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === boneIndex) weight += sw.getComponent(i, k);
+          if (weight < .45) continue;
+          const d = rootVerts[i].clone().sub(center);
+          const u = d.dot(dir), l = d.dot(lateral), h = d.dot(nd);
+          if (Math.abs(u) < len * .38 && Math.abs(l) < .004 && h > 0) samples.push(h);
+        }
+        samples.sort((x, y) => x - y);
+        const height = samples.length ? samples[Math.floor(samples.length * .75)] : .006;
+        const surface = center.clone().addScaledVector(nd, height + .00005);
+        const bone = b[name];
+        const worldSurface = root.localToWorld(surface.clone());
+        const localPos = bone.worldToLocal(worldSurface);
+        const boneQ = bone.getWorldQuaternion(new THREE.Quaternion());
+        const nailQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lateral, dir, nd));
+        hand.nailFit.push({
+          bone: bone,
+          pos: localPos,
+          q: boneQ.invert().multiply(nailQ),
+          width: fi === 0 ? .0052 : fi === 4 ? .0035 : .0045,
+          length: len * (fi === 0 ? .34 : .36),
+          nd: nd
+        });
+      });
+    }
+
+    /* A single smooth, elliptical forearm aligned with the wrist. */
+    const ws = hand.wristSize;
+    const rings = 28, sides = 40;
+    const positions = [], cols = [], indices = [];
+    const armColor = new THREE.Color(0xd49b79);
+    for (let r = 0; r <= rings; r++) {
+      const u = r / rings;
+      const along = -.004 + u * 1.8;
+      const grow = Math.min(.40, Math.max(0, along));
+      const rt = ws.t * (1.00 + .025 * Math.min(1, grow / .025)) + grow * .105;
+      const rd = ws.d * (1.00 + .025 * Math.min(1, grow / .025)) + grow * .065;
+      for (let s = 0; s <= sides; s++) {
+        const a = s / sides * Math.PI * 2;
+        positions.push(ws.ct + Math.cos(a) * rt, along, ws.cd + Math.sin(a) * rd);
+        cols.push(armColor.r, armColor.g, armColor.b);
+      }
+    }
+    for (let r = 0; r < rings; r++) {
+      for (let s = 0; s < sides; s++) {
+        const a = r * (sides + 1) + s, b0 = a + sides + 1;
+        indices.push(a, b0, a + 1, b0, b0 + 1, a + 1);
+      }
+    }
+    const ag = new THREE.BufferGeometry();
+    ag.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    ag.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+    ag.setIndex(indices);
+    ag.setAttribute("thumbMask", new THREE.Float32BufferAttribute(new Float32Array(positions.length / 3), 1));
+    ag.setAttribute("wristAlong", new THREE.Float32BufferAttribute(new Float32Array(positions.length / 3).fill(1), 1));
+    ag.computeVertexNormals();
+    hand.forearm.geometry.dispose();
+    hand.forearm.geometry = ag;
+    hand.forearm.material = hand.skin;
+    hand.forearm.frustumCulled = false;
+
+    /* Dark fabric wristband, following the same elliptical cross-section. */
+    const cp = [], ci = [];
+    const profile = [[-.012,1.02],[ -.011,1.15],[ -.009,1.18],[.012,1.16],[.015,1.13],[.016,1.02]];
+    profile.forEach(([along, mul]) => {
+      for (let s = 0; s <= sides; s++) {
+        const a = s / sides * Math.PI * 2;
+        cp.push(ws.ct + Math.cos(a) * ws.t * mul, along + .004, ws.cd + Math.sin(a) * ws.d * mul);
+      }
+    });
+    for (let r = 0; r < profile.length - 1; r++) for (let s = 0; s < sides; s++) {
+      const a = r * (sides + 1) + s, b0 = a + sides + 1;
+      ci.push(a, b0, a + 1, b0, b0 + 1, a + 1);
+    }
+    const cg = new THREE.BufferGeometry();
+    cg.setAttribute("position", new THREE.Float32BufferAttribute(cp, 3));
+    cg.setIndex(ci); cg.computeVertexNormals();
+    hand.cuff.geometry.dispose();
+    hand.cuff.geometry = cg;
+    hand.cuff.children.forEach(c => { c.visible = false; });
+    hand.cuff.material.side = THREE.DoubleSide;
+    hand.cuff.frustumCulled = false;
+
+    hand.nails.forEach((n, i) => {
+      if (n.userData.lunula) n.userData.lunula.visible = false;
+      n.material = nailMat;
+    });
+    initCustomization(hand);
+  }
+
+  function handDir(hand, f, t, d) {
+    return hand.F.clone().multiplyScalar(f || 0)
+      .addScaledVector(hand.T, t || 0)
+      .addScaledVector(hand.D, d || 0).normalize();
+  }
+
+  function setBoneDirection(hand, name, childName, direction, lateral) {
+    const b = hand.bones[name], child = hand.bones[childName];
+    if (!b || !child) return;
+    const rest = hand.rest[name];
+    const restDir = hand.rest[childName].p.clone().sub(rest.p).normalize();
+    const lat = lateral || hand.T;
+    const restFrame = frameQuat(restDir, lat);
+    const targetFrame = frameQuat(direction, lat);
+    const delta = targetFrame.multiply(restFrame.invert());
+    const rootQ = hand.root.getWorldQuaternion(new THREE.Quaternion());
+    const desired = rootQ.multiply(delta).multiply(rest.q);
+    const parentQ = b.parent.getWorldQuaternion(new THREE.Quaternion());
+    b.quaternion.copy(parentQ.invert().multiply(desired));
+    b.updateMatrixWorld(true);
+  }
+
+  function orientNatural(hand, Fw, Tw) {
+    const world = frameQuat(Fw, Tw);
+    hand.root.quaternion.copy(world.multiply(hand.localFrame.clone().invert()));
+    hand.root.updateMatrixWorld(true);
+  }
+
+  function poseNaturalFingers(hand, curls, spreads) {
+    FINGERS.forEach((f, i) => {
+      const c = CHAINS[f];
+      const angles = curls[i];
+      let total = 0;
+      const spread = spreads ? spreads[i] : 0;
+      for (let j = 0; j < 3; j++) {
+        total += angles[j];
+        const dir = handDir(hand, Math.cos(total), spread, -Math.sin(total));
+        setBoneDirection(hand, c[j + 1], c[j + 2], dir, hand.T);
+      }
+    });
+  }
+
+  function poseNaturalThumb(hand, dirs) {
+    const c = CHAINS.thumb;
+    for (let j = 0; j < 3; j++) {
+      const d = dirs[j];
+      const dir = handDir(hand, d[0], d[1], d[2]);
+      /* Preserve the thumb's natural resting roll as far as possible by using
+         successive minimal rotations from its rest direction. */
+      const bone = hand.bones[c[j]];
+      const restDir = hand.rest[c[j + 1]].p.clone().sub(hand.rest[c[j]].p).normalize();
+      let delta;
+      if (j === 0) {
+        delta = new THREE.Quaternion().setFromUnitVectors(restDir, dir);
+      } else {
+        const prev = hand._thumbDelta;
+        const carried = restDir.clone().applyQuaternion(prev);
+        delta = new THREE.Quaternion().setFromUnitVectors(carried, dir).multiply(prev);
+      }
+      hand._thumbDelta = delta.clone();
+      const desired = hand.root.getWorldQuaternion(new THREE.Quaternion()).multiply(delta).multiply(hand.rest[c[j]].q);
+      const parentQ = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+      bone.quaternion.copy(parentQ.invert().multiply(desired));
+      bone.updateMatrixWorld(true);
+    }
+  }
+
+  function moveBoneTo(hand, boneName, target) {
+    hand.root.updateMatrixWorld(true);
+    const p = worldOf(hand.bones[boneName]);
+    hand.root.position.x += target.x - p.x;
+    hand.root.position.y += target.y - p.y;
+    if (target.z != null) hand.root.position.z += target.z - p.z;
+    hand.root.updateMatrixWorld(true);
+  }
+
+  function finishNaturalHand(hand, scale) {
+    const root = hand.root;
+    root.updateMatrixWorld(true);
+    const rq = root.getWorldQuaternion(new THREE.Quaternion());
+    const x = hand.T.clone(), y = hand.F.clone().negate();
+    const z = new V3().crossVectors(x, y).normalize();
+    /* The anatomical dorsal axis may be opposite to x cross y for one hand.
+       Build the forearm basis and encode its dorsal coordinate accordingly. */
+    const desiredZ = hand.D.clone();
+    if (z.dot(desiredZ) < 0) {
+      /* Keep a proper rotation; mirror isn't needed because the cross-section
+         is symmetric only if its center is corrected below. */
+    }
+    const localQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    const q = rq.clone().multiply(localQ);
+    [hand.forearm, hand.cuff].forEach(m => {
+      m.position.copy(worldOf(hand.bones.wrist));
+      m.quaternion.copy(q);
+      m.scale.setScalar(scale);
+      m.visible = true;
+      m.updateMatrixWorld(true);
+    });
+    if (!hand.armBasisFixed) {
+      if (z.dot(desiredZ) < 0) {
+        [hand.forearm, hand.cuff].forEach(m => {
+          const p = m.geometry.attributes.position;
+          for (let i = 0; i < p.count; i++) p.setZ(i, -p.getZ(i));
+          p.needsUpdate = true;
+          const ix = m.geometry.index;
+          for (let i = 0; i < ix.count; i += 3) {
+            const a = ix.getX(i + 1), b = ix.getX(i + 2);
+            ix.setX(i + 1, b); ix.setX(i + 2, a);
+          }
+          ix.needsUpdate = true;
+          m.geometry.computeVertexNormals();
+        });
+      }
+      hand.armBasisFixed = true;
+    }
+    hand.wristBlend.visible = false;
+    hand.wristPlug.visible = false;
+    hand.knuckles.forEach(k => { k.visible = false; });
+    hand.nails.forEach((n, i) => {
+      const fit = hand.nailFit && hand.nailFit[i];
+      if (!fit) { n.visible = false; return; }
+      n.position.copy(fit.bone.localToWorld(fit.pos.clone()));
+      n.quaternion.copy(fit.bone.getWorldQuaternion(new THREE.Quaternion()).multiply(fit.q));
+      n.scale.set(fit.width * scale, fit.length * scale, .00065 * scale);
+      const normal = vec(0, 0, 1).applyQuaternion(n.quaternion);
+      n.visible = normal.z > -.15;
+    });
+    root.visible = true;
+  }
+
+  function orientWorldBone(hand,name,child,dirW,dorsalW) {
+    const rq=hand.root.getWorldQuaternion(new THREE.Quaternion()),inv=rq.clone().invert();
+    const bone=hand.bones[name],rest=hand.rest[name];
+    const restDir=hand.rest[child].p.clone().sub(rest.p).normalize();
+    const restD=hand.D.clone().addScaledVector(restDir,-hand.D.dot(restDir)).normalize();
+    const dir=dirW.clone().normalize().applyQuaternion(inv);
+    const dorsal=dorsalW.clone().applyQuaternion(inv);
+    dorsal.addScaledVector(dir,-dorsal.dot(dir)).normalize();
+    const delta=frameQuat(dir,new V3().crossVectors(dorsal,dir)).multiply(
+      frameQuat(restDir,new V3().crossVectors(restD,restDir)).invert());
+    const desired=rq.multiply(delta).multiply(rest.q);
+    bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(desired));
+    bone.updateMatrixWorld(true);
+  }
+
+  function naturalPoseRight(view, o) {
+    const hand = right, G = XBassStage33.geo;
+    const fit = panelFit(view, "top");
+    if (!fit) return;
+    const dpr = view.dpr || 1;
+    const anchor = pickupAnchor();
+    const thumb = stageToWorld(fit, dpr, anchor.x, anchor.y + (window.XBassHead38 && XBassHead38.model() !== "fender" ? 12 : 5), host.clientWidth, host.clientHeight);
+    const portrait = !view.detailSplit && !view.landscapeSplit && !!(view.portraitSplit || host.clientHeight > host.clientWidth + 8);
+    const pickMode = !!(o && o.pick), slapMode = !!(o && o.slap) && !pickMode;
+    let scale = 1040 * thumb.px * (portrait ? .92 : 1.08) * tune.rightScale;
+    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*6.00;
+    const t = (o && o.t) || 0;
+    const playing = !!(o && o.playing && o.note && !o.note.rest);
+    const wave = playing ? Math.sin(t * 10) : 0;
+    const iMove = playing ? Math.max(0, wave) : .15;
+    const mMove = playing ? Math.max(0, -wave) : .15;
+
+    resetPose("right", hand.bones);
+    hand.root.scale.setScalar(scale);
+    if (slapMode) {
+      naturalPoseSlap(view, o, fit, scale * ((tune.slap && tune.slap.scale) || .80));
+      return;
+    }
+    /* True bass fingerstyle: the hand hangs down from above, perpendicular to the strings. */
+    const a = view.landscapeSplit ? (tune.fingerAngle != null ? tune.fingerAngle : .30) : tune.rightAngle;
+    const Fw = vec(Math.sin(a), -Math.cos(a), view.landscapeSplit ? -.42 : -.10).normalize();
+    let Tw = vec(Math.cos(a), Math.sin(a), 0).normalize();
+    Tw.applyAxisAngle(Fw, tune.rightRoll);
+    orientNatural(hand, Fw, Tw);
+
+    let curls = [
+      [.10 + .16 * iMove, .40 + .22 * iMove, .30 + .12 * iMove],
+      [.10 + .16 * mMove, .40 + .22 * mMove, .30 + .12 * mMove],
+      [.38, .85, .48],
+      [.46, .90, .48]
+    ];
+    if (pickMode) curls = [[.30,.65,.35],[.62,.95,.48],[.70,1.0,.50],[.76,1.0,.50]];
+    if (slapMode) curls = [[.25,.55,.30],[.65,.95,.48],[.72,1.0,.50],[.78,1.0,.50]];
+    if(view.landscapeSplit && !pickMode){
+      curls=[
+        [.18+.16*iMove,.55+.20*iMove,.38+.10*iMove],
+        [.18+.16*mMove,.55+.20*mMove,.38+.10*mMove],
+        [.48,.95,.55],
+        [.55,1.00,.55]
+      ];
+    }
+    poseNaturalFingers(hand, curls, [-.10, .00, -.025, -.055]);
+    if (pickMode) {
+      poseNaturalThumb(hand, [[.82,.40,-.30],[.86,.02,-.42],[.72,-.35,-.48]]);
+    } else if (slapMode) {
+      poseNaturalThumb(hand, [[.72,.62,-.25],[.88,.40,-.22],[.94,.25,-.18]]);
+    } else {
+      /* Straight thumb resting down onto the upper end of the pickup. */
+      poseNaturalThumb(hand, tune.rightThumb || [[.84,.40,-.36],[.93,.20,-.30],[.94,.12,-.32]]);
+    }
+    moveBoneTo(hand, "thumb-tip", { x: thumb.x, y: thumb.y, z: 30 });
+
+    if(view.landscapeSplit){
+      const clip=fit.clip;
+      let minY=Infinity,maxY=-Infinity;
+      Object.values(CHAINS).flat().concat(["wrist"]).forEach(n=>{
+        const q=worldOf(hand.bones[n]),cy=host.clientHeight/2-q.y;
+        minY=Math.min(minY,cy);maxY=Math.max(maxY,cy);
+      });
+      const margin=scale*.012+3;
+      const wristY=host.clientHeight/2-worldOf(hand.bones.wrist).y;
+      const desiredWrist=clip[1]+scale*.025;
+      if(wristY<desiredWrist)hand.root.position.y-=desiredWrist-wristY;
+      else if(minY-margin<clip[1])hand.root.position.y-=clip[1]-(minY-margin);
+      else if(maxY+margin>clip[1]+clip[3])hand.root.position.y+=maxY+margin-(clip[1]+clip[3]);
+      hand.root.updateMatrixWorld(true);
+    }
+
+    finishNaturalHand(hand, scale);
+    placePick(scale, pickMode);
+    window.__handDbg = window.__handDbg || {};
+    window.__handDbg.right = { scale: scale, anchor: anchor, thumb: thumb, portrait: portrait };
+  }
+
+  function fretGrip(o, pressing, fret) {
+    const shape=(o && o.shape) || {};
+    if(!pressing) return {wide:false,span:0};
+    const t=(o && o.t)||0;
+    let lo=fret,hi=fret;
+    const notes=(o && o.notes)||[];
+    const nearby=notes.filter(n=>n && !n.rest && (n.fret|0)>0 && n.t>=t-.20 && n.t<=t+.45);
+    nearby.forEach(n=>{
+      const f=n.fret|0;
+      if(Math.abs(f-fret)<=3){lo=Math.min(lo,f);hi=Math.max(hi,f);}
+    });
+    const span=hi-lo;
+    const wide=span>=3 || shape.system==="octave";
+    return {wide:wide,span:span};
+  }
+
+  function fingerChainLocal(hand, f, spread, base, bend) {
+    const c=CHAINS[f];
+    const pts=[hand.rest[c[1]].p.clone()];
+    const dirs=[];
+    const angles=[base,base+bend*.62,base+bend];
+    for(let j=0;j<3;j++){
+      const q=angles[j];
+      const dir=hand.F.clone().multiplyScalar(Math.cos(q)*Math.cos(spread))
+        .addScaledVector(hand.T,Math.sin(spread))
+        .addScaledVector(hand.D,-Math.sin(q)*Math.cos(spread)).normalize();
+      dirs.push(dir);
+      const len=hand.rest[c[j+2]].p.distanceTo(hand.rest[c[j+1]].p);
+      pts.push(pts[j].clone().addScaledVector(dir,len));
+    }
+    return {pts:pts,dirs:dirs};
+  }
+
+  function solveFretFinger(hand, f, target, initial, wide) {
+    const c=CHAINS[f];
+    const base=hand.rest[c[1]].p;
+    const lens=[0,1,2].map(j=>hand.rest[c[j+2]].p.distanceTo(hand.rest[c[j+1]].p));
+    const rq=hand.root.getWorldQuaternion(new THREE.Quaternion());
+    const scale=hand.root.scale.x;
+    const axes=[hand.F,hand.T,hand.D].map(v=>v.clone().applyQuaternion(rq).multiplyScalar(scale));
+    const origin=hand.root.localToWorld(base.clone());
+
+    function points(v){
+      const cs=Math.cos(v[0]),sn=Math.sin(v[0]);
+      const pts=[origin.clone()];
+      for(let j=0;j<3;j++){
+        const q=j===0?v[1]:j===1?v[1]+v[2]*.62:v[1]+v[2];
+        const p=pts[j].clone()
+          .addScaledVector(axes[0],Math.cos(q)*cs*lens[j])
+          .addScaledVector(axes[1],sn*lens[j])
+          .addScaledVector(axes[2],-Math.sin(q)*cs*lens[j]);
+        pts.push(p);
+      }
+      return pts;
+    }
+    const pref=initial.slice();
+    const unit=scale*.01;
+    function cost(v){
+      const p=points(v),tip=p[3];
+      let e=(tip.x-target.x)**2+(tip.y-target.y)**2+(.015)*(tip.z-target.z)**2;
+      for(let j=1;j<3;j++){
+        if(p[j].z<30)e+=(30-p[j].z)**2*.8;
+        // Avoid hooking the fingers back over themselves above the target string.
+        const excess=p[j].y-(target.y+scale*.012);
+        if(excess>0)e+=excess*excess*1.8;
+      }
+      if(tip.z<22)e+=(22-tip.z)**2*.8;
+      if(hand.multiFret){
+        const total=v[1]+v[2];
+        const over=Math.max(0,total-1.75);
+        e+=unit*unit*over*over*.35;
+      }
+      e+=unit*unit*(.04*(v[0]-pref[0])**2+.025*(v[1]-pref[1])**2+.025*(v[2]-pref[2])**2);
+      return e;
+    }
+    const lim=wide?.85:.55;
+    function descend(start){
+      let x=start.slice(),best=cost(x);
+      for(const step of [.30,.15,.075,.035,.017,.008]){
+        for(let iter=0;iter<5;iter++){
+          let improved=false;
+          for(let k=0;k<3;k++){
+            let chosen=null;
+            for(const sign of [-1,1]){
+              const v=x.slice();v[k]+=step*sign;
+              if(k===0)v[k]=clamp(v[k],-lim,lim);
+              if(k===1)v[k]=clamp(v[k],-.8,1.65);
+              if(k===2)v[k]=clamp(v[k],.35,2.65);
+              const e=cost(v);
+              if(e<best){best=e;chosen=v;}
+            }
+            if(chosen){x=chosen;improved=true;}
+          }
+          if(!improved)break;
+        }
+      }
+      return {x:x,best:best};
+    }
+    let result=descend(initial);
+    if(result.best>4){
+      for(const start of [
+        [initial[0],.65,1.65],
+        [initial[0],1.05,1.25],
+        [initial[0],-.25,2.25],
+        [initial[0],.40,2.40],
+        [initial[0],1.30,.65]
+      ]){
+        const candidate=descend(start);
+        if(candidate.best<result.best)result=candidate;
+        if(result.best<2)break;
+      }
+    }
+    const x=result.x;
+    const ch=fingerChainLocal(hand,f,x[0],x[1],x[2]);
+    const lateral=hand.T.clone().multiplyScalar(Math.cos(x[0])).addScaledVector(hand.F,-Math.sin(x[0]));
+    for(let j=0;j<3;j++)setBoneDirection(hand,c[j+1],c[j+2],ch.dirs[j],lateral);
+    return x;
+  }
+
+  function smoothMultiFinger(hand, f, target) {
+    const c=CHAINS[f];
+    const origin=worldOf(hand.bones[c[1]]);
+    const scale=hand.root.scale.x;
+    const lens=[0,1,2].map(j=>hand.rest[c[j+2]].p.distanceTo(hand.rest[c[j+1]].p)*scale);
+    const dx=target.x-origin.x,dy=target.y-origin.y;
+    const flat=Math.max(.001,Math.hypot(dx,dy));
+    const ux=dx/flat,uy=dy/flat;
+    const endZ=32;
+    const dz=endZ-origin.z;
+
+    // Raise the proximal phalanx toward the viewer and keep the nail bed
+    // facing upward as the fingertip descends onto the string.
+    function angles(v){return [v[0],v[0]-v[1],v[0]-v[1]-v[2]];}
+    function cost(v){
+      const ang=angles(v);
+      let u=0,z=0;
+      for(let j=0;j<3;j++){u+=lens[j]*Math.cos(ang[j]);z+=lens[j]*Math.sin(ang[j]);}
+      let e=3*(u-flat)**2+.12*(z-dz)**2;
+      const end=ang[2];
+      if(end<-.85)e+=scale*scale*.0008*(end+.85)**2;
+      e+=scale*scale*.000002*((v[1]-.55)**2+(v[2]-.25)**2);
+      return e;
+    }
+    let bestV=null,bestE=Infinity;
+    for(const start of [[.65,.65,.25],[1.10,.85,.25],[.25,.45,.20],[1.35,1.10,.30]]){
+      let v=start.slice(),e=cost(v);
+      for(const step of [.24,.12,.06,.03,.015,.007]){
+        for(let it=0;it<12;it++){
+          let changed=false;
+          for(let k=0;k<3;k++)for(const sign of [-1,1]){
+            const n=v.slice();n[k]+=step*sign;
+            n[0]=clamp(n[0],-.15,1.50);
+            n[1]=clamp(n[1],.10,1.65);
+            n[2]=clamp(n[2],.05,.85);
+            const ne=cost(n);
+            if(ne<e){v=n;e=ne;changed=true;}
+          }
+          if(!changed)break;
+        }
+      }
+      if(e<bestE){bestE=e;bestV=v;}
+    }
+    const q={angles:angles(bestV)},rotation=0;
+    const inv=hand.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const lateral=vec(uy,-ux,0).applyQuaternion(inv);
+    for(let j=0;j<3;j++){
+      const angle=q.angles[j]+rotation;
+      const dir=vec(ux*Math.cos(angle),uy*Math.cos(angle),Math.sin(angle)).applyQuaternion(inv);
+      setBoneDirection(hand,c[j+1],c[j+2],dir,lateral);
+    }
+  }
+
+  function worldToHandDir(hand, x, y, z) {
+    const q=hand.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const v=vec(x,y,z).normalize().applyQuaternion(q);
+    return [v.dot(hand.F),v.dot(hand.T),v.dot(hand.D)];
+  }
+
+  function naturalPoseLeft(view, o) {
+    const hand = left, G = XBassStage33.geo;
+    const fit = panelFit(view, "bot");
+    if (!fit) return;
+    const dpr = view.dpr || 1;
+    const pose = (XBassStage33.dbg && XBassStage33.dbg.fretPose) || {};
+    const shape = (o && o.shape) || { frets: [1, 2, 3, 4], press: 0, string: 0 };
+    const note = o && o.note;
+    const open = !note || note.rest || (note.fret | 0) <= 0;
+    const press = open ? -1 : (shape.press != null ? shape.press : (pose.press | 0));
+    const pressing = press >= 0;
+    let idx = pressing ? clamp(press, 0, 3) : 0;
+    const frets = (shape.frets || pose.frets || [1, 2, 3, 4]).slice();
+    const string = note && !note.rest ? (note.string | 0) : (shape.string | 0);
+    const fret = pressing ? ((note && !note.rest && (note.fret | 0) > 0) ? (note.fret | 0) : (frets[idx] || frets[0] || 1)) : 0;
+    const px = pressing ? XBassStage33.pressX(fret) : G.nut - 95;
+    const sy = view.BOT + G.syB[clamp(string, 0, G.syB.length - 1)];
+    const tip = stageToWorld(fit, dpr, px, sy, host.clientWidth, host.clientHeight);
+    const portrait = !view.detailSplit && !view.landscapeSplit && !!(view.portraitSplit || host.clientHeight > host.clientWidth + 8);
+    let scale = tune.leftScale * tip.px * (portrait ? .90 : 1) * (view.landscapeSplit ? .96 : 1);
+    const grip=fretGrip(o,pressing,fret);
+    const multi=!!(o && o.slap && !o.pick && pressing && G.syB.length>=4);
+    const wide=grip.wide || multi;
+    const peek=pressing&&!wide;
+    const toWorld=(x,y,z)=>{
+      const q=stageToWorld(fit,dpr,x,y,host.clientWidth,host.clientHeight);
+      return vec(q.x,q.y,z||0);
+    };
+
+    const refined=multi && view.landscapeSplit;
+    if(view.landscapeSplit){
+      const topClip=panelFit(view,"top").clip;
+      // The playing hand is closer to the viewer and therefore larger.
+      scale=topClip[3]*(refined?5.20:4.90);
+    }
+    resetPose("left", hand.bones);
+    hand.root.scale.setScalar(scale);
+    const a=refined?.24:tune.leftAngle+(wide?.10:0)+(view.landscapeSplit?.12:0);
+    const tilt=refined?.25:multi ? (tune.multiTilt != null ? tune.multiTilt : .48) : wide?.48:tune.leftTilt;
+    const Fw=vec(Math.sin(a)*Math.cos(tilt),Math.cos(a)*Math.cos(tilt),Math.sin(tilt)).normalize();
+    const Tw=vec(Math.cos(a),-Math.sin(a),0).normalize();
+    Tw.applyAxisAngle(Fw,tune.leftRoll);
+    orientNatural(hand,Fw,Tw);
+
+    if(peek){
+      // Thumb passes behind the neck; only the rounded tip hooks over its upper edge.
+      poseNaturalThumb(hand,[
+        worldToHandDir(hand,.30,.90,-.30),
+        worldToHandDir(hand,.22,.97,-.10),
+        worldToHandDir(hand,.05,.85,.50)
+      ]);
+    }else{
+      // Wider stretches and open strings: thumb stays behind the middle of the neck.
+      poseNaturalThumb(hand,[
+        worldToHandDir(hand,.25,.85,-.45),
+        worldToHandDir(hand,.15,.90,-.40),
+        worldToHandDir(hand,.05,.85,-.45)
+      ]);
+    }
+
+    const neckTop=view.BOT+G.boardTopB,neckBot=view.BOT+G.boardBotB;
+    const wrist0=worldOf(hand.bones.wrist);
+    const rel=n=>worldOf(hand.bones[n]).sub(wrist0);
+
+    const multiStart=clamp(fret-idx,1,21);
+    const multiFrets=[0,1,2,3].map(i=>multiStart+i);
+    const multiStrings=[0,0,0,0];
+    if(multi){
+      const low=Math.max(0,G.syB.length-4);
+      let order=[low,low+1,low+2,low+3];
+      if(view.landscapeSplit){
+        const perms=[];
+        const permute=(arr,rest)=>{
+          if(!rest.length){perms.push(arr);return;}
+          rest.forEach((v,i)=>permute(arr.concat([v]),rest.filter((_,j)=>j!==i)));
+        };
+        permute([],order);
+        let best=Infinity;
+        for(const candidate of perms){
+          if(candidate[idx]!==string)continue;
+          let cost=0;
+          for(let i=0;i<4;i++){
+            cost+=Math.pow((candidate[i]-low)-i,2);
+            for(let j=i+1;j<4;j++)if(candidate[i]>candidate[j])cost+=5;
+          }
+          if(cost<best){best=cost;order=candidate.slice();}
+        }
+        if(best===Infinity){order=[low,low+1,low+2,low+3];order[idx]=string;}
+      }else if(order.indexOf(string)<0)order[idx]=string;
+      else{
+        const at=order.indexOf(string);
+        order[at]=order[idx];order[idx]=string;
+        const rest=order.filter((v,i)=>i!==idx).sort((u,v)=>u-v);
+        let k=0;
+        for(let i=0;i<4;i++)if(i!==idx)order[i]=rest[k++];
+      }
+      order.forEach((v,i)=>multiStrings[i]=v);
+    }
+    const targetsX=FINGERS.map((f,i)=>{
+      if(multi)return XBassStage33.pressX(i===idx?fret:multiFrets[i]);
+      if(wide){
+        const ff=(pressing&&i===idx)?fret:(frets[i]||fret);
+        return XBassStage33.pressX(ff);
+      }
+      const spacing=[0,39,76,108];
+      return px-(spacing[i]-spacing[idx]);
+    });
+    if(!multi && wide && frets[2]===frets[3] && idx!==2){
+      targetsX[2]=targetsX[3]+30;
+    }
+
+    // Center the palm under the requested fingering, keeping the active finger exact.
+    const knuckles=FINGERS.map(f=>rel(CHAINS[f][1]));
+    let wristX;
+    if(wide){
+      const targetMid=(targetsX[0]+targetsX[3])/2;
+      const knuckleMid=(knuckles[0].x+knuckles[3].x)/2;
+      wristX=toWorld(targetMid,0,0).x-knuckleMid;
+    }else{
+      const targetMid=targetsX.reduce((u,v)=>u+v,0)/4;
+      const knuckleMid=knuckles.reduce((u,v)=>u+v.x,0)/4;
+      wristX=toWorld(targetMid,0,0).x-knuckleMid-8*tip.px;
+    }
+
+    let wristY;
+    if(multi){
+      const mid=rel("middle-finger-phalanx-proximal");
+      wristY=toWorld(0,neckBot+(tune.multiWrist != null ? tune.multiWrist : 30),0).y-mid.y;
+    }else if(peek){
+      const thumbRel=rel("thumb-tip");
+      wristY=toWorld(0,neckTop-(view.landscapeSplit?17:11),0).y-thumbRel.y;
+    }else{
+      // Keep the knuckles just below the lower edge during a stretch.
+      const mid=rel("middle-finger-phalanx-proximal");
+      wristY=toWorld(0,neckBot+8,0).y-mid.y;
+    }
+    if(refined){
+      // Place the knuckles below the fretboard, leaving room for every finger to arch.
+      const mid=rel("middle-finger-phalanx-proximal");
+      wristY=toWorld(0,neckBot+53,0).y-mid.y;
+      wristX=toWorld((targetsX[0]+targetsX[3])/2-8,0,0).x-(knuckles[0].x+knuckles[3].x)/2;
+    }
+    const wrist=vec(wristX,wristY,refined?42:peek?12:20);
+    moveBoneTo(hand,"wrist",wrist);
+
+    const targets=FINGERS.map((f,i)=>{
+      const active=pressing&&i===idx;
+      let ty=sy;
+      if(multi){
+        ty=view.BOT+G.syB[multiStrings[i]];
+      }else if(wide){
+        const ss=shape.strings?shape.strings[i]:string;
+        ty=view.BOT+G.syB[clamp(ss,0,G.syB.length-1)];
+        if(active)ty=sy;
+      }else if(!active){
+        ty=sy+[0,1,3,5][i];
+      }
+      if(!pressing)ty=neckBot-12+[0,-3,0,5][i];
+      return toWorld(targetsX[i],ty,active?27:32);
+    });
+
+    /* Smooth transitions between notes; seek and mode changes snap to the new pose. */
+    const nowT=(o && o.t)||0;
+    const prev=hand.fretMotion;
+    const dt=prev ? nowT-prev.t : 0;
+    const localTargets=targets.map(q=>vec(
+      ((q.x+host.clientWidth/2)*dpr-fit.ox)/fit.s,
+      ((host.clientHeight/2-q.y)*dpr-fit.oy)/fit.s,
+      q.z));
+    if(prev && prev.multi===multi && dt>0 && dt<.20 && o && o.playing){
+      const alpha=1-Math.exp(-dt/.065);
+      localTargets.forEach((q,i)=>{
+        q.lerpVectors(prev.targets[i],q,alpha);
+        targets[i].copy(toWorld(q.x,q.y,q.z));
+      });
+    }
+    hand.fretMotion={t:nowT,multi:multi,targets:localTargets.map(q=>q.clone()),
+      moving:!!(prev && dt>0 && dt<.20) || !!(prev && dt===0 && prev.moving)};
+
+    hand.multiFret=multi;
+    FINGERS.forEach((f,i)=>{
+      const initial=wide
+        ? [[.38,.05,1.45],[.10,.05,1.50],[-.18,.08,1.50],[-.45,.10,1.40]][i]
+        : [[.08,.10,1.65],[.00,.10,1.70],[-.06,.12,1.70],[-.10,.15,1.60]][i];
+      if(refined)smoothMultiFinger(hand,f,targets[i]);
+      else solveFretFinger(hand,f,targets[i],initial,wide);
+    });
+
+    const top=stageToWorld(fit,dpr,0,neckTop,host.clientWidth,host.clientHeight);
+    const bot=stageToWorld(fit,dpr,0,neckBot,host.clientWidth,host.clientHeight);
+    const nut=stageToWorld(fit,dpr,G.nut,view.BOT,host.clientWidth,host.clientHeight);
+    hand.skin.userData.u.uNeck.value.set(top.y,bot.y,nut.x,0);
+    hand.skin.userData.u.uNeckZ.value=18;
+    finishNaturalHand(hand,scale);
+    hand.cuff.visible=false;
+    hand.hideCuff=true;
+    const tn=hand.nails[0];
+    const actualThumb=isFemale()?(hand.femaleNails&&hand.femaleNails[0]):(hand.naturalNails&&hand.naturalNails[0]);
+    let thumbHidden=false;
+    if(actualThumb){
+      actualThumb.updateMatrixWorld(true);
+      const g=actualThumb.geometry.attributes.position;
+      const center=vec(g.getX(0),g.getY(0),g.getZ(0));
+      actualThumb.localToWorld(center);
+      thumbHidden=center.y<top.y+1 && center.y>bot.y && center.x<nut.x;
+    }else if(tn){
+      thumbHidden=tn.position.y<top.y && tn.position.y>bot.y && tn.position.x<nut.x;
+    }
+    if(tn&&thumbHidden)tn.visible=false;
+    hand.hideThumbNail=thumbHidden;
+
+    window.__xbassFretTips=FINGERS.map(f=>{
+      const p=worldOf(hand.bones[CHAINS[f][4]]);
+      return [
+        ((p.x+host.clientWidth/2)*dpr-fit.ox)/fit.s,
+        ((host.clientHeight/2-p.y)*dpr-fit.oy)/fit.s
+      ];
+    });
+    window.__handDbg=window.__handDbg||{};
+    window.__handDbg.left={
+      scale:scale,tip:tip,pressIdx:pressing?idx:-1,fret:fret,string:string,
+      wide:wide,span:grip.span,peek:peek,
+      errors:FINGERS.map((f,i)=>{
+        const q=worldOf(hand.bones[CHAINS[f][4]]);
+        return +Math.hypot(q.x-targets[i].x,q.y-targets[i].y).toFixed(1);
+      })
+    };
+  }
+
+  /* Phase 2: reversible feminine proportions, fitted polish, tattoos and accessories. */
+  function customPrefs() { return window.XBassPrefs33 || {}; }
+  function isFemale() { return customPrefs().sex !== "male"; }
+
+  function restAttachment(hand, boneName, geometry, material, name) {
+    const bone = hand.bones[boneName];
+    const m = new THREE.Matrix4().copy(bone.matrixWorld).invert().multiply(hand.root.matrixWorld);
+    geometry.applyMatrix4(m);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = hand.side + "-" + name;
+    mesh.frustumCulled = false;
+    bone.add(mesh);
+    return mesh;
+  }
+
+  function femaleGeometry(hand) {
+    const g = hand.mesh.geometry, p = g.attributes.position;
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const R = n => hand.rest[n].p;
+    const info = hand.mesh.skeleton.bones.map(b => {
+      for (const f of Object.keys(CHAINS)) {
+        const c = CHAINS[f], j = c.indexOf(b.name);
+        if (j < 0) continue;
+        if (f !== "thumb" && j === 0) return null;
+        const k = Math.min(j, c.length - 2);
+        return { f: f, j: j, a: R(c[k]), b: R(c[k + 1]) };
+      }
+      return null;
+    });
+    const out = new Float32Array(p.count * 3);
+    const inv = hand.meshToRoot.clone().invert();
+    for (let i = 0; i < p.count; i++) {
+      const v = hand.rootVerts[i];
+      const d = v.clone().sub(hand.wrist);
+      const palm = v.clone()
+        .addScaledVector(hand.T, -(d.dot(hand.T) - hand.wristSize.ct) * .10)
+        .addScaledVector(hand.D, -(d.dot(hand.D) - hand.wristSize.cd) * .10);
+      const result = vec(0, 0, 0);
+      let total = 0;
+      for (let k = 0; k < 4; k++) {
+        const w = sw.getComponent(i, k);
+        if (w <= 0) continue;
+        const q = info[si.getComponent(i, k)];
+        let target = palm;
+        if (q) {
+          const ab = q.b.clone().sub(q.a);
+          const t = clamp(v.clone().sub(q.a).dot(ab) / Math.max(1e-10, ab.lengthSq()), 0, 1);
+          const c = q.a.clone().addScaledVector(ab, t);
+          const factor = q.f === "thumb" ? .86 : .82;
+          target = c.clone().addScaledVector(v.clone().sub(c), factor);
+          if (q.f === "thumb") {
+            const along = v.clone().sub(hand.wrist).dot(hand.F);
+            const blend = clamp((along - .004) / .030, 0, 1);
+            target = palm.clone().lerp(target, blend * blend * (3 - 2 * blend));
+          }
+          if (q.f !== "thumb" && q.j === 1) {
+            const blend = clamp(t / .65, 0, 1);
+            target = palm.clone().lerp(target, blend * blend * (3 - 2 * blend));
+          }
+        }
+        result.addScaledVector(target, w);
+        total += w;
+      }
+      if (total > 0) result.multiplyScalar(1 / total); else result.copy(v);
+      result.applyMatrix4(inv);
+      out[i * 3] = result.x; out[i * 3 + 1] = result.y; out[i * 3 + 2] = result.z;
+    }
+    return out;
+  }
+
+  function surfaceProjector(hand, verts, triangles, center, dir, lateral, nd) {
+    const projected = triangles.map(tri => tri.map(i => {
+      const d = verts[i].clone().sub(center);
+      return [d.dot(lateral), d.dot(dir), d.dot(nd)];
+    }));
+    return function (x, y) {
+      let best = -Infinity;
+      for (let i = 0; i < projected.length; i++) {
+        const [a, b, c] = projected[i];
+        if (x < Math.min(a[0], b[0], c[0]) - 1e-8 || x > Math.max(a[0], b[0], c[0]) + 1e-8 ||
+            y < Math.min(a[1], b[1], c[1]) - 1e-8 || y > Math.max(a[1], b[1], c[1]) + 1e-8) continue;
+        const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+        if (Math.abs(den) < 1e-14) continue;
+        const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / den;
+        const v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / den;
+        const w = 1 - u - v;
+        if (u >= -1e-5 && v >= -1e-5 && w >= -1e-5) best = Math.max(best, u * a[2] + v * b[2] + w * c[2]);
+      }
+      return best;
+    };
+  }
+
+  function makeFittedNails(hand, female) {
+    const g = hand.mesh.geometry, index = g.index.array;
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const verts = female ? hand.femaleVerts : hand.rootVerts;
+    return NAIL_BONES.map((name, fi) => {
+      const a = hand.rest[name].p.clone();
+      const tip = hand.rest[name.replace("phalanx-distal", "tip")].p.clone();
+      const dir = tip.clone().sub(a), len = dir.length();
+      dir.normalize();
+      let nd = hand.D.clone();
+      if (fi === 0) nd = hand.D.clone().multiplyScalar(.65).addScaledVector(hand.T, .75);
+      nd.addScaledVector(dir, -nd.dot(dir)).normalize();
+      const lateral = new V3().crossVectors(dir, nd).normalize();
+      const center = a.clone().lerp(tip, .59);
+      const bi = hand.mesh.skeleton.bones.indexOf(hand.bones[name]);
+      const ti = hand.mesh.skeleton.bones.indexOf(hand.bones[name.replace("phalanx-distal", "tip")]);
+      const mask = new Uint8Array(verts.length);
+      for (let i = 0; i < verts.length; i++) {
+        for (let k = 0; k < 4; k++) {
+          const j = si.getComponent(i, k);
+          if ((j === bi || j === ti) && sw.getComponent(i, k) > .15) mask[i] = 1;
+        }
+      }
+      const tris = [];
+      for (let i = 0; i < index.length; i += 3) {
+        const tri = [index[i], index[i + 1], index[i + 2]];
+        if (tri.some(j => mask[j])) tris.push(tri);
+      }
+      // Place the nail plate on the distal end of the actual fingertip.
+      let endAlong=-Infinity;
+      for(let i=0;i<verts.length;i++){
+        if(!mask[i])continue;
+        const d=verts[i].clone().sub(a);
+        if(d.length()<len*2.3)endAlong=Math.max(endAlong,d.dot(dir));
+      }
+      if(!isFinite(endAlong))endAlong=len;
+      const length=len*(female?(fi===0?.39:.46):(fi===0?.30:.35));
+      const nailEnd=endAlong-len*(fi===0?.055:.045);
+      center.copy(a).addScaledVector(dir,nailEnd-length);
+
+      const offsets=[];
+      for(let i=0;i<verts.length;i++){
+        if(!mask[i])continue;
+        const d=verts[i].clone().sub(center);
+        if(Math.abs(d.dot(dir))<len*.22 && d.length()<len*1.25)offsets.push(d.dot(lateral));
+      }
+      let fingerHalf=fi===0?.007:.005;
+      if(offsets.length>4){
+        offsets.sort((u,v)=>u-v);
+        const lo=offsets[Math.floor(offsets.length*.05)],hi=offsets[Math.floor(offsets.length*.95)];
+        const mid=(lo+hi)/2;
+        if(Math.abs(mid)<.006)center.addScaledVector(lateral,mid);
+        fingerHalf=(hi-lo)/2;
+      }
+      const project = surfaceProjector(hand, verts, tris, center, dir, lateral, nd);
+      const width=Math.min(fingerHalf*(female?.76:.72),fi===0?.0062:.0048);
+      const positions = [], indices = [];
+      const rings = 8, sides = 32;
+      const fallback = hand.nailFit[fi] ? .005 : .005;
+      let baseH = project(0, 0);
+      if (!isFinite(baseH)) baseH = fallback;
+
+      function add(x, y, lift) {
+        let h = project(x, y);
+        if (!isFinite(h)) {
+          let found = false;
+          for (let s = .85; s > .1 && !found; s -= .15) {
+            const q = project(x * s, y * s);
+            if (isFinite(q)) { h = q - .0004; found = true; }
+          }
+          if (!found) h = baseH;
+        }
+        const p = center.clone().addScaledVector(lateral, x).addScaledVector(dir, y).addScaledVector(nd, h + lift);
+        positions.push(p.x, p.y, p.z);
+      }
+      add(0, 0, .00030);
+      for (let r = 1; r <= rings; r++) {
+        const rr = r / rings;
+        for (let s = 0; s < sides; s++) {
+          const ang = s / sides * Math.PI * 2;
+          const cy = Math.cos(ang), sx = Math.sin(ang);
+          const taper = cy > 0 ? 1 - .12 * cy : 1 - .12 * -cy;
+          // Squarer free edge follows the end of the fingertip.
+          const along=cy>0?Math.pow(cy,.72):cy;
+          add(sx * width * rr * taper, along * length * rr, .00018 + .00020 * (1 - rr * rr));
+        }
+      }
+      for (let s = 0; s < sides; s++) indices.push(0, 1 + s, 1 + (s + 1) % sides);
+      for (let r = 1; r < rings; r++) {
+        const inner = 1 + (r - 1) * sides, outer = 1 + r * sides;
+        for (let s = 0; s < sides; s++) {
+          const n = (s + 1) % sides;
+          indices.push(inner + s, outer + s, outer + n, inner + s, outer + n, inner + n);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const normal=geo.attributes.normal;
+      let facing=0;
+      for(let i=0;i<normal.count;i++)facing+=normal.getX(i)*nd.x+normal.getY(i)*nd.y+normal.getZ(i)*nd.z;
+      if(facing<0){
+        for(let i=0;i<indices.length;i+=3){const tmp=indices[i+1];indices[i+1]=indices[i+2];indices[i+2]=tmp;}
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+      }
+      const mesh = restAttachment(hand, name, geo, hand.polishMat, "polished-nail-" + fi);
+      mesh.visible = false;
+      return mesh;
+    });
+  }
+
+  function initCustomization(hand) {
+    if (!hand.mesh) return;
+    const g = hand.mesh.geometry;
+    hand.malePositions = new Float32Array(g.attributes.position.array);
+    hand.maleNormals = new Float32Array(g.attributes.normal.array);
+    hand.femalePositions = femaleGeometry(hand);
+    hand.femaleVerts = [];
+    for (let i = 0; i < hand.femalePositions.length; i += 3) {
+      hand.femaleVerts.push(vec(hand.femalePositions[i], hand.femalePositions[i + 1], hand.femalePositions[i + 2]).applyMatrix4(hand.meshToRoot));
+    }
+    g.attributes.position.array.set(hand.femalePositions);
+    g.computeVertexNormals();
+    hand.femaleNormals = new Float32Array(g.attributes.normal.array);
+    g.attributes.position.array.set(hand.malePositions);
+    g.attributes.normal.array.set(hand.maleNormals);
+
+    hand.polishMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd0101c, roughness: .20, metalness: 0,
+      clearcoat: 1, clearcoatRoughness: .07,
+      specularIntensity: 1, ior: 1.5,
+      side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+    });
+    hand.femaleNails = makeFittedNails(hand, true);
+    hand.naturalNails = makeFittedNails(hand, false);
+    hand.naturalNails.forEach(n=>{
+      n.material=hand.naturalNailMat || (hand.naturalNailMat=new THREE.MeshPhysicalMaterial({
+        color:0xd9a58e,roughness:.32,clearcoat:.45,clearcoatRoughness:.2,
+        side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+      }));
+    });
+
+    /* Tattoo atlas: back of hand on the left, forearm on the right. */
+    const tc = document.createElement("canvas");
+    tc.width = 1024; tc.height = 512;
+    hand.tatCanvas = tc;
+    hand.tatTexture = new THREE.CanvasTexture(tc);
+    hand.tatTexture.colorSpace = THREE.SRGBColorSpace;
+    const u = hand.skin.userData.u;
+    u.uTattoo = { value: hand.tatTexture };
+    u.uTatBack = { value: 0 };
+    u.uTatArm = { value: 0 };
+
+    const coords = new Float32Array(hand.rootVerts.length * 4);
+    const palmLen = hand.rest["middle-finger-phalanx-proximal"].p.distanceTo(hand.wrist);
+    const center = hand.wrist.clone().addScaledVector(hand.F, palmLen * .52);
+    const no = g.attributes.normal;
+    for (let i = 0; i < hand.rootVerts.length; i++) {
+      const d = hand.rootVerts[i].clone().sub(center);
+      const n = vec(no.getX(i), no.getY(i), no.getZ(i)).transformDirection(hand.meshToRoot);
+      coords[i * 4] = .5 + d.dot(hand.T) / .061;
+      coords[i * 4 + 1] = .5 + d.dot(hand.F) / .066;
+      coords[i * 4 + 2] = n.dot(hand.D);
+      coords[i * 4 + 3] = 0;
+    }
+    g.setAttribute("tatCoord", new THREE.BufferAttribute(coords, 4));
+
+    const ag = hand.forearm.geometry, ap = ag.attributes.position;
+    const ac = new Float32Array(ap.count * 4);
+    const ws = hand.wristSize;
+    const x = hand.T.clone(), y = hand.F.clone().negate();
+    const z = new V3().crossVectors(x, y).normalize();
+    const sign = z.dot(hand.D) < 0 ? -1 : 1;
+    hand.armSign = sign;
+    for (let i = 0; i < ap.count; i++) {
+      const px = ap.getX(i), py = ap.getY(i), pz = ap.getZ(i);
+      ac[i * 4] = .5 + (px - ws.ct) / .075;
+      ac[i * 4 + 1] = .5 - (py - .095) / .085;
+      ac[i * 4 + 2] = (pz - ws.cd) / Math.max(.001, ws.d);
+      ac[i * 4 + 3] = 1;
+    }
+    ag.setAttribute("tatCoord", new THREE.BufferAttribute(ac, 4));
+    hand.skin.needsUpdate = true;
+
+    hand.metalMat = new THREE.MeshStandardMaterial({ color: 0xdce3ec, metalness: .85, roughness: .23 });
+    hand.ringMeshes = [];
+    ["ring", "index"].forEach((f, ri) => {
+      const c = CHAINS[f];
+      const a = hand.rest[c[1]].p, b = hand.rest[c[2]].p;
+      const dir = b.clone().sub(a).normalize();
+      const center = a.clone().lerp(b, ri === 0 ? .43 : .38);
+      const bi = hand.mesh.skeleton.bones.indexOf(hand.bones[c[1]]);
+      const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+      let lat = hand.T.clone().addScaledVector(dir, -hand.T.dot(dir)).normalize();
+      const dor = new V3().crossVectors(lat, dir).normalize();
+      const radii = [0, 0];
+      [hand.rootVerts, hand.femaleVerts].forEach((verts, vi) => {
+        let ml = 0, md = 0;
+        verts.forEach((v, i) => {
+          let w = 0;
+          for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === bi) w += sw.getComponent(i, k);
+          if (w < .5) return;
+          const d = v.clone().sub(center);
+          if (Math.abs(d.dot(dir)) > .0025) return;
+          ml = Math.max(ml, Math.abs(d.dot(lat)));
+          md = Math.max(md, Math.abs(d.dot(dor)));
+        });
+        radii[vi] = [ml || .009, md || .008];
+      });
+      radii.forEach((rad, vi) => {
+        const geo = new THREE.TorusGeometry(1, .115, 10, 40);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+          const p = center.clone()
+            .addScaledVector(lat, px * (rad[0] + .0005))
+            .addScaledVector(dor, py * (rad[1] + .0005))
+            .addScaledVector(dir, pz * .014);
+          pos.setXYZ(i, p.x, p.y, p.z);
+        }
+        geo.computeVertexNormals();
+        const ring = restAttachment(hand, c[1], geo, hand.metalMat, "ring-" + f + "-" + vi);
+        ring.userData.female = vi === 1;
+        ring.visible = false;
+        hand.ringMeshes.push(ring);
+      });
+    });
+
+    const jointGeo = new THREE.SphereGeometry(1, 32, 20);
+    const jp = jointGeo.attributes.position;
+    for (let i = 0; i < jp.count; i++) {
+      jp.setXYZ(i,
+        ws.ct + jp.getX(i) * ws.t * .98,
+        .002 + jp.getY(i) * .018,
+        ws.cd * sign + jp.getZ(i) * ws.d * .98);
+    }
+    jointGeo.computeVertexNormals();
+    hand.wristJointMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd49b79, roughness: .49, sheen: .32,
+      sheenColor: new THREE.Color(0xffc7ad), specularIntensity: .42
+    });
+    hand.wristJoint = new THREE.Mesh(jointGeo, hand.wristJointMat);
+    hand.wristJoint.name = hand.side + "-wrist-overlap";
+    hand.wristJoint.visible = false;
+    hand.forearm.add(hand.wristJoint);
+
+    hand.bracelet = new THREE.Group();
+    hand.bracelet.name = hand.side + "-silver-bracelet";
+    const beadGeo = new THREE.SphereGeometry(.0025, 10, 8);
+    for (let i = 0; i < 30; i++) {
+      const a = i / 30 * Math.PI * 2;
+      const bead = new THREE.Mesh(beadGeo, hand.metalMat);
+      bead.position.set(ws.ct + Math.cos(a) * (ws.t + .003), .030, ws.cd * sign + Math.sin(a) * (ws.d + .003));
+      hand.bracelet.add(bead);
+    }
+    hand.bracelet.visible = false;
+    hand.forearm.add(hand.bracelet);
+    hand.customKey = "";
+  }
+
+  function updateCustomization(hand) {
+    if (!hand || !hand.mesh || !hand.femalePositions) return;
+    const P = customPrefs(), female = isFemale();
+    if (hand.femaleApplied !== female) {
+      const g = hand.mesh.geometry;
+      g.attributes.position.array.set(female ? hand.femalePositions : hand.malePositions);
+      g.attributes.normal.array.set(female ? hand.femaleNormals : hand.maleNormals);
+      g.attributes.position.needsUpdate = true;
+      g.attributes.normal.needsUpdate = true;
+      g.computeBoundingSphere();
+      hand.femaleApplied = female;
+    }
+    const skins = ["#f6dccb", "#e9b896", "#c98e66", "#9a6447", "#6b4430"];
+    const skin = skins[P.skin] || skins[1];
+    const target = new THREE.Color(skin), base = new THREE.Color(skins[1]);
+    hand.skin.color.setRGB(target.r / base.r, target.g / base.g, target.b / base.b);
+
+    const polished = female && P.nail !== "none";
+    hand.polished = polished;
+    const finish = P.finish || "gloss";
+    const nailColor = P.nail && P.nail !== "none" ? P.nail : "#d0101c";
+    hand.polishMat.color.set(nailColor);
+    hand.polishMat.roughness = finish === "matte" ? .65 : .19;
+    hand.polishMat.clearcoat = finish === "matte" ? 0 : 1;
+    hand.polishMat.emissive.set(nailColor);
+    hand.polishMat.emissiveIntensity = .10;
+
+    const metal = P.metal === "gold" ? 0xd4af62 : P.metal === "black" ? 0x30343b : 0xdce3ec;
+    hand.metalMat.color.setHex(metal);
+    hand.ringMeshes.forEach(r => { r.visible = !!P.rings && r.userData.female === female; });
+    hand.bracelet.visible = !!P.bracelet;
+
+    const TT = window.XBassTat37, tat = P.tat || (TT && TT.DEF) || {};
+    const which = hand.side === "left" ? "fret" : "play";
+    const allowed = !tat.hand || tat.hand === "both" || tat.hand === which || tat.hand === hand.side ||
+      (hand.side === "left" && tat.hand === "left") || (hand.side === "right" && tat.hand === "right");
+    const spots = Array.isArray(tat.spots) && tat.spots.length ? tat.spots : ["back"];
+    const backStyle = TT && TT.sty ? TT.sty(tat, which, false) : (tat.style || "rose");
+    const armStyle = TT && TT.sty ? TT.sty(tat, which, true) : (tat.styleArm || backStyle);
+    const ready = TT && TT.ready ? [TT.ready(backStyle), TT.ready(armStyle)] : [];
+    const key = JSON.stringify([!!P.tats, tat, backStyle, armStyle, ready]);
+    if (key !== hand.customKey && TT) {
+      const x = hand.tatCanvas.getContext("2d");
+      x.clearRect(0, 0, 1024, 512);
+      [backStyle, armStyle].forEach((style, i) => {
+        x.save();
+        x.beginPath(); x.rect(i * 512, 0, 512, 512); x.clip();
+        x.translate(i * 512 + 256, 256);
+        x.fillStyle = "#17202c"; x.strokeStyle = "#17202c";
+        TT.motif(x, style, 205);
+        x.restore();
+      });
+      hand.tatTexture.needsUpdate = true;
+      hand.customKey = key;
+    }
+    const on = !!P.tats && allowed;
+    const arm = spots.some(s => s === "wrist" || s === "forearm" || s === "arm");
+    hand.skin.userData.u.uTatBack.value = on && (spots.indexOf("back") >= 0 || !arm) ? .88 : 0;
+    hand.skin.userData.u.uTatArm.value = on && arm ? .88 : 0;
+  }
+
+  function finishCustomization(hand, scale) {
+    if (!hand.femalePositions) return;
+    const P = customPrefs(), female = isFemale();
+    if (hand.wristJoint) {
+      hand.wristJoint.visible = female;
+      const base = new THREE.Color(0xd49b79);
+      hand.wristJointMat.color.setRGB(base.r * hand.skin.color.r, base.g * hand.skin.color.g, base.b * hand.skin.color.b);
+    }
+    if (female) {
+      [hand.forearm, hand.cuff].forEach(m => {
+        m.scale.set(scale * .96, scale, scale * .98);
+        m.updateMatrixWorld(true);
+      });
+    }
+    hand.femaleNails.forEach((n, i) => {
+      n.visible = !!hand.polished && !(i === 0 && hand.side === "left" && hand.hideThumbNail);
+    });
+    hand.nails.forEach(n => { n.visible = false; });
+    hand.hidePolish = !!hand.polished;
+    hand.naturalNails.forEach((n,i)=>{
+      n.visible=!hand.polished && !(i===0 && hand.side==="left" && hand.hideThumbNail);
+    });
+    if (P.wristband === false) {
+      hand.cuff.visible = false; hand.hideCuff = true;
+    } else if (P.wristband === true && P.wristbandBoth) {
+      hand.cuff.visible = true; hand.hideCuff = false;
+    } else if (hand.side === "right") {
+      hand.cuff.visible = true; hand.hideCuff = false;
+    } else {
+      hand.cuff.visible = false; hand.hideCuff = true;
+    }
+  }
+
+  function poseSlapHook(hand,opts,popPull) {
+    const rq=hand.root.getWorldQuaternion(new THREE.Quaternion());
+    const inv=rq.clone().invert();
+    FINGERS.forEach((f,i)=>{
+      const c=CHAINS[f];
+      if(opts.gather){
+        const mid=worldOf(hand.bones["middle-finger-phalanx-proximal"]);
+        const base=worldOf(hand.bones[c[0]]);
+        const kn=worldOf(hand.bones[c[1]]);
+        const target=kn.clone();
+        const rq0=hand.root.getWorldQuaternion(new THREE.Quaternion());
+        const lateralW=hand.T.clone().applyQuaternion(rq0);
+        const offset=kn.clone().sub(mid).dot(lateralW);
+        target.addScaledVector(lateralW,-offset*opts.gather);
+        const dir0=kn.clone().sub(base).normalize();
+        const dir1=target.sub(base).normalize();
+        const q=new THREE.Quaternion().setFromUnitVectors(dir0,dir1);
+        const bone=hand.bones[c[0]];
+        const world=bone.getWorldQuaternion(new THREE.Quaternion());
+        const parent=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+        bone.quaternion.copy(parent.invert().multiply(q.multiply(world)));
+        bone.updateMatrixWorld(true);
+      }
+      const A=vec(...(opts.forward||[1,-.12,-.10])).normalize();
+      const B=vec(...(opts.palm||[-.05,-.65,-.76]));
+      B.addScaledVector(A,-B.dot(A)).normalize();
+      const angles=(opts.angles||[[.15,1.65,2.85],[.22,1.72,2.90],[.28,1.78,2.95],[.34,1.82,3.00]])[i];
+      for(let j=0;j<3;j++){
+        let th=angles[j];
+        if(i===0)th-=popPull*(j===0?1:.5);
+        const dirW=A.clone().multiplyScalar(Math.cos(th)).addScaledVector(B,Math.sin(th));
+        const conv=(opts.converge||[0,0,0,0])[i];
+        dirW.y+=conv;
+        dirW.normalize();
+        const dorsalW=B.clone().multiplyScalar(-Math.cos(th)).addScaledVector(A,Math.sin(th)).normalize();
+        const dir=dirW.clone().applyQuaternion(inv);
+        const dorsal=dorsalW.clone().applyQuaternion(inv);
+        const lateral=new V3().crossVectors(dorsal,dir).normalize();
+
+        const name=c[j+1],child=c[j+2],bone=hand.bones[name];
+        const rest=hand.rest[name];
+        const restDir=hand.rest[child].p.clone().sub(rest.p).normalize();
+        const restDorsal=hand.D.clone().addScaledVector(restDir,-hand.D.dot(restDir)).normalize();
+        const restLat=new V3().crossVectors(restDorsal,restDir).normalize();
+        const delta=frameQuat(dir,lateral).multiply(frameQuat(restDir,restLat).invert());
+        const desired=rq.clone().multiply(delta).multiply(rest.q);
+        const parentQ=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+        bone.quaternion.copy(parentQ.invert().multiply(desired));
+        bone.updateMatrixWorld(true);
+      }
+    });
+  }
+
+  function naturalPoseSlap(view, o, fit, scale) {
+    const hand = right, G = XBassStage33.geo, dpr = view.dpr || 1;
+    const t = (o && o.t) || 0;
+    const note = o && o.note;
+    const playing = !!(o && o.playing && note && !note.rest);
+    const ys = G.syT || [148, 192, 236, 281];
+    const low = Math.max(0, ys.length - 4);
+    const string = note && !note.rest ? clamp(note.string | 0, 0, ys.length - 1) : low;
+    const pop = playing && string >= low + 2;
+    const strikeString = pop ? low : clamp(string, low, Math.min(low + 1, ys.length - 1));
+
+    const clip = fit.clip || [0, 0, host.clientWidth, host.clientHeight];
+    const rightEdge = clip[0] + clip[2];
+    const desired = stageToWorld(fit, dpr, 1215, ys[strikeString], host.clientWidth, host.clientHeight);
+
+    const beat = (o && o.beat) || .5;
+    let phase = 0;
+    if (note && typeof note.t === "number") phase = clamp((t - note.t) / Math.max(.2, beat), 0, 1);
+    else if (playing) phase = (t / beat) % 1;
+    const rebound = playing ? Math.sin(Math.min(1, phase) * Math.PI) : 0;
+
+    const S = tune.slap || {};
+    if(view.landscapeSplit && !S.scale){
+      // Larger playing hand, with the whole hand contained in the body panel.
+      scale=clip[3]*6.45;
+      hand.root.scale.setScalar(scale);
+      hand.root.updateMatrixWorld(true);
+    }
+
+    /* The elbow anchors the upper forearm. Slap and pop come from a relaxed
+       rotation of the forearm, like turning a doorknob. */
+    const angle = (S.angle != null ? S.angle : 0) - rebound*.025;
+    const roll = (S.roll != null ? S.roll : 0) + (pop ? .06 : 0) + rebound*.08;
+    const Fw = vec(Math.cos(angle), Math.sin(angle), S.depth != null ? S.depth : 0).normalize();
+    const Tw = vec(-Math.sin(angle), Math.cos(angle), 0).normalize();
+    Tw.applyAxisAngle(Fw, roll);
+    orientNatural(hand, Fw, Tw);
+
+    // Smoothly extend and retract the popping finger without opening the fist.
+    const popAmount=pop ? Math.sin(Math.min(1,phase)*Math.PI*.85+.15) : 0;
+    const popPull=0;
+    const fistAngles=[
+      [1.15,2.65,3.85],
+      [1.18,2.70,3.90],
+      [1.22,2.73,3.93],
+      [1.25,2.76,3.96]
+    ].map(v=>v.slice());
+    if(pop){
+      const pi=string>=low+3?1:0;
+      const hook=[.55,1.65,2.65];
+      fistAngles[pi]=fistAngles[pi].map((v,j)=>v+(hook[j]-v)*popAmount);
+    }
+    poseSlapHook(hand,S.worldCurl||{
+      gather:.45,forward:[1,0,.1],palm:[0,-.30,-.95],angles:fistAngles
+    },popPull);
+    poseNaturalThumb(hand,S.thumb || [
+      [.88,.40,.12],[.96,.22,.10],[.98,.12,.06]
+    ]);
+
+    {
+      const thumbWorld=S.thumbWorld||[[.90,.40,.02],[.48,.86,.12],[.28,.95,.12]];
+      const rq=hand.root.getWorldQuaternion(new THREE.Quaternion()),inv=rq.clone().invert();
+      const c=CHAINS.thumb;
+      const restD=hand.D.clone().multiplyScalar(.65).addScaledVector(hand.T,.75).normalize();
+      for(let j=0;j<3;j++){
+        const name=c[j],bone=hand.bones[name],rest=hand.rest[name];
+        const restDir=hand.rest[c[j+1]].p.clone().sub(rest.p).normalize();
+        const rd=restD.clone().addScaledVector(restDir,-restD.dot(restDir)).normalize();
+        const dir=vec(...thumbWorld[j]).normalize().applyQuaternion(inv);
+        const nd=vec(...(S.thumbNail||[-.3,0,1])).normalize().applyQuaternion(inv);
+        nd.addScaledVector(dir,-nd.dot(dir)).normalize();
+        const delta=frameQuat(dir,new V3().crossVectors(nd,dir)).multiply(
+          frameQuat(restDir,new V3().crossVectors(rd,restDir)).invert());
+        const desired=rq.clone().multiply(delta).multiply(rest.q);
+        bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(desired));
+        bone.updateMatrixWorld(true);
+      }
+    }
+
+    /* The side of the extended thumb rests along the E/A string,
+       between the neck pickup and the end of the fretboard. */
+    const proximal=worldOf(hand.bones["thumb-phalanx-proximal"]);
+    const distal=worldOf(hand.bones["thumb-phalanx-distal"]);
+    const thumbTip=worldOf(hand.bones["thumb-tip"]);
+    const knuckle=proximal.clone().lerp(distal,.85);
+    const contactX=Math.min(desired.cssX,rightEdge-clip[2]*.22);
+    const contact={x:contactX-host.clientWidth/2,y:desired.y};
+
+    // Keep the ready thumb near the upper strings while retaining the selected slap string.
+    const upper=stageToWorld(fit,dpr,1215,ys[low],host.clientWidth,host.clientHeight);
+    const contactY=view.landscapeSplit ? upper.y+(desired.y-upper.y)*.65 : desired.y;
+    hand.root.position.x+=contact.x-knuckle.x;
+    hand.root.position.y+=contactY+rebound*3*desired.px-knuckle.y;
+    hand.root.position.z+=55-knuckle.z;
+    hand.root.updateMatrixWorld(true);
+
+    {
+      // Contain every fingertip and the wrist within the upper panel.
+      let minY=Infinity,maxY=-Infinity,maxX=-Infinity;
+      Object.values(CHAINS).flat().concat(["wrist"]).forEach(n=>{
+        const b=hand.bones[n];if(!b)return;
+        const q=worldOf(b),cy=host.clientHeight/2-q.y;
+        minY=Math.min(minY,cy);maxY=Math.max(maxY,cy);
+        maxX=Math.max(maxX,q.x+host.clientWidth/2);
+      });
+      const margin=scale*.009+2;
+      let shift=0;
+      if(maxY+margin>clip[1]+clip[3])shift=clip[1]+clip[3]-(maxY+margin);
+      if(minY+shift-margin<clip[1])shift=clip[1]+margin-minY;
+      hand.root.position.y-=shift;
+      if(maxX+margin>rightEdge)hand.root.position.x-=maxX+margin-rightEdge;
+      hand.root.updateMatrixWorld(true);
+    }
+
+    finishNaturalHand(hand,scale);
+    if(view.landscapeSplit){
+      // A short forearm leads slightly downward to a visible elbow.
+      const armAngle=(S.armAngle != null ? S.armAngle : -.015)-rebound*.025;
+      const delta=armAngle-angle;
+      const rot=new THREE.Quaternion().setFromAxisAngle(vec(0,0,1),delta);
+      const pivot=worldOf(hand.bones.wrist);
+      [hand.forearm,hand.cuff].forEach(m=>{
+        m.position.sub(pivot).applyQuaternion(rot).add(pivot);
+        m.quaternion.premultiply(rot);
+        m.updateMatrixWorld(true);
+      });
+    }
+    placePick(scale,false);
+    window.__handDbg=window.__handDbg||{};
+    window.__handDbg.right={scale:scale,slap:true,pop:pop,contact:contact,strikeString:strikeString};
+  }
+
+  /* Continuous right arm: wrist -> shorter forearm -> rounded elbow -> upper arm. */
+  function updateBentRightArm(view,o) {
+    const hand=right;
+    if(!hand || !hand.forearm || !hand.wristSize)return;
+    const m=hand.forearm,ws=hand.wristSize;
+    const fit=panelFit(view,"top");
+    if(!fit)return;
+    const slap=!!(o&&o.slap&&!o.pick);
+    const scale=hand.root.scale.x;
+    const sides=40,rings=120;
+    if(!hand.bentArm){
+      const geo=new THREE.BufferGeometry();
+      const count=(rings+1)*(sides+1);
+      const pos=new Float32Array(count*3),cols=new Float32Array(count*3);
+      const tat=new Float32Array(count*4),indices=[];
+      const color=new THREE.Color(0xd49b79);
+      for(let r=0;r<=rings;r++)for(let k=0;k<=sides;k++){
+        const i=r*(sides+1)+k,a=k/sides*Math.PI*2;
+        cols[i*3]=color.r;cols[i*3+1]=color.g;cols[i*3+2]=color.b;
+        tat[i*4]=.5+Math.cos(a)*ws.t/.075;
+        tat[i*4+1]=.5;
+        tat[i*4+2]=Math.sin(a);
+        tat[i*4+3]=1;
+      }
+      for(let r=0;r<rings;r++)for(let k=0;k<sides;k++){
+        const a=r*(sides+1)+k,b=a+sides+1;
+        indices.push(a,b,a+1,b,b+1,a+1);
+      }
+      geo.setAttribute("position",new THREE.BufferAttribute(pos,3));
+      geo.setAttribute("color",new THREE.BufferAttribute(cols,3));
+      geo.setAttribute("tatCoord",new THREE.BufferAttribute(tat,4));
+      geo.setAttribute("thumbMask",new THREE.Float32BufferAttribute(new Float32Array(count),1));
+      geo.setAttribute("wristAlong",new THREE.Float32BufferAttribute(new Float32Array(count).fill(1),1));
+      geo.setIndex(indices);
+      m.geometry.dispose();
+      m.geometry=geo;
+      hand.bentArm=true;
+    }
+
+    m.updateMatrixWorld(true);
+    const wrist=m.localToWorld(vec(ws.ct,0,ws.cd));
+    const initial=m.localToWorld(vec(ws.ct,1,ws.cd)).sub(wrist);
+    const initial2=vec(initial.x,initial.y,0).normalize();
+    const clip=fit.clip||[0,0,host.clientWidth,host.clientHeight];
+    const topY=host.clientHeight/2-clip[1];
+    const bottomY=host.clientHeight/2-(clip[1]+clip[3]);
+
+    let fore=initial2.clone();
+    let length=tune.forearmLength||.225;
+    if(!slap){
+      // Fingerstyle: continue the wrist upward-left, curving gradually toward
+      // the elbow so the wrist does not kink.
+      fore=vec(-.985,-.17,0).normalize();
+      length=tune.fingerForearmLength||.20;
+    }
+
+    // Keep the elbow inside the panel without stretching the forearm.
+    let elbow=wrist.clone().addScaledVector(fore,length*scale);
+    const margin=scale*.039;
+    if(elbow.y<bottomY+margin){
+      const dy=bottomY+margin-wrist.y;
+      const L=length*scale;
+      const yy=clamp(dy,-L*.8,L*.8);
+      fore=vec(-Math.sqrt(1-(yy/L)*(yy/L)),yy/L,0);
+      elbow=wrist.clone().addScaledVector(fore,L);
+    }
+    if(elbow.y>topY-margin){
+      const dy=topY-margin-wrist.y;
+      const L=length*scale;
+      const yy=clamp(dy,-L*.8,L*.8);
+      fore=vec(-Math.sqrt(1-(yy/L)*(yy/L)),yy/L,0);
+      elbow=wrist.clone().addScaledVector(fore,L);
+    }
+
+    const upper=vec(tune.upperArmX != null ? tune.upperArmX : -.72,1,0).normalize();
+    const bendRadius=.043;
+    const L=length;
+    const before=wrist.clone().addScaledVector(fore,(L-bendRadius)*scale);
+    const after=elbow.clone().addScaledVector(upper,bendRadius*scale);
+    const total=1.25;
+
+    let fingerCurve=null;
+    function centerAt(dist){
+      if(fingerCurve)return fingerCurve(dist);
+      if(dist<=L-bendRadius)return wrist.clone().addScaledVector(fore,dist*scale);
+      if(dist<L+bendRadius){
+        const u=(dist-(L-bendRadius))/(2*bendRadius);
+        return before.clone().multiplyScalar((1-u)*(1-u))
+          .addScaledVector(elbow,2*(1-u)*u)
+          .addScaledVector(after,u*u);
+      }
+      return after.clone().addScaledVector(upper,(dist-L-bendRadius)*scale);
+    }
+
+    if(!slap){
+      // Fingerstyle: continue straight from the vertical hand toward the
+      // upper-left edge, keeping the wrist relaxed and continuous.
+      const startDir=initial2.clone();
+      const fingerElbow=wrist.clone().addScaledVector(startDir,scale*.20);
+      const fingerUpper=vec(-.72,1,0).normalize();
+      fingerCurve=(dist)=>{
+        if(dist<=.16)return wrist.clone().addScaledVector(startDir,dist*scale);
+        const p0=wrist.clone().addScaledVector(startDir,scale*.16);
+        const p2=fingerElbow.clone().addScaledVector(fingerUpper,scale*.04);
+        if(dist<.24){
+          const u=(dist-.16)/.08,v=1-u;
+          return p0.multiplyScalar(v*v).addScaledVector(fingerElbow,2*v*u).addScaledVector(p2,u*u);
+        }
+        return p2.addScaledVector(fingerUpper,(dist-.24)*scale);
+      };
+      elbow.copy(fingerElbow);
+    }
+
+    // Preserve the original wrist cross-section and blend into the bent arm.
+    const axisX=m.localToWorld(vec(ws.ct+1,0,ws.cd)).sub(wrist).normalize();
+    const axisZ=m.localToWorld(vec(ws.ct,0,ws.cd+1)).sub(wrist).normalize();
+    const geo=m.geometry,P=geo.attributes.position,T=geo.attributes.tatCoord;
+    for(let r=0;r<=rings;r++){
+      // More rings near the wrist and elbow.
+      const u=r/rings;
+      const dist=r===0?-.004:(u<.75?(u/.75)*.48:.48+(u-.75)/.25*(total-.48));
+      const c=centerAt(dist);
+      const tangent=centerAt(dist+.002).sub(centerAt(dist-.002)).normalize();
+
+      // Blend the first few centimeters from the wrist into the forearm direction.
+      let center=c.clone();
+      const wristBlend=clamp(dist/(slap?.055:.10),0,1);
+      const wb=wristBlend*wristBlend*(3-2*wristBlend);
+      const straight=m.localToWorld(vec(ws.ct,dist,ws.cd));
+      if(dist<.055)center=straight.clone().lerp(c,wb);
+
+      let tx=axisX.clone().addScaledVector(tangent,-axisX.dot(tangent));
+      if(tx.lengthSq()<1e-5)tx=vec(-tangent.y,tangent.x,0);
+      tx.normalize();
+      // Use a stable screen-plane normal for the arm width.
+      let lateral=vec(-tangent.y,tangent.x,0).normalize();
+      if(lateral.dot(axisX)<0)lateral.negate();
+      const dorsal=vec(0,0,1);
+      if(axisZ.z<0)dorsal.z=-1;
+
+      const grow=Math.max(0,dist);
+      const muscle=1-Math.exp(-grow/.105);
+      let rt=ws.t*(1+.025*Math.min(1,grow/.025))+.021*muscle;
+      let rd=ws.d*(1+.025*Math.min(1,grow/.025))+.014*muscle;
+      const elbowBump=Math.exp(-Math.pow((dist-L)/.027,2));
+      rt+=.0025*elbowBump;
+      if(dist>L+.04){
+        const upperGrow=clamp((dist-L-.04)/.12,0,1);
+        rt+=.004*upperGrow;
+        rd+=.003*upperGrow;
+      }
+      // Match the original wrist exactly at its seam.
+      const xAxis=axisX.clone().lerp(lateral,wb).normalize();
+      const zAxis=axisZ.clone().lerp(dorsal,wb).normalize();
+      if(!slap){
+        const a0=Math.atan2(initial2.y,initial2.x);
+        const a1=Math.atan2(tangent.y,tangent.x);
+        let da=a1-a0;
+        while(da>Math.PI)da-=Math.PI*2;
+        while(da<-Math.PI)da+=Math.PI*2;
+        const turn=new THREE.Quaternion().setFromAxisAngle(vec(0,0,1),da);
+        xAxis.copy(axisX).applyQuaternion(turn);
+        zAxis.copy(axisZ).applyQuaternion(turn);
+        center.copy(c);
+        if(dist<.025){
+          const f=clamp(dist/.025,0,1);
+          center.copy(straight).lerp(c,f*f*(3-2*f));
+        }
+      }
+      for(let k=0;k<=sides;k++){
+        const a=k/sides*Math.PI*2,i=r*(sides+1)+k;
+        const world=center.clone()
+          .addScaledVector(xAxis,Math.cos(a)*rt*m.scale.x)
+          .addScaledVector(zAxis,Math.sin(a)*rd*m.scale.z);
+        const local=m.worldToLocal(world);
+        P.setXYZ(i,local.x,local.y,local.z);
+        T.setY(i,.5-(dist-.095)/.085);
+      }
+    }
+    P.needsUpdate=true;T.needsUpdate=true;
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+
+    // The wristband follows the first part of the forearm.
+    const cuff=hand.cuff;
+    const cuffDir=centerAt(.035).sub(wrist).normalize();
+    const originalDir=initial.clone().normalize();
+    const blendDir=slap?originalDir.clone().lerp(cuffDir,.5).normalize():originalDir.clone();
+    const rot=new THREE.Quaternion().setFromUnitVectors(originalDir,blendDir);
+    const pivot=worldOf(hand.bones.wrist);
+    cuff.position.sub(pivot).applyQuaternion(rot).add(pivot);
+    cuff.quaternion.premultiply(rot);
+    cuff.updateMatrixWorld(true);
+
+    window.__handDbg=window.__handDbg||{};
+    window.__handDbg.arm={
+      wrist:[wrist.x+host.clientWidth/2,host.clientHeight/2-wrist.y],
+      elbow:[elbow.x+host.clientWidth/2,host.clientHeight/2-elbow.y],
+      length:length
+    };
+  }
+
+  function setupStudioEnvironment() {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 256;
+    const x = c.getContext("2d");
+    const g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, "#d9dee6");
+    g.addColorStop(.35, "#777f8b");
+    g.addColorStop(.55, "#20242b");
+    g.addColorStop(1, "#454047");
+    x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+    const box = (cx, cy, w, h, color) => {
+      x.save(); x.filter = "blur(12px)"; x.fillStyle = color;
+      x.fillRect(cx - w / 2, cy - h / 2, w, h); x.restore();
+    };
+    box(120, 75, 100, 85, "#ffffff");
+    box(355, 90, 65, 120, "#e8efff");
+    box(255, 35, 150, 30, "#fff1e8");
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const pm = new THREE.PMREMGenerator(renderer);
+    const env = pm.fromEquirectangular(tex).texture;
+    scene.environment = env;
+    scene.environmentIntensity = .65;
+    tex.dispose(); pm.dispose();
+  }
+
+  window.__p2 = () => ({left,right,scene,camera,host,renderer});
+  window.__previewDebug = function () {
+    const out = {};
+    [left, right].forEach(h => {
+      if (!h || !h.F) return;
+      const q = h.root.getWorldQuaternion(new THREE.Quaternion());
+      const bones = {};
+      ["wrist", ...Object.values(CHAINS).flat()].forEach(n => {
+        const p = worldOf(h.bones[n]);
+        bones[n] = [+(p.x + host.clientWidth / 2).toFixed(1), +(host.clientHeight / 2 - p.y).toFixed(1), +p.z.toFixed(1)];
+      });
+      out[h.side] = {
+        dorsal: h.D.clone().applyQuaternion(q).toArray().map(v => +v.toFixed(3)),
+        forward: h.F.clone().applyQuaternion(q).toArray().map(v => +v.toFixed(3)),
+        wristSize: h.wristSize,
+        vertices: h.mesh && h.mesh.geometry.attributes.position.count,
+        bones: bones
+      };
+    });
+    return out;
+  };
+
+
   function frame(o) {
     const play = document.getElementById("view-play");
     if (!play || !play.classList.contains("on")) {
@@ -1490,6 +3367,10 @@
       if (right && right.wristBlend) right.wristBlend.visible = false;
       if (left && left.nails) left.nails.forEach((n) => { n.visible = false; });
       if (right && right.nails) right.nails.forEach((n) => { n.visible = false; });
+      [left, right].forEach(h => {
+        if (h && h.femaleNails) h.femaleNails.forEach(n => { n.visible = false; });
+        if (h && h.naturalNails) h.naturalNails.forEach(n => { n.visible = false; });
+      });
       hideScaleDots();
       if (renderer) renderer.clear();
       return;
@@ -1501,8 +3382,13 @@
     if (!view || !view.fit) return;
     placeCatcher(shadowBody, view, "top");
     placeCatcher(shadowNeck, view, "bot");
-    poseLeft(view, o || view.last);
-    poseRight(view, o || view.last);
+    updateCustomization(left);
+    updateCustomization(right);
+    naturalPoseLeft(view, o || view.last);
+    naturalPoseRight(view, o || view.last);
+    if (window.__handDbg && window.__handDbg.left) finishCustomization(left, window.__handDbg.left.scale);
+    if (window.__handDbg && window.__handDbg.right) finishCustomization(right, window.__handDbg.right.scale);
+    updateBentRightArm(view, o || view.last);
     updateNoteFx(view, o || view.last);
     update3DStrings(view, o || view.last);
     updateScaleGuide(view, o || view.last);
