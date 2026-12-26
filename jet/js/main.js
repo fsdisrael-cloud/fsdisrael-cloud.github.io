@@ -1,7 +1,7 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=88f";
-import { createHud } from "./hud.js?v=85e";
+import { createGame } from "./game.js?v=89i";
+import { createHud } from "./hud.js?v=89a";
 import { createControls } from "./controls.js?v=88b";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
 import { createAudio, trackFor } from "./audio.js?v=88a";
@@ -11,7 +11,8 @@ import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=86a";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=89a";
+import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=89a";
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,7 +30,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 88;
+const BUILD = 89;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -634,11 +635,21 @@ requestAnimationFrame(frame);
     const cur = currentCraft();
     const jets = TITLE_JETS.map((k) => `<button type="button" class="era-jet" data-jet="${k}">${(JET_TYPES[k]?.name || k).toUpperCase()}</button>`).join("");
     const cards = CRAFT_ERAS.map((c) => `<button type="button" class="era-card${c.id === cur ? " on" : ""}" data-craft="${c.id}"><small>${c.era}</small><b>${c.name}</b></button>`).join("");
-    showPanel("SCENE & JET", `<div class="era-pick" id="era-pick"><div class="era-grid">${cards}</div><div class="era-favs" id="era-favs">${jets}</div><div class="era-scene"><button type="button" id="era-prev">PREV SCENE</button><button type="button" id="era-next">NEW SCENE</button></div></div>`);
+    const curScene = readScenePreset();
+    const scenes = SCENE_PRESETS.map((s) => `<button type="button" class="era-terrain${s.id === curScene ? " on" : ""}" data-scene="${s.id}">${s.name}</button>`).join("");
+    showPanel("SCENE & JET", `<div class="era-pick" id="era-pick"><div class="era-terrains" id="era-terrains">${scenes}</div><div class="era-grid">${cards}</div><div class="era-favs" id="era-favs">${jets}</div><div class="era-scene"><button type="button" id="era-prev">PREV SCENE</button><button type="button" id="era-next">NEW SCENE</button></div></div>`);
     const close = () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); };
     document.getElementById("era-pick")?.addEventListener("click", (ev) => {
+      const sceneBtn = ev.target.closest("button[data-scene]");
       const craftBtn = ev.target.closest("button[data-craft]");
       const jetBtn = ev.target.closest("button[data-jet]");
+      if (sceneBtn) {
+        writeScenePreset(sceneBtn.dataset.scene);
+        document.querySelectorAll("#era-pick .era-terrain").forEach((b) => b.classList.toggle("on", b.dataset.scene === sceneBtn.dataset.scene));
+        close();
+        reroll(1);
+        return;
+      }
       if (craftBtn) {
         const id = craftBtn.dataset.craft;
         try { sessionStorage.setItem("jet-craft-session", id); } catch { /* ignore */ }

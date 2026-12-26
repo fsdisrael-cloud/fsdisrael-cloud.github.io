@@ -16,7 +16,8 @@ export const BIOMES = {
   volcanic: "Volcanic Caldera",
 };
 import { rollRun, EARTH_PLACES } from "./variety.js?v=68";
-import { biomeForLevel, biomePlaceHint, BIOMES80 } from "./biomes.js?v=85a";
+import { biomeForLevel, biomePlaceHint, BIOMES80 } from "./biomes.js?v=89a";
+import { readScenePreset, scenePresetById, applyScenePreset } from "./scenes89.js?v=89a";
 const P = {
   seward: { name: "Resurrection Bay, Alaska", lat: 60.05, lon: -149.4 },
   monument: { name: "Monument Valley", lat: 36.99, lon: -110.10 },
@@ -83,9 +84,14 @@ export function buildLevel(n, run0) {
       if (Object.keys(patch).length) run = { ...run, ...patch };
     } catch { /* keep the picked scene and jet */ }
   }
-  const biome80 = biomeForLevel(n);
+  const presetId = run0?.scenePreset || readScenePreset();
+  const preset = scenePresetById(presetId);
+  if (preset) {
+    run = applyScenePreset({ ...run }, preset.id);
+  }
+  const biome80 = preset ? (BIOMES80[preset.biome] || biomeForLevel(n, preset.biome)) : biomeForLevel(n);
   const hint = biomePlaceHint(biome80.id);
-  if (hint && !run0) {
+  if (hint && !run0 && !preset) {
     let qTime = "", qWx = "";
     try { const q = new URLSearchParams(location.search); qTime = q.get("time") || ""; qWx = q.get("weather") || ""; } catch { /* ignore */ }
     run = { ...run, place: { ...hint }, time: qTime || biome80.time, weather: qWx || biome80.weather };
@@ -101,7 +107,7 @@ export function buildLevel(n, run0) {
   const mission81 = MISSIONS81[missionSlot - 1];
   const casMission = mission81.kind === "cas";
   const carrierOnly = mission81.kind === "carrier";
-  if (carrierOnly && !run0) {
+  if (carrierOnly && !run0 && !preset) {
     const coasts = EARTH_PLACES.filter((p) => p.sea);
     run = { ...run, place: coasts[(n * 3) % coasts.length] };
   }
@@ -122,9 +128,12 @@ export function buildLevel(n, run0) {
   if ((mission81.kind === "cas" || mission81.kind === "deep") && sam) objectives.push({ kind: "sam", need: sam, label: `${VERB.sam} ${sam} ${NOUN.sam}` });
   if (mission81.kind === "carrier" && sea) objectives.push({ kind: "ship", need: sea, label: `Destroy ${sea} ships` });
   if (mission81.kind === "cas") objectives.push({ kind: "infantry", need: 16, label: "Clear infantry platoons" });
-  const carrier = carrierOnly || mission81.kind === "carrier" || !!(d0.carrier && run.place.sea && mission81.kind !== "deep");
+  const carrier = preset ? !!preset.carrier : (carrierOnly || mission81.kind === "carrier" || !!(d0.carrier && run.place.sea && mission81.kind !== "deep"));
+  if (preset) {
+    run.time = preset.time; run.weather = preset.weather;
+  }
   return {
-    run, n, title: n >= 999 ? "999. FINAL SORTIE" : `${n}. ${mission81.title}`, nightOps, biome: biome80.id, biome80, casMission, missionKind: mission81.kind, missionName: mission81.title, missionObj: mission81.obj, place: run.place, time: run.time, weather: run.weather,
+    run, n, title: n >= 999 ? "999. FINAL SORTIE" : `${n}. ${mission81.title}`, nightOps, biome: biome80.id, biome80, casMission, missionKind: mission81.kind, missionName: mission81.title, missionObj: mission81.obj, place: run.place, time: preset ? preset.time : run.time, weather: preset ? preset.weather : run.weather, scenePreset: preset?.id || null,
     seconds: 180, difficulty: diff, hostile, calm: false,
     seed: run.seed || ((n * 2654435761) >>> 0), objectives,
     ground: { tank, flak, sam, base, ship: 0 }, jets: air, sea,

@@ -3609,6 +3609,9 @@ body.in-game #stick .stk-mover {
 .era-card.on { border-color: #ffb02e; box-shadow: 0 0 10px rgba(255,176,46,.45); }
 .era-favs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; justify-content: center; }
 .era-jet { min-height: 36px; padding: 6px 8px; border: 1px solid #5a7384; background: #101820; color: #d8e8f0; border-radius: 8px; font-size: 11px; }
+.era-terrains { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.era-terrain { min-height: 44px; padding: 8px 8px; border: 1px solid #6a8aa0; background: #101820; color: #e8f4ee; border-radius: 8px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; }
+.era-terrain.on { border-color: #ffb02e; box-shadow: 0 0 10px rgba(255,176,46,.45); }
 .era-scene { display: flex; gap: 8px; margin-top: 12px; }
 .era-scene button { flex: 1; min-height: 44px; border: 1px solid #ff9a2e; background: #1a140c; color: #ffe6b0; border-radius: 8px; font-weight: 800; }
 @media (orientation: portrait) {

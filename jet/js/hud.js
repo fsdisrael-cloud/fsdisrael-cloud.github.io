@@ -415,11 +415,36 @@ export function createHud() {
     }
     arrows.sort((a, b) => a.d - b.d);
     arrows.slice(0, 3).forEach((a) => edgeArrow(a.t.pos, cam, a.t.kind === "jet" ? "#ff4a4a" : "#7dffb4"));
+    // Build 89: always-on threat chevron for locked / nearest jet
+    {
+      const threat = (s.lockTarget && s.lockTarget.alive ? s.lockTarget : null) || s.targets.filter((t) => t.alive && (t.kind === "jet" || t.heli)).sort((a, b) => a.pos.distanceTo(s.player.pos) - b.pos.distanceTo(s.player.pos))[0];
+      if (threat) {
+        const pr = project(threat.pos, cam);
+        if (!pr.on || Math.hypot(pr.x - W * 0.5, pr.y - H * 0.5) > Math.min(W, H) * 0.28) threatChevron(threat.pos, cam);
+      }
+    }
+    // gun lead pip when locked in gun range
+    if (s.lockTarget?.alive && s.lockTarget.kind === "jet") {
+      const d = s.lockTarget.pos.distanceTo(s.player.pos);
+      if (d < 1400) {
+        v.copy(s.lockTarget.pos).addScaledVector(s.lockTarget.vel || v.set(0, 0, 0), Math.min(0.85, d / 720));
+        const lead = project(v, cam);
+        if (lead.on) {
+          ctx.save();
+          ctx.strokeStyle = "#ffe27a"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(lead.x, lead.y, 7.5, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(lead.x - 11, lead.y); ctx.lineTo(lead.x - 4, lead.y); ctx.moveTo(lead.x + 4, lead.y); ctx.lineTo(lead.x + 11, lead.y);
+          ctx.moveTo(lead.x, lead.y - 11); ctx.lineTo(lead.x, lead.y - 4); ctx.moveTo(lead.x, lead.y + 4); ctx.lineTo(lead.x, lead.y + 11);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
     /* b21: horizon cue line removed (read as stray streaks across the sky) */
     const boss=s.targets.find(t=>t.alive&&t.kind==="boss");
     if(boss){const pods=boss.pods.filter(t=>t.alive).length,hp=(boss.hp+boss.pods.reduce((n,t)=>n+(t.alive?t.hp:0),0))/(boss.maxHp+boss.pods.reduce((n,t)=>n+t.maxHp,0));const by=Math.max(H*.11,58);ctx.save();ctx.strokeStyle="rgba(255,180,110,.55)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.66,by);ctx.stroke();ctx.strokeStyle="#ffb060";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(W*.34,by);ctx.lineTo(W*.34+(W*.32)*Math.max(0,hp),by);ctx.stroke();htext(`${boss.name}   ${pods} WPNS`, W*.5, by-12, "#ffd2a8", 10);ctx.restore();}
     if(s.landingGuide){const g=s.landingGuide,cx=W*.5,cy=H*.43;ctx.save();ctx.strokeStyle="rgba(220,245,240,.6)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-42,cy);ctx.lineTo(cx+42,cy);ctx.moveTo(cx,cy-32);ctx.lineTo(cx,cy+32);ctx.stroke();const ex=Math.max(-32,Math.min(32,-g.x*.5)),ey=Math.max(-24,Math.min(24,g.dy*.6));ctx.strokeStyle="#ffb34b";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(cx+ex,cy-25);ctx.lineTo(cx+ex,cy+25);ctx.moveTo(cx-32,cy+ey);ctx.lineTo(cx+32,cy+ey);ctx.stroke();label(cx,cy+48,g.carrier?"CARRIER APPROACH":"RUNWAY APPROACH","#ffce8b",10);ctx.restore();}
-    // incoming missiles
+    // incoming missiles + directional warning arc
     for (const m of s.missiles) if (m.active) {
       const pr = project(m.p, cam);
       if (pr.on) {
@@ -435,6 +460,7 @@ export function createHud() {
         ctx.closePath(); ctx.stroke();
         ctx.restore();
       } else edgeArrow(m.p, cam, "#ff4a4a");
+      missileArc(m.p, cam);
     }
     // CCIP marker
     if (s.ccip) { const pr = project(s.ccip, cam); if (pr.on) { circle(pr.x, pr.y, 9, "#ff8a2a", 3); ctx.fillStyle = "#ff8a2a"; ctx.beginPath(); ctx.arc(pr.x, pr.y, 3, 0, 7); ctx.fill(); } }
@@ -517,6 +543,29 @@ export function createHud() {
     ctx.translate(x, y); ctx.rotate(ang);
     ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4.5, -4.2); ctx.lineTo(-2.2, 0); ctx.lineTo(-4.5, 4.2); ctx.closePath();
     ctx.lineWidth = 1.05; ctx.strokeStyle = color; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.restore();
+  }
+  function threatChevron(p, cam) {
+    v.copy(p).applyMatrix4(cam.matrixWorldInverse);
+    let ang = Math.atan2(-v.y, v.x);
+    if (v.z > 0 && Math.abs(v.x) < 1e-3) ang = Math.PI / 2;
+    const cx = W / 2, cy = H / 2, rx = W / 2 - 34, ry = H / 2 - 42;
+    const x = cx + Math.cos(ang) * rx;
+    const y = Math.max(H > W ? 148 : 112, Math.min(H - (H > W ? 172 : 92), cy + Math.sin(ang) * ry));
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath();
+    ctx.fillStyle = "rgba(255,70,50,0.92)"; ctx.fill();
+    ctx.lineWidth = 1.6; ctx.strokeStyle = "#ffe0a0"; ctx.stroke();
+    ctx.restore();
+  }
+  function missileArc(p, cam) {
+    v.copy(p).applyMatrix4(cam.matrixWorldInverse);
+    let ang = Math.atan2(-v.y, v.x);
+    const cx = W / 2, cy = H * 0.46, R = Math.min(W, H) * 0.28;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,70,40,0.9)"; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(cx, cy, R, ang - 0.42, ang + 0.42); ctx.stroke();
     ctx.restore();
   }
 
