@@ -158,12 +158,12 @@ export function createWorldFx(scene) {
         vec3 tropic = vec3(0.04, 0.46, 0.40);
         vec3 body = mix(uDeep, uShallow, 0.22 + close * 0.18);
         body = mix(body, tropic, shallowK * 0.78);
-        body = mix(body, vec3(0.0196, 0.047, 0.094), uStorm);
+        body = mix(body, vec3(0.012, 0.028, 0.058), uStorm);
         vec3 col = body;
         vec3 R = reflect(-V, N);
         R.y = abs(R.y);
         vec3 skyR = mix(uFogC, uHorC, 0.55);
-        col = mix(col, skyR, clamp(fres * mix(0.26, 0.18, uStorm), 0.0, 0.38));
+        col = mix(col, skyR, clamp(fres * mix(0.26, 0.10, uStorm), 0.0, 0.38));
         vec3 sunC = mix(uSunC, vec3(1.0, 0.86, 0.52), 0.38 + uStorm * 0.28);
         float sunAlign = pow(max(dot(normalize(V.xz + 1e-4), normalize(L.xz + 1e-4)), 0.0), 6.0);
         float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 42.0) * (0.28 + 0.72 * sunAlign);
@@ -175,23 +175,28 @@ export function createWorldFx(scene) {
         spark = pow(max(dot(N, H), 0.0), 1600.0);
         glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.23 + vec2(t * 0.27, -t * 0.18));
         glitter = spark * smoothstep(0.62, 0.92, glitterN) * mix(0.45, 1.0, close);
-        float shine = spec * mix(2.15, 0.85, uStorm) + glitter * 2.6 + sunPath * 1.35;
-        col += sunC * min(shine, 1.18);
+        float shine = spec * mix(2.15, 0.18, uStorm) + glitter * mix(2.6, 0.35, uStorm) + sunPath * mix(1.35, 0.04, uStorm);
+        col += sunC * min(shine, mix(1.18, 0.22, uStorm));
         float gleam = pow(max(dot(N, H), 0.0), 48.0) * (0.18 + 0.62 * sunAlign);
-        col += mix(sunC, vec3(1.0, 0.98, 0.92), 0.35) * min(gleam * mix(0.55, 0.18, uStorm), 0.42);
+        col += mix(sunC, vec3(1.0, 0.98, 0.92), 0.35) * min(gleam * mix(0.55, 0.03, uStorm), 0.42);
         float streak = fbm(rot2(0.401426) * vec2(vWP.x * 0.018, vWP.z * 0.006) + vec2(t * 0.05, -t * 0.03));
         float foamN = fbm(rot2(1.972222) * vWP.xz * 0.017 + vec2(t * 0.07, -t * 0.04));
         float foam = smoothstep(0.78, 0.95, foamN) * streak * close * 0.22;
         foam += smoothstep(0.55, 0.95, vCrest) * close * 0.12;
         foam += shallowK * smoothstep(0.42, 0.78, foamN) * 0.28;
-        col = mix(col, uFoamC, foam * mix(0.42, 0.22, uStorm));
+        foam += uStorm * smoothstep(0.62, 0.92, vCrest) * close * 0.28;
+        col = mix(col, uFoamC, foam * mix(0.42, 0.38, uStorm));
+        float rain = uStorm * smoothstep(0.58, 0.92, gnoise(vec2(vWP.x * 0.42 + t * 1.8, vWP.z * 0.11 - t * 3.4)));
+        col += vec3(0.10, 0.14, 0.18) * rain * 0.22;
+        col = mix(col, vec3(0.010, 0.024, 0.052), uStorm * 0.28);
         if (uNeon > 0.5) {
           float glow = gnoise(rot2(0.9) * vWP.xz * 0.012 + vec2(t * 0.05, -t * 0.04));
           col += vec3(1.0, 0.42, 0.16) * smoothstep(0.62, 0.88, glow) * 0.16;
         }
         vec3 ray = normalize(vWP - uCam);
         float dayH = smoothstep(0.10, 0.32, dot(uHorC, vec3(0.30, 0.50, 0.20)));
-        vec3 horSky = mix(uHorC, vec3(0.52, 0.72, 0.86), 0.45 * dayH);
+        vec3 horSky = mix(uHorC, vec3(0.52, 0.72, 0.86), 0.45 * dayH * (1.0 - uStorm));
+        horSky = mix(horSky, vec3(0.06, 0.09, 0.13), uStorm);
         float distN = dist / max(uOceanR, 1.0);
         float hazeR = smoothstep(0.06, 0.55, distN);
         float hazeV = smoothstep(700.0, 6400.0, dist);
@@ -642,8 +647,8 @@ export function createWorldFx(scene) {
     oceanMat.uniforms.uAmp.value = storm ? 1.72 : 1.08;
     oceanMat.uniforms.uFogC.value.copy(oceanMat.uniforms.uHorC.value);
     if (storm) {
-      oceanMat.uniforms.uDeep.value.set(0.0196, 0.047, 0.094);
-      oceanMat.uniforms.uShallow.value.set(0.03, 0.07, 0.12);
+      oceanMat.uniforms.uDeep.value.set(0.010, 0.026, 0.054);
+      oceanMat.uniforms.uShallow.value.set(0.016, 0.038, 0.072);
     } else {
       oceanMat.uniforms.uDeep.value.set(0.012, 0.055, 0.145);
       oceanMat.uniforms.uShallow.value.set(0.02, 0.09, 0.20);
@@ -668,8 +673,8 @@ export function createWorldFx(scene) {
     oceanMat.uniforms.uNeon.value = b.neon || 0;
     oceanMat.uniforms.uFogC.value.setHex(b.fog);
     if (b.night || b.id === "night" || b.id === "volcanic") {
-      oceanMat.uniforms.uDeep.value.set(0.0196, 0.047, 0.094);
-      oceanMat.uniforms.uShallow.value.set(0.03, 0.07, 0.12);
+      oceanMat.uniforms.uDeep.value.set(0.010, 0.026, 0.054);
+      oceanMat.uniforms.uShallow.value.set(0.016, 0.038, 0.072);
     } else {
       oceanMat.uniforms.uDeep.value.set(0.012, 0.055, 0.145);
       oceanMat.uniforms.uShallow.value.set(0.02, 0.09, 0.20);

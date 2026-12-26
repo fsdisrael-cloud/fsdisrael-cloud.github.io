@@ -145,9 +145,55 @@ function healSkyHorizon(img) {
   return c;
 }
 
-function skyTextureFrom(img, heal = true) {
-  const healed = heal ? healSkyHorizon(img) : img;
-  const t = heal ? new THREE.CanvasTexture(healed) : new THREE.Texture(healed);
+function gradeStormSky(img) {
+  const c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const W = c.width, H = c.height;
+  const data = g.getImageData(0, 0, W, H);
+  const px = data.data;
+  for (let y = 0; y < H; y++) {
+    const v = y / Math.max(1, H - 1);
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      let r = px[i], gc = px[i + 1], b = px[i + 2];
+      const lum = 0.30 * r + 0.59 * gc + 0.11 * b;
+      const lightning = lum > 168 && b > r + 8 && b > 150;
+      if (lightning) {
+        px[i] = Math.min(255, r * 0.92 + 18);
+        px[i + 1] = Math.min(255, gc * 0.96 + 22);
+        px[i + 2] = Math.min(255, b * 1.04 + 28);
+        continue;
+      }
+      const orange = r > b + 12 && r > 70;
+      const warm = r > b + 6 && gc > b;
+      if (orange || warm) {
+        const k = orange ? 0.92 : 0.74;
+        const slateR = 18 + lum * 0.10;
+        const slateG = 26 + lum * 0.14;
+        const slateB = 38 + lum * 0.20;
+        r = r * (1 - k) + slateR * k;
+        gc = gc * (1 - k) + slateG * k;
+        b = b * (1 - k) + slateB * k;
+      }
+      const dark = v < 0.48 ? 0.42 : v < 0.62 ? 0.50 : 0.38;
+      r = r * dark + 8;
+      gc = gc * dark + 12;
+      b = b * dark + 20;
+      px[i] = Math.max(0, Math.min(255, r));
+      px[i + 1] = Math.max(0, Math.min(255, gc));
+      px[i + 2] = Math.max(0, Math.min(255, b));
+    }
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
+function skyTextureFrom(img, heal = true, storm = false) {
+  const graded = storm ? gradeStormSky(img) : (heal ? healSkyHorizon(img) : img);
+  const canvas = storm || heal;
+  const t = canvas ? new THREE.CanvasTexture(graded) : new THREE.Texture(graded);
   t.needsUpdate = true;
   t.mapping = THREE.EquirectangularReflectionMapping;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -183,7 +229,7 @@ export async function loadPhotoreal() {
     await Promise.all(jobs.map(async ([key, url]) => {
       try {
         const img = await loadImage(url);
-        cache.skies[key] = skyTextureFrom(img, key === "day");
+        cache.skies[key] = skyTextureFrom(img, key === "day", key === "storm");
       } catch (e) { console.warn("sky load", key, e); }
     }));
     cache.skyTex = cache.skies.golden || cache.skies.day || cache.skies.storm || null;

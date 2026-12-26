@@ -88,7 +88,7 @@ async function main() {
       scrollW: document.documentElement.scrollWidth,
       innerW: innerWidth,
     }));
-    assert.ok(/V 1\.97/.test(opening.ver), "badge " + opening.ver);
+    assert.ok(/V 1\.98/.test(opening.ver), "badge " + opening.ver);
     assert.ok(opening.scrollW <= opening.innerW + 0.5, "right-edge overflow");
     report.opening = opening;
     await page.close();

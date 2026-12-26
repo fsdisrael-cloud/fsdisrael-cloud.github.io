@@ -226,7 +226,7 @@ export function createSceneDressing(scene) {
     const streetM = new THREE.MeshStandardMaterial({ color: night ? 0x0c1016 : 0x2a2e34, roughness: 0.88, metalness: 0.08, emissive: night ? 0xffc878 : 0x000000, emissiveIntensity: night ? 0.55 : 0 });
     streetM.userData.own = 1;
     const lots = [];
-    const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x161a20 : 0x2c3036, roughness: 0.94, metalness: 0.06 });
+    const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x101214 : 0x2c3036, roughness: 0.94, metalness: 0.06 });
     asphalt.userData.own = 1;
     const laneM = new THREE.MeshBasicMaterial({ color: night ? 0xd8dce0 : 0xf2f4f6, fog: false });
     laneM.userData = { own: 1 };

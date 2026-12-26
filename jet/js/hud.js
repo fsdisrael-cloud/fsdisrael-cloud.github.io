@@ -1,6 +1,6 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
-import { placeLabel } from "./labelplace.js?v=68";
+import { placeLabel } from "./labelplace.js?v=98a";
 import { paintAceBar, showComboHud } from "./combat90.js?v=91a";
 
 // b73: concentric lock reticle replaces square boxes and X marks
@@ -347,7 +347,7 @@ export function createHud() {
           const self = project(s.player.pos, cam);
           const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 54 : 46);
           if (!overJet) lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
-          if (!overJet) label(pr.x, pr.y + R + 12, Math.round(d) + "M", col, 11);
+          if (!overJet) label(pr.x, pr.y + R + 12, Math.round(d) + "M", col, 11, true);
           if (!overJet && (locked || k > 0.35) && ch.on) {
             ctx.save();
             const dx = pr.x - ch.x, dy = pr.y - ch.y, len = Math.hypot(dx, dy) || 1;
@@ -386,6 +386,7 @@ export function createHud() {
       if (lead.on && target.on) { ctx.save(); ctx.strokeStyle = "rgba(160,230,220,.45)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(target.x,target.y); ctx.lineTo(lead.x,lead.y); ctx.stroke(); ctx.beginPath(); ctx.arc(lead.x, lead.y, 5.2, 0, Math.PI * 2); ctx.lineWidth = 1.15; ctx.strokeStyle = "#b8f0e6"; ctx.stroke(); ctx.restore(); }
     }
     {
+      const near = [];
       for (const t of s.targets) {
         if (!t.alive || t.submerged || t === s.lockTarget || t === s.lockCand) continue;
         const d = t.pos.distanceTo(s.player.pos);
@@ -407,8 +408,12 @@ export function createHud() {
           ctx.rect(pr.x - R, pr.y - R, R * 2, R * 2);
         }
         ctx.stroke();
-        label(pr.x, pr.y + R + 11, Math.round(d) + "M", col, 11);
         ctx.restore();
+        if (d <= 2500) near.push({ t, d, pr, col, R });
+      }
+      near.sort((a, b) => a.d - b.d);
+      for (const n of near.slice(0, 6)) {
+        label(n.pr.x, n.pr.y + n.R + 11, Math.round(n.d) + "M", n.col, 11, true);
       }
     }
     // friendly forces: tiny green pips only (never giant brackets)
@@ -567,10 +572,11 @@ export function createHud() {
     if ((s.recover || 0) > 0.25) label(W / 2, H * 0.3, "LEVELING", "#9dffc4", 15);
   }
 
-  function label(x, y, text, color, size = 13) {
+  function label(x, y, text, color, size = 13, skipIfBlocked = false) {
     ctx.font = `900 ${size}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`;
     const w = ctx.measureText(text).width + 6, h = size + 4;
-    const p = placeLabel(placed, x, y - size * 0.8, w, h);   // b65: nudge away from tags already drawn this frame
+    const p = placeLabel(placed, x, y - size * 0.8, w, h, 10, skipIfBlocked);   // b65: nudge away from tags already drawn this frame
+    if (!p) return;
     const ny = p.y + size * 0.8;
     if (Math.abs(ny - y) > 1) { ctx.save(); ctx.shadowBlur = 0; ctx.strokeStyle = color; ctx.globalAlpha = 0.45; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - size * 0.35); ctx.lineTo(p.x, ny - size * 0.35 + (ny < y ? size * 0.55 : -size * 0.9)); ctx.stroke(); ctx.restore(); }
     ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.9)";
