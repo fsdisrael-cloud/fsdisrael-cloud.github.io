@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.0.6", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.0.7", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -851,12 +851,12 @@
     const u0 = clamp(((x0 || 1060) - G.bridgeT) / Lt, 0.06, 0.94);
     const slap = kind === "slap", pop = kind === "pop";
     // pop releases from the pulled-out position (negative), slap drives the string down into the frets
-    const aT = pop ? -POP_P : slap ? 7.4 : 6.2;
-    // 3.9: thick low strings ring longer and swing wider (~1.1 s on B/E), thin high strings shimmer tight and die sooner (~0.7 s on G/C)
+    const aT = pop ? -POP_P * 0.42 : slap ? 2.15 : 1.85;
+    // 5.0.7: taut roundwound — lateral swing stays inside ~25% of one string lane
     const gk = clamp(((G.thT[string] || 2) - 1.4) / 1.5, 0, 1);
     const tau = (pop || slap ? 0.55 : 0.7) + 0.4 * gk;
     vib.top[string].push({ t0: t, fret: fret, a: aT * (0.85 + 0.35 * gk), kind: kind, x0: x0 || 1060, c: modes(u0), tau: tau });
-    vib.bot[string].push({ t0: t, fret: fret, a: (pop ? 6.2 : slap ? 5.6 : 5.4) * (0.8 + 0.45 * gk), kind: kind, tau: tau });
+    vib.bot[string].push({ t0: t, fret: fret, a: (pop ? 1.85 : slap ? 1.7 : 1.62) * (0.8 + 0.45 * gk), kind: kind, tau: tau });
     ["top", "bot"].forEach((p) => { if (vib[p][string].length > 3) vib[p][string].shift(); });
     if (slap || pop) flash.push({ t0: t, s: string, x0: x0, kind: kind });
     if (flash.length > 4) flash.shift();
@@ -925,6 +925,8 @@
         const d = (x - bend.x) / 70;
         if (x < bend.x + 6) y += bend.a * Math.exp(-d * d);
       }
+      const lane = (panel === "top" ? gT : gB) * 0.25;
+      y = clamp(y, y0 - lane, y0 + lane);
       pts.push(x, y); lift.push(lf); env.push(ev); maxL = Math.max(maxL, lf);
     }
     return { pts: pts, maxA: maxA, lift: lift, maxL: maxL, env: maxA > 0.25 ? env : null };
@@ -1062,11 +1064,11 @@
           ctx.globalAlpha = 0.85; ctx.stroke(); ctx.globalAlpha = 1;
         } else { ctx.save(); ctx.translate(p ? 1.5 : 2.5, p ? 3 : 5); strokePts(r.pts); ctx.restore(); }
         if (r.maxA > 0.25 && r.env) {
-          // 3.9 camera-shutter shimmer: the ringing string smears into a translucent double image between its two
-          // extreme excursions - widest at the antinode, pinned at the fret (or nut) and the bridge saddle
-          const ga = Math.min(0.58, 0.16 + r.maxA * 0.1);
+          // 5.0.7 dual-ghost shimmer stays inside the taut string lane
+          const ga = Math.min(0.42, 0.12 + r.maxA * 0.08);
           const up = [], dn = [];
-          for (let k = 0; k < r.pts.length; k += 2) { const e = r.env[k >> 1]; up.push(r.pts[k], y0 - 1.15 * e); dn.push(r.pts[k], y0 + 1.15 * e); }
+          const ghost = (panel === "top" ? gT : gB) * 0.12;
+          for (let k = 0; k < r.pts.length; k += 2) { const e = Math.min(ghost, 0.55 * r.env[k >> 1] + ghost * 0.35); up.push(r.pts[k], y0 - e); dn.push(r.pts[k], y0 + e); }
           ctx.strokeStyle = "rgba(236,241,248," + (ga * 0.8).toFixed(3) + ")"; ctx.lineWidth = th * 0.8;
           strokePts(up); strokePts(dn);
           ctx.fillStyle = "rgba(220,228,240," + (ga * 0.22).toFixed(3) + ")";
@@ -1081,7 +1083,7 @@
           strokePts(r.pts);
           ctx.globalAlpha = 1;
         }
-        if (look.glow && r.maxA > 0.3) { ctx.shadowColor = "rgba(255,70,84,.95)"; ctx.shadowBlur = 14 * fit.s * Math.min(1, r.maxA / 2); }
+        if (look.glow && r.maxA > 0.3) { ctx.shadowColor = "rgba(255,70,84,.95)"; ctx.shadowBlur = 6 * fit.s * Math.min(1, r.maxA / 2); }
         if (r.maxA > 0.18) {
           ctx.save(); ctx.globalAlpha = Math.min(0.72, 0.18 + r.maxA * 0.14);
           ctx.strokeStyle = "rgba(244,247,251,.98)"; ctx.lineWidth = th * 0.62;
@@ -1102,7 +1104,8 @@
           for (let k = 0; k <= 40; k++) {
             const u = k / 40;
             const x = xL + (xR - xL) * u;
-            const y = y0 + Math.sin(2 * Math.PI * 8 * t + u * Math.PI * 2.2) * 7.2 * Math.sin(Math.PI * u);
+            const lane = gB * 0.25;
+            const y = y0 + Math.sin(2 * Math.PI * 28 * t + u * Math.PI * 2.2) * lane * 0.82 * Math.sin(Math.PI * u);
             if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y);
           }
           ctx.strokeStyle = "rgba(255,236,238,.98)";
@@ -1118,13 +1121,13 @@
             ctx.save();
             /* Marker sits on the board; the 3D fingertip covers it from above. */
             ctx.globalCompositeOperation = "source-over";
-            ctx.fillStyle = "rgba(255,59,74," + (0.16 + 0.28 * fade2).toFixed(3) + ")";
-            ctx.beginPath(); ctx.arc(pressX(fret), y0, 8 + 3 * (1 - fade2), 0, 7); ctx.fill();
-            ctx.strokeStyle = "rgba(255,59,74," + (0.32 + 0.62 * fade2).toFixed(3) + ")";
-            ctx.lineWidth = 2.2 + 1.4 * fade2;
-            ctx.shadowColor = "rgba(225,6,28," + (0.35 + 0.6 * fade2).toFixed(3) + ")";
-            ctx.shadowBlur = 8 + 10 * fade2;
-            ctx.beginPath(); ctx.arc(pressX(fret), y0, 10 + 5 * (1 - fade2), 0, 7); ctx.stroke();
+            ctx.fillStyle = "rgba(255,59,74," + (0.12 + 0.20 * fade2).toFixed(3) + ")";
+            ctx.beginPath(); ctx.arc(pressX(fret), y0, 6 + 2 * (1 - fade2), 0, 7); ctx.fill();
+            ctx.strokeStyle = "rgba(255,59,74," + (0.28 + 0.48 * fade2).toFixed(3) + ")";
+            ctx.lineWidth = 1.6 + 0.8 * fade2;
+            ctx.shadowColor = "rgba(225,6,28," + (0.22 + 0.38 * fade2).toFixed(3) + ")";
+            ctx.shadowBlur = 4 + 5 * fade2;
+            ctx.beginPath(); ctx.arc(pressX(fret), y0, 7.5 + 2.5 * (1 - fade2), 0, 7); ctx.stroke();
             ctx.restore();
           }
         }
@@ -2372,7 +2375,7 @@
       try {
         drawNeckPanel(true);
       } finally { fit = f0; ctx.restore(); }
-      setStage(); ctx.save(); ctx.globalAlpha = 0.55 * zk; ctx.strokeStyle = "#f5c400"; ctx.lineWidth = 2; ctx.strokeRect(1, BOT + 1, W - 2, BH - 2); ctx.restore();
+      setStage(); ctx.save(); ctx.globalAlpha = 0.55 * zk; ctx.strokeStyle = "#d7dee8"; ctx.lineWidth = 2; ctx.strokeRect(1, BOT + 1, W - 2, BH - 2); ctx.restore();
     } else {
       ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH); ctx.clip();
       drawFret(t, dt, shapeF, aheadF, lastOnset, notes);
@@ -2431,8 +2434,8 @@
     ctx.save();
     ctx.strokeStyle = "rgba(255,59,74," + (0.35 + 0.55 * a).toFixed(3) + ")";
     ctx.lineWidth = 3.2;
-    ctx.shadowColor = "rgba(225,6,28,.9)"; ctx.shadowBlur = 14;
-    ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.stroke();
+    ctx.shadowColor = "rgba(225,6,28,.9)"; ctx.shadowBlur = 6;
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.stroke();
     ctx.restore();
   }
   const frame0 = frame;

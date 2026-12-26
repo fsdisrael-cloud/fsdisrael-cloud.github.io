@@ -1,4 +1,4 @@
-/* X-BASS 5.0.6: seamless wrist cuff, vibrating 3D strings, under-finger fret glow. */
+/* X-BASS 5.0.7: taut steel-string vibration, under-finger fret glow, studio screens. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -27,6 +27,7 @@
   let stringGroup = null, stringMeshes = [];
   let lastNoteKey = "", lastOnsetT = -1e9;
   const restQ = { left: {}, right: {} };
+  const FRETBOARD_TOP_Y = 4;
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -225,6 +226,7 @@
       o.castShadow = true;
       o.receiveShadow = true;
       o.frustumCulled = false;
+      o.renderOrder = 5;
     });
   }
 
@@ -393,6 +395,7 @@
       transparent: true,
       opacity: 0.0,
       depthWrite: false,
+      depthTest: true,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide
     });
@@ -401,6 +404,7 @@
       transparent: true,
       opacity: 0.0,
       depthWrite: false,
+      depthTest: true,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide
     });
@@ -412,6 +416,7 @@
       transparent: true,
       opacity: 0.0,
       depthWrite: false,
+      depthTest: true,
       blending: THREE.AdditiveBlending
     }));
     [pluckRing, pluckGlow].forEach((m) => {
@@ -419,9 +424,9 @@
       m.visible = false;
       scene.add(m);
     });
-    /* Fret glow lives on the board plane so the 3D fingertip occludes it instead of wearing it as a halo. */
+    /* Fret glow sits flush on the rosewood plane so the 3D fingertip occludes it. */
     [fretHalo, fretCore].forEach((m) => {
-      m.renderOrder = 1;
+      m.renderOrder = 0;
       m.material.depthTest = true;
       m.material.depthWrite = false;
       m.visible = false;
@@ -436,32 +441,35 @@
     const segs = 36;
     for (let p = 0; p < 2; p++) {
       for (let i = 0; i < 6; i++) {
-        const geo = new THREE.BufferGeometry();
-        const pos = new Float32Array((segs + 1) * 2 * 3);
-        const idx = [];
-        for (let k = 0; k < segs; k++) {
-          const a = k * 2, b = a + 1, c = a + 2, d = a + 3;
-          idx.push(a, b, c, b, d, c);
+        for (let g = 0; g < 3; g++) {
+          const geo = new THREE.BufferGeometry();
+          const pos = new Float32Array((segs + 1) * 2 * 3);
+          const idx = [];
+          for (let k = 0; k < segs; k++) {
+            const a = k * 2, b = a + 1, c = a + 2, d = a + 3;
+            idx.push(a, b, c, b, d, c);
+          }
+          geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+          geo.setIndex(idx);
+          const mat = new THREE.MeshBasicMaterial({
+            color: g ? 0xffe8ea : 0xf4f7fb,
+            transparent: true,
+            opacity: 0.0,
+            depthWrite: false,
+            depthTest: true,
+            side: THREE.DoubleSide
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.frustumCulled = false;
+          mesh.renderOrder = 2;
+          mesh.visible = false;
+          mesh.userData.panel = p ? "bot" : "top";
+          mesh.userData.string = i;
+          mesh.userData.segs = segs;
+          mesh.userData.ghost = g;
+          stringGroup.add(mesh);
+          stringMeshes.push(mesh);
         }
-        geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-        geo.setIndex(idx);
-        const mat = new THREE.MeshBasicMaterial({
-          color: 0xf4f7fb,
-          transparent: true,
-          opacity: 0.0,
-          depthWrite: false,
-          depthTest: true,
-          side: THREE.DoubleSide
-        });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.frustumCulled = false;
-        mesh.renderOrder = 2;
-        mesh.visible = false;
-        mesh.userData.panel = p ? "bot" : "top";
-        mesh.userData.string = i;
-        mesh.userData.segs = segs;
-        stringGroup.add(mesh);
-        stringMeshes.push(mesh);
       }
     }
     scene.add(stringGroup);
@@ -491,15 +499,23 @@
       const xFret = panel === "bot" && fret > 0 ? XBassStage33.pressX(fret) : x1;
       const segs = mesh.userData.segs;
       const pos = mesh.geometry.attributes.position.array;
-      const thick = Math.max(2.2, ((panel === "bot" ? G.thB[i] : G.thT[i]) || 2) * (fit.s / dpr) * 0.78);
-      const amp = (11.5 + 3.4 * life.pulse) * life.fade * (panel === "bot" ? 1.05 : 1.22);
-      const w = 2 * Math.PI * (22 + i * 1.4);
+      const spacing = Math.abs(panel === "bot"
+        ? ((G.syB[1] || 0) - (G.syB[0] || 0))
+        : ((G.syT[1] || 0) - (G.syT[0] || 0))) || 23;
+      /* Taut roundwound: max lateral excursion stays inside ~25% of one string lane. */
+      const lane = spacing * 0.25;
+      const ghost = mesh.userData.ghost | 0;
+      const amp = lane * (ghost ? 0.18 : 0.86) * life.fade * (0.90 + 0.10 * life.pulse);
+      const thick = Math.max(ghost ? 1.1 : 2.0, ((panel === "bot" ? G.thB[i] : G.thT[i]) || 2) * (fit.s / dpr) * (ghost ? 0.42 : 0.72));
+      const w = 2 * Math.PI * (58 + i * 3.2);
+      const shimmer = ghost ? Math.sin(life.age * (92 + ghost * 17) + ghost) * lane * 0.12 * life.fade : 0;
       for (let k = 0; k <= segs; k++) {
         const u = k / segs;
         const xStage = panel === "bot" ? (x0 + (Math.min(x1, xFret) - x0) * u) : (x0 + (x1 - x0) * u);
         const uu = panel === "bot" && fret > 0 ? clamp((xStage - 8) / Math.max(1, xFret - 8), 0, 1) : u;
-        const standing = Math.sin(Math.PI * uu) * Math.cos(w * life.age) + 0.32 * Math.sin(2 * Math.PI * uu) * Math.cos(2.04 * w * life.age);
-        const yStage = y0 + standing * amp;
+        const standing = Math.sin(Math.PI * uu) * Math.cos(w * life.age) + 0.22 * Math.sin(2 * Math.PI * uu) * Math.cos(2.08 * w * life.age);
+        let yStage = y0 + standing * amp + shimmer * Math.sin(Math.PI * uu);
+        yStage = clamp(yStage, y0 - lane, y0 + lane);
         const world = stageToWorld(fit, dpr, xStage, yStage, hostW, hostH);
         const o0 = k * 6;
         pos[o0] = world.x; pos[o0 + 1] = world.y + thick; pos[o0 + 2] = 18;
@@ -508,8 +524,13 @@
       mesh.geometry.attributes.position.needsUpdate = true;
       mesh.geometry.computeBoundingSphere();
       const pulse = 0.42 + 0.5 * life.pulse;
-      mesh.material.color.setRGB(1, 0.78 + 0.18 * life.pulse, 0.80 + 0.16 * life.pulse);
-      mesh.material.opacity = pulse;
+      if (ghost) {
+        mesh.material.color.setRGB(1, 0.86, 0.88);
+        mesh.material.opacity = (0.16 + 0.22 * life.pulse) * life.fade;
+      } else {
+        mesh.material.color.setRGB(1, 0.78 + 0.18 * life.pulse, 0.80 + 0.16 * life.pulse);
+        mesh.material.opacity = pulse;
+      }
       mesh.visible = true;
     });
   }
@@ -577,12 +598,15 @@
       const px = XBassStage33.pressX(fret);
       const sy = view.BOT + G.syB[clamp(string, 0, G.syB.length - 1)];
       const spot = stageToWorld(botFit, dpr, px, sy, hostW, hostH);
-      const haloR = Math.max(11, 16 * spot.px) * (1.05 + 0.18 * Math.sin(life.age * 7.5) * life.fade);
-      /* Sit the marker on the fretboard plane, under the fretting fingertip (hand root is z≈22). */
-      placeFx(fretHalo, spot.x, spot.y, 7.2, haloR, haloR * 0.78);
-      fretHalo.material.opacity = 0.22 + 0.64 * life.fade;
-      placeFx(fretCore, spot.x, spot.y, 6.8, haloR * 0.42, haloR * 0.34);
-      fretCore.material.opacity = 0.16 + 0.40 * life.fade;
+      const haloR = Math.max(8, 11 * spot.px) * (1.02 + 0.10 * Math.sin(life.age * 7.5) * life.fade);
+      /* Flush on the rosewood: fingertip depth sits above this plane, so the pad covers the glow. */
+      const glowZ = FRETBOARD_TOP_Y + 0.002;
+      placeFx(fretHalo, spot.x, spot.y, glowZ, haloR, haloR * 0.72);
+      fretHalo.material.opacity = 0.20 + 0.52 * life.fade;
+      fretHalo.material.depthTest = true;
+      placeFx(fretCore, spot.x, spot.y, glowZ, haloR * 0.38, haloR * 0.30);
+      fretCore.material.opacity = 0.14 + 0.32 * life.fade;
+      fretCore.material.depthTest = true;
     } else {
       fretHalo.visible = false;
       fretCore.visible = false;
@@ -616,7 +640,7 @@
     const a = stageToWorld(fit, dpr, x0, y0, hostW, hostH);
     const b = stageToWorld(fit, dpr, x1, y1, hostW, hostH);
     mesh.visible = true;
-    mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, 2);
+    mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, FRETBOARD_TOP_Y);
     mesh.scale.set(Math.abs(b.x - a.x), Math.abs(b.y - a.y), 1);
   }
 
@@ -697,8 +721,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.0.6"),
-      loader.loadAsync("assets/hands/right.glb?v=5.0.6")
+      loader.loadAsync("assets/hands/left.glb?v=5.0.7"),
+      loader.loadAsync("assets/hands/right.glb?v=5.0.7")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -799,7 +823,10 @@
     const tip = stageToWorld(fit, dpr, px, sy, hostW, hostH);
     const fretSpan = Math.abs(XBassStage33.pressX(4) - XBassStage33.pressX(1)) * tip.px;
     const neckPx = (G.boardBotB - G.boardTopB) * tip.px;
-    const scale = Math.max(fretSpan * 5.6, neckPx * 7.2, 920 * tip.px);
+    const portrait = !!(view.portraitSplit || (hostH > hostW + 8));
+    let scale = Math.max(fretSpan * 5.6, neckPx * 7.2, 920 * tip.px);
+    /* Portrait neck zoom made the claw so large the pressing pad missed the fret glow. */
+    if (portrait) scale = Math.min(scale, Math.max(fretSpan * 4.8, neckPx * 4.4, 700 * tip.px));
     const pressIdx = press >= 0 ? press : 0;
 
     resetPose("left", left.bones);
@@ -844,6 +871,11 @@
       const wp = worldOf(tipBone);
       left.root.position.x += tip.x - wp.x;
       left.root.position.y += tip.y - wp.y;
+      /* Seat the visual pad on the fret marker so the glow sits under the fingertip. */
+      left.root.position.x += portrait ? 0 : 2;
+      left.root.position.y += portrait ? 0 : 0;
+      /* Keep the pressing pad in front of the board so the fret glow cannot paint over the fingertip. */
+      left.root.position.z += (FRETBOARD_TOP_Y + 9.5) - wp.z;
       left.root.updateMatrixWorld(true);
     }
     left.root.visible = true;

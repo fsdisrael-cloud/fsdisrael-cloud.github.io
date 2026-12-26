@@ -577,7 +577,7 @@
       const bw = Math.min(320, Math.max(220, vw - 36));
       const bh = 52;
       const left = Math.round((vw - bw) / 2);
-      const top0 = Math.round(Math.max(fit.oy + fit.dh + 16, vh * 0.56));
+      const top0 = Math.round(Math.min(vh - 3 * (bh + 10) - 36, fit.oy + fit.dh + 22));
       ["hit-new", "hit-saved", "hit-go"].forEach((id, i) => {
         const el = $(id);
         if (!el) return;
@@ -811,6 +811,8 @@
     state.lyricSynced = true;
   }
   function playLibrary(song) {
+    state.jam50 = false;
+    const playView = $("view-play"); if (playView) playView.classList.remove("jam-mode");
     loadSongTiming("lib37:" + song.id);   // 3.7 notes are new - old manual offsets for the old riffs no longer apply
     autoSyncSong(song);
     if (song.bpm) setBpm(song.bpm);
@@ -1184,7 +1186,7 @@
     if (!slot) return;
     const face = $("backing-face");
     if (face) face.remove();
-    /* 5.0.6: keep the compact top-right song player visible even if chart fallback starts. */
+    /* 5.0.7: keep the compact top-right song player visible even if chart fallback starts. */
     slot.style.display = "";
     slot.querySelectorAll("iframe").forEach((fr) => { fr.style.visibility = ""; });
   }
@@ -1287,6 +1289,7 @@
     stopChartFallback();
     try { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
     if (mediaEl && !mediaEl.paused) mediaEl.pause();
+    freeRun = false;
     setPlayingFlag(false);
   }
   function applySpeed() {
@@ -1376,7 +1379,8 @@
   }
   let drumPrevT = null;
   function drumTick(noteT, playing) {
-    if (!window.XBassSynth40 || !XBassSynth40.drum || !playing || !chartFallback) { drumPrevT = noteT; return; }
+    const jamGroove = !!(state.jam50 && playing);
+    if (!window.XBassSynth40 || !XBassSynth40.drum || !playing || !(chartFallback || jamGroove)) { drumPrevT = noteT; return; }
     if (drumPrevT != null && noteT > drumPrevT && noteT - drumPrevT < 0.35) {
       const eighth = 60 / (state.bpm || 96) / 2;
       const i0 = Math.floor(Math.max(0, drumPrevT) / eighth + 1e-6);
@@ -1466,10 +1470,21 @@
     state.track = null;
     state.lyricQuery = null;
     state.words = [];
+    freeTime = 0;
+    freeRun = true;
+    setPlayingFlag(true);
     setPlayTitle("JAM / FREE PLAY");
     const jam = $("btn-jam"); if (jam) { jam.classList.add("on"); jam.setAttribute("aria-pressed", "true"); }
+    try {
+      if (window.XBassSynth40) XBassSynth40.unlock();
+      if (window.XBassSettings33 && XBassSettings33.prefs) XBassSettings33.prefs.metronome = true;
+    } catch (e) {}
+    const metro = $("btn-metro");
+    if (metro) { metro.classList.add("on"); metro.setAttribute("aria-pressed", "true"); }
     go("play");
-    paintLive({ rest: true }, 0, false);
+    const playView = $("view-play"); if (playView) playView.classList.add("jam-mode");
+    paintLive({ rest: true }, 0, true);
+    const pill = $("live-pill"); if (pill) pill.textContent = "JAM · tap any fret · groove";
     const badge = $("note-badge"); if (badge) badge.textContent = "JAM · tap any fret";
   }
   function practiceFrame(dt) {
@@ -1941,6 +1956,18 @@
       b.classList.toggle("hot", on && cents != null);
       b.classList.toggle("in", on && cents != null && tuneDir === 0);
     });
+    const meter = $("tune-meter");
+    if (meter) {
+      const leds = meter.querySelectorAll("i");
+      const n = leds.length;
+      const mid = (n - 1) / 2;
+      const pos = cents == null ? -1 : mid + (clamp(cents, -50, 50) / 50) * mid;
+      leds.forEach((led, i) => {
+        const dist = pos < 0 ? 99 : Math.abs(i - pos);
+        led.classList.toggle("on", dist < 0.85);
+        led.classList.toggle("in", cents != null && Math.abs(cents) <= 7 && Math.abs(i - mid) < 1.2);
+      });
+    }
     if (freq && freq >= 28 && freq <= 220) {
       const midi = Math.round(69 + 12 * Math.log2(freq / 440));
       $("tune-name").textContent = pitchOctave(midi);
