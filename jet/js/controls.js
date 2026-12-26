@@ -3,9 +3,9 @@
 //  - Tilt: top of the phone toward the sky = nose up, toward the ground = nose down (fixed, no invert option).
 //    Neutral is calibrated to how the phone is held at the first tap, and again after a screen rotation.
 //    Works in portrait and landscape: gravity is rotated into the current screen frame.
-//  - Joystick (bottom right, joystick ALONE): drag the stick. No weapons on it.
-//    b64: hold it fully left/right (or push past the rim) = continuous 360 barrel roll for as long as you hold. Desktop: Q/E roll too.
-//  - Weapons (bottom left, separate buttons): GUN (hold), MISSILE, BOMB. The gun also auto-fires on a target in the cone.
+//  - Joystick (bottom right): drag the stick to steer pitch & roll. A short tap / red-trigger press fires the active weapon.
+//    Hold the still stick (or GUN) for continuous cannon bursts. Desktop: Q/E roll too.
+//  - Weapons (bottom bar): tap GUN / MSL / BOMB / MOAB / SHIELD to select AND fire/activate immediately.
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
@@ -47,6 +47,7 @@ export function createControls() {
   let rawPitch = 0, rawRoll = 0, smPitch = 0, smRoll = 0;
   let zeroPitch = 35, zeroRoll = 0, wantCal = true, calAt = 0;
   let tgtEdge = 0, mslHeld = false, bombHeld = false, gunHeld = false, rocketEdge = false, bombEdge = false, viewEdge = false, boostKey = false, flareEdge = false, brakeHeld = false, brakeKey = false;
+  let moabEdge = false, shieldEdge = false, selectedWpn = "missile", gunPulseTO = 0;
   // b24 one-finger mode: double-tap the stick = missile, triple-tap = bomb (short taps with almost no deflection, so they never move the jet)
   let tapN = 0, tapLast = 0, tapTO = 0, holdTO = 0, stickGun = false, rollEdge = 0, flickDir = 0, flickAt = -1000;
   let mslAnim = 0, bombAnim = 0;
@@ -158,6 +159,30 @@ export function createControls() {
   function rememberTouches(e) {
     if (e && e.touches) liveTouches = e.touches;
   }
+  function paintWpnSel() {
+    document.querySelectorAll("#weapons .wbtn").forEach((b) => {
+      const id = b.dataset.w || (b.id === "btn-moab" ? "moab" : b.id === "btn-shield" ? "shield" : "");
+      b.classList.toggle("sel", id === selectedWpn);
+    });
+  }
+  function selectWeapon(id) {
+    if (!id) return selectedWpn;
+    selectedWpn = id;
+    paintWpnSel();
+    return selectedWpn;
+  }
+  function fireSelected() {
+    if (!enabled) return;
+    const w = selectedWpn || "missile";
+    if (w === "gun") {
+      gunHeld = true; stickGun = true; say("gun");
+      clearTimeout(gunPulseTO);
+      gunPulseTO = setTimeout(() => { if (!joy.lp && !joy.active) { gunHeld = false; stickGun = false; } }, 220);
+    } else if (w === "bomb") { bombEdge = true; bombAnim = 0.32; say("bomb"); }
+    else if (w === "moab") { moabEdge = true; say("moab"); }
+    else if (w === "shield") { shieldEdge = true; say("shield"); }
+    else { rocketEdge = true; mslAnim = 0.28; say("missile"); }
+  }
   function releaseStick(hard = false) {
     joy.active = false; joy.id = null; joy.od = 0;
     joy.x = 0; joy.y = 0;
@@ -196,7 +221,7 @@ export function createControls() {
         joy.active = true; joy.id = id; joy.sx = x; joy.sy = y; joy.px0 = x; joy.py0 = y; joy.maxPx = 0; joy.t0 = performance.now(); joy.maxd = 0; joy.side = 0; joy.flickPhase = 0; joy.flickSide = 0; joy.flickT = 0;
         // b71: long press with no move (>=240 ms, <12 px) = machine gun while held
         joy.dragged = false; joy.lp = false; clearTimeout(holdTO);
-        holdTO = setTimeout(() => { if (joy.active && enabled && !joy.dragged && (joy.maxPx || 0) < 12) { joy.lp = true; stickGun = true; clearTimeout(tapTO); tapN = 0; say("gun"); } }, 240);
+        holdTO = setTimeout(() => { if (joy.active && enabled && !joy.dragged && (joy.maxPx || 0) < 22) { joy.lp = true; stickGun = true; gunHeld = true; clearTimeout(tapTO); tapN = 0; say("gun"); } }, 220);
         say("stick");
       },
       move(e, id, x, y) {
@@ -220,7 +245,7 @@ export function createControls() {
           } else if (ax > 0.68) { joy.flickPhase = 1; joy.flickSide = side; joy.flickT = now; }
         }
         joy.maxPx = Math.max(joy.maxPx || 0, Math.hypot(x - joy.px0, y - joy.py0));   // b70: peak finger travel in px
-        if (joy.maxPx >= 12) { joy.dragged = true; clearTimeout(holdTO); if (stickGun) { stickGun = false; joy.lp = false; } }   // b71: a drag steers only and stops the long-press gun
+        if (joy.maxPx >= 22) { joy.dragged = true; clearTimeout(holdTO); if (stickGun) { stickGun = false; joy.lp = false; gunHeld = false; } }   // a drag steers only and stops the long-press gun
       },
       up(e, id, eventType) {
         if (!(joy.active && id === joy.id)) return;
@@ -228,30 +253,20 @@ export function createControls() {
         joy.x = finite(joy.x); joy.y = finite(joy.y);
         const now = e.timeStamp || performance.now();   // input time, not handler time: robust when a frame is slow
         clearTimeout(holdTO);
-        const wasGun = stickGun || joy.lp; stickGun = false; joy.lp = false;
-        if (eventType === "pointercancel" || eventType === "touchcancel") { clearTimeout(tapTO); tapN = 0; joy.x = joy.y = 0; return; }
+        const wasGun = stickGun || joy.lp; stickGun = false; joy.lp = false; gunHeld = false;
+        if (eventType === "pointercancel" || eventType === "touchcancel" || eventType === "lostpointercapture") { clearTimeout(tapTO); tapN = 0; joy.x = joy.y = 0; return; }
         joy.x = 0; joy.y = 0;
-        if (wasGun) { clearTimeout(tapTO); tapN = 0; return; }   // b71: long-press gun ends on release, never a missile/bomb
-        // b72: restore two quick left/right stick nudges = evade barrel-roll dodge (uses performance.now() consistently)
+        if (wasGun) { clearTimeout(tapTO); tapN = 0; return; }   // long-press gun ends on release
         const held = performance.now() - (joy.t0 || 0);
         if (enabled && joy.side && held < 270) {
           const fnow = performance.now();
           if (joy.side === flickDir && fnow - flickAt < 500) { rollEdge = joy.side * 2; flickAt = -1000; clearTimeout(tapTO); tapN = 0; say("roll"); return; }
           else { flickDir = joy.side; flickAt = fnow; }
         }
-        // Barrel rolls come only from two fast side flicks on the stick. A tap never rolls.
-        const isTap = enabled && held <= 240 && !joy.dragged && (joy.maxPx || 0) < 12;
-        if (isTap) {
-          const tnow = performance.now();
-          if (tapN >= 1 && tnow - tapLast <= 220) {
-            clearTimeout(tapTO); tapN = 0; bombEdge = true; bombAnim = 0.32; say("bomb");
-          } else {
-            tapN = 1; tapLast = tnow;
-            rocketEdge = true; mslAnim = 0.28; say("missile");
-            clearTimeout(tapTO);
-            tapTO = setTimeout(() => { tapN = 0; }, 220);
-          }
-        } else { clearTimeout(tapTO); tapN = 0; }
+        // Short still tap / red-trigger press fires the currently selected weapon. Drag never fires.
+        const isTap = enabled && held <= 360 && !joy.dragged && (joy.maxPx || 0) < 22;
+        if (isTap) { clearTimeout(tapTO); tapN = 0; fireSelected(); }
+        else { clearTimeout(tapTO); tapN = 0; }
       },
     });
     root.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -274,12 +289,16 @@ export function createControls() {
     const bGun = root.querySelector('[data-w="gun"]'), bMsl = root.querySelector('[data-w="missile"]'), bBomb = root.querySelector('[data-w="bomb"]');
     const own = { gun: null, msl: null, bomb: null, up: null, dn: null };
     const halt = (e) => { e?.stopPropagation?.(); e?.preventDefault?.(); };
-    bindTP(bGun, { down(e, id) { halt(e); own.gun = id; gunHeld = true; press(bGun, true); say("gun"); }, up(e, id) { halt(e); if (id === own.gun) { own.gun = null; gunHeld = false; press(bGun, false); } } });
-    bindTP(bMsl, { down(e, id) { halt(e); own.msl = id; if (enabled) { rocketEdge = true; mslHeld = true; mslAnim = 0.28; } press(bMsl, true); say("missile"); }, up(e, id) { halt(e); if (id === own.msl) { own.msl = null; mslHeld = false; press(bMsl, false); } } });
+    bindTP(bGun, { down(e, id) { halt(e); own.gun = id; selectWeapon("gun"); gunHeld = true; press(bGun, true); say("gun"); }, up(e, id) { halt(e); if (id === own.gun) { own.gun = null; gunHeld = false; press(bGun, false); } } });
+    bindTP(bMsl, { down(e, id) { halt(e); own.msl = id; selectWeapon("missile"); if (enabled) { rocketEdge = true; mslHeld = true; mslAnim = 0.28; } press(bMsl, true); say("missile"); }, up(e, id) { halt(e); if (id === own.msl) { own.msl = null; mslHeld = false; press(bMsl, false); } } });
     bMsl.addEventListener("jet-fwd", () => { if (enabled) rocketEdge = true; press(bMsl, true); setTimeout(() => press(bMsl, false), 140); say("missile"); });
     bBomb.addEventListener("jet-fwd", () => { bombEdge = true; press(bBomb, true); setTimeout(() => press(bBomb, false), 140); say("bomb"); });
     bGun.addEventListener("jet-fwd", () => { gunHeld = true; setTimeout(() => { gunHeld = false; }, 250); say("gun"); });
-    bindTP(bBomb, { down(e, id) { halt(e); own.bomb = id; bombEdge = true; bombHeld = true; bombAnim = 0.32; press(bBomb, true); say("bomb"); }, up(e, id) { halt(e); if (id === own.bomb) { own.bomb = null; bombHeld = false; press(bBomb, false); } } });
+    bindTP(bBomb, { down(e, id) { halt(e); own.bomb = id; selectWeapon("bomb"); bombEdge = true; bombHeld = true; bombAnim = 0.32; press(bBomb, true); say("bomb"); }, up(e, id) { halt(e); if (id === own.bomb) { own.bomb = null; bombHeld = false; press(bBomb, false); } } });
+    const bMoab = document.getElementById("btn-moab"), bShield = document.getElementById("btn-shield");
+    if (bMoab) bindTP(bMoab, { down(e, id) { halt(e); selectWeapon("moab"); press(bMoab, true); say("moab"); }, up(e, id) { halt(e); press(bMoab, false); } });
+    if (bShield) bindTP(bShield, { down(e, id) { halt(e); selectWeapon("shield"); press(bShield, true); say("shield"); }, up(e, id) { halt(e); press(bShield, false); } });
+    paintWpnSel();
     const bUp = root.querySelector('[data-w="tgt-up"]'), bDn = root.querySelector('[data-w="tgt-dn"]');
     if (bUp) bindTP(bUp, { down(e, id) { tgtEdge = -1; press(bUp, true); say("tgt"); }, up(e, id) { press(bUp, false); } });
     if (bDn) bindTP(bDn, { down(e, id) { tgtEdge = 1; press(bDn, true); say("tgt"); }, up(e, id) { press(bDn, false); } });
@@ -413,21 +432,26 @@ export function createControls() {
   for (const ev of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
     window.addEventListener(ev, (e) => {
       rememberTouches(e);
-      if (ev !== "touchstart") watchStickTouches(e);
     }, { capture: true, passive: ev === "touchmove" || ev === "touchstart" });
   }
-  for (const ev of ["pointerup", "pointercancel"]) {
+  // Safety net AFTER the stick's own touchend/pointerup so a short tap can still fire.
+  for (const ev of ["touchend", "touchcancel"]) {
     window.addEventListener(ev, (e) => {
-      if (joy.active && typeof joy.id === "string" && joy.id === "p" + e.pointerId) releaseStick(true);
-      else if (e.pointerType === "touch" && joy.active) {
-        requestAnimationFrame(() => {
-          if (!joy.active) return;
-          if (!liveTouches || liveTouches.length === 0 || !stickTouchAlive(liveTouches)) releaseStick(true);
-        });
-      } else if (e.touches && e.touches.length === 0) releaseStick(true);
-    }, { capture: true });
+      rememberTouches(e);
+      requestAnimationFrame(() => watchStickTouches(e));
+    }, { capture: false, passive: true });
   }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseStick(true); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    window.addEventListener(ev, (e) => {
+      requestAnimationFrame(() => {
+        if (joy.active && typeof joy.id === "string" && joy.id === "p" + e.pointerId) releaseStick(true);
+        else if (e.pointerType === "touch" && joy.active) {
+          if (!liveTouches || liveTouches.length === 0 || !stickTouchAlive(liveTouches)) releaseStick(true);
+        } else if (e.touches && e.touches.length === 0) releaseStick(true);
+      });
+    }, { capture: false });
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { releaseStick(true); gunHeld = false; stickGun = false; brakeHeld = false; } });
   window.addEventListener("pagehide", () => releaseStick(true));
   window.addEventListener("blur", () => releaseStick(true));
   window.addEventListener("resize", () => { releaseStick(true); keepHotasOnScreen(); });
@@ -439,12 +463,15 @@ export function createControls() {
   return {
     set lookBack(v) { LB = !!v; }, get lookBack() { return LB; },
     stick, look, update, mountStick, bindWeapons, bindAux, bindLookSurface, bindLoops() {},
-    setEnabled(v) { enabled = v; if (!v) { gunHeld = false; stickGun = false; clearTimeout(holdTO); clearTimeout(tapTO); tapN = 0; brakeHeld = false; joy.active = false; lk.active = false; joy.x = joy.y = 0; stick.pitch = 0; stick.roll = 0; } },
+    setEnabled(v) { enabled = v; if (!v) { gunHeld = false; stickGun = false; clearTimeout(holdTO); clearTimeout(tapTO); clearTimeout(gunPulseTO); tapN = 0; brakeHeld = false; joy.active = false; lk.active = false; joy.x = joy.y = 0; stick.pitch = 0; stick.roll = 0; moabEdge = false; shieldEdge = false; rocketEdge = false; bombEdge = false; } else paintWpnSel(); },
     debugStick(pitch, roll) { joy.active = pitch || roll ? true : false; joy.id = "debug"; joy.x = roll || 0; joy.y = pitch || 0; if (!joy.active) { joy.x = 0; joy.y = 0; } },
     setLookMode(m) { lookMode = m; }, resetLook() { look.yaw = 0; look.pitch = 0; },
     gunHeld: () => gunHeld || stickGun,   // b71: stick long-press = machine gun
     consumeRocket() { const v = rocketEdge || mslHeld; rocketEdge = false; return v; },
     consumeBomb() { const v = bombEdge || bombHeld; bombEdge = false; return v; },
+    consumeMoab() { const v = moabEdge; moabEdge = false; return v; },
+    consumeShield() { const v = shieldEdge; shieldEdge = false; return v; },
+    selectWeapon, selectedWeapon: () => selectedWpn, fireSelected,
     /** b64: -1 / 0 / +1 continuous-roll request (Q/E, stick past its rim, tilt past full). */
     rollKey() { return 0; },
     consumeLoop() { const n = rollEdge; rollEdge = 0; return n; },

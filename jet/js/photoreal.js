@@ -108,7 +108,6 @@ function healSkyHorizon(img) {
   const W = c.width, H = c.height;
   const data = g.getImageData(0, 0, W, H);
   const px = data.data;
-  const y0 = Math.floor(H * (0.5 - 0.08)), y1 = Math.ceil(H * (0.5 + 0.08));
   const rowAvg = (y) => {
     let r = 0, gc = 0, b = 0, n = 0;
     const yy = Math.max(0, Math.min(H - 1, y));
@@ -117,28 +116,46 @@ function healSkyHorizon(img) {
     }
     return [r / n, gc / n, b / n];
   };
-  const topC = rowAvg(Math.floor(H * 0.40));
-  const botC = rowAvg(Math.floor(H * 0.62));
+  // Keep the cloud deck. Wipe only the streaked cloud-base / horizon band into a smooth haze.
+  const cloudC = rowAvg(Math.floor(H * 0.34));
   const haze = [
-    Math.min(210, topC[0] * 0.42 + 118),
-    Math.min(226, topC[1] * 0.48 + 132),
-    Math.min(242, Math.max(topC[2], botC[2]) * 0.55 + 150),
+    Math.min(196, cloudC[0] * 0.18 + 118),
+    Math.min(214, cloudC[1] * 0.22 + 142),
+    Math.min(236, Math.max(cloudC[2], 176) * 0.22 + 168),
   ];
-  for (let y = y0; y <= y1; y++) {
-    const t = (y - y0) / Math.max(1, y1 - y0);
-    const fade = Math.sin(Math.PI * t);
+  const sea = [72, 128, 184];
+  const yCloud = Math.floor(H * 0.472);
+  const yHor = Math.floor(H * 0.505);
+  const ySea = Math.min(H - 1, Math.ceil(H * 0.74));
+  const blurR = Math.max(12, Math.round(W / 48));
+  const src = new Uint8ClampedArray(px);
+  const sampleBlur = (x, y) => {
+    let r = 0, gc = 0, b = 0, n = 0;
+    const yy = Math.max(0, Math.min(H - 1, y));
+    for (let dx = -blurR; dx <= blurR; dx += 2) {
+      const xx = (x + dx + W) % W;
+      const i = (yy * W + xx) * 4;
+      r += src[i]; gc += src[i + 1]; b += src[i + 2]; n++;
+    }
+    return [r / n, gc / n, b / n];
+  };
+  for (let y = yCloud; y <= ySea; y++) {
+    const toHor = Math.max(0, Math.min(1, (y - yCloud) / Math.max(1, yHor - yCloud)));
+    const toSea = Math.max(0, Math.min(1, (y - yHor) / Math.max(1, ySea - yHor)));
+    const wipe = y < yHor ? (0.22 + 0.78 * toHor) : 1;
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
-      const r = px[i], gc = px[i + 1], b = px[i + 2];
-      const beige = r > 150 && gc > 132 && r > b + 16 && gc > b + 6;
-      const warm = r > b + 10 && gc > b + 4;
-      const k = beige ? (0.82 + 0.16 * fade) : warm ? (0.46 + 0.28 * fade) : (0.18 + 0.16 * fade);
-      const hr = haze[0] * (1 - t) + botC[0] * t * 0.35 + topC[0] * (1 - t) * 0.25;
-      const hg = haze[1] * (1 - t) + botC[1] * t * 0.35 + topC[1] * (1 - t) * 0.25;
-      const hb = haze[2] * (1 - t) + Math.max(botC[2], haze[2]) * t * 0.45 + topC[2] * (1 - t) * 0.25;
-      px[i] = r * (1 - k) + hr * k;
-      px[i + 1] = gc * (1 - k) + hg * k;
-      px[i + 2] = b * (1 - k) + hb * k;
+      const soft = sampleBlur(x, yCloud);
+      const hr = haze[0] * (1 - toHor * 0.35) + sea[0] * toHor * 0.18;
+      const hg = haze[1] * (1 - toHor * 0.28) + sea[1] * toHor * 0.18;
+      const hb = haze[2] * (1 - toHor * 0.18) + sea[2] * toHor * 0.22;
+      const tr = hr * (1 - toSea) + sea[0] * toSea;
+      const tg = hg * (1 - toSea) + sea[1] * toSea;
+      const tb = hb * (1 - toSea) + sea[2] * toSea;
+      const keep = 1 - wipe;
+      px[i] = src[i] * keep + (soft[0] * 0.18 + tr * 0.82) * wipe;
+      px[i + 1] = src[i + 1] * keep + (soft[1] * 0.18 + tg * 0.82) * wipe;
+      px[i + 2] = src[i + 2] * keep + (soft[2] * 0.18 + tb * 0.82) * wipe;
     }
   }
   g.putImageData(data, 0, 0);
@@ -237,7 +254,7 @@ function gradeDaySky(img) {
 }
 
 function skyTextureFrom(img, heal = true, storm = false, day = false) {
-  const graded = storm ? gradeStormSky(img) : day ? gradeDaySky(img) : (heal ? healSkyHorizon(img) : img);
+  const graded = storm ? healSkyHorizon(gradeStormSky(img)) : day ? gradeDaySky(img) : healSkyHorizon(img);
   const canvas = storm || heal || day;
   const t = canvas ? new THREE.CanvasTexture(graded) : new THREE.Texture(graded);
   t.needsUpdate = true;
@@ -275,7 +292,7 @@ export async function loadPhotoreal() {
     await Promise.all(jobs.map(async ([key, url]) => {
       try {
         const img = await loadImage(url);
-        cache.skies[key] = skyTextureFrom(img, key === "day", key === "storm", key === "day");
+        cache.skies[key] = skyTextureFrom(img, true, key === "storm", key === "day");
       } catch (e) { console.warn("sky load", key, e); }
     }));
     cache.skyTex = cache.skies.golden || cache.skies.day || cache.skies.storm || null;

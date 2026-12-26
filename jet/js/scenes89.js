@@ -2,14 +2,15 @@
 import * as THREE from "three";
 import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=203a";
 import { makeTree, pickTreeKind, dryLand } from "./trees93.js?v=93e";
-import { applyTodToRun } from "./tod93.js?v=203a";
+import { applyTodToRun } from "./tod93.js?v=204a";
 import { createTank, createSamSite } from "./models.js?v=203a";
 
 export const SCENE_PRESETS = [
-  { id: "island", name: "ISLAND ARCHIPELAGO", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
-  { id: "carrier", name: "STORM CARRIER", biome: "night", carrier: true, time: "night", weather: "storm", place: { name: "Hawaii open ocean", lat: 20.8, lon: -156.4, sea: true, biome: "valley" } },
-  { id: "city", name: "CITY BOMBING", biome: "city", carrier: false, time: "day", weather: "clear", place: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
-  { id: "desert", name: "DESERT OASIS", biome: "oasis", carrier: false, time: "day", weather: "clear", place: { name: "Wadi Rum", lat: 29.58, lon: 35.42, biome: "desert" } },
+  { id: "island", name: "ISLAND ASSAULT", tag: "TROPICAL AIR WAR", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
+  { id: "desert", name: "DESERT OASIS", tag: "DUNE STRIKE RUN", biome: "oasis", carrier: false, time: "day", weather: "clear", place: { name: "Wadi Rum", lat: 29.58, lon: 35.42, biome: "desert" } },
+  { id: "city", name: "CITY DAY", tag: "DAYLIGHT CITY RAID", biome: "city", carrier: false, time: "day", weather: "clear", place: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
+  { id: "citynight", name: "CITY NIGHT", tag: "NEON NIGHT STRIKE", biome: "city", carrier: false, time: "night", weather: "clear", place: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
+  { id: "carrier", name: "STORM CARRIER", tag: "FLEET STORM DEFENSE", biome: "night", carrier: true, time: "night", weather: "storm", place: { name: "Hawaii open ocean", lat: 20.8, lon: -156.4, sea: true, biome: "valley" } },
 ];
 
 const PRESET_KEY = "jet-scene-preset-v89";
@@ -40,9 +41,11 @@ export function applyScenePreset(run, presetId) {
   run.place = { ...p.place };
   run.time = p.time;
   run.weather = p.weather;
-  run.scenePreset = p.id;
+  run.scenePreset = p.id === "citynight" ? "city" : p.id;
   applyTodToRun(run, p.id);
-  run.tgt = p.id === "desert" ? "desert" : p.id === "city" ? "navy" : run.tgt;
+  if (p.id === "city") { run.time = "day"; run.weather = "clear"; }
+  if (p.id === "citynight") { run.time = "night"; run.weather = "clear"; }
+  run.tgt = p.id === "desert" ? "desert" : (p.id === "city" || p.id === "citynight") ? "navy" : run.tgt;
   return run;
 }
 

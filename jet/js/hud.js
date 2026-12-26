@@ -1,7 +1,7 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
 import { placeLabel } from "./labelplace.js?v=203b";
-import { paintAceBar, showComboHud } from "./combat90.js?v=203a";
+import { paintAceBar, showComboHud } from "./combat90.js?v=204a";
 
 // b73: concentric lock reticle replaces square boxes and X marks
 const placed = [], obs = []; let obsT = -1e9;
@@ -77,24 +77,26 @@ export function createHud() {
     if (t.kind === "ship" || t.kind === "sub") return "#bd6aff";
     return "#ff9c35";
   }
-  /** Closing diamond + corner brackets that snap onto the contact without covering the silhouette. */
+  /** Thin corner ticks on the single locked / locking target. No boxes, no diamonds. */
   function lockReticle(x, y, inner, k, locked, color, elapsed) {
     const kk = Math.max(0, Math.min(1, k));
-    const pulse = locked ? 1 + 0.035 * Math.sin((elapsed || 0) * 7.2) : 1;
-    const r = (Math.max(14, inner) + (locked ? 0 : (1 - kk) * 22)) * pulse;
+    const pulse = locked ? 1 + 0.03 * Math.sin((elapsed || 0) * 7.2) : 1;
+    const r = (Math.max(12, inner) + (locked ? 0 : (1 - kk) * 16)) * pulse;
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "miter";
-    hbracket(x, y, r, color, locked ? 1.85 : 1.45);
-    ctx.strokeStyle = "rgba(0,0,0,0.45)";
-    ctx.lineWidth = 3.1;
+    hbracket(x, y, r, color, locked ? 1.45 : 1.15);
+    ctx.restore();
+  }
+  function threatPip(x, y, ang, col) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.globalAlpha = 0.72;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.15;
     ctx.beginPath();
-    ctx.moveTo(x, y - r * 0.72); ctx.lineTo(x + r * 0.72, y); ctx.lineTo(x, y + r * 0.72); ctx.lineTo(x - r * 0.72, y); ctx.closePath();
-    ctx.stroke();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = locked ? 1.55 : 1.25;
-    ctx.beginPath();
-    ctx.moveTo(x, y - r * 0.72); ctx.lineTo(x + r * 0.72, y); ctx.lineTo(x, y + r * 0.72); ctx.lineTo(x - r * 0.72, y); ctx.closePath();
+    ctx.moveTo(-3.4, 3.2); ctx.lineTo(0, -3.6); ctx.lineTo(3.4, 3.2);
     ctx.stroke();
     ctx.restore();
   }
@@ -368,10 +370,7 @@ export function createHud() {
           if (d < 180) label(pr.x, y - 6, ({ gun: "CANNON", msl: "MISSILES", laser: "LASER", flare: "FLARES", mine: "MINES" })[t.role] || "WEAPON", "rgba(255,200,160,0.85)", 9);
         }
         if (t.kind === "boss" && t !== s.lockTarget && t !== s.lockCand) {
-          const R = Math.max(22, Math.min(48, 2800 / Math.max(d, 1)));
-          ctx.save(); ctx.strokeStyle = "rgba(255,170,110,0.7)"; ctx.lineWidth = 1.15;
-          ctx.beginPath(); ctx.arc(pr.x, pr.y, R, 0, Math.PI * 2); ctx.stroke();
-          ctx.restore();
+          threatPip(pr.x, pr.y - 10, 0, "rgba(255,170,110,0.7)");
         }
         if (t === s.lockTarget || t === s.lockCand) {
           // lock reticle already drawn above — never stamp a second bracket
@@ -392,50 +391,27 @@ export function createHud() {
         const d = t.pos.distanceTo(s.player.pos);
         if (d > 6500) continue;
         const pr = project(t.pos, cam);
-        if (!pr.on) continue;
         const air = t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon" || t.heli;
         const sea = t.kind === "ship" || t.kind === "sub";
-        const col = air ? "#ff2a2a" : sea ? "#3de8ff" : "#ffd24a";
-        const R = air ? 13 : 11;
-        ctx.save();
-        ctx.globalAlpha = 0.98;
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        if (air || sea) {
-          ctx.moveTo(pr.x, pr.y - R); ctx.lineTo(pr.x + R, pr.y); ctx.lineTo(pr.x, pr.y + R); ctx.lineTo(pr.x - R, pr.y); ctx.closePath();
-        } else {
-          ctx.rect(pr.x - R, pr.y - R, R * 2, R * 2);
-        }
-        ctx.stroke();
-        ctx.restore();
-        if (d <= 1400) near.push({ t, d, pr, col, R });
+        const col = air ? "rgba(255,70,70,0.78)" : sea ? "rgba(80,210,230,0.7)" : "rgba(255,210,120,0.62)";
+        near.push({ t, d, pr, col });
       }
       near.sort((a, b) => a.d - b.d);
-      const dense = near.length > 4;
-      for (const n of near.slice(0, dense ? 1 : 3)) {
-        label(n.pr.x, n.pr.y + n.R + 11, Math.round(n.d) + "M", n.col, 11, true);
+      for (const n of near.slice(0, 3)) {
+        if (n.pr.on) {
+          const ang = Math.atan2(n.pr.y - H * 0.5, n.pr.x - W * 0.5) + Math.PI / 2;
+          threatPip(n.pr.x, n.pr.y, ang, n.col);
+        }
       }
     }
-    // friendly forces: tiny green pips only (never giant brackets)
+    // friendly forces: tiny green pips only
     for (const a of s.allies || []) {
       if (!a.alive) continue;
       const d = a.pos.distanceTo(s.player.pos);
       if (d > 7000) continue;
       const pr = project(a.pos, cam);
       if (!pr.on) continue;
-      ctx.save();
-      ctx.globalAlpha = 0.7;
-      ctx.strokeStyle = "#3dff8b";
-      ctx.lineWidth = 1.05;
-      ctx.beginPath();
-      ctx.moveTo(pr.x, pr.y - 5);
-      ctx.lineTo(pr.x + 5, pr.y);
-      ctx.lineTo(pr.x, pr.y + 5);
-      ctx.lineTo(pr.x - 5, pr.y);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.restore();
+      threatPip(pr.x, pr.y, 0, "rgba(61,255,139,0.7)");
     }
     // carrier marker
     if (s.pad) {
@@ -454,7 +430,7 @@ export function createHud() {
     if (s.rings.next) {
       const r = s.rings.next;
       const pr = project(r.pos, cam);
-      if (pr.on) { circle(pr.x, pr.y, 16, COL.ring, 3); label(pr.x, pr.y - 26, "NEXT", COL.ring, 11); }
+      if (pr.on) { threatPip(pr.x, pr.y, 0, COL.ring); }
       else arrows.push({ t: { kind: "ring", pos: r.pos }, d: r.pos.distanceTo(s.player.pos), pr });
     }
     arrows.sort((a, b) => a.d - b.d);

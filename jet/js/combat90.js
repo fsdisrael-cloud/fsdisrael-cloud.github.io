@@ -3,6 +3,7 @@ import * as THREE from "three";
 
 export const SCENE_MISSIONS = {
   city: { title: "CITY STRIKE", obj: "CLEAR ROOFTOP SAMS & INTERCEPT HOSTILES" },
+  citynight: { title: "CITY NIGHT", obj: "CLEAR ROOFTOP SAMS & INTERCEPT HOSTILES" },
   desert: { title: "OASIS RAID", obj: "DESTROY DESERT OUTPOSTS & GUARD THE OASIS" },
   carrier: { title: "STORM CARRIER", obj: "DEFEND THE FLEET IN ZERO VISIBILITY" },
   island: { title: "ISLAND ASSAULT", obj: "NEUTRALIZE RADAR BASES & AIR PATROLS" },
