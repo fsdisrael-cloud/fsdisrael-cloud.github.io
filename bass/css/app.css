@@ -470,16 +470,15 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
 .dialog-row button[type="submit"] { background: #111; color: #fff; }
 .dialog-row button[type="button"] { background: #eee; }
 
-/* Every screen is the landscape layout, including when the phone is upright. */
+/* 4.9.6: upright portrait layout — no 90° rotate, so iPhone taps and BACK/HOME stay in the real top-left. */
 html.portrait #app {
-  position: fixed;
+  position: relative;
   z-index: 1;
-  width: 100dvh;
-  height: 100dvw;
-  top: 0;
-  left: 0;
-  transform-origin: top left;
-  transform: translateX(100dvw) rotate(90deg);
+  width: 100%;
+  height: 100%;
+  top: auto;
+  left: auto;
+  transform: none;
 }
 @media (max-height: 430px) {
   .transport { gap: 6px; min-height: 50px; padding-top: 3px; padding-bottom: 3px; }
@@ -582,3 +581,172 @@ html.portrait .now-live { font-size: 11px; }
   .learn-tog { height: 32px; min-width: 64px; }
   .now-live { font-size: 11px; }
 }
+
+/* ========== 4.9.6 God-level bronze / gold chrome ========== */
+:root {
+  --bronze-ink: #f6e2b0;
+  --gold: #e4c36a;
+  --gold-2: #f3dd9a;
+  --bronze-deep: #2a1810;
+}
+html, body, #app { max-width: 100%; overflow-x: hidden; }
+#xbass-veil {
+  position: fixed; inset: 0; z-index: 200;
+  background: #000; opacity: 0; pointer-events: none;
+  transition: opacity .08s linear;
+}
+#xbass-veil.on { opacity: 1; }
+
+.nav-btn.nav-chip, .nav-chip {
+  width: auto !important;
+  min-width: 72px;
+  height: 32px !important;
+  padding: 0 8px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px !important;
+  font-weight: 800;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  color: var(--gold-2) !important;
+  background:
+    linear-gradient(180deg, rgba(255,226,160,.18), rgba(0,0,0,.18)),
+    url("../img/bronze_brush.webp") center / cover;
+  border: 1.5px solid #d4af37;
+  box-shadow:
+    inset 0 1px 0 rgba(255,236,190,.55),
+    inset 0 -2px 3px rgba(0,0,0,.55),
+    0 2px 6px rgba(0,0,0,.45);
+  text-shadow: 0 1px 0 #1a0e08, 0 -1px 0 rgba(255,230,170,.28);
+}
+.nav-btn.nav-chip span, .nav-chip span { pointer-events: none; }
+.home-chrome {
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  z-index: 30;
+  pointer-events: auto;
+}
+.bar {
+  min-height: 48px;
+  height: auto;
+  padding-top: max(4px, env(safe-area-inset-top));
+  padding-bottom: 4px;
+  background:
+    linear-gradient(180deg, rgba(255,220,150,.12), rgba(0,0,0,.28)),
+    url("../img/bronze_brush.webp") center / cover;
+  color: var(--bronze-ink);
+  box-shadow: inset 0 -1px 0 rgba(212,175,55,.45), 0 4px 14px rgba(0,0,0,.35);
+}
+.bar h1, .who, .status { color: var(--bronze-ink); text-shadow: 0 1px 0 #1a0e08; }
+
+#view-players, #view-song, #view-settings {
+  background:
+    linear-gradient(180deg, rgba(42,24,16,.55), rgba(18,10,8,.82)),
+    url("../img/bronze_brush.webp") center / cover;
+  color: var(--bronze-ink);
+}
+#view-players h2, #view-song h2, #view-settings h2 { color: var(--gold); }
+.sheet { color: var(--bronze-ink); }
+
+.hit, .play-go, .ghost-btn, .text-btn, .pill, .round, .lang, .mic,
+.learn-tog, .sync-btn, .row-main, .row-del, .find-results button,
+.str-btns button, .dialog-row button, .s3-done, .s3-back, .s3-seg button,
+.s3-chip, .s3-makers button, .ts-nav, .ts-done, .ts-seg button, .ts-chips button {
+  background:
+    linear-gradient(180deg, rgba(255,226,160,.2), rgba(20,10,6,.35)),
+    url("../img/bronze_brush.webp") center / cover !important;
+  color: var(--gold-2) !important;
+  border: 1.5px solid #d4af37 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,236,190,.5),
+    inset 0 -2px 4px rgba(0,0,0,.55),
+    0 3px 8px rgba(0,0,0,.4) !important;
+  text-shadow: 0 1px 0 #1a0e08, 0 -1px 0 rgba(255,230,170,.25);
+}
+.hit {
+  z-index: 22;
+  pointer-events: auto;
+  border-radius: 12px;
+  min-height: 48px;
+  letter-spacing: .14em;
+}
+.hit-go { color: #ffe7a0 !important; border-color: #f0d078 !important; }
+.hit-gear { color: var(--gold-2) !important; }
+.play-go, .pill, .ghost-btn { border-radius: 12px; }
+.song-form input, .dialog input {
+  background: rgba(18,10,8,.82);
+  color: #f6e2b0;
+  border: 1px solid rgba(212,175,55,.55);
+}
+.recent, .find-results button, .row-main, .row-del {
+  background:
+    linear-gradient(180deg, rgba(255,226,160,.12), rgba(20,10,6,.4)),
+    url("../img/bronze_brush.webp") center / cover !important;
+  color: var(--bronze-ink) !important;
+}
+.recent span, .song-card small, .recent small { color: #f0d9a0 !important; }
+.dialog, .modal .dialog {
+  background:
+    linear-gradient(180deg, rgba(255,226,160,.1), rgba(20,10,6,.45)),
+    url("../img/bronze_brush.webp") center / cover;
+  color: var(--bronze-ink);
+  border: 2px solid #d4af37;
+  box-shadow: inset 0 1px 0 rgba(255,236,190,.4), 0 16px 40px rgba(0,0,0,.55);
+}
+.lang.on, .learn-tog.on, .round.on, .s3-chip.on, .str-btns button.on {
+  box-shadow: 0 0 0 2px #f3dd9a, 0 0 14px rgba(228,195,106,.45) !important;
+  color: #fff4cc !important;
+}
+
+#view-play .top-band, #view-play .transport, #view-play .learn-bar {
+  background:
+    linear-gradient(180deg, rgba(255,220,150,.1), rgba(0,0,0,.35)),
+    url("../img/bronze_brush.webp") center / cover;
+  border-color: rgba(212,175,55,.35);
+  color: var(--bronze-ink);
+}
+#view-play .nav-col {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: max(4px, env(safe-area-inset-top)) 4px 4px max(6px, env(safe-area-inset-left));
+}
+#view-play .nav-col .nav-btn { width: auto; height: 32px; flex: none; }
+#view-play .sync-btn, #view-play .pill, #view-play .round, #view-play .bpm button, #view-play .learn-tog, #view-play .gear33 {
+  color: var(--gold-2);
+}
+#view-play #btn-play {
+  background: linear-gradient(180deg, #f0d078, #b8862a) !important;
+  color: #2a1810 !important;
+  border-color: #f3dd9a !important;
+}
+.now-live { color: #ffe7a0; }
+
+#view-tuner { background: #120c08; }
+.tuner-bar {
+  background:
+    linear-gradient(180deg, rgba(255,220,150,.1), rgba(0,0,0,.4)),
+    url("../img/bronze_brush.webp") center / cover !important;
+}
+
+html.portrait .hit { font-size: 15px; }
+html.portrait #view-play .top-band { flex-wrap: wrap; align-items: center; }
+html.portrait #view-play .nav-col { width: auto; order: 0; }
+html.portrait #view-play .gear-col { order: 1; margin-left: auto; }
+html.portrait #view-play .staff-col { flex: 1 1 100%; width: 100%; min-width: 0; order: 2; }
+html.portrait #view-home::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 52%;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(7,7,10,0), rgba(7,7,10,.92) 28%, rgba(7,7,10,.98));
+}
+html.portrait .transport { flex-wrap: wrap; overflow-x: hidden; }
+html.portrait .learn-bar { flex-wrap: wrap; }
+html.portrait .bar { gap: 4px; }
+html.portrait .bar h1 { font-size: 13px; }
+html.portrait .nav-btn.nav-chip { min-width: 68px; font-size: 9px !important; }
