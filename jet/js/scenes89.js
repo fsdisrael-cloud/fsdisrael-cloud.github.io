@@ -1,11 +1,13 @@
 // Build 89: selectable terrains — City Bombing, Desert Oasis, Island Archipelago, Storm Carrier.
 import * as THREE from "three";
 import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=91a";
+import { makeTree, pickTreeKind, dryLand } from "./trees93.js?v=93e";
+import { applyTodToRun } from "./tod93.js?v=93a";
 
 export const SCENE_PRESETS = [
   { id: "island", name: "ISLAND ARCHIPELAGO", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
   { id: "carrier", name: "STORM CARRIER", biome: "night", carrier: true, time: "dusk", weather: "storm", place: { name: "Hawaii open ocean", lat: 20.8, lon: -156.4, sea: true, biome: "valley" } },
-  { id: "city", name: "CITY BOMBING", biome: "city", carrier: false, time: "dusk", weather: "clear", place: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
+  { id: "city", name: "CITY BOMBING", biome: "city", carrier: false, time: "day", weather: "clear", place: { name: "Hong Kong islands", lat: 22.25, lon: 114.2, sea: true, biome: "valley" } },
   { id: "desert", name: "DESERT OASIS", biome: "oasis", carrier: false, time: "day", weather: "clear", place: { name: "Wadi Rum", lat: 29.58, lon: 35.42, biome: "desert" } },
 ];
 
@@ -38,6 +40,7 @@ export function applyScenePreset(run, presetId) {
   run.time = p.time;
   run.weather = p.weather;
   run.scenePreset = p.id;
+  applyTodToRun(run, p.id);
   run.tgt = p.id === "desert" ? "desert" : p.id === "city" ? "navy" : run.tgt;
   return run;
 }
@@ -51,12 +54,13 @@ function windowTexture(night) {
   const c = document.createElement("canvas");
   c.width = 128; c.height = 256;
   const g = c.getContext("2d");
-  g.fillStyle = night ? "#12161c" : "#2a3138";
+  g.fillStyle = night ? "#0c121c" : "#8aa0b4";
   g.fillRect(0, 0, 128, 256);
   for (let y = 6; y < 250; y += 10) {
     for (let x = 6; x < 122; x += 10) {
-      const lit = hash(x * 0.17, y * 0.11) > (night ? 0.28 : 0.55);
-      g.fillStyle = lit ? (hash(x, y) > 0.5 ? "#ffe7a0" : "#9ad8ff") : "#1a222c";
+      const lit = hash(x * 0.17, y * 0.11) > (night ? 0.22 : 0.42);
+      if (night) g.fillStyle = lit ? (hash(x, y) > 0.5 ? "#ffe7a0" : "#d8f0ff") : "#121820";
+      else g.fillStyle = lit ? (hash(x, y) > 0.45 ? "#d8eef8" : "#9ec4dc") : "#6a7c8c";
       g.fillRect(x, y, 6, 6);
     }
   }
@@ -90,25 +94,8 @@ function makeBuilding(w, h, d, mat, kind = "tower") {
   return g;
 }
 
-function palmTree() {
-  const g = new THREE.Group();
-  const trunkM = new THREE.MeshStandardMaterial({ color: 0x6a4a28, roughness: 0.9 });
-  for (let i = 0; i < 5; i++) {
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.38 - i * 0.03, 0.5 - i * 0.03, 2.4, 7), trunkM);
-    seg.position.set(Math.sin(i * 0.18) * 0.35, 1.2 + i * 2.2, 0);
-    seg.rotation.z = 0.08;
-    g.add(seg);
-  }
-  const leafM = new THREE.MeshStandardMaterial({ color: 0x2f8a32, roughness: 0.65, side: THREE.DoubleSide });
-  for (let i = 0; i < 10; i++) {
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.42, 7.2, 5), leafM);
-    const a = (i / 10) * Math.PI * 2;
-    leaf.position.set(Math.cos(a) * 2.4, 12.2, Math.sin(a) * 2.4);
-    leaf.rotation.z = Math.cos(a) * 1.05;
-    leaf.rotation.x = Math.sin(a) * 1.05;
-    g.add(leaf);
-  }
-  return g;
+function palmTree(seed = 1) {
+  return makeTree(pickTreeKind(seed, "oasis"), seed);
 }
 
 function camelMesh() {
@@ -211,6 +198,7 @@ export function createSceneDressing(scene) {
   scene.add(root);
   const animals = [];
   const tracers = [];
+  const beacons = [];
   let oasis = null;
   let biomeId = "";
 
@@ -219,24 +207,29 @@ export function createSceneDressing(scene) {
       const o = root.children.pop();
       o.traverse?.((m) => { m.geometry?.dispose?.(); if (m.material && m.material.userData?.own) m.material.dispose?.(); });
     }
-    animals.length = 0; tracers.length = 0; oasis = null;
+    animals.length = 0; tracers.length = 0; beacons.length = 0; oasis = null;
   }
 
-  function addCity(terrain) {
+  function addCity(terrain, night = false) {
     const { center, half, heightAt, isWater } = terrain;
-    const night = true;
     const tex = windowTexture(night);
-    const mats = [
-      new THREE.MeshStandardMaterial({ map: tex, color: 0x8a9098, roughness: 0.55, metalness: 0.28, emissive: 0x221808, emissiveIntensity: 0.35 }),
-      new THREE.MeshStandardMaterial({ map: tex, color: 0x6a727c, roughness: 0.5, metalness: 0.32, emissive: 0x181410, emissiveIntensity: 0.3 }),
-      new THREE.MeshStandardMaterial({ map: tex, color: 0x9aa0a4, roughness: 0.48, metalness: 0.22, emissive: 0x201808, emissiveIntensity: 0.28 }),
+    const mats = night ? [
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x6a7380, roughness: 0.28, metalness: 0.62, emissive: 0xffc878, emissiveIntensity: 0.55 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x8a9098, roughness: 0.42, metalness: 0.38, emissive: 0xd8e8ff, emissiveIntensity: 0.42 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0xc8b89a, roughness: 0.55, metalness: 0.18, emissive: 0xffd090, emissiveIntensity: 0.28 }),
+    ] : [
+      new THREE.MeshStandardMaterial({ map: tex, color: 0xb8c8d4, roughness: 0.18, metalness: 0.72, emissive: 0x1a2834, emissiveIntensity: 0.08 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0xd4d0c6, roughness: 0.62, metalness: 0.08, emissive: 0x000000, emissiveIntensity: 0 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0xc8c2b4, roughness: 0.58, metalness: 0.1, emissive: 0x000000, emissiveIntensity: 0 }),
     ];
     mats.forEach((m) => { m.userData.own = 1; });
-    const streetM = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.85, metalness: 0.1, emissive: 0x3a2a10, emissiveIntensity: 0.18 });
+    const streetM = new THREE.MeshStandardMaterial({ color: night ? 0x1a1e24 : 0x2a2e34, roughness: 0.88, metalness: 0.08, emissive: night ? 0x3a3018 : 0x000000, emissiveIntensity: night ? 0.22 : 0 });
     streetM.userData.own = 1;
     const lots = [];
-    const asphalt = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.92, metalness: 0.08 });
+    const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x161a20 : 0x2c3036, roughness: 0.94, metalness: 0.06 });
     asphalt.userData.own = 1;
+    const laneM = new THREE.MeshBasicMaterial({ color: night ? 0xd8dce0 : 0xf2f4f6, fog: false });
+    laneM.userData = { own: 1 };
     const gridSpan = 8, block = 86;
     for (let ix = -gridSpan; ix <= gridSpan; ix++) {
       for (let iz = -gridSpan; iz <= gridSpan; iz++) {
@@ -268,10 +261,20 @@ export function createSceneDressing(scene) {
       const roadZ = new THREE.Mesh(new THREE.BoxGeometry(gridSpan * block * 2.1, 0.28, 16), streetM);
       roadZ.position.set(center.x, h + 0.22, center.z + i * block - block * 0.5);
       root.add(roadZ);
+      const laneX = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, gridSpan * block * 2.05), laneM);
+      laneX.position.set(center.x + i * block - block * 0.5, h + 0.38, center.z);
+      root.add(laneX);
+      const laneZ = new THREE.Mesh(new THREE.BoxGeometry(gridSpan * block * 2.05, 0.04, 0.35), laneM);
+      laneZ.position.set(center.x, h + 0.38, center.z + i * block - block * 0.5);
+      root.add(laneZ);
       for (let k = -gridSpan; k <= gridSpan; k += 2) {
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffd27a, fog: false }));
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(night ? 0.85 : 0.45, 6, 5), new THREE.MeshBasicMaterial({ color: night ? 0xffe2a0 : 0xf4f0e4, fog: false }));
         lamp.position.set(center.x + i * block - block * 0.5 + 7, h + 6.4, center.z + k * block);
         root.add(lamp);
+        if (night) {
+          const glow = new THREE.PointLight(0xffd090, 1.4, 42, 2);
+          glow.position.copy(lamp.position); root.add(glow);
+        }
       }
     }
     const quay = new THREE.Mesh(new THREE.BoxGeometry(half * 0.7, 2.2, 28), new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.8 }));
@@ -309,6 +312,25 @@ export function createSceneDressing(scene) {
       sam.position.set(lot.x, lot.h + lot.ht + 1.4, lot.z);
       root.add(sam);
     }
+    for (let i = 0; i < Math.min(18, lots.length); i++) {
+      const lot = lots[(i * 5) % lots.length];
+      const hvac = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.6, 3.2), new THREE.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.45, roughness: 0.4 }));
+      hvac.position.set(lot.x + 6, lot.h + lot.ht + 1.4, lot.z - 4); root.add(hvac);
+      if (i % 3 === 0) {
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.18, 16), new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.7 }));
+        pad.position.set(lot.x - 4, lot.h + lot.ht + 0.7, lot.z + 3); root.add(pad);
+        const hMark = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.45), new THREE.MeshBasicMaterial({ color: 0xf2f4f6, fog: false }));
+        hMark.position.set(lot.x - 4, lot.h + lot.ht + 0.82, lot.z + 3); root.add(hMark);
+      }
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 8, 6), new THREE.MeshStandardMaterial({ color: 0x6a7078, metalness: 0.6 }));
+      mast.position.set(lot.x + lot.w * 0.2, lot.h + lot.ht + 5, lot.z); root.add(mast);
+      if (night) {
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a22, fog: false }));
+        beacon.position.set(lot.x + lot.w * 0.2, lot.h + lot.ht + 9.2, lot.z);
+        beacon.userData.blink = i * 0.37;
+        root.add(beacon); beacons.push(beacon);
+      }
+    }
     // AA tracer streaks
     const trM = new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: 0.85, fog: false });
     for (let i = 0; i < 14; i++) {
@@ -334,15 +356,19 @@ export function createSceneDressing(scene) {
     oasis = { x: ox, z: oz, r: oasisR, lake };
     const shore = new THREE.Mesh(new THREE.RingGeometry(oasisR * 0.9, oasisR * 1.22, 56), new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: 0.82 }));
     shore.rotation.x = -Math.PI / 2; shore.position.set(ox, 1.55, oz); root.add(shore);
-    for (let i = 0; i < 42; i++) {
-      const a = (i / 42) * Math.PI * 2 + hash(i, 2) * 0.2;
-      const r = oasisR * (0.96 + hash(i, 4) * 0.18);
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2 + hash(i, 2) * 0.35;
+      const r = oasisR * (1.08 + hash(i, 4) * 0.22);
       const x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
-      const palm = palmTree();
-      palm.position.set(x, Math.max(1.4, heightAt(x, z)), z);
-      palm.rotation.y = a;
-      palm.scale.setScalar(2.15 + hash(i, 6) * 0.85);
-      root.add(palm);
+      if (!dryLand(terrain, x, z, 1.45)) continue;
+      const h = heightAt(x, z);
+      if (h <= 1.5) continue;
+      const tree = palmTree(i + 11);
+      tree.position.set(x, h, z);
+      tree.rotation.y = a + hash(i, 7) * 1.4;
+      tree.rotation.z = (hash(i, 8) - 0.5) * 0.16;
+      tree.scale.setScalar(1.35 + hash(i, 6) * 0.95);
+      root.add(tree);
     }
     for (let i = 0; i < 40; i++) {
       const a = hash(i, 8) * Math.PI * 2, r = oasisR * (0.7 + hash(i, 9) * 0.28);
@@ -421,7 +447,7 @@ export function createSceneDressing(scene) {
     clear();
     biomeId = id || "";
     if (!terrain) return;
-    if (id === "city") addCity(terrain);
+    if (id === "city") addCity(terrain, arguments[2] === true || arguments[2] === "night");
     else if (id === "oasis" || id === "desert") addDesert(terrain);
   }
 
@@ -448,6 +474,10 @@ export function createSceneDressing(scene) {
       tr.position.set(tr.userData.ox, 20 + k * 420, tr.userData.oz);
       tr.rotation.z = 0.18;
       tr.material.opacity = 0.9 * (1 - k);
+    }
+    for (const b of beacons) {
+      const on = Math.sin(elapsed * 5.2 + (b.userData.blink || 0)) > 0.15;
+      b.visible = on;
     }
   }
 

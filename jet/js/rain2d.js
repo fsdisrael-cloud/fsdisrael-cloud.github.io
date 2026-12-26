@@ -12,12 +12,12 @@ export function createRain2D(canvas) {
     ctx.clearRect(0, 0, w, h);
     const sp = Math.min(1.6, (speed || 150) / 200);
     if (view === "cockpit") {
-      spawnT -= dt * (14 + 30 * level);
-      while (spawnT <= 0 && drops.length < 120) { spawnT += 1; drops.push({ x: Math.random() * w, y: Math.random() * h, r: (4 + Math.random() * 8) * dpr * 0.6, life: 3 + Math.random() * 5, vy: 0, t: 0 }); }
+      spawnT -= dt * (18 + 36 * level);
+      while (spawnT <= 0 && drops.length < 150) { spawnT += 1; drops.push({ x: Math.random() * w, y: Math.random() * h * 0.72, r: (3.2 + Math.random() * 7.4) * dpr * 0.62, life: 2.4 + Math.random() * 4.2, vy: 8 + Math.random() * 18, t: 0 }); }
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i]; d.t += dt;
         if (d.t > d.life) { drops.splice(i, 1); continue; }
-        if (d.r > 4.2 * dpr * 0.6) d.vy += dt * 30 * sp; d.y -= (d.vy * 0.4 - sp * 18) * dt * 0.0 + (sp * 26 * (d.r / (6 * dpr))) * dt; d.x += Math.sin(d.t * 3 + d.life) * dt * 3;
+        d.vy += dt * (22 + 28 * sp); d.y += d.vy * dt; d.x += Math.sin(d.t * 2.4 + d.life) * dt * 6 + sp * 8 * dt;
         const a = Math.min(1, d.t * 3, (d.life - d.t) * 1.2) * level;
         if (d.y < -10 || d.y > h + 10) { drops.splice(i, 1); continue; }
         ctx.globalAlpha = Math.min(1, a * 1.15);

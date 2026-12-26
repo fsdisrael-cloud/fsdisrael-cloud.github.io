@@ -30,7 +30,21 @@ const RIGHT_SRC = {
   bomb: "assets/hotas_right_bomb_mover.png?v=86a",
 };
 
-for (const src of LOCKED_HOTAS) { const im = new Image(); im.src = src; }
+const SPRITES = new Map();
+function preloadSprite(src) {
+  if (SPRITES.has(src)) return SPRITES.get(src);
+  const im = new Image();
+  im.decoding = "async";
+  im.src = src;
+  if (im.decode) im.decode().catch(() => {});
+  SPRITES.set(src, im);
+  return im;
+}
+function spriteReady(src) {
+  const im = preloadSprite(src);
+  return !!(im.complete && im.naturalWidth > 0);
+}
+for (const src of [...LOCKED_HOTAS, ...Object.values(RIGHT_SRC), "assets/hotas_right_base.png", "assets/hotas_right_sleeve.png", "assets/hotas_left_base.png", "assets/hotas_left_sleeve.png", "assets/hotas_left_mover.png"]) preloadSprite(src);
 
 let rightPose = "rest";
 const spring = { t: 0.35, p: 0, r: 0, tv: 0, pv: 0, rv: 0 };
@@ -68,11 +82,11 @@ export function mountThrottle(root) {
 
 export function mountStickRig(root) {
   if (!root) return;
-  root.innerHTML = STK_HTML;
+  if (!root.querySelector(".stk-mover")) root.innerHTML = STK_HTML;
   sealCorner("right");
   rightPose = "rest";
-  for (const src of Object.values(RIGHT_SRC)) { const im = new Image(); im.src = src; if (im.decode) im.decode().catch(() => {}); }
-  const base = new Image(); base.src = "assets/hotas_right_base.png";
+  for (const src of Object.values(RIGHT_SRC)) preloadSprite(src);
+  preloadSprite("assets/hotas_right_base.png");
 }
 
 export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch = false, gun = false, missile = false, bomb = false, light = null } = {}) {
@@ -131,15 +145,22 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
   const pose = gun ? "gun" : missile ? "missile" : bomb ? "bomb" : "rest";
   const img = document.querySelector("#stick .stk-mover");
   if (img) {
-    if (img.complete && img.naturalWidth === 0) {
+    img.style.visibility = "visible";
+    img.style.opacity = "1";
+    img.style.display = "block";
+    if (img.complete && img.naturalWidth === 0 && spriteReady(RIGHT_SRC.rest)) {
       img.src = RIGHT_SRC.rest;
       rightPose = "rest";
     }
     if (pose !== rightPose) {
       const next = RIGHT_SRC[pose] || RIGHT_SRC.rest;
-      img.onerror = () => { img.src = RIGHT_SRC.rest; rightPose = "rest"; img.style.visibility = "visible"; img.style.opacity = "1"; };
-      img.src = next;
-      rightPose = pose;
+      if (spriteReady(next)) {
+        img.onerror = () => { if (spriteReady(RIGHT_SRC.rest)) img.src = RIGHT_SRC.rest; rightPose = "rest"; img.style.visibility = "visible"; img.style.opacity = "1"; };
+        img.src = next;
+        rightPose = pose;
+      } else {
+        preloadSprite(next);
+      }
     }
   }
   const rig = document.querySelector("#stick .hotas-stk-rig");

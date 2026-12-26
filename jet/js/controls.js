@@ -9,7 +9,7 @@
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
-import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=88b";
+import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=93c";
 const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
@@ -180,9 +180,12 @@ export function createControls() {
   const say = (name) => { try { window.dispatchEvent(new CustomEvent("jet-ctl", { detail: name })); } catch { /* ignore */ } };
   /** Builds the joystick UI inside `root` (the stick only: no weapon buttons on it). */
   function mountStick(root) {
-    mountStickRig(root);
-    mountThrottle(document.getElementById("thr"));
+    if (!root) return;
+    try { mountStickRig(root); } catch (e) { console.warn("stick rig", e); }
+    try { mountThrottle(document.getElementById("thr")); } catch (e) { console.warn("throttle rig", e); }
     joyEl = root; gripEl = root.querySelector(".stk-mover") || root.querySelector(".hotas-stk-rig"); shadowEl = null;
+    if (root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
 
     // build 23: touches are tracked by identifier (touch events) so the stick thumb and any weapon thumb work at the same time
     bindTP(root, {

@@ -54,10 +54,6 @@ export function enhanceEjectRig(rig) {
     rig.seat.add(core);
     rig.rockets.push(plume);
   }
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.16), new THREE.MeshStandardMaterial({ color: 0x3a4030, roughness: 0.8 }));
-  pack.position.set(0, 0.72, 0.16);
-  pack.name = "pack89";
-  rig.pilot.add(pack);
   addCineLegs(rig);
   hideSeatBulk(rig);
   rig.pilotChute = makePilotChute();
@@ -76,23 +72,9 @@ function hideSeatBulk(rig) {
 }
 
 function addCineLegs(rig) {
-  const suit = new THREE.MeshStandardMaterial({ color: 0x7c7254, roughness: 0.88 });
-  const boot = new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.5 });
   const legs = new THREE.Group();
   legs.name = "cineLegs89";
-  for (const s of [-1, 1]) {
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.26, 4, 8), suit);
-    thigh.position.set(s * 0.16, -0.08, -0.22);
-    thigh.rotation.x = 1.15;
-    legs.add(thigh);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.24, 4, 8), suit);
-    shin.position.set(s * 0.18, -0.22, -0.52);
-    shin.rotation.x = 0.42;
-    legs.add(shin);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.16), boot);
-    shoe.position.set(s * 0.18, -0.34, -0.70);
-    legs.add(shoe);
-  }
+  legs.visible = false;
   rig.root.add(legs);
   rig.cineLegs = legs;
 }
@@ -117,30 +99,42 @@ function makePilotChute() {
 
 export function makeMilitaryChute() {
   const g = new THREE.Group();
-  const cols = [0xf2f0e6, 0xe8e2d0, 0xf7f4ea, 0xd8d2c0];
-  const N = 16, R = 8.6, H = 3.8;
+  const N = 16, R = 9.2, H = 4.15;
   for (let i = 0; i < N; i++) {
-    const geo = new THREE.SphereGeometry(R, 8, 10, (i / N) * Math.PI * 2, (Math.PI * 2) / N, 0, Math.PI * 0.46);
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.68, metalness: 0.02, side: THREE.DoubleSide }));
+    const geo = new THREE.SphereGeometry(R, 10, 12, (i / N) * Math.PI * 2, (Math.PI * 2) / N, 0, Math.PI * 0.50);
+    const col = i % 2 ? 0xf4f1ea : 0xff6a1a;
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: 0.02, side: THREE.DoubleSide }));
     m.scale.y = H / R;
     g.add(m);
+    const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
+    const skirt = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI, 0, Math.PI * 0.55),
+      new THREE.MeshStandardMaterial({ color: col, roughness: 0.64, side: THREE.DoubleSide })
+    );
+    const mid = (a0 + a1) * 0.5;
+    const base = R * Math.sin(Math.PI * 0.50);
+    const by = R * Math.cos(Math.PI * 0.50) * (H / R);
+    skirt.position.set(Math.cos(mid) * base, by - 0.12, Math.sin(mid) * base);
+    skirt.lookAt(0, by - 1.4, 0);
+    g.add(skirt);
   }
-  const vent = new THREE.Mesh(new THREE.CircleGeometry(1.15, 16), new THREE.MeshBasicMaterial({ color: 0x1a1c20, side: THREE.DoubleSide }));
+  const vent = new THREE.Mesh(new THREE.CircleGeometry(1.05, 18), new THREE.MeshBasicMaterial({ color: 0x14161a, side: THREE.DoubleSide }));
   vent.rotation.x = -Math.PI / 2;
-  vent.position.y = H * 0.92;
+  vent.position.y = H * 0.94;
   g.add(vent);
   const pts = [];
-  const base = R * Math.sin(Math.PI * 0.46), by = R * Math.cos(Math.PI * 0.46) * (H / R);
+  const base = R * Math.sin(Math.PI * 0.50), by = R * Math.cos(Math.PI * 0.50) * (H / R);
   for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.18 : -0.18), -8.2, 0.05));
+    const a = ((i + 0.5) / N) * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.22 : -0.22), -8.35, 0.04));
   }
-  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xefece2, transparent: true, opacity: 0.9 }));
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xefece2, transparent: true, opacity: 0.92 }));
   lines.frustumCulled = false;
   g.add(lines);
-  const riserL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 5), new THREE.MeshStandardMaterial({ color: 0xc8c2b0 }));
-  riserL.position.set(-0.16, -8.6, 0); g.add(riserL);
-  const riserR = riserL.clone(); riserR.position.x = 0.16; g.add(riserR);
+  const riserM = new THREE.MeshStandardMaterial({ color: 0x2a2c28, roughness: 0.55 });
+  const riserL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.85, 6), riserM);
+  riserL.position.set(-0.22, -8.85, 0.02); g.add(riserL);
+  const riserR = riserL.clone(); riserR.position.x = 0.22; g.add(riserR);
   g.userData = { lines, stage: 0 };
   return g;
 }
@@ -174,10 +168,10 @@ export function ejectCameraBetweenLegs(camera, rig, plane, t, dt) {
 }
 
 export function ejectCameraChute(camera, pos, jetPos) {
-  camera.position.set(pos.x + 34, pos.y + 6, pos.z + 42);
+  camera.position.set(pos.x + 22, pos.y + 4, pos.z + 28);
   camera.up.set(0, 1, 0);
-  camera.fov = 50;
+  camera.fov = 46;
   camera.near = 0.2;
-  camera.lookAt(pos.x, pos.y + 10, pos.z);
+  camera.lookAt(pos.x, pos.y + 8, pos.z);
   camera.updateProjectionMatrix();
 }

@@ -17,7 +17,8 @@ export const BIOMES = {
 };
 import { rollRun, EARTH_PLACES } from "./variety.js?v=68";
 import { biomeForLevel, biomePlaceHint, BIOMES80 } from "./biomes.js?v=89a";
-import { readScenePreset, scenePresetById, applyScenePreset } from "./scenes89.js?v=89a";
+import { readScenePreset, scenePresetById, applyScenePreset } from "./scenes89.js?v=93a";
+import { applyTodToRun } from "./tod93.js?v=93a";
 import { missionForScene, SCENE_MISSIONS } from "./combat90.js?v=91a";
 const P = {
   seward: { name: "Resurrection Bay, Alaska", lat: 60.05, lon: -149.4 },
@@ -132,6 +133,9 @@ export function buildLevel(n, run0) {
   const carrier = preset ? !!preset.carrier : (carrierOnly || mission81.kind === "carrier" || !!(d0.carrier && run.place.sea && mission81.kind !== "deep"));
   if (preset) {
     run.time = preset.time; run.weather = preset.weather;
+    applyTodToRun(run, preset.id);
+  } else {
+    applyTodToRun(run, biome80.id === "city" ? "city" : biome80.id === "oasis" ? "desert" : carrier ? "carrier" : "island");
   }
   const sceneMission = preset ? missionForScene(preset.id)
     : (biome80.id === "city" ? SCENE_MISSIONS.city

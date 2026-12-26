@@ -71,16 +71,16 @@ export function createSky(scene, renderer) {
           float vv = asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5;
           vec3 photo = texture2D(uSky, vec2(uu, vv)).rgb;
           float lum = dot(photo, vec3(0.30, 0.59, 0.11));
-          photo *= mix(1.85, 1.06, smoothstep(0.08, 0.42, lum));
-          photo += vec3(0.03, 0.025, 0.02) * (1.0 - smoothstep(0.05, 0.28, lum));
+          photo *= mix(1.28, 1.04, smoothstep(0.08, 0.42, lum));
+          photo += vec3(0.02, 0.022, 0.028) * (1.0 - smoothstep(0.05, 0.28, lum));
           vec3 horSample = texture2D(uSky, vec2(uu, 0.50)).rgb;
           float horLum = dot(horSample, vec3(0.30, 0.59, 0.11));
-          horSample *= mix(1.55, 1.04, smoothstep(0.08, 0.42, horLum));
-          vec3 atmos = mix(uFogC, horSample, 0.62);
-          float band = 1.0 - smoothstep(0.0, 0.14, abs(vv - 0.5));
-          photo = mix(photo, atmos, band * 0.97);
-          float horizonBand = 1.0 - smoothstep(-0.04, 0.18, d.y);
-          photo = mix(photo, atmos, horizonBand * 0.55);
+          horSample *= mix(1.18, 1.02, smoothstep(0.08, 0.42, horLum));
+          vec3 atmos = mix(uFogC, horSample, 0.78);
+          float band = 1.0 - smoothstep(0.0, 0.08, abs(vv - 0.5));
+          photo = mix(photo, atmos, band * 0.10);
+          float horizonBand = 1.0 - smoothstep(-0.02, 0.10, d.y);
+          photo = mix(photo, atmos, horizonBand * 0.06);
           photo += vec3(0.85, 0.9, 1.0) * flash;
           gl_FragColor = vec4(photo, 1.0);
           #include <tonemapping_fragment>
@@ -466,7 +466,9 @@ export function createSky(scene, renderer) {
       } else {
         skyMat.uniforms.uPhoto.value = 0;
         sky.visible = true;
+        scene.background = null;
       }
+      volClouds.group.visible = !tex;
     },
     reapply() { if (lastArgs) apply(...lastArgs); },
     setThunderHandler(fn) { onThunder = fn; },
@@ -481,7 +483,7 @@ export function createSky(scene, renderer) {
       skyMat.uniforms.sunCol.value.setHex(b.sun);
       skyMat.uniforms.night.value = b.night ? 1 : 0;
       skyMat.uniforms.stars.value = b.night ? 0.9 : 0;
-      skyMat.uniforms.uBiome.value = ["tropical", "desert", "arctic", "night", "volcanic"].indexOf(b.id);
+      skyMat.uniforms.uBiome.value = ["tropical", "desert", "arctic", "night", "volcanic", "city", "oasis"].indexOf(b.id);
       skyMat.uniforms.uLava.value = b.lava || 0;
       skyMat.uniforms.uNeon.value = b.neon || 0;
       renderer.setClearColor(b.fog);

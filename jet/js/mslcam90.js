@@ -23,7 +23,7 @@ export function noseCamPose(obj, tgt, camP, lookAt) {
 
 export function noseCamFov(dist) {
   const close = Math.max(0, Math.min(1, 1 - (dist || 0) / 1400));
-  return 46 - close * 10;
+  return 28 - close * 4;
 }
 
 export function boomCamPose(boomP, lastV, camP) {
