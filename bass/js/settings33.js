@@ -6,8 +6,19 @@
     sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "#d0101c", gloss: true, finish: "", skin: 1, hand: "right",
     strings: 4, strAuto: true, hs: "fender", rings: false, bracelet: false, metal: "silver", tat: null, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
-    mix: 1, overlay: true, latency: 0, bassAudio: true, bassFinish: "shell"
+    mix: 1, overlay: true, latency: 0, bassAudio: true, bassFinish: "shell",
+    ampTone: "vintage", songVol: 1, bassVol: 1
   };
+  const AMP_TONES = {
+    vintage: "VINTAGE P-BASS",
+    slap: "MODERN SLAP",
+    rock: "ROCK DRIVE"
+  };
+  function normTone(v) { return AMP_TONES[v] ? v : "vintage"; }
+  function clamp01(v, fallback) {
+    const n = +v;
+    return isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback;
+  }
   const BASS_FINISH = {
     shell: { label: "Shell Pink", body: "" },
     sunburst: { label: "Classic Sunburst", body: "" },
@@ -32,6 +43,10 @@
   if (!P.tat && window.XBassTat37) P.tat = Object.assign({}, XBassTat37.DEF);
   if (!P.finish) P.finish = P.gloss === false ? "matte" : "gloss";   // 3.6: finish replaces the old gloss toggle
   P.bassFinish = normFinish(P.bassFinish);
+  P.ampTone = normTone(P.ampTone);
+  P.songVol = clamp01(P.songVol != null ? P.songVol : P.mix, 1);
+  P.bassVol = clamp01(P.bassVol, 1);
+  P.mix = P.songVol;
   window.XBassPrefs33 = P;
   const MAKERS = {
     fender: { name: "Fender", sub: "4 in line", body: "", guard: "", neck: "" },
@@ -52,6 +67,10 @@
     if (!P.tat && window.XBassTat37) P.tat = Object.assign({}, XBassTat37.DEF);
     if (!P.finish) P.finish = P.gloss === false ? "matte" : "gloss";
     P.bassFinish = normFinish(P.bassFinish);
+    P.ampTone = normTone(P.ampTone);
+    P.songVol = clamp01(P.songVol != null ? P.songVol : P.mix, 1);
+    P.bassVol = clamp01(P.bassVol, 1);
+    P.mix = P.songVol;
     const el = $("set33"); if (el) refresh(el);
     apply();
   }
@@ -69,7 +88,17 @@
       v.classList.toggle("no-overlay", !P.overlay);
       v.classList.toggle("lefty", P.hand === "left");
     }
-    if (window.XBass && XBass.setVolume) XBass.setVolume(P.mix);
+    P.songVol = clamp01(P.songVol != null ? P.songVol : P.mix, 1);
+    P.bassVol = clamp01(P.bassVol, 1);
+    P.mix = P.songVol;
+    P.ampTone = normTone(P.ampTone);
+    if (window.XBass && XBass.setVolume) XBass.setVolume(P.songVol);
+    try {
+      if (window.XBassSynth40) {
+        if (XBassSynth40.setBassVolume) XBassSynth40.setBassVolume(P.bassVol);
+        if (XBassSynth40.setTone) XBassSynth40.setTone(P.ampTone);
+      }
+    } catch (e) {}
     save();
   }
   // 3.5: theme colour tints the stage background (via the stage tint) and the play-view backdrop
@@ -165,6 +194,16 @@
   }
   // 3.6 nail picker: "Natural" (no polish) first, polish presets, full custom colour, then the finish
   const NAILS = ["#d0101c", "#0d0d10", "#d9a08c", "#f3efe8"];
+  function ampToneRow() {
+    const cur = normTone(P.ampTone);
+    return '<div class="s3-amptone" data-sr="ampTone"><b>Amp Tone</b><div class="s3-amppills">' +
+      Object.keys(AMP_TONES).map((k) => '<button type="button" data-amptone="' + k + '" aria-label="' + AMP_TONES[k] + '"' + (cur === k ? ' class="on"' : "") + ">" + AMP_TONES[k] + "</button>").join("") +
+      "</div></div>";
+  }
+  function mixRow(label, key, val) {
+    const pct = Math.round(clamp01(val, 1) * 100);
+    return '<div class="s3-row s3-mixrow"><div><b>' + label + '</b></div><div class="s3-mixctl"><input type="range" min="0" max="100" step="1" data-vol="' + key + '" value="' + pct + '" aria-label="' + label + '"><em data-volpct="' + key + '">' + pct + "%</em></div></div>";
+  }
   function bassFinishRow() {
     const cur = normFinish(P.bassFinish);
     const sw = {
@@ -200,7 +239,7 @@
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
       '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.1.0 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.1.1 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="play-go" data-tuner="1">TUNER</button>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
@@ -237,7 +276,7 @@
       "</section>" +
       '<section class="s3-card s3-mid"><h3>Guitar Design</h3>' +
       '<div class="s3-prev"><canvas id="s3-prev" width="640" height="206"></canvas><span class="s3-live">● LIVE PREVIEW</span></div>' +
-      bassFinishRow() + swRow("body", "Body") + swRow("guard", "Pickguard") + swRow("neck", "Neck") + swRow("theme", "Theme / BG") +
+      bassFinishRow() + ampToneRow() + swRow("body", "Body") + swRow("guard", "Pickguard") + swRow("neck", "Neck") + swRow("theme", "Theme / BG") +
       row("Matching headstock", tog("matchHead", P.matchHead)) +
       '<div class="s3-lbl">Guitar maker</div><div class="s3-makers">' + Object.keys(MAKERS).map((k) => '<button type="button" data-maker="' + k + '"' + (curModel() === k ? ' class="on"' : "") + "><b>" + MAKERS[k].name + "</b><small>" + makerSub(k) + "</small></button>").join("") + "</div>" +
       "</section>" +
@@ -247,7 +286,9 @@
       '<div class="s3-tri">' + mini("Lyrics", "lyrics") + mini("Fingers", "numbers") + mini("Glow", "glow") + "</div>" +
       '<div class="s3-tri">' + mini("Metronome", "metronome") + mini("Video", "overlay") + mini("Bass synth", "bassAudio") + "</div>" +
       row("4-Beat Count-In", seg("countIn", [[0, "OFF"], [1, "ON"]], (P.countIn | 0) > 0 ? 1 : 0), "Hi-hat count before bar 1 in Learn") +
-      row("Music volume", '<input type="range" min="0" max="1" step="0.05" data-n="mix" value="' + P.mix + '">') +
+      '<div class="s3-lbl">Mix Balance</div>' +
+      mixRow("Song Volume", "songVol", P.songVol) +
+      mixRow("Bass Synth Volume", "bassVol", P.bassVol) +
       row("Sync &amp; latency", '<div class="s3-step"><button type="button" data-lat="-10">−</button><span id="s3-lat">' + (P.latency > 0 ? "+" : "") + P.latency + ' ms</span><button type="button" data-lat="10">+</button></div>') +
       "</section></div>";
     document.getElementById("app").appendChild(el);
@@ -264,6 +305,13 @@
     el.querySelectorAll("[data-chip]").forEach((b) => b.classList.toggle("on", !!P[b.dataset.chip]));
     el.querySelectorAll("[data-maker]").forEach((b) => { b.classList.toggle("on", b.dataset.maker === curModel()); const sm = b.querySelector("small"); if (sm) sm.textContent = makerSub(b.dataset.maker); });
     el.querySelectorAll("[data-bassfinish]").forEach((b) => b.classList.toggle("on", b.dataset.bassfinish === normFinish(P.bassFinish)));
+    el.querySelectorAll("[data-amptone]").forEach((b) => b.classList.toggle("on", b.dataset.amptone === normTone(P.ampTone)));
+    el.querySelectorAll("[data-vol]").forEach((inp) => {
+      const k = inp.dataset.vol, pct = Math.round(clamp01(P[k], 1) * 100);
+      inp.value = String(pct);
+      const em = el.querySelector('[data-volpct="' + k + '"]');
+      if (em) em.textContent = pct + "%";
+    });
     el.querySelectorAll(".s3-col").forEach((l) => { const i = l.querySelector("input"); const k = i.dataset.c; if (P[k]) i.value = P[k]; l.querySelector("em").textContent = P[k] ? P[k].toUpperCase() : "Original"; });
     el.querySelectorAll(".s3-swrow").forEach((r) => {
       if (r.dataset.sr === "bassFinish") return;
@@ -311,6 +359,10 @@
       P.maker = "";
       refresh(el); apply(); return;
     }
+    if (b.dataset.amptone) {
+      P.ampTone = normTone(b.dataset.amptone);
+      refresh(el); apply(); return;
+    }
     if (b.parentNode.classList.contains("s3-seg")) {
       const k = b.parentNode.dataset.k; let v = b.dataset.v;
       if (v === "true") v = true; else if (v === "false") v = false; else if (/^\d+$/.test(v)) v = +v;
@@ -331,6 +383,13 @@
   function onInput(e) {
     const i = e.target;
     if (i.dataset.c) { P[i.dataset.c] = i.value; if (i.dataset.c !== "theme" && i.dataset.c !== "nail") P.maker = ""; refresh($("set33")); clearTimeout(tintT); tintT = setTimeout(apply, 60); }
+    else if (i.dataset.vol) {
+      P[i.dataset.vol] = clamp01((+i.value) / 100, 1);
+      if (i.dataset.vol === "songVol") P.mix = P.songVol;
+      apply();
+      const em = $("set33") && $("set33").querySelector('[data-volpct="' + i.dataset.vol + '"]');
+      if (em) em.textContent = Math.round(P[i.dataset.vol] * 100) + "%";
+    }
     else if (i.dataset.n) { P[i.dataset.n] = +i.value; apply(); }
   }
   let raf = 0;
