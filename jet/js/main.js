@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=87j";
+import { createGame } from "./game.js?v=88f";
 import { createHud } from "./hud.js?v=85e";
-import { createControls } from "./controls.js?v=87c";
+import { createControls } from "./controls.js?v=88b";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=85a";
+import { createAudio, trackFor } from "./audio.js?v=88a";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=48";
 import { createLoading } from "./loading.js?v=48";
@@ -29,7 +29,7 @@ try {
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 87;
+const BUILD = 88;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -206,7 +206,7 @@ const SEC_LINKS = [
 ];
 function levelsHtml() {
   const d = buildLevel(Math.max(1, Math.min(999, levelNo)));
-  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. Pick a craft below. Roadster Rocket still appears on missions 20, 40, 60… unless you choose otherwise. Missions cycle Carrier Defense, Convoy Ambush, Chopper CAS, Deep Strike, and Ace Dogfight.</p><div class="craft-pick" id="craft-pick"><button type="button" data-craft="jet">JET</button><button type="button" data-craft="chopper">CHOPPER</button><button type="button" data-craft="roadster">ROADSTER</button></div>`;
+  return `<div>Mission <b>${levelNo}</b> of 999<br><small>${d.title}</small></div><form id="lv-jump" class="lv-jump"><label>MISSION <input id="lv-num" inputmode="numeric" min="1" max="999" value="${levelNo}"></label><button type="submit">GO</button></form><p>Type any mission from 1 to 999. Pick a craft below. Roadster Rocket still appears on missions 20, 40, 60… unless you choose otherwise. Missions cycle Carrier Defense, Convoy Ambush, Chopper CAS, Deep Strike, and Ace Dogfight.</p><div class="craft-pick" id="craft-pick"><button type="button" data-craft="jet">JET</button><button type="button" data-craft="wright">WRIGHT</button><button type="button" data-craft="warbird">WW2</button><button type="button" data-craft="chopper">CHOPPER</button><button type="button" data-craft="roadster">ROADSTER</button><button type="button" data-craft="spacecraft">SPACE</button></div>`;
 }
 function starTotal(add = 0) {
   let n = 0; try { n = parseInt(localStorage.getItem("jet-stars") || "0", 10) || 0; } catch { /* ignore */ }
@@ -615,13 +615,49 @@ requestAnimationFrame(frame);
   const t0 = performance.now();
   function setArtFor(jet) { const A = TITLE_ART[jet] || TITLE_ART.viper, s = document.documentElement.style, u = `url("${new URL("img/art/" + A.img, location.href).href}")`; s.setProperty("--title-p", u, "important"); s.setProperty("--title-l", `url("${new URL("img/art/" + A.img.replace(".jpg", "_l.jpg"), location.href).href}")`, "important"); }   // b33/b35
   setArtFor("f35"); setTimeout(() => { for (const k of TITLE_JETS) { const im = new Image(); im.src = "img/art/" + TITLE_ART[k].img.replace(".jpg", innerWidth > innerHeight ? "_l.jpg" : ".jpg"); } }, 2500);
-  const pickScene = (e) => {
-    e.preventDefault(); e.stopPropagation();
+  const CRAFT_ERAS = [
+    { id: "jet", era: "MODERN", name: "X-JET STEALTH" },
+    { id: "wright", era: "1903", name: "WRIGHT FLYER" },
+    { id: "warbird", era: "WW2", name: "VINTAGE FIGHTER" },
+    { id: "chopper", era: "CAS", name: "ATTACK HELI" },
+    { id: "roadster", era: "ROCKET", name: "TESLA ROADSTER" },
+    { id: "spacecraft", era: "ORBIT", name: "SPACEPLANE" },
+  ];
+  function currentCraft() {
+    try { return sessionStorage.getItem("jet-craft-session") || new URLSearchParams(location.search).get("craft") || "jet"; } catch { return "jet"; }
+  }
+  function openSceneJet(e) {
+    e?.preventDefault?.(); e?.stopPropagation?.();
     const n = performance.now();
-    if (n - (pickScene.at || 0) < 450) return;
-    pickScene.at = n;
-    reroll(1);
-  };
+    if (n - (openSceneJet.at || 0) < 280) return;
+    openSceneJet.at = n;
+    const cur = currentCraft();
+    const jets = TITLE_JETS.map((k) => `<button type="button" class="era-jet" data-jet="${k}">${(JET_TYPES[k]?.name || k).toUpperCase()}</button>`).join("");
+    const cards = CRAFT_ERAS.map((c) => `<button type="button" class="era-card${c.id === cur ? " on" : ""}" data-craft="${c.id}"><small>${c.era}</small><b>${c.name}</b></button>`).join("");
+    showPanel("SCENE & JET", `<div class="era-pick" id="era-pick"><div class="era-grid">${cards}</div><div class="era-favs" id="era-favs">${jets}</div><div class="era-scene"><button type="button" id="era-prev">PREV SCENE</button><button type="button" id="era-next">NEW SCENE</button></div></div>`);
+    const close = () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); };
+    document.getElementById("era-pick")?.addEventListener("click", (ev) => {
+      const craftBtn = ev.target.closest("button[data-craft]");
+      const jetBtn = ev.target.closest("button[data-jet]");
+      if (craftBtn) {
+        const id = craftBtn.dataset.craft;
+        try { sessionStorage.setItem("jet-craft-session", id); } catch { /* ignore */ }
+        game.setCraft?.(id);
+        document.querySelectorAll("#era-pick .era-card").forEach((b) => b.classList.toggle("on", b.dataset.craft === id));
+        if (id !== "jet") close();
+        return;
+      }
+      if (jetBtn) {
+        try { sessionStorage.setItem("jet-craft-session", "jet"); sessionStorage.setItem("jet-title-jet", jetBtn.dataset.jet); } catch { /* ignore */ }
+        game.setCraft?.("jet");
+        close();
+        reroll(1);
+      }
+    });
+    document.getElementById("era-prev")?.addEventListener("click", (ev) => { ev.stopPropagation(); close(); reroll(-1); });
+    document.getElementById("era-next")?.addEventListener("click", (ev) => { ev.stopPropagation(); close(); reroll(1); });
+  }
+  const pickScene = (e) => openSceneJet(e);
   $("scene-label")?.addEventListener("pointerup", pickScene);
   $("scene-label")?.addEventListener("click", pickScene);
   const setLabel = () => { const r = preload?.level?.run; if (r) setArtFor(r.jet); document.body.classList.toggle("nv-on", r?.time === "night"); const jn = JET_TYPES[r?.jet]?.name || "", j0 = jn.split(" ")[0]; $("scene-label").textContent = r ? `${r.place?.name || runLabel(r)} · ${/\d/.test(j0) ? j0 : jn}`.toUpperCase() : "";   /* b72: sync green night-vision preview on title screen */ };
@@ -633,7 +669,7 @@ requestAnimationFrame(frame);
     else if (sceneIdx < sceneHist.length - 1) { sceneIdx++; run0 = sceneHist[sceneIdx]; }
     body.classList.add("rolling"); previewOn = false; preloadReady = false;
     try { game.titleOff(); } catch { /* ignore */ }
-    game.quit(); const cj = preload?.level?.run?.jet, nj = TITLE_JETS[(Math.max(0, TITLE_JETS.indexOf(cj)) + 1) % TITLE_JETS.length]; const p = startPreload(levelNo, run0 || titleRun(nj));
+    game.quit(); const cj = preload?.level?.run?.jet; let fav = null; try { fav = sessionStorage.getItem("jet-title-jet"); } catch { /* ignore */ } const nj = (fav && TITLE_JETS.includes(fav)) ? fav : TITLE_JETS[(Math.max(0, TITLE_JETS.indexOf(cj)) + 1) % TITLE_JETS.length]; try { sessionStorage.removeItem("jet-title-jet"); } catch { /* ignore */ } const p = startPreload(levelNo, run0 || titleRun(nj));
     setLabel();
     const ok0 = await Promise.all([p.promise, new Promise((r) => setTimeout(r, 700))]);
     if (state !== "title") return;
@@ -650,6 +686,7 @@ requestAnimationFrame(frame);
   $("btn-reroll").addEventListener("pointerdown", (e) => e.stopPropagation());
   $("btn-reroll").addEventListener("pointerup", pickScene);
   $("btn-reroll").addEventListener("click", pickScene);
+  window.__openSceneJet = openSceneJet;
   // swipe left = next scene, swipe right = previous scene (title menu only, never starting a swipe on a button)
   { let sw = null; const T = $("screen-title");
     T.addEventListener("pointerdown", (e) => { sw = body.classList.contains("tp-c") && !e.target.closest("button") ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });

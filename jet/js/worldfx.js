@@ -1,4 +1,4 @@
-// Build 87: non-periodic rotated Gerstner/FBM ocean, horizon haze, dark-rock island rims.
+// Build 88: ocean horizon melts into sky fog; non-periodic Gerstner/FBM swell.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=85a";
 import { islandTextures } from "./glworld.js?v=87a";
@@ -120,11 +120,12 @@ export function createWorldFx(scene) {
         float lum = dot(photo, vec3(0.30, 0.59, 0.11));
         photo *= mix(1.85, 1.06, smoothstep(0.08, 0.42, lum));
         photo += vec3(0.03, 0.025, 0.02) * (1.0 - smoothstep(0.05, 0.28, lum));
-        vec3 horSample = texture2D(uSky, vec2(uu, 0.56)).rgb;
+        vec3 horSample = texture2D(uSky, vec2(uu, 0.50)).rgb;
         float horLum = dot(horSample, vec3(0.30, 0.59, 0.11));
-        horSample *= mix(1.85, 1.06, smoothstep(0.08, 0.42, horLum));
-        float horizonBand = 1.0 - smoothstep(-0.02, 0.16, dir.y);
-        photo = mix(photo, horSample, horizonBand * 0.88);
+        horSample *= mix(1.45, 1.04, smoothstep(0.08, 0.42, horLum));
+        vec3 atmos = mix(uFogC, horSample, 0.7);
+        float band = 1.0 - smoothstep(0.0, 0.14, abs(vv - 0.5));
+        photo = mix(photo, atmos, band * 0.9);
         return photo;
       }
       void main(){
@@ -165,14 +166,15 @@ export function createWorldFx(scene) {
         vec3 ray = normalize(vWP - uCam);
         vec3 skyRay = normalize(vec3(ray.x, 0.028, ray.z));
         vec3 horSky = uHasSky > 0.5 ? sampleSky(skyRay) : uHorC;
-        horSky = mix(uHorC, horSky, 0.94);
+        horSky = mix(uHorC, horSky, 0.55);
+        horSky = mix(horSky, uFogC, 0.45);
         float distN = dist / max(uOceanR, 1.0);
-        float hazeR = smoothstep(0.22, 0.70, distN);
-        float hazeV = smoothstep(1400.0, 4800.0, dist);
-        float graze = 1.0 - smoothstep(0.02, 0.22, abs(ray.y));
-        float haze = clamp(max(hazeR * 0.55, hazeV) * mix(0.42, 1.0, graze), 0.0, 0.92);
-        float rim = smoothstep(6200.0, 11200.0, dist);
-        col = mix(col, horSky, max(haze, rim));
+        float hazeR = smoothstep(0.16, 0.62, distN);
+        float hazeV = smoothstep(1100.0, 4200.0, dist);
+        float graze = 1.0 - smoothstep(0.01, 0.28, abs(ray.y));
+        float haze = clamp(max(hazeR * 0.82, hazeV) * mix(0.62, 1.0, graze), 0.0, 0.99);
+        float rim = smoothstep(4200.0, 8600.0, dist);
+        col = mix(col, mix(horSky, uFogC, 0.35), max(haze, rim));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -435,7 +437,7 @@ export function createWorldFx(scene) {
   function setMood(storm) {
     oceanMat.uniforms.uStorm.value = storm ? 1 : 0;
     oceanMat.uniforms.uAmp.value = storm ? 1.72 : 1.08;
-    oceanMat.uniforms.uFogC.value.setHex(storm ? 0x1a2230 : 0xa8cce4);
+    oceanMat.uniforms.uFogC.value.copy(oceanMat.uniforms.uHorC.value);
     if (storm) {
       oceanMat.uniforms.uDeep.value.set(0.0196, 0.047, 0.094);
       oceanMat.uniforms.uShallow.value.set(0.03, 0.07, 0.12);
@@ -451,7 +453,10 @@ export function createWorldFx(scene) {
   }
 
   function setHorizon(color) {
-    if (color) oceanMat.uniforms.uHorC.value.copy(color);
+    if (color) {
+      oceanMat.uniforms.uHorC.value.copy(color);
+      oceanMat.uniforms.uFogC.value.copy(color);
+    }
   }
 
   function setBiome(b) {

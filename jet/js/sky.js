@@ -51,12 +51,13 @@ export function createSky(scene, renderer) {
       stars: { value: 0 }, night: { value: 0 }, over: { value: 0 }, flash: { value: 0 }, uCam: { value: new THREE.Vector3() }, uT: { value: 0 }, uSur: style.uSur, uTime: style.uTime, uPsy: psy.uPsy, uPsyAmt: psy.uPsyAmt,
       uSky: { value: (() => { const t = new THREE.DataTexture(new Uint8Array([120, 170, 220, 255]), 1, 1); t.needsUpdate = true; return t; })() }, uPhoto: { value: 0 },
       uBiome: { value: 0 }, uLava: { value: 0 }, uNeon: { value: 0 }, uSpace: { value: 0 },
+      uFogC: { value: new THREE.Color(0xc8a878) },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
     fragmentShader: `
       varying vec3 vDir;
       uniform vec3 top, hor, bot, sunCol, sunDir, uCam; uniform float stars, night, over, flash, uSur, uTime, uPsy, uPsyAmt, uT, uPhoto, uBiome, uLava, uNeon, uSpace;
-      uniform sampler2D uSky;
+      uniform sampler2D uSky; uniform vec3 uFogC;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       float fbm2(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 6; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }
@@ -72,11 +73,14 @@ export function createSky(scene, renderer) {
           float lum = dot(photo, vec3(0.30, 0.59, 0.11));
           photo *= mix(1.85, 1.06, smoothstep(0.08, 0.42, lum));
           photo += vec3(0.03, 0.025, 0.02) * (1.0 - smoothstep(0.05, 0.28, lum));
-          vec3 horSample = texture2D(uSky, vec2(uu, 0.56)).rgb;
+          vec3 horSample = texture2D(uSky, vec2(uu, 0.50)).rgb;
           float horLum = dot(horSample, vec3(0.30, 0.59, 0.11));
-          horSample *= mix(1.85, 1.06, smoothstep(0.08, 0.42, horLum));
-          float horizonBand = 1.0 - smoothstep(-0.02, 0.16, d.y);
-          photo = mix(photo, horSample, horizonBand * 0.88);
+          horSample *= mix(1.55, 1.04, smoothstep(0.08, 0.42, horLum));
+          vec3 atmos = mix(uFogC, horSample, 0.62);
+          float band = 1.0 - smoothstep(0.0, 0.14, abs(vv - 0.5));
+          photo = mix(photo, atmos, band * 0.97);
+          float horizonBand = 1.0 - smoothstep(-0.04, 0.18, d.y);
+          photo = mix(photo, atmos, horizonBand * 0.55);
           photo += vec3(0.85, 0.9, 1.0) * flash;
           gl_FragColor = vec4(photo, 1.0);
           #include <tonemapping_fragment>
@@ -395,6 +399,7 @@ export function createSky(scene, renderer) {
     scene.fog = null;
     renderer.toneMappingExposure = T.exp;
     renderer.setClearColor(fogCol);
+    skyMat.uniforms.uFogC.value.copy(fogCol);
     const tint = new THREE.Color(style.surreal ? (time === "night" ? 0xb0a0e0 : 0xffffff) : T.tint);
     if (weather === "snow") tint.lerp(new THREE.Color(0xeef4ff), 0.12);
     if (se && se.snowOk) tint.multiplyScalar(1.0);   // b67b: winter tint itself is now [0.78, 0.83, 0.90]   // b67: less glowy snow, keep terrain contrast readable
@@ -476,6 +481,7 @@ export function createSky(scene, renderer) {
       skyMat.uniforms.uLava.value = b.lava || 0;
       skyMat.uniforms.uNeon.value = b.neon || 0;
       renderer.setClearColor(b.fog);
+      skyMat.uniforms.uFogC.value.setHex(b.fog);
       sun.color.setHex(b.sun);
       FX.sunCol.value.setHex(b.sun).multiplyScalar(1.35);
     },
