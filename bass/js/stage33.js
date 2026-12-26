@@ -202,7 +202,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=4.9.8", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=4.9.9", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -642,6 +642,39 @@
   }
   /* ---------------- canvas ---------------- */
   let fit = { s: 1, ox: 0, oy: 0 };
+  let fitTop = null, fitBot = null, portraitSplit = false;
+  function panelFit(hostW, hostH, hostY, sx, sy, sw, sh) {
+    const s = Math.min(hostW / sw, hostH / sh) * 0.92;
+    const dw = sw * s, dh = sh * s;
+    return {
+      s: s * dpr,
+      ox: ((hostW - dw) / 2 - sx * s) * dpr,
+      oy: (hostY + (hostH - dh) / 2 - sy * s) * dpr,
+      clip: [0, hostY, hostW, hostH]
+    };
+  }
+  function layoutPortrait(w, h) {
+    const gap = 6;
+    const topH = Math.round((h - gap) * 0.52);
+    const botY = topH + gap;
+    const botH = h - botY;
+    let bw = Math.min(W, Math.max(520, TH * (w / Math.max(1, topH))));
+    const bx = clamp(860 - bw / 2, 0, W - bw);
+    fitTop = panelFit(w, topH, 0, bx, 0, bw, TH);
+    let nw = Math.min(W, Math.max(400, BH * (w / Math.max(1, botH))));
+    const hx = zoomHX || 980;
+    const nx = clamp(hx - nw / 2, 0, W - nw);
+    fitBot = panelFit(w, botH, botY, nx, BOT, nw, BH);
+    fit = fitTop;
+    portraitSplit = true;
+  }
+  function clipPanel(panel) {
+    if (!panel || !panel.clip) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(panel.clip[0] * dpr, panel.clip[1] * dpr, panel.clip[2] * dpr, panel.clip[3] * dpr);
+    ctx.clip();
+  }
   function mount(host) {
     if (cv && cv.parentNode === host) return;
     cv = document.createElement("canvas");
@@ -667,8 +700,15 @@
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     cv.style.width = w + "px"; cv.style.height = h + "px";
     /* 4.9.6: fit the whole stage in the host so plucking wrists are never cropped on short iPhone play views */
+    /* 4.9.9: upright portrait splits body + neck into two filled panels so the middle never goes empty black */
+    if (h > w + 8) {
+      layoutPortrait(w, h);
+      return;
+    }
+    portraitSplit = false;
+    fitTop = fitBot = null;
     const s = Math.min(w / W, h / H);
-    const oy = h > w + 8 ? 0 : (h - H * s) / 2;
+    const oy = (h - H * s) / 2;
     fit = { s: s * dpr, ox: (w - W * s) / 2 * dpr, oy: oy * dpr };
   }
   function setT(A, dx, dy) {
@@ -2013,6 +2053,7 @@
     const host = cv.parentNode;
     const hk = host ? host.clientWidth + "x" + host.clientHeight : "";
     if (hk !== lastHost || cv.width < 40) resize();
+    if (portraitSplit && host) layoutPortrait(host.clientWidth, host.clientHeight);
     if (!ready) { setStage(); ctx.fillStyle = "#0b1020"; ctx.fillRect(0, 0, W, H); return; }
     const t = o.t, dt = clamp(o.dt || 0.016, 0.001, 0.05);
     setStrings(window.XBassStrings37 ? XBassStrings37.n() : 4);
@@ -2056,42 +2097,70 @@
     if (o.note) lastKey = o.note.key;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#070a12"; ctx.fillRect(0, 0, cv.width, cv.height);
-    setStage();
-    // 4.0: other makers / string counts paint their own guard + pickups over the cleaned, body-tinted plate
     const pick40 = window.XBassPick40 && bgTopB && XBassPick40.wants(NS);
-    ctx.drawImage(pick40 ? bgTopB : (bgTop || imgs["stage_top.webp"]), 0, 0, W, TH);
-    if (pick40) { XBassPick40.draw(ctx, { G: G, n: NS, look: look, TH: TH }); setStage(); }
-    ctx.fillStyle = "#05070d"; ctx.fillRect(0, TH, W, GAP);
     const botImg = pick40 && bgBotB ? bgBotB : (bgBot || imgs["stage_bot.webp"]);
-    ctx.drawImage(botImg, 0, BOT, W, BH);
-    if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
-    boardPores(); bodyGloss(t);
-    // 3.8: per-model headstock + tuning keys and the 4/5/6-saddle bridge, aligned to the live strings
-    if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
-    popPrep(t, dt, notes);
-    pluckPull(t, notes);
-    drawStrings(t, mot.rest ? null : o.note);
-    // pluck hand (clip to top panel)
-    // slap posture holds through a slap/pop passage (auto-detected), fingerstyle elsewhere
+    const shapeF = o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, aheadF = o.shapeAhead || o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 };
     let slapOn = (look.slap || o.slap) && !pickOn48;
-    // 4.6: the posture holds through the whole slap/pop passage (no flicker between notes) and the switch itself is a
-    // quick ~70 ms dissolve, so the two hand poses are never seen double-exposed for long
     if (!slapOn && look.autoSlap && !pickOn48) for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n.tq && n.tq.k !== "finger" && n.t > t - 0.9 && n.t < t + 0.3) { slapOn = true; break; } }
     const mix = sp("slapMix").to(slapOn ? 1 : 0, 70, dt);
     dbg.slapMix = +mix.toFixed(3);
+    popPrep(t, dt, notes);
+    pluckPull(t, notes);
+
+    function drawBodyPanel() {
+      setStage();
+      ctx.drawImage(pick40 ? bgTopB : (bgTop || imgs["stage_top.webp"]), 0, 0, W, TH);
+      if (pick40) { XBassPick40.draw(ctx, { G: G, n: NS, look: look, TH: TH }); setStage(); }
+      bodyGloss(t);
+      if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
+      drawStrings(t, mot.rest ? null : o.note, null);
+      ctx.save(); setStage();
+      ctx.beginPath(); ctx.rect(-40, -140, W + 80, TH + 160); ctx.clip();
+      if (mix < 0.98) { ctx.globalAlpha = 1; drawPluckAlpha(t, dt, notes, o.beat || 0.5, 1 - mix); }
+      if (mix > 0.02) drawSlap(t, dt, notes, mix);
+      ctx.restore();
+      setStage();
+      const vg = ctx.createLinearGradient(0, 0, 0, TH);
+      vg.addColorStop(0, "rgba(0,0,0,.28)"); vg.addColorStop(0.12, "rgba(0,0,0,0)"); vg.addColorStop(0.9, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.25)");
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, W, TH);
+    }
+    function drawNeckPanel(zoomed) {
+      setStage();
+      ctx.fillStyle = "#05070d"; ctx.fillRect(0, BOT, W, BH + 80);
+      ctx.drawImage(botImg, 0, BOT, W, BH);
+      if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
+      boardPores();
+      if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
+      drawStrings(t, mot.rest ? null : o.note, zoomed ? -1 : null);
+      ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH + 80); ctx.clip();
+      drawFret(t, dt, shapeF, aheadF, lastOnset, notes);
+      ctx.restore();
+    }
+
+    if (portraitSplit) {
+      ctx.save(); clipPanel(fitTop); fit = fitTop; drawBodyPanel(); ctx.restore();
+      ctx.save(); clipPanel(fitBot); fit = fitBot; drawNeckPanel(false); ctx.restore();
+      return;
+    }
+
+    setStage();
+    ctx.drawImage(pick40 ? bgTopB : (bgTop || imgs["stage_top.webp"]), 0, 0, W, TH);
+    if (pick40) { XBassPick40.draw(ctx, { G: G, n: NS, look: look, TH: TH }); setStage(); }
+    ctx.fillStyle = "#05070d"; ctx.fillRect(0, TH, W, GAP);
+    ctx.drawImage(botImg, 0, BOT, W, BH);
+    if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
+    boardPores(); bodyGloss(t);
+    if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
+    drawStrings(t, mot.rest ? null : o.note);
     ctx.save(); setStage();
-    /* 4.9.7: keep the life-size right hand on the body, and let the palm / wrist rise above the top panel instead of shrinking to fit. */
     ctx.beginPath(); ctx.rect(-40, -140, W + 80, TH + 160); ctx.clip();
     if (mix < 0.98) { ctx.globalAlpha = 1; drawPluckAlpha(t, dt, notes, o.beat || 0.5, 1 - mix); }
     if (mix > 0.02) drawSlap(t, dt, notes, mix);
     ctx.restore();
-    const shapeF = o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, aheadF = o.shapeAhead || o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 };
-    // 4.7 Zoom: the neck panel smoothly zooms in on the fretting hand; the hand stays centred and the neck glides under it
     const zk = clamp(sp("zoomK").to(o.zoom ? 1 : 0, 6, dt, 1), 0, 1);
     dbg.zoom = +zk.toFixed(3);
     if (zk > 0.004) {
-      const f0 = fit, zf = 1 + 0.33 * ss(zk);   // 4.9: 1.33x so the top string always stays in frame
-      // 4.8: frame the played string AND the knuckles (the view may run ~30 px past the panel's lower edge into the dark)
+      const f0 = fit, zf = 1 + 0.33 * ss(zk);
       const cy0 = BOT + BH / 2, hy = BOT + clamp((zoomSY + 182) / 2, 0, BH);
       const hxS = sp("zoomX").to(zoomHX || W / 2, 8, dt, 1);
       const halfW = W / (2 * zf), halfH = BH / (2 * zf);
@@ -2101,23 +2170,14 @@
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(f0.ox, f0.oy + BOT * f0.s, W * f0.s, BH * f0.s); ctx.clip();
       fit = { s: sc, ox: scrX - fx * sc, oy: scrY - fy * sc }; dbg.zhx = Math.round(hxS); dbg.zfx = Math.round(fx);
       try {
-        setStage(); ctx.fillStyle = "#05070d"; ctx.fillRect(0, BOT, W, BH + 80);
-        ctx.drawImage(botImg, 0, BOT, W, BH);
-        if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
-        boardPores();
-        if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
-        drawStrings(t, mot.rest ? null : o.note, -1);
-        setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH + 80); ctx.clip();
-        drawFret(t, dt, shapeF, aheadF, lastOnset, notes);
+        drawNeckPanel(true);
       } finally { fit = f0; ctx.restore(); }
-      // thin gold frame = zoom is on
       setStage(); ctx.save(); ctx.globalAlpha = 0.55 * zk; ctx.strokeStyle = "#f5c400"; ctx.lineWidth = 2; ctx.strokeRect(1, BOT + 1, W - 2, BH - 2); ctx.restore();
     } else {
       ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH); ctx.clip();
       drawFret(t, dt, shapeF, aheadF, lastOnset, notes);
       ctx.restore();
     }
-    // panel vignette for studio depth
     setStage();
     const vg = ctx.createLinearGradient(0, 0, 0, TH);
     vg.addColorStop(0, "rgba(0,0,0,.28)"); vg.addColorStop(0.12, "rgba(0,0,0,0)"); vg.addColorStop(0.9, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.25)");
@@ -2137,7 +2197,10 @@
     let x = P ? cy - r.top : cx - r.left; const y = P ? r.right - cx : cy - r.top;
     const rw = P ? r.height : r.width;
     if (cv.closest && cv.closest("#view-play.lefty")) x = rw - x;
-    const k = cv.width / rw, sx = (x * k - fit.ox) / fit.s, sy = (y * k - fit.oy) / fit.s;
+    const k = cv.width / rw;
+    let use = fit;
+    if (portraitSplit && fitTop && fitBot) use = (y < (fitBot.clip ? fitBot.clip[1] : 0)) ? fitTop : fitBot;
+    const sx = (x * k - use.ox) / use.s, sy = (y * k - use.oy) / use.s;
     const near = (ys, v, g) => { let bi = -1, bd = 1e9; ys.forEach((q, i) => { const d = Math.abs(q - v); if (d < bd) { bd = d; bi = i; } }); return bd <= g * 0.75 ? bi : -1; };
     if (sy >= BOT && sy <= BOT + BH) {
       const s = near(G.syB, sy - BOT, gB); if (s < 0) return null;

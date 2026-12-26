@@ -1,4 +1,4 @@
-/* X-BASS 4.9.8 studio bass + drum kit.
+/* X-BASS 4.9.9 studio bass + drum kit.
    Fender P-Bass voice: harmonic roundwound wave, resonant low-pass pluck envelope,
    finger / pick / slap transients, gentle tube warmth, cabinet + glue.
    Kit: punchy kick, snare with body + wires, closed hat with metallic partials.

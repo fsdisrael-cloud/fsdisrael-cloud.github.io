@@ -5,7 +5,7 @@ const path = require("path");
 const vm = require("vm");
 
 const src = fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8");
-const cueStart = src.indexOf("function lyricCues");
+const cueStart = src.indexOf("function riffLoop");
 const start = src.indexOf("const LIBRARY = [");
 const end = src.indexOf("function playLibrary");
 assert.ok(cueStart > 0 && start > cueStart && end > start, "LIBRARY block present");
@@ -13,7 +13,7 @@ const block = src.slice(cueStart, end) + "\nthis.LIBRARY = LIBRARY;";
 const ctx = { LIBRARY: null };
 vm.runInNewContext(block, ctx);
 const LIBRARY = ctx.LIBRARY;
-assert.strictEqual(LIBRARY.length, 5);
+assert.strictEqual(LIBRARY.length, 8);
 
 const OPEN = [28, 33, 38, 43];
 function midi(n) { return OPEN[n.string] + n.fret; }
@@ -35,6 +35,15 @@ assert.strictEqual(JSON.stringify(firstPitches(army, 7)), JSON.stringify([40, 40
 
 const money = LIBRARY.find((s) => s.id === "money");
 assert.strictEqual(JSON.stringify(firstPitches(money, 8)), JSON.stringify([35, 47, 42, 35, 30, 33, 35, 38]));
+
+const superstition = LIBRARY.find((s) => s.id === "superstition");
+assert.strictEqual(JSON.stringify(firstPitches(superstition, 8)), JSON.stringify([28, 28, 31, 28, 33, 31, 28, 28]));
+
+const goodtimes = LIBRARY.find((s) => s.id === "goodtimes");
+assert.strictEqual(JSON.stringify(firstPitches(goodtimes, 8)), JSON.stringify([28, 28, 40, 28, 40, 40, 38, 40]));
+
+const pressure = LIBRARY.find((s) => s.id === "pressure");
+assert.strictEqual(JSON.stringify(firstPitches(pressure, 8)), JSON.stringify([38, 38, 38, 38, 33, 33, 33, 33]));
 
 LIBRARY.forEach((song) => {
   assert.ok(song.lyrics && song.lyrics.length >= 4, song.id + " has built-in timed lyrics");
