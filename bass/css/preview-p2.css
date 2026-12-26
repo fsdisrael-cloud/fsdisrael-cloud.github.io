@@ -1,0 +1,29 @@
+/* Local preview: accessible customization, larger video, gunmetal bass-amp controls. */
+#view-play .score-rails > #btn-gear33 {
+ display:grid !important; place-items:center; align-self:center;
+ flex:0 0 34px; width:34px !important; height:40px !important;
+ margin:0; padding:0; border:1px solid #c5ced8; border-radius:8px;
+ background:linear-gradient(180deg,#59616c,#252a31 55%,#15181d);
+ color:#f4f7fb; box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 2px 5px #0008;
+ position:relative; z-index:16; visibility:visible; opacity:1;
+}
+#view-play .score-rails > #btn-gear33 svg { width:23px; height:23px; }
+#view-play .top-band.slim-top { padding-right:calc(150px + env(safe-area-inset-right,0px)); }
+#view-play .score-rails { padding-right:calc(150px + env(safe-area-inset-right,0px)); }
+#view-play .media-slot:not(.pip-collapsed) {
+ top:max(2px,env(safe-area-inset-top,0px));
+ right:max(7px,env(safe-area-inset-right,0px));
+ width:136px; height:74px; aspect-ratio:auto;
+ border-radius:11px; overflow:hidden;
+ box-shadow:0 0 0 1px #cbd3dd,0 5px 14px rgba(0,0,0,.55);
+}
+#view-play .media-slot iframe, #view-play .media-slot video, #view-play .media-slot #yt-mount {
+ border-radius:10px; overflow:hidden;
+}
+html.portrait #view-play .top-band.slim-top { padding-right:max(6px,env(safe-area-inset-right,0px)); }
+html.portrait #view-play .score-rails { padding-right:max(6px,env(safe-area-inset-right,0px)); }
+html.portrait #view-play .media-slot:not(.pip-collapsed) {
+ top:calc(36px + env(safe-area-inset-top,0px)); right:6px; width:112px; height:63px;
+}
+html.portrait #view-play .score-rails > #btn-gear33 { flex-basis:32px; width:32px !important; height:44px !important; }
+

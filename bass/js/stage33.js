@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.1.2", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.1.3", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -293,8 +293,116 @@
     }
     P.x.putImageData(P.d, 0, 0);
     paintBassFinish(P, Mk);
+    studioBass(P, Mk, Hd, bgName);
     return upscaleSmooth(P.c);
   }
+  function studioBass(P, Mk, Hd, bgName) {
+    const d=P.d.data, w=P.c.width, h=P.c.height;
+    const defaultBody=!look.body && (!look.bassFinish || look.bassFinish==="shell");
+    const defaultGuard=!look.guard && defaultBody;
+    const defaultNeck=!look.neck;
+    const top=bgName.indexOf("top")>=0;
+    const src=new Uint8ClampedArray(d);
+    let seed=71;
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        const i=(y*w+x)*4;
+        let body=Mk[i]/255, guard=Mk[i+1]/255, neck=Mk[i+2]/255;
+        // Recover the antialiased fringe omitted by the original color masks.
+        if(x>1&&x<w-2&&y>1&&y<h-2 && Math.max(body,guard,neck)<.98){
+          let mb=body,mg=guard,mn=neck;
+          for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+            const j=((y+oy)*w+x+ox)*4;
+            mb=Math.max(mb,Mk[j]/255);mg=Math.max(mg,Mk[j+1]/255);mn=Math.max(mn,Mk[j+2]/255);
+          }
+          const rr=d[i],gg=d[i+1],bb=d[i+2];
+          const pink=rr>gg+12 && rr>bb+3 && rr>65;
+          const light=rr>105 && gg>100 && bb>95;
+          if(mb>.5 && pink) body=Math.max(body,.92);
+          else if(mg>.5 && light && guard<.98 && body<.5) guard=Math.max(guard,.85);
+          else if(mn>.5 && light && neck<.98 && body<.5 && guard<.5) neck=Math.max(neck,.85);
+          body=Math.min(1,body*1.35);guard=Math.min(1,guard*1.35);neck=Math.min(1,neck*1.35);
+        }
+        const head=Hd?Hd[i]/255:0;
+        const r=src[i],g=src[i+1],b=src[i+2];
+        const L=.299*r+.587*g+.114*b;
+        let out=[d[i],d[i+1],d[i+2]];
+        seed=(seed*16807)%2147483647;
+        const noise=(seed/2147483647-.5);
+        const u=x/w, v=y/h;
+        // Broad studio softbox reflections across the lacquer.
+        const band=Math.exp(-Math.pow((u*.95+v*.30-.69)/.105,2));
+        const band2=Math.exp(-Math.pow((u-.30-v*.18)/.035,2));
+        const fall=Math.exp(-Math.pow((u-.62)/.40,2)-Math.pow((v-.30)/.95,2));
+        function mix(c,a){ if(a>0) for(let k=0;k<3;k++) out[k]=out[k]*(1-a)+c[k]*a; }
+
+        if(defaultBody && body>0){
+          const detail=(L-190)*.16;
+          const light= .30 + .70*fall;
+          const c=[
+            48+112*light+66*band+24*band2+detail+noise*5,
+            12+25*light+35*band+12*band2+detail*.35+noise*3,
+            20+32*light+40*band+14*band2+detail*.4+noise*3
+          ];
+          mix(c,body);
+        }
+        if(defaultGuard && guard>0){
+          const light=.35+.65*fall;
+          const base=24+24*light+34*band+12*band2+(L-232)*.20+noise*3;
+          mix([base*.94,base*.98,base*1.08],guard);
+        }
+        if(defaultNeck && neck>0){
+          const edge=Math.sin(Math.PI*clamp(top?(y-128)/169:(y-28)/114,0,1));
+          const grain=Math.sin(y*.31+Math.sin(x*.006)*1.8)*.8;
+          const base=30+24*edge+17*band+12*fall+(L-140)*.20+noise*4+grain;
+          mix([base*.96,base,base*1.08],neck);
+        }
+        if(defaultNeck && head>0){
+          const base=35+35*fall+25*band+(L-150)*.25+noise*3;
+          mix([base*.95,base,base*1.08],head);
+        }
+
+        // Darken the original backdrop and add a subtle crimson stage light.
+        const cover=Math.max(body,guard,neck,head);
+        if(!look.theme && cover<.98){
+          const originalBg=(r<65 && g<75 && b<100 && b>=r);
+          if(originalBg){
+            const glow=Math.exp(-Math.pow((u-.78)/.32,2)-Math.pow((v-.15)/.8,2));
+            const cool=Math.exp(-Math.pow((u-.18)/.30,2)-Math.pow((v-.5)/.8,2));
+            const c=[12+39*glow+8*cool+noise*2,14+8*glow+12*cool+noise*2,19+15*glow+19*cool+noise*2];
+            mix(c,1-cover);
+          }
+        }
+
+        // Bevel highlights derived from neighboring mask values.
+        if(x>1&&x<w-2&&y>1&&y<h-2){
+          const a=i-4, bb=i+4, up=i-w*4, dn=i+w*4;
+          const cov=j=>Math.max(Mk[j],Mk[j+1],Mk[j+2],Hd?Hd[j]:0)/255;
+          const dx=cov(bb)-cov(a), dy=cov(dn)-cov(up);
+          const edge=Math.abs(dx)+Math.abs(dy);
+          if(edge>.08){
+            const lit=clamp(.5+(dx+dy)*.5,0,1);
+            const add=(lit*32- (1-lit)*10)*Math.min(1,edge);
+            for(let k=0;k<3;k++) out[k]+=add;
+          }
+          if(defaultGuard){
+            const gx=(Mk[bb+1]-Mk[a+1])/255, gy=(Mk[dn+1]-Mk[up+1])/255;
+            const ge=Math.abs(gx)+Math.abs(gy);
+            if(ge>.1) mix([130,137,148],Math.min(.30,ge*.30));
+          }
+        }
+
+        // Give the bridge and other exposed chrome stronger studio contrast.
+        if(top && cover<.1 && x>390 && x<555 && y>95 && L>65){
+          const c=L<128 ? L*.72 : Math.min(255,L*1.08+12);
+          out=[c*.98,c,Math.min(255,c*1.03)];
+        }
+        d[i]=clamp(out[0],0,255);d[i+1]=clamp(out[1],0,255);d[i+2]=clamp(out[2],0,255);
+      }
+    }
+    P.x.putImageData(P.d,0,0);
+  }
+
   function upscaleSmooth(src) {
     if (!src) return src;
     const c = document.createElement("canvas");
@@ -758,7 +866,119 @@
   }
   /* ---------------- canvas ---------------- */
   let fit = { s: 1, ox: 0, oy: 0 };
-  let fitTop = null, fitBot = null, portraitSplit = false;
+  const extendedBodies = new WeakMap();
+  const featherBodies = new WeakMap();
+  const lowerBodies = new WeakMap();
+
+  function lowerBodyCanvas(img) {
+    let cached=lowerBodies.get(img);
+    if(cached)return cached;
+    const overlap=10, extension=150;
+    const sample=document.createElement("canvas");sample.width=W;sample.height=TH;
+    const sx=sample.getContext("2d");sx.drawImage(img,0,0,W,TH);
+    const data=sx.getImageData(0,0,W,TH).data;
+    function color(x,y){
+      let rr=0,gg=0,bb=0,n=0;
+      for(let j=-2;j<=2;j++)for(let i=-5;i<=5;i++){
+        const k=((y+j)*W+clamp(x+i,0,W-1))*4;
+        rr+=data[k];gg+=data[k+1];bb+=data[k+2];n++;
+      }
+      return [rr/n,gg/n,bb/n];
+    }
+    const rgb=(c,f=1,a=1)=>"rgba("+c.map(v=>Math.round(clamp(v*f,0,255))).join(",")+","+a+")";
+    const body=color(610,276), guard=color(1080,276), neck=color(1450,288);
+    const c=document.createElement("canvas");c.width=W;c.height=overlap+extension;
+    const x=c.getContext("2d");
+    x.fillStyle="#0d1018";x.fillRect(0,0,W,c.height);
+
+    // Rounded lower bout continuing the existing bass body.
+    x.beginPath();
+    x.moveTo(342,0);
+    x.lineTo(1227,0);
+    x.lineTo(1600,0);
+    x.lineTo(1600,8);
+    x.bezierCurveTo(1500,8,1430,12,1370,24);
+    x.bezierCurveTo(1300,40,1260,66,1160,82);
+    x.bezierCurveTo(990,108,650,111,490,94);
+    x.bezierCurveTo(385,83,337,55,342,0);
+    x.closePath();
+    const bg=x.createLinearGradient(0,0,0,108);
+    bg.addColorStop(0,rgb(body,.94));
+    bg.addColorStop(.25,rgb(body,1.02));
+    bg.addColorStop(.65,rgb(body,.91));
+    bg.addColorStop(.88,rgb(body,.65));
+    bg.addColorStop(1,rgb(body,.40));
+    x.save();x.shadowColor="rgba(0,0,0,.65)";x.shadowBlur=12;x.shadowOffsetY=5;
+    x.fillStyle=bg;x.fill();x.restore();
+    x.save();x.clip();
+
+    // Pickguard lower contour.
+    x.beginPath();
+    x.moveTo(758,0);
+    x.lineTo(1228,0);
+    x.bezierCurveTo(1228,22,1200,43,1150,54);
+    x.bezierCurveTo(1040,77,875,76,805,57);
+    x.bezierCurveTo(770,47,758,25,758,0);
+    x.closePath();
+    const pg=x.createLinearGradient(0,0,0,72);
+    pg.addColorStop(0,rgb(guard,.94));pg.addColorStop(.3,rgb(guard,1));pg.addColorStop(1,rgb(guard,.78));
+    x.fillStyle=pg;x.fill();
+    x.strokeStyle="rgba(30,25,28,.65)";x.lineWidth=2;x.stroke();
+
+    function hardware(x0,x1,end,metal){
+      x.beginPath();
+      x.moveTo(x0,0);x.lineTo(x1,0);x.lineTo(x1,end-9);
+      x.quadraticCurveTo(x1,end,x1-10,end);
+      x.lineTo(x0+10,end);x.quadraticCurveTo(x0,end,x0,end-9);x.closePath();
+      const g=x.createLinearGradient(x0,0,x1,0);
+      if(metal){
+        g.addColorStop(0,"#77777a");g.addColorStop(.15,"#d5d3cf");g.addColorStop(.5,"#aaa9a7");
+        g.addColorStop(.85,"#dedcd7");g.addColorStop(1,"#77777a");
+      }else{
+        g.addColorStop(0,"#111114");g.addColorStop(.12,"#39393b");g.addColorStop(.5,"#252527");
+        g.addColorStop(.9,"#333335");g.addColorStop(1,"#101012");
+      }
+      x.fillStyle=g;x.fill();
+      x.strokeStyle="rgba(15,12,15,.8)";x.lineWidth=1.5;x.stroke();
+    }
+    hardware(402,543,17,true);
+    hardware(688,754,18,false);
+    hardware(814,887,19,false);
+
+    function screw(cx,cy,r){
+      const g=x.createRadialGradient(cx-r*.3,cy-r*.3,0,cx,cy,r);
+      g.addColorStop(0,"#f4f2ed");g.addColorStop(.55,"#aaa9a6");g.addColorStop(1,"#55545a");
+      x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();
+    }
+    screw(790,48,3.5);screw(1170,42,3.5);screw(721,10,3);screw(850,11,3);
+    screw(417,9,3);screw(528,9,3);
+
+    // Two control knobs on the lower bout.
+    [650,1050].forEach((cx,i)=>{
+      const cy=i?83:83;
+      x.save();x.shadowColor="rgba(0,0,0,.5)";x.shadowBlur=5;x.shadowOffsetY=3;
+      const g=x.createRadialGradient(cx-5,cy-5,1,cx,cy,15);
+      g.addColorStop(0,"#eeeeea");g.addColorStop(.45,"#a5a5a5");g.addColorStop(.75,"#55565a");g.addColorStop(1,"#d0cfca");
+      x.fillStyle=g;x.beginPath();x.ellipse(cx,cy,15,12,0,0,Math.PI*2);x.fill();x.restore();
+      x.fillStyle="#343438";x.beginPath();x.ellipse(cx,cy,8,6,0,0,Math.PI*2);x.fill();
+    });
+    x.restore();
+
+    // Lower edge of the fretboard.
+    x.fillStyle=rgb(neck,.85);
+    x.fillRect(1227,0,W-1227,7);
+    x.fillStyle="rgba(20,18,22,.85)";x.fillRect(1227,7,W-1227,2);
+
+    // Blend into the original image above the boundary.
+    x.globalCompositeOperation="destination-in";
+    const fade=x.createLinearGradient(0,0,0,6);
+    fade.addColorStop(0,"rgba(0,0,0,0)");fade.addColorStop(1,"rgba(0,0,0,1)");
+    x.fillStyle=fade;x.fillRect(0,0,W,c.height);
+    x.globalCompositeOperation="source-over";
+    lowerBodies.set(img,c);
+    return c;
+  }
+  let fitTop = null, fitBot = null, portraitSplit = false, detailSplit = false, landscapeSplit = false;
   function panelFit(hostW, hostH, hostY, sx, sy, sw, sh) {
     const s = (portraitSplit ? Math.max(hostW / sw, hostH / sh) : Math.min(hostW / sw, hostH / sh)) * (portraitSplit ? 0.99 : 0.92);
     const dw = sw * s, dh = sh * s;
@@ -779,6 +999,13 @@
     /* 5.0.6: keep the larger right plucking hand and pickup inside the portrait body panel. */
     const bx = clamp(980 - bw / 2, 0, W - bw);
     fitTop = panelFit(w, topH, 0, bx, 0, bw, TH);
+    if (window.XBassHandsGL) {
+      const model = window.XBassHead38 ? XBassHead38.model() : "fender";
+      const anchor = model === "fender" ? 902 : model === "musicman" ? 712 : 1158;
+      const ps = fitTop.s / dpr;
+      // Place the pickup toward the right so the enlarged hand enters fully from the left.
+      fitTop.ox = (w * .76 - anchor * ps) * dpr;
+    }
     let nw = Math.min(W, Math.max(400, BH * (w / Math.max(1, botH))));
     /* 5.0.6: frame the portrait neck around the four fretting fingertips so frets 1–2
        never push the arched claw off the 390px right edge. */
@@ -806,9 +1033,92 @@
       nx = clamp(nx + shift, 0, W - nw);
       fitBot = panelFit(w, botH, botY, nx, BOT, nw, BH);
     }
+    if(window.XBassHandsGL){
+      const model=window.XBassHead38 ? XBassHead38.model() : "fender";
+      const anchor=model==="fender"?902:model==="musicman"?712:1158;
+      const ts=Math.max(topH/365,w/1000);
+      fitTop={s:ts*dpr,ox:(w*.66-anchor*ts)*dpr,oy:(topH-TH*ts)*dpr,clip:[0,0,w,topH]};
+      if(fitTop.oy>0){
+        // Keep the lower strings visible while leaving room above the playing hand.
+        fitTop.oy=Math.min(fitTop.oy,90*ts*dpr);
+      }
+      const ns=Math.max(botH/350,w/520);
+      const fx=fretCenter(lastFrame);
+      fitBot={s:ns*dpr,ox:(w*.55-fx*ns)*dpr,oy:(botY+30*ns-(BOT+G.boardTopB)*ns)*dpr,clip:[0,botY,w,botH]};
+    }
     fit = fitTop;
     portraitSplit = true;
   }
+  function fretCenter(o) {
+    const note=o && o.note;
+    const sh=o && o.shape;
+    if(sh && sh.frets && sh.frets.length && note && !note.rest && (note.fret|0)>0) {
+      return (pressX(sh.frets[0])+pressX(sh.frets[3]))/2;
+    }
+    if(note && !note.rest && (note.fret|0)>0) return pressX(note.fret|0);
+    return G.nut-150;
+  }
+
+  /* Landscape views use two full-height panels, leaving room for both wrists and forearms. */
+  function layoutLandscape(w,h,o) {
+    const prefs=window.XBassPrefs33||{};
+    if(prefs.layout==="side"){layoutDetail(w,h,o,!!(o&&o.zoom));return;}
+
+    // Default landscape layout: bass body above, fretboard below.
+    const gap=3;
+    const slap=!!(o&&o.slap&&!o.pick);
+    const topH=Math.round((h-gap)*.61);
+    const botY=topH+gap,botH=h-botY;
+    const zoom=o&&o.zoom?1.08:1;
+    const model=window.XBassHead38?XBassHead38.model():"fender";
+    const anchor=model==="fender"?902:model==="musicman"?712:1158;
+    const ts=topH/(TH+112+76)*zoom;
+    const low=Math.max(0,G.syT.length-4);
+    {
+      const leftPad=Math.max(0,(w-W*ts)*.62);
+      fitTop={s:ts*dpr,ox:leftPad*dpr,
+        oy:(84*ts)*dpr,clip:[0,0,w,topH]};
+    }
+    const bs=botH/245*zoom;
+    const fx=fretCenter(o);
+    fitBot={s:bs*dpr,ox:(w*.55-fx*bs)*dpr,
+      oy:(botY+8*bs-(BOT+G.boardTopB)*bs)*dpr,clip:[0,botY,w,botH]};
+    fit=fitTop;
+    portraitSplit=true;
+    detailSplit=false;
+    landscapeSplit=true;
+  }
+
+  function layoutDetail(w, h, o, zoomed) {
+    if(zoomed===undefined)zoomed=true;
+    const gap=4;
+    const leftW=Math.round((w-gap)*(zoomed?.48:.50));
+    const rightW=w-gap-leftW;
+    const model=window.XBassHead38 ? XBassHead38.model() : "fender";
+    const anchor=model==="fender"?902:model==="musicman"?712:1158;
+
+    const topRange=zoomed?385:395;
+    const topS=h/topRange;
+    const topStart=zoomed?-88:-94;
+    fitTop={s:topS*dpr,ox:(leftW*.62-anchor*topS)*dpr,oy:(-topStart*topS)*dpr,clip:[0,0,leftW,h]};
+    if(o && o.slap && !o.pick){
+      // Slap view: show the neck pickup and leave room below the strings for the curled hand.
+      const low=Math.max(0,G.syT.length-4);
+      fitTop.ox=(leftW*.76-1215*topS)*dpr;
+      fitTop.oy=(h*.36-G.syT[low]*topS)*dpr;
+    }
+
+    const botRange=zoomed?365:380;
+    const bs=h/botRange;
+    const fx=fretCenter(o);
+    fitBot={s:bs*dpr,ox:(leftW+gap+rightW*.50-fx*bs)*dpr,
+            oy:(30*bs-(BOT+G.boardTopB)*bs)*dpr,clip:[leftW+gap,0,rightW,h]};
+    fit=fitTop;
+    portraitSplit=true;
+    detailSplit=true;
+    landscapeSplit=false;
+  }
+
   function clipPanel(panel) {
     if (!panel || !panel.clip) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -833,7 +1143,7 @@
   function resize() {
     if (!cv) return;
     const host = cv.parentNode;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(3, window.devicePixelRatio || 1);
     /* 4.2 fix (guitar gone after leaving the Tuner): iOS fires window / visualViewport resize while the Play view is
        display:none (Tuner open) - the canvas was shrunk to 10x10 px and, since the host size key never changed, never
        grew back. A hidden host is now ignored and re-measured on the next visible frame. */
@@ -1041,30 +1351,41 @@
     ctx.save(); ctx.globalAlpha = 0.88; ctx.drawImage(poreC, xs, y0, w, h); ctx.restore();
   }
   function bodyGloss(t) {
-    const cx = W * (0.38 + 0.05 * Math.sin(t * 0.25));
-    const g = ctx.createLinearGradient(cx - 300, 0, cx + 300, TH);
-    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.38, "rgba(255,255,255,0)"); g.addColorStop(0.48, "rgba(255,255,255,.16)");
-    g.addColorStop(0.52, "rgba(244,248,255,.38)"); g.addColorStop(0.56, "rgba(255,255,255,.18)"); g.addColorStop(0.64, "rgba(255,255,255,.04)"); g.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = g; ctx.fillRect(0, 0, W, TH);
-    const coat = ctx.createRadialGradient(cx - 40, TH * 0.28, 12, cx, TH * 0.42, 260);
-    coat.addColorStop(0, "rgba(255,255,255,.20)"); coat.addColorStop(0.45, "rgba(236,244,255,.08)"); coat.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = coat; ctx.fillRect(0, 0, W, TH);
-    const rim = ctx.createLinearGradient(0, 0, 0, TH);
-    rim.addColorStop(0, "rgba(255,255,255,.16)"); rim.addColorStop(0.18, "rgba(255,255,255,0)"); rim.addColorStop(0.82, "rgba(255,255,255,0)"); rim.addColorStop(1, "rgba(210,222,236,.16)");
-    ctx.fillStyle = rim; ctx.fillRect(0, 0, W, TH);
+    // Subtle, bounded studio reflection; avoid washing the whole panel in white.
+    setStage();
+    ctx.save();
+    const mask=imgs["mask_top.png"];
+    if(mask){
+      if(!studioGlossCache || studioGlossCache.mask!==mask){
+        const c=document.createElement("canvas");c.width=W;c.height=TH;
+        const x=c.getContext("2d");
+        x.drawImage(mask,0,0,W,TH);
+        const data=x.getImageData(0,0,W,TH);
+        for(let i=0;i<data.data.length;i+=4){
+          const m=Math.max(data.data[i],data.data[i+1]);
+          data.data[i]=235;data.data[i+1]=240;data.data[i+2]=250;data.data[i+3]=m;
+        }
+        x.putImageData(data,0,0);
+        x.globalCompositeOperation="destination-in";
+        const g=x.createLinearGradient(350,0,1250,TH);
+        g.addColorStop(0,"rgba(0,0,0,0)");
+        g.addColorStop(.35,"rgba(0,0,0,.015)");
+        g.addColorStop(.48,"rgba(0,0,0,.13)");
+        g.addColorStop(.53,"rgba(0,0,0,.035)");
+        g.addColorStop(.65,"rgba(0,0,0,.08)");
+        g.addColorStop(1,"rgba(0,0,0,0)");
+        x.fillStyle=g;x.fillRect(0,0,W,TH);
+        studioGlossCache={mask:mask,c:c};
+      }
+      ctx.globalCompositeOperation="screen";
+      ctx.drawImage(studioGlossCache.c,0,0,W,TH);
+    }
     ctx.restore();
     chromeHardware(t);
   }
+  let studioGlossCache=null;
   function chromeHardware(t) {
     setStage();
-    const saddles = [G.bridgeT - 18, G.bridgeT + 10, G.bridgeT + 38];
-    saddles.forEach((x, i) => {
-      const y = (G.syT[0] + G.syT[G.syT.length - 1]) / 2;
-      const h = Math.abs(G.syT[G.syT.length - 1] - G.syT[0]) + 28;
-      const cg = ctx.createLinearGradient(x - 5, y, x + 5, y);
-      cg.addColorStop(0, "rgba(90,98,110,.0)"); cg.addColorStop(0.32, "rgba(244,247,251,.72)"); cg.addColorStop(0.52, "rgba(255,255,255,.96)"); cg.addColorStop(1, "rgba(70,78,90,.0)");
-      ctx.save(); ctx.globalAlpha = 0.78; ctx.fillStyle = cg; ctx.fillRect(x - 4, y - h / 2, 8, h); ctx.restore();
-    });
     if (G.wiresT) {
       Object.keys(G.wiresT).forEach((n) => {
         const wx = G.wiresT[n];
@@ -1157,7 +1478,7 @@
             if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y);
           }
           ctx.strokeStyle = "rgba(255,236,238,.98)";
-          ctx.lineWidth = Math.max(2.6, th * 1.05);
+          ctx.lineWidth = Math.max(1.4, th * .65);
           ctx.shadowColor = "rgba(255,70,84,.95)";
           ctx.shadowBlur = 12;
           ctx.stroke();
@@ -2236,6 +2557,13 @@
     fo.addColorStop(0, "rgba(4,6,12,0)"); fo.addColorStop(0.35, "rgba(4,6,12,.28)"); fo.addColorStop(1, "rgba(4,6,12,.9)");
     ctx.fillStyle = fo; ctx.fillRect(0, BOT + BH - 18, W, 58);
     }
+    // Align finger badges with the rendered 3D fingertips.
+    if (window.XBassHandsGL && window.__xbassFretTips) {
+      info = info.map(function(q) {
+        const tip = window.__xbassFretTips[q.f - 1];
+        return tip ? Object.assign({}, q, { tip: tip.slice() }) : q;
+      });
+    }
     // finger badges
     if (look.numbers) {
       // bunched fingertips (adjacent tight frets): nudge badges apart so numbers never overlap
@@ -2300,7 +2628,13 @@
     const host = cv.parentNode;
     const hk = host ? host.clientWidth + "x" + host.clientHeight : "";
     if (hk !== lastHost || cv.width < 40) resize();
-    if (portraitSplit && host) layoutPortrait(host.clientWidth, host.clientHeight);
+    const landscape = !!(host && host.clientWidth >= host.clientHeight && !document.documentElement.classList.contains("portrait"));
+    const wantDetail = !!(o && o.zoom && landscape);
+    if (wantDetail) layoutLandscape(host.clientWidth, host.clientHeight, o);
+    else if (landscape && window.XBassHandsGL) layoutLandscape(host.clientWidth, host.clientHeight, o);
+    else if (detailSplit || landscapeSplit) {
+      detailSplit=false; landscapeSplit=false; portraitSplit=false; fitTop=fitBot=null; resize();
+    } else if (portraitSplit && host) layoutPortrait(host.clientWidth, host.clientHeight);
     if (!ready) { setStage(); ctx.fillStyle = "#0b1020"; ctx.fillRect(0, 0, W, H); return; }
     const t = o.t, dt = clamp(o.dt || 0.016, 0.001, 0.05);
     setStrings(window.XBassStrings37 ? XBassStrings37.n() : 4);
@@ -2374,10 +2708,14 @@
 
     function drawBodyPanel() {
       setStage();
+      ctx.save();
+      ctx.beginPath();ctx.rect(0,0,W,TH);ctx.clip();
       ctx.drawImage(pick40 ? bgTopB : (bgTop || imgs["stage_top.webp"]), 0, 0, W, TH);
       if (pick40) { XBassPick40.draw(ctx, { G: G, n: NS, look: look, TH: TH }); setStage(); }
       bodyGloss(t);
       if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
+      ctx.restore();
+      setStage();
       drawStrings(t, mot.rest ? null : o.note, null);
       ctx.save(); setStage();
       ctx.beginPath(); ctx.rect(-40, -140, W + 80, TH + 160); ctx.clip();
@@ -2386,17 +2724,26 @@
       ctx.restore();
       setStage();
       const vg = ctx.createLinearGradient(0, 0, 0, TH);
-      vg.addColorStop(0, "rgba(0,0,0,.28)"); vg.addColorStop(0.12, "rgba(0,0,0,0)"); vg.addColorStop(0.9, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.25)");
+      if(detailSplit){
+        vg.addColorStop(0,"rgba(13,16,24,0)");
+        vg.addColorStop(1,"rgba(13,16,24,0)");
+      }else{
+        vg.addColorStop(0, "rgba(0,0,0,.28)"); vg.addColorStop(0.12, "rgba(0,0,0,0)"); vg.addColorStop(0.9, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.25)");
+      }
       ctx.fillStyle = vg; ctx.fillRect(0, 0, W, TH);
     }
     function drawNeckPanel(zoomed) {
       setStage();
-      ctx.fillStyle = "#05070d"; ctx.fillRect(0, BOT, W, BH + 80);
+      ctx.save();
+      ctx.beginPath();ctx.rect(0,BOT,W,BH);ctx.clip();
+      ctx.fillStyle = "#05070d"; ctx.fillRect(0, BOT, W, BH);
       ctx.drawImage(botImg, 0, BOT, W, BH);
       if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
       boardPores();
       fretWireSheen();
       if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
+      ctx.restore();
+      setStage();
       drawStrings(t, mot.rest ? null : o.note, zoomed ? -1 : null);
       ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH + 80); ctx.clip();
       drawFret(t, dt, shapeF, aheadF, lastOnset, notes);
@@ -2404,8 +2751,288 @@
     }
 
     if (portraitSplit) {
-      ctx.save(); clipPanel(fitTop); fit = fitTop; drawBodyPanel(); ctx.restore();
-      ctx.save(); clipPanel(fitBot); fit = fitBot; drawNeckPanel(false); ctx.restore();
+      function extendBackdrop(panel, img, sourceY0, sourceH) {
+        if (!img) return;
+        const c=panel.clip;
+        ctx.save();
+        ctx.setTransform(1,0,0,1,0,0);
+        const x=c[0]*dpr,y=c[1]*dpr,w=c[2]*dpr,h=c[3]*dpr;
+        ctx.fillStyle="#0d1018";ctx.fillRect(x,y,w,h);
+        const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+        if(iw&&ih&&sourceY0===0){
+          // Continue the body above and below with a softly blurred extension.
+          let ext=extendedBodies.get(img);
+          if(!ext){
+            // Build a smooth continuation above the body, skipping the image's uneven top border.
+            const sw=800,sh=Math.max(1,Math.round(ih*sw/iw));
+            const sample=document.createElement("canvas");sample.width=sw;sample.height=sh;
+            const sx=sample.getContext("2d");sx.drawImage(img,0,0,sw,sh);
+            const row=sx.getImageData(0,Math.round(sh*.035),sw,1).data;
+            const mask=imgs["mask_top.png"];
+            const mc=document.createElement("canvas");mc.width=sw;mc.height=sh;
+            const mx=mc.getContext("2d");
+            let md=null;
+            if(mask){mx.drawImage(mask,0,0,sw,sh);md=mx.getImageData(0,Math.round(sh*.035),sw,1).data;}
+
+            ext=document.createElement("canvas");ext.width=sw;ext.height=160;
+            const ex=ext.getContext("2d");
+            const out=ex.createImageData(sw,160);
+            // Find a representative body color on either side of the upper horn.
+            const bodyCols=[];
+            for(let xx=0;xx<sw;xx++){
+              if(md ? md[xx*4]>180 : row[xx*4]>row[xx*4+1]+25)bodyCols.push(xx);
+            }
+            for(let xx=0;xx<sw;xx++){
+              let col=[13,16,24];
+              const isBody=md ? md[xx*4]>100 : row[xx*4]>row[xx*4+1]+25;
+              if(isBody){
+                // Average nearby body pixels to avoid vertical streaks.
+                let rr=0,gg=0,bb=0,n=0;
+                for(let k=-35;k<=35;k+=5){
+                  const q=clamp(xx+k,0,sw-1);
+                  if(!md || md[q*4]>180){
+                    rr+=row[q*4];gg+=row[q*4+1];bb+=row[q*4+2];n++;
+                  }
+                }
+                if(n)col=[rr/n,gg/n,bb/n];
+              }
+              for(let yy=0;yy<160;yy++){
+                const j=(yy*sw+xx)*4;
+                out.data[j]=col[0];out.data[j+1]=col[1];out.data[j+2]=col[2];out.data[j+3]=255;
+              }
+            }
+            // Shape the continuation into the upper contours of the bass body.
+            const mainLeft=350, mainRight=900;
+            function sampleColor(x0,x1){
+              let rr=0,gg=0,bb=0,n=0;
+              for(let xx=Math.round(x0/2);xx<Math.round(x1/2);xx++){
+                rr+=row[xx*4];gg+=row[xx*4+1];bb+=row[xx*4+2];n++;
+              }
+              return [rr/n,gg/n,bb/n];
+            }
+            const mainColor=sampleColor(450,850);
+            const hornColor=sampleColor(1250,1450);
+            for(let yy=0;yy<160;yy++){
+              const up=(159-yy)/159; // 0 at the original image, 1 at the top
+              for(let xx=0;xx<sw;xx++){
+                const X=xx*2;
+                // Main body continues upward, narrowing slightly.
+                const leftEdge=mainLeft+35+up*30;
+                const rightEdge=mainRight+20-up*110;
+                // The upper horn tapers to a rounded tip.
+                const hornT=clamp(up/.72,0,1);
+                const hornCenter=1320+70*hornT;
+                const hornHalf=235*(1-hornT*hornT);
+                const inMain=X>=leftEdge && X<=rightEdge;
+                const inHorn=up<.72 && Math.abs(X-hornCenter)<=hornHalf;
+                let col=[13,16,24];
+                if(inMain)col=mainColor;
+                else if(inHorn)col=hornColor;
+                const j=(yy*sw+xx)*4;
+                out.data[j]=col[0];out.data[j+1]=col[1];out.data[j+2]=col[2];out.data[j+3]=255;
+              }
+            }
+            ex.putImageData(out,0,0);
+            ext.bottomRow=document.createElement("canvas");
+            ext.bottomRow.width=iw;ext.bottomRow.height=1;
+            ext.bottomRow.getContext("2d").drawImage(img,0,ih-3,iw,1,0,0,iw,1);
+            extendedBodies.set(img,ext);
+          }
+          const top=panel.oy,bottom=panel.oy+sourceH*panel.s;
+          const leftX=panel.ox,ww=W*panel.s;
+          if(top>y){
+            ctx.drawImage(ext,leftX,y,ww,top-y+1);
+          }
+          if(landscapeSplit){
+            // Continue the dark stage background beyond the sides of the instrument.
+            const side=ctx.createLinearGradient(0,y,0,y+h);
+            side.addColorStop(0,"#10131c");side.addColorStop(1,"#090b12");
+            ctx.fillStyle=side;
+            if(leftX>x)ctx.fillRect(x,y,leftX-x+1,h);
+            if(leftX+ww<x+w)ctx.fillRect(leftX+ww-1,y,x+w-(leftX+ww)+1,h);
+          }
+          if(bottom<y+h){
+            if(landscapeSplit){
+              ctx.fillStyle="#0d1018";
+              ctx.fillRect(leftX,bottom-1,ww,y+h-bottom+1);
+            }else ctx.drawImage(ext.bottomRow,leftX,bottom-1,ww,y+h-bottom+1);
+          }
+        }
+        ctx.restore();
+      }
+      ctx.save(); clipPanel(fitTop); fit = fitTop;
+      const bodyImage=pick40 ? bgTopB : (bgTop || imgs["stage_top.webp"]);
+      extendBackdrop(fitTop,bodyImage,0,TH);
+      drawBodyPanel();
+      if(landscapeSplit && bodyImage && isFenderPJ() &&
+         fitTop.oy+TH*fitTop.s < (fitTop.clip[1]+fitTop.clip[3])*dpr){
+        setStage();
+        ctx.drawImage(lowerBodyCanvas(bodyImage),0,TH-10,W,160);
+
+        // Continue the neck beyond the right edge of the original image.
+        const rightCss=(fitTop.ox+W*fitTop.s)/dpr;
+        const panelRight=fitTop.clip[0]+fitTop.clip[2];
+        if(rightCss<panelRight){
+          const extra=(panelRight-rightCss)/(fitTop.s/dpr)+2;
+          const iw=bodyImage.naturalWidth||bodyImage.width,ih=bodyImage.naturalHeight||bodyImage.height;
+          ctx.drawImage(bodyImage,iw-8,ih*132/TH,2,ih*166/TH,W-.5,132,extra,166);
+          ctx.save();
+          ctx.beginPath();ctx.rect(W,120,extra,190);ctx.clip();
+          setStage();
+          G.syT.forEach((yy,i)=>{
+            ctx.strokeStyle="rgba(6,8,14,.42)";ctx.lineWidth=G.thT[i]*1.1+1;
+            ctx.beginPath();ctx.moveTo(W-1,yy+1);ctx.lineTo(W+extra,yy+1);ctx.stroke();
+            ctx.strokeStyle=i<2?"rgba(205,207,211,.95)":"rgba(225,226,229,.95)";
+            ctx.lineWidth=G.thT[i];
+            ctx.beginPath();ctx.moveTo(W-1,yy);ctx.lineTo(W+extra,yy);ctx.stroke();
+          });
+          ctx.restore();
+        }
+      }
+      // Continue the upper bass body as one curved, smoothly lit surface.
+      if(bodyImage && fitTop.oy>fitTop.clip[1]*dpr+1){
+        let upper=featherBodies.get(bodyImage);
+        if(!upper){
+          const sw=800,above=160,overlap=32,hh=above+overlap;
+          const sh=Math.round(sw*TH/W);
+          const sample=document.createElement("canvas");sample.width=sw;sample.height=sh;
+          const sx=sample.getContext("2d");sx.drawImage(bodyImage,0,0,sw,sh);
+          const src=sx.getImageData(0,0,sw,sh).data;
+          const mask=bodyImage===bgTopB?imgs["mask_top_gb.png"]:imgs["mask_top.png"];
+          const mc=document.createElement("canvas");mc.width=sw;mc.height=sh;
+          const mx=mc.getContext("2d");
+          let md=src;
+          if(mask){mx.drawImage(mask,0,0,sw,sh);md=mx.getImageData(0,0,sw,sh).data;}
+          const isBody=function(x,y){
+            const i=(y*sw+x)*4;
+            if(mask)return md[i]>110 && md[i+1]<100 && md[i+2]<100;
+            return src[i]>src[i+1]+25;
+          };
+          const cols=new Array(sw).fill(null);
+          for(let x=0;x<sw;x++){
+            let rr=0,gg=0,bb=0,n=0;
+            for(let y=Math.round(sh*20/TH);y<=Math.round(sh*46/TH);y++){
+              if(!isBody(x,y))continue;
+              const i=(y*sw+x)*4;
+              rr+=src[i];gg+=src[i+1];bb+=src[i+2];n++;
+            }
+            if(n>=3)cols[x]=[rr/n,gg/n,bb/n];
+          }
+          const known=[];
+          for(let x=0;x<sw;x++)if(cols[x])known.push(x);
+          upper=document.createElement("canvas");upper.width=sw;upper.height=hh;
+          const ux=upper.getContext("2d");
+          const out=ux.createImageData(sw,hh);
+          if(known.length){
+            const first=known[0],last=known[known.length-1];
+            let k=0;
+            for(let x=0;x<sw;x++){
+              if(cols[x])continue;
+              while(k<known.length-1 && known[k+1]<x)k++;
+              const a=known[k],b=known[Math.min(k+1,known.length-1)];
+              if(x<=first)cols[x]=cols[first].slice();
+              else if(x>=last)cols[x]=cols[last].slice();
+              else{
+                const f=(x-a)/Math.max(1,b-a);
+                cols[x]=cols[a].map((v,j)=>v*(1-f)+cols[b][j]*f);
+              }
+            }
+            const smooth=cols.map((c,x)=>{
+              const acc=[0,0,0];let n=0;
+              for(let q=-18;q<=18;q+=3){
+                const v=cols[clamp(x+q,first,last)];
+                for(let j=0;j<3;j++)acc[j]+=v[j];
+                n++;
+              }
+              return acc.map(v=>v/n);
+            });
+            // Outer edges near the top of the original instrument.
+            let left=first,right=last;
+            const edgeY=Math.round(sh*8/TH);
+            const edge=[];
+            for(let x=0;x<sw;x++)if(isBody(x,edgeY))edge.push(x);
+            if(edge.length>sw*.2){left=edge[0];right=edge[edge.length-1];}
+            for(let yy=0;yy<hh;yy++){
+              const Y=yy-above;
+              for(let x=0;x<sw;x++){
+                const i=(yy*sw+x)*4;
+                const c=smooth[x];
+                let alpha=0,shade=1;
+                if(Y<0){
+                  const up=-Y/above;
+                  const l=left+sw*.055*up*up;
+                  const r=right-sw*.09*up*up;
+                  const inside=clamp(Math.min(x-l+.5,r-x+.5),0,1);
+                  shade=1-.30*ss(up*1.35);
+                  for(let j=0;j<3;j++)out.data[i+j]=[13,16,24][j]*(1-inside)+c[j]*shade*inside;
+                  alpha=255;
+                }else{
+                  const my=clamp(Math.round(Y/TH*sh),0,sh-1);
+                  let body=isBody(x,my);
+                  if(Y<7)body=x>=left && x<=right;
+                  if(body){
+                    alpha=255*(1-ss((Y-8)/(overlap-8)));
+                    for(let j=0;j<3;j++)out.data[i+j]=c[j];
+                  }
+                }
+                out.data[i+3]=alpha;
+              }
+            }
+          }
+          ux.putImageData(out,0,0);
+          featherBodies.set(bodyImage,upper);
+        }
+        setStage();
+        ctx.drawImage(upper,0,-160,W,192);
+      }
+      // Close the upper contour of the bass with a rounded bout and upper horn.
+      if(landscapeSplit && bodyImage && isFenderPJ() && featherBodies.get(bodyImage)){
+        const upper=featherBodies.get(bodyImage);
+        let cap=upper.closedCap513;
+        if(!cap){
+          cap=document.createElement("canvas");
+          cap.width=upper.width;cap.height=upper.height;
+          const x=cap.getContext("2d");
+          const k=cap.width/W;
+          x.save();
+          x.scale(k,1);
+          x.translate(0,160);
+          x.beginPath();
+          x.moveTo(386,32);
+          x.lineTo(388,0);
+          x.bezierCurveTo(397,-30,445,-61,535,-70);
+          x.bezierCurveTo(680,-84,850,-65,1010,-51);
+          x.bezierCurveTo(1130,-41,1240,-43,1325,-61);
+          x.bezierCurveTo(1380,-74,1435,-84,1460,-76);
+          x.bezierCurveTo(1474,-70,1465,-35,1460,0);
+          x.lineTo(1460,32);
+          x.closePath();
+          x.clip();
+          x.setTransform(1,0,0,1,0,0);
+          x.drawImage(upper,0,0);
+          x.restore();
+          upper.closedCap513=cap;
+        }
+        setStage();
+        ctx.fillStyle="#0d1018";
+        ctx.fillRect(0,-120,W,120);
+        ctx.drawImage(cap,0,-160,W,192);
+      }
+      ctx.restore();
+      ctx.save(); clipPanel(fitBot); fit = fitBot;
+      extendBackdrop(fitBot,botImg,BOT,BH);
+      drawNeckPanel(false);
+      // Blend the lower backdrop into a continuous dark area beneath the forearm.
+      setStage();
+      const blendStart=BOT+G.boardBotB+5;
+      const blendEnd=BOT+BH;
+      const blend=ctx.createLinearGradient(0,blendStart,0,blendEnd);
+      blend.addColorStop(0,"rgba(13,16,24,0)");
+      blend.addColorStop(.65,"rgba(13,16,24,.88)");
+      blend.addColorStop(1,"rgba(13,16,24,1)");
+      ctx.fillStyle=blend;
+      ctx.fillRect(0,blendStart,W,blendEnd-blendStart+2);
+      ctx.restore();
       return;
     }
 
@@ -2469,7 +3096,7 @@
     if (cv.closest && cv.closest("#view-play.lefty")) x = rw - x;
     const k = cv.width / rw;
     let use = fit;
-    if (portraitSplit && fitTop && fitBot) use = (y < (fitBot.clip ? fitBot.clip[1] : 0)) ? fitTop : fitBot;
+    if (portraitSplit && fitTop && fitBot) use = detailSplit ? (x < fitBot.clip[0]*dpr ? fitTop : fitBot) : (y < (fitBot.clip ? fitBot.clip[1] : 0)) ? fitTop : fitBot;
     const sx = (x * k - use.ox) / use.s, sy = (y * k - use.oy) / use.s;
     const near = (ys, v, g) => { let bi = -1, bd = 1e9; ys.forEach((q, i) => { const d = Math.abs(q - v); if (d < bd) { bd = d; bi = i; } }); return bd <= g * 0.75 ? bi : -1; };
     if (sy >= BOT && sy <= BOT + BH) {
@@ -2509,7 +3136,7 @@
   };
   window.XBassStage33 = {
     mount: mount, frame: frame, resize: resize, setLook: setLook, hit: hit, pluck: pluckNow, handArt: handArt, artSpots: function () { return { box: [200, -340, 750, 905], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 2, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 150], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.17), wrist: [TSPOT.p_palm.wrist[0], -92], fing: ["p", "r", "m", "i"].map((f) => PK[f].slice(0, 2).map((v, i) => v + (PK[f][i + 2] - v) * 0.17 * 1.12)), thumb: TH_P1.slice(), side: TSPOT.p_palm.side, tips: [(PK.i[2] + PK.m[2]) / 2, (PK.i[3] + PK.m[3]) / 2] }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
-    view: function () { return { fit: fit, fitTop: fitTop, fitBot: fitBot, portraitSplit: portraitSplit, dpr: dpr, canvas: cv, last: lastFrame, BOT: BOT, TH: TH, BH: BH, W: W, H: H, NS: NS }; },
+    view: function () { return { fit: fit, fitTop: fitTop, fitBot: fitBot, portraitSplit: portraitSplit, detailSplit: detailSplit, landscapeSplit: landscapeSplit, dpr: dpr, canvas: cv, last: lastFrame, BOT: BOT, TH: TH, BH: BH, W: W, H: H, NS: NS }; },
     pressX: pressX, wireB: wireB,
     motion: function () { return { stillF: mot.stillF, stillP: mot.stillP, rest: mot.rest, actF: mot.actF, actP: mot.actP, energy: motionEnergy() }; }
   };

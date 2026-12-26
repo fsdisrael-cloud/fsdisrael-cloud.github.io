@@ -1071,7 +1071,11 @@
           },
           onStateChange: function (e) {
             const PS = YT.PlayerState;
-            if (e.data === PS.PLAYING) { chartFallback = false; showBackingFace(false); mountFirstBtn(); applyVideoSync(false); hideTapAudio(); lockSongClock(); }
+            if (e.data === PS.PLAYING) {
+              if (window.__xbassWantAudio) {
+                try { ytPlayer.unMute(); } catch (err) {}
+              }
+              chartFallback = false; showBackingFace(false); mountFirstBtn(); applyVideoSync(false); hideTapAudio(); lockSongClock(); }
             /* 4.9.5: BUFFERING after play is still live playback; only pause/end/cue freeze the chart */
             if (e.data === PS.PLAYING || e.data === PS.BUFFERING) setPlayingFlag(true);
             else if (e.data === PS.PAUSED || e.data === PS.ENDED || e.data === PS.CUED || e.data === PS.UNSTARTED) {
@@ -3516,7 +3520,10 @@
         persist();
       } catch (e) {}
       go("song");
-    } else if (kind === "settings") go("settings");
+    } else if (kind === "settings") {
+      if (window.XBassSettings33) XBassSettings33.open();
+      else go("settings");
+    }
   }
   function runNav(n) {
     if (n === "back") back();
@@ -3649,6 +3656,41 @@
     armHome();
     layoutHome();
     applyI18n();
+
+    // iOS grants audio permission on touchend/click as well as pointerdown.
+    ["touchend", "click"].forEach(function (type) {
+      document.addEventListener(type, function (e) {
+        const target = e.target && e.target.closest ? e.target : null;
+        if (!target) return;
+        const play = $("view-play");
+        if (!play || !play.classList.contains("on")) return;
+        if (target.closest("#btn-play, [data-nav], .song-card")) return;
+        try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (err) {}
+        if (!window.__xbassWantAudio || !state.source) return;
+        if (state.source.type === "yt" && ytPlayer) {
+          try {
+            const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+            if (st === 1 || st === 3 || mediaPlaying || pendingPlay) {
+              const muted = ytPlayer.isMuted ? ytPlayer.isMuted() : false;
+              if (muted || chartFallback) {
+                ytPlayer.unMute();
+                const prefs = window.XBassPrefs33 || {};
+                const vol = prefs.songVol != null ? +prefs.songVol : 1;
+                ytPlayer.setVolume(Math.round(Math.max(0, Math.min(1, vol)) * 100));
+                if (chartFallback) {
+                  const at = mediaTime();
+                  ytPlayer.seekTo(at, true);
+                  ytPlayer.playVideo();
+                }
+                if (st === 1) { hideTapAudio(); lockSongClock(); }
+              }
+            }
+          } catch (err) {}
+        } else if (mediaEl && mediaPlaying) {
+          mediaEl.muted = false;
+        }
+      }, true);
+    });
 
     document.body.addEventListener("pointerdown", (e) => {
       const sb = e.target.closest && e.target.closest("#str-btns button, #tune-leds button, #btn-play, .song-card, #stage-host");

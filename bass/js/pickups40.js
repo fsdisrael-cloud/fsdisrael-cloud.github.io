@@ -151,7 +151,7 @@
   function draw(ctx, o) {
     const m = model(), n = o.n, G = o.G;
     if (!wants(n)) return false;
-    const col = hex(o.look.guard) || hex(DEFG[m]);
+    const col = hex(o.look.guard) || ((!o.look.body && (!o.look.bassFinish || o.look.bassFinish === "shell")) ? [43,46,53] : hex(DEFG[m]));
     const key = [m, n, col.join(","), G.syT.map((v) => v.toFixed(1)).join(","), !!neckMask].join("|");
     if (!cache.c || cache.key !== key) {
       const c = cache.c || document.createElement("canvas"); c.width = (X1 - X0) * SS; c.height = o.TH * SS;
@@ -175,7 +175,7 @@
   function drawBot(ctx, o) {
     const m = model(), n = o.n, G = o.G;
     if (!wants(n)) return false;
-    const col = hex(o.look.guard) || hex(DEFG[m]);
+    const col = hex(o.look.guard) || ((!o.look.body && (!o.look.bassFinish || o.look.bassFinish === "shell")) ? [43,46,53] : hex(DEFG[m]));
     const key = [m, n, col.join(","), G.syB.map((v) => v.toFixed(1)).join(","), !!gBot].join("|");
     if (!cacheB.c || cacheB.key !== key) {
       const BW = 260, c = cacheB.c || document.createElement("canvas"); c.width = BW * SS; c.height = o.BH * SS;
