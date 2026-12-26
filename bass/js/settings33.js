@@ -152,7 +152,7 @@
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
       '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 4.9.7 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 4.9.8 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
       '<section class="s3-card"><h3>Player &amp; Hands</h3>' +
@@ -164,7 +164,9 @@
       row("Playing hand", seg("hand", [["right", "Right"], ["left", "Left"]], P.hand)) +
       '<div class="s3-tri s3-duo">' + mini("Slap mode", "slap") + mini("Auto slap", "autoSlap") + "</div>" +
       '<div class="s3-tri" id="s3-learn">' +
+        '<button type="button" class="s3-chip" data-learn="finger">FINGER</button>' +
         '<button type="button" class="s3-chip" data-learn="pick">PICK</button>' +
+        '<button type="button" class="s3-chip" data-learn="slap">SLAP</button>' +
         '<button type="button" class="s3-chip" data-learn="zoom">ZOOM</button>' +
         '<button type="button" class="s3-chip" data-learn="slow">SLOW-MO</button>' +
       "</div>" +
@@ -215,7 +217,9 @@
     if (b.dataset.x) { close(); return; }
     if (b.dataset.studio) { if (window.XBassStudio37) XBassStudio37.open(); return; }
     if (b.dataset.learn && window.XBass) {
+      if (b.dataset.learn === "finger" && XBass.toggleFinger) XBass.toggleFinger();
       if (b.dataset.learn === "pick" && XBass.togglePick) XBass.togglePick();
+      if (b.dataset.learn === "slap" && XBass.toggleSlap) XBass.toggleSlap();
       if (b.dataset.learn === "zoom" && XBass.toggleZoom) XBass.toggleZoom();
       if (b.dataset.learn === "slow" && XBass.toggleSlow) XBass.toggleSlow();
       refresh(el); return;

@@ -15,9 +15,9 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 4.9.7: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 4.9.8: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '4.9.7', KEY = 'xbass.reloadGuard';
+      var cur = '4.9.8', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -54,8 +54,8 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=4.9.7">
-<link rel="stylesheet" href="css/studio33.css?v=4.9.7">
+  <link rel="stylesheet" href="css/app.css?v=4.9.8">
+<link rel="stylesheet" href="css/studio33.css?v=4.9.8">
 <script>
 (function () {
   function fit() {
@@ -71,8 +71,10 @@
 <main id="app">
 
   <section id="view-home" class="view on">
-    <img class="home-bg" src="img/home.jpg" alt="X-BASS" decoding="async">
+    <img class="home-bg" src="img/home.jpg?v=4.9.8" alt="X-BASS" decoding="async">
     <div class="home-btn-hide" id="home-btn-hide" aria-hidden="true"></div>
+    <div class="home-vignette home-vignette-bl" id="home-vig-bl" aria-hidden="true"></div>
+    <div class="home-vignette home-vignette-tr" id="home-vig-tr" aria-hidden="true"></div>
     <div class="home-chrome">
       <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
       <button class="nav-btn nav-chip" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
@@ -81,7 +83,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
     <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
     <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
-    <div class="ver">v4.9.7</div>
+    <div class="ver">v4.9.8</div>
   </section>
 
   <section id="view-players" class="view">
@@ -204,7 +206,9 @@
     </footer>
     <div class="learn-bar" role="toolbar" aria-label="Learning tools">
       <div id="now-live" class="now-live" aria-live="polite">READY · tap PLAY</div>
+      <button id="btn-finger47" class="learn-tog" type="button" aria-label="Play fingerstyle" aria-pressed="true"><span>FINGER</span></button>
       <button id="btn-pick47" class="learn-tog pick48" type="button" aria-label="Play with a pick" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22.2C8.4 18.6 3.6 12.4 3.9 7.6 4.2 3.9 8 2.2 12 2.2s7.8 1.7 8.1 5.4c.3 4.8-4.5 11-8.1 14.6z" fill="currentColor"/></svg><span>PICK</span></button>
+      <button id="btn-slap47" class="learn-tog" type="button" aria-label="Play slap bass" aria-pressed="false"><span>SLAP</span></button>
       <button id="btn-zoom47" class="learn-tog" type="button" aria-label="Zoom on the fretting hand" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14.6 14.6 20.5 20.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M10 7v6M7 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>ZOOM</span></button>
       <button id="btn-slow47" class="learn-tog slow47" type="button" aria-label="Slow motion half speed" aria-pressed="false"><b>&frac12;&times;</b><span>SLOW</span></button>
     </div>
@@ -310,7 +314,7 @@
   </div>
 </main>
 <script>
-/* 4.9.7: contain-fit the X-BASS logo on portrait and landscape, and cover the baked-in background buttons. */
+/* 4.9.8: contain-fit the X-BASS logo on portrait and landscape, and cover the baked-in background buttons. */
 (function () {
   var HITS = [
     ["hit-new",470,416,410,78,"new"],
@@ -349,6 +353,19 @@
       hide.style.top = (fit.oy + 398 * fit.scale) + "px";
       hide.style.width = (460 * fit.scale) + "px";
       hide.style.height = (268 * fit.scale) + "px";
+    }
+    var vigBl = document.getElementById("home-vig-bl"), vigTr = document.getElementById("home-vig-tr");
+    if (vigBl) {
+      vigBl.style.left = (fit.ox - 8 * fit.scale) + "px";
+      vigBl.style.top = (fit.oy + 640 * fit.scale) + "px";
+      vigBl.style.width = (110 * fit.scale) + "px";
+      vigBl.style.height = (90 * fit.scale) + "px";
+    }
+    if (vigTr) {
+      vigTr.style.left = (fit.ox + 1148 * fit.scale) + "px";
+      vigTr.style.top = (fit.oy - 10 * fit.scale) + "px";
+      vigTr.style.width = (150 * fit.scale) + "px";
+      vigTr.style.height = (130 * fit.scale) + "px";
     }
     if (fit.portrait) {
       var bw = Math.min(320, Math.max(220, vw - 36));
@@ -439,20 +456,20 @@
 })();
 </script>
 <div id="xbass-veil" aria-hidden="true"></div>
-<script defer src="js/glyphs33.js?v=4.9.7"></script>
-<script defer src="js/meta33.js?v=4.9.7"></script>
-<script defer src="js/score.js?v=4.9.7"></script>
-<script defer src="js/tech35.js?v=4.9.7"></script>
-<script defer src="js/strings37.js?v=4.9.7"></script>
-<script defer src="js/head38.js?v=4.9.7"></script>
-<script defer src="js/tattoo37.js?v=4.9.7"></script>
-<script defer src="js/tat40.js?v=4.9.7"></script>
-<script defer src="js/stage33.js?v=4.9.7g"></script>
-<script defer src="js/pickups40.js?v=4.9.7"></script>
-<script defer src="js/synth40.js?v=4.9.7"></script>
-<script defer src="js/app.js?v=4.9.7"></script>
-<script defer src="js/settings33.js?v=4.9.7"></script>
-<script defer src="js/studio37.js?v=4.9.7"></script>
-<script defer src="js/ui496.js?v=4.9.7"></script>
+<script defer src="js/glyphs33.js?v=4.9.8"></script>
+<script defer src="js/meta33.js?v=4.9.8"></script>
+<script defer src="js/score.js?v=4.9.8"></script>
+<script defer src="js/tech35.js?v=4.9.8"></script>
+<script defer src="js/strings37.js?v=4.9.8"></script>
+<script defer src="js/head38.js?v=4.9.8"></script>
+<script defer src="js/tattoo37.js?v=4.9.8"></script>
+<script defer src="js/tat40.js?v=4.9.8"></script>
+<script defer src="js/stage33.js?v=4.9.8g"></script>
+<script defer src="js/pickups40.js?v=4.9.8"></script>
+<script defer src="js/synth40.js?v=4.9.8"></script>
+<script defer src="js/app.js?v=4.9.8"></script>
+<script defer src="js/settings33.js?v=4.9.8"></script>
+<script defer src="js/studio37.js?v=4.9.8"></script>
+<script defer src="js/ui496.js?v=4.9.8"></script>
 </body>
 </html>
