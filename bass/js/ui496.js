@@ -87,7 +87,11 @@
     if (!isBack && !isHome) return;
     btn.dataset.navLabeled = "1";
     btn.classList.add("nav-chip");
-    btn.innerHTML = isBack ? "<span>← BACK</span>" : "<span>⌂ HOME</span>";
+    if (btn.classList.contains("icon-chip")) {
+      btn.innerHTML = isBack ? "<span>←</span>" : "<span>⌂</span>";
+    } else {
+      btn.innerHTML = isBack ? "<span>← BACK</span>" : "<span>⌂ HOME</span>";
+    }
     btn.setAttribute("aria-label", isBack ? "Back" : "Home");
   }
 

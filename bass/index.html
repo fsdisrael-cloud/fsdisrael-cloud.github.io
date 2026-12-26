@@ -15,9 +15,9 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 5.0.0: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 5.0.1: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '5.0.0', KEY = 'xbass.reloadGuard';
+      var cur = '5.0.1', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -54,9 +54,9 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=5.0.0">
-<link rel="stylesheet" href="css/studio33.css?v=5.0.0">
-<link rel="stylesheet" href="css/amp500.css?v=5.0.0">
+  <link rel="stylesheet" href="css/app.css?v=5.0.1">
+<link rel="stylesheet" href="css/studio33.css?v=5.0.1">
+<link rel="stylesheet" href="css/amp500.css?v=5.0.1">
 <script>
 (function () {
   function fit() {
@@ -72,7 +72,7 @@
 <main id="app">
 
   <section id="view-home" class="view on">
-    <img class="home-bg" src="img/home.jpg?v=5.0.0" alt="X-BASS" decoding="async">
+    <img class="home-bg" src="img/home.jpg?v=5.0.1" alt="X-BASS" decoding="async">
     <div class="home-btn-hide" id="home-btn-hide" aria-hidden="true"></div>
     <div class="home-hero-blend" id="home-hero-blend" aria-hidden="true"></div>
     <div class="home-chrome">
@@ -83,7 +83,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
     <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
     <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
-    <div class="ver">v5.0.0</div>
+    <div class="ver">v5.0.1</div>
   </section>
 
   <section id="view-players" class="view">
@@ -129,19 +129,21 @@
   </section>
 
   <section id="view-play" class="view">
-    <div class="top-band">
-      <div class="nav-col">
-        <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
-        <button class="nav-btn nav-chip" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
+    <div class="top-band slim-top">
+      <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
+      <button class="nav-btn nav-chip" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
+      <span id="play-title" class="play-title">LEARN</span>
+      <span id="backing-pill" class="backing-pill" hidden>STUDIO</span>
+      <div id="live-pill" class="live-pill" aria-live="polite">READY · tap PLAY</div>
+      <button id="btn-gear33" class="gear33" type="button" data-aria="settings" aria-label="Settings"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M20.6 3h6.8l1.1 5.6c1.6.5 3.1 1.1 4.5 2l4.8-3.2 4.8 4.8-3.2 4.8c.9 1.4 1.5 2.9 2 4.5l5.6 1.1v6.8l-5.6 1.1c-.5 1.6-1.1 3.1-2 4.5l3.2 4.8-4.8 4.8-4.8-3.2c-1.4.9-2.9 1.5-4.5 2L27.4 45h-6.8l-1.1-5.6c-1.6-.5-3.1-1.1-4.5-2l-4.8 3.2-4.8-4.8 3.2-4.8c-.9-1.4-1.5-2.9-2-4.5L1 25.4v-6.8l5.6-1.1c.5-1.6 1.1-3.1 2-4.5L5.4 8.2l4.8-4.8 4.8 3.2c1.4-.9 2.9-1.5 4.5-2zM24 16.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z"/></svg></button>
+    </div>
+    <div class="score-rails">
+      <div class="sync-stack">
+        <button id="btn-sync-notes" class="sync-btn tap-sync" type="button" data-i="sync" data-aria="syncNotes" aria-label="Tap sync notes">SYNC</button>
+        <button id="btn-sync-lyrics" class="sync-btn tap-sync" type="button" data-i="sync" data-aria="syncLyrics" aria-label="Tap sync lyrics">SYNC</button>
       </div>
-      <div class="play-meta">
-        <span id="play-title" class="play-title">LEARN</span>
-        <span id="backing-pill" class="backing-pill" hidden>STUDIO</span>
-      </div>
-      <div class="staff-col">
-        <div class="lane">
-          <button id="btn-focus-a" class="sync-btn focus-btn" type="button" aria-label="Focus start">START</button>
-          <button id="btn-sync-notes" class="sync-btn" type="button" data-i="sync" data-aria="syncNotes">Sync</button>
+      <div class="rail-col">
+        <div class="lane slim-rail">
           <div class="strip-box" id="strip-box">
             <div id="note-strip" class="strip"></div>
             <div id="loop-span" class="loop-span"></div>
@@ -152,54 +154,38 @@
             <button id="focus-b" class="focus-mark" type="button" data-which="b" aria-label="Focus end"></button>
           </div>
         </div>
-        <div class="lane lyric-lane">
-          <button id="btn-focus-b" class="sync-btn focus-btn" type="button" aria-label="Focus finish">FINISH</button>
-          <button id="btn-sync-lyrics" class="sync-btn" type="button" data-i="sync" data-aria="syncLyrics">Sync</button>
+        <div class="lane lyric-lane slim-rail">
           <div id="lyric-strip" class="lyric-bar"><span class="lyric-ph">· · ·</span></div>
         </div>
       </div>
-      <div class="gear-col">
-        <button id="btn-tuner-play" class="text-btn" type="button" data-nav="tuner" data-i="tuner">TUNER</button>
-        <button id="btn-gear33" class="gear33" type="button" data-aria="settings" aria-label="Settings"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M20.6 3h6.8l1.1 5.6c1.6.5 3.1 1.1 4.5 2l4.8-3.2 4.8 4.8-3.2 4.8c.9 1.4 1.5 2.9 2 4.5l5.6 1.1v6.8l-5.6 1.1c-.5 1.6-1.1 3.1-2 4.5l3.2 4.8-4.8 4.8-4.8-3.2c-1.4.9-2.9 1.5-4.5 2L27.4 45h-6.8l-1.1-5.6c-1.6-.5-3.1-1.1-4.5-2l-4.8 3.2-4.8-4.8 3.2-4.8c-.9-1.4-1.5-2.9-2-4.5L1 25.4v-6.8l5.6-1.1c.5-1.6 1.1-3.1 2-4.5L5.4 8.2l4.8-4.8 4.8 3.2c1.4-.9 2.9-1.5 4.5-2zM24 16.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z"/></svg></button>
-      </div>
     </div>
-    <div id="fret-readout" aria-live="polite"></div>
-    <div id="note-card" class="note-card">
-      <div class="lyric-pair">
-        <div id="lyric-now" class="lyric-now" aria-live="polite">Lyrics sync with the bass line</div>
-        <div id="lyric-next" class="lyric-next"></div>
+    <div class="legacy-play-chrome" hidden>
+      <button id="btn-focus-a" class="sync-btn focus-btn" type="button" aria-label="Focus start">START</button>
+      <button id="btn-focus-b" class="sync-btn focus-btn" type="button" aria-label="Focus finish">FINISH</button>
+      <div id="fret-readout" aria-live="polite"></div>
+      <div id="note-card" class="note-card">
+        <div class="lyric-pair">
+          <div id="lyric-now" class="lyric-now" aria-live="polite">Lyrics sync with the bass line</div>
+          <div id="lyric-next" class="lyric-next"></div>
+        </div>
+        <div id="note-badge" class="note-badge" aria-live="polite">READY · tap PLAY</div>
       </div>
-      <div id="note-badge" class="note-badge" aria-live="polite">READY · tap PLAY</div>
+      <button id="btn-tuner-play" class="text-btn" type="button" data-nav="tuner" data-i="tuner">TUNER</button>
     </div>
     <div class="stage-row">
-      <div class="side-logo" aria-hidden="true">
-        <svg viewBox="0 0 48 220">
-          <defs>
-            <linearGradient id="chromeV" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#ffffff"/>
-              <stop offset=".42" stop-color="#9aa3ae"/>
-              <stop offset=".72" stop-color="#f5f7f8"/>
-              <stop offset="1" stop-color="#5c656e"/>
-            </linearGradient>
-          </defs>
-          <text x="0" y="0" fill="url(#chromeV)" stroke="#141414" stroke-width="1.3" font-family="Arial Black, Impact, sans-serif" font-size="20" font-weight="800" text-anchor="middle" transform="translate(27,72) rotate(-90)">BASS</text>
-          <path fill="#4a080e" d="M8 158 L24 174 L8 190 L14 190 L24 180 L34 190 L40 190 L24 174 L40 158 L34 158 L24 168 L14 158 Z"/>
-          <path fill="#e1061c" stroke="#141414" stroke-width="1.6" d="M7 152 L24 169 L7 186 L14 186 L24 176 L34 186 L41 186 L24 169 L41 152 L34 152 L24 162 L14 152 Z"/>
-          <path fill="#ff8a93" d="M14 156 L22 164 L16 164 Z"/>
-        </svg>
-      </div>
+      <div class="side-logo" aria-hidden="true"></div>
       <div class="stage">
       <div id="stage-host" class="stage-host"></div>
       </div>
     </div>
     <div id="media-slot" class="media-slot"></div>
-    <footer class="transport">
+    <footer class="transport slim-bot">
       <button id="btn-song" class="pill" type="button" data-nav="song" data-i="song">SONG</button>
-      <div class="faders">
-        <button class="fader" type="button" data-mute="guitar"><span class="stem"><i></i></span><span data-i="guitar">GUITAR</span></button>
-        <button class="fader" type="button" data-mute="piano"><span class="stem"><i></i></span><span data-i="piano">PIANO</span></button>
-        <button class="fader" type="button" data-mute="vocals"><span class="stem"><i></i></span><span data-i="vocals">VOCALS</span></button>
-        <button class="fader" type="button" data-mute="drums"><span class="stem"><i></i></span><span data-i="drums">DRUMS</span></button>
+      <button id="btn-play" class="round" type="button" data-aria="play" aria-label="Play">▶</button>
+      <div class="mode-pill" role="group" aria-label="Play mode">
+        <button id="btn-finger47" class="learn-tog" type="button" aria-label="Play fingerstyle" aria-pressed="true"><span>FINGER</span></button>
+        <button id="btn-pick47" class="learn-tog pick48" type="button" aria-label="Play with a pick" aria-pressed="false"><span>PICK</span></button>
+        <button id="btn-slap47" class="learn-tog" type="button" aria-label="Play slap bass" aria-pressed="false"><span>SLAP</span></button>
       </div>
       <div class="bpm">
         <button id="bpm-tap" type="button" data-aria="tap" aria-label="Tap tempo">♩</button>
@@ -207,25 +193,30 @@
         <div class="bpm-read"><b id="bpm-val">96</b><small>BPM</small></div>
         <button id="bpm-inc" type="button" aria-label="BPM up">+</button>
       </div>
+      <button id="btn-tuner-bot" class="pill" type="button" data-nav="tuner" data-i="tuner">TUNER</button>
+      <button id="btn-jam" class="learn-tog" type="button" aria-label="Jam free play" aria-pressed="false"><span>JAM</span></button>
+    </footer>
+    <div class="learn-bar" hidden>
+      <div id="now-live" class="now-live" aria-live="polite">READY · tap PLAY</div>
+      <button id="btn-zoom47" class="learn-tog" type="button" aria-label="Zoom on the fretting hand" aria-pressed="false"><span>ZOOM</span></button>
+      <button id="btn-slow47" class="learn-tog slow47" type="button" aria-label="Slow motion half speed" aria-pressed="false"><span>SLOW</span></button>
+      <button id="btn-metro" class="learn-tog" type="button" aria-label="Metronome" aria-pressed="false"><span>METRO</span></button>
+    </div>
+    <div class="legacy-transport" hidden>
+      <div class="faders">
+        <button class="fader" type="button" data-mute="guitar"><span class="stem"><i></i></span><span data-i="guitar">GUITAR</span></button>
+        <button class="fader" type="button" data-mute="piano"><span class="stem"><i></i></span><span data-i="piano">PIANO</span></button>
+        <button class="fader" type="button" data-mute="vocals"><span class="stem"><i></i></span><span data-i="vocals">VOCALS</span></button>
+        <button class="fader" type="button" data-mute="drums"><span class="stem"><i></i></span><span data-i="drums">DRUMS</span></button>
+      </div>
       <label class="speed">
         <input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1">
         <span id="speed-val">1.00×</span>
       </label>
       <button id="btn-back" class="round jump" type="button" aria-label="Back 10 seconds">−10</button>
-      <button id="btn-play" class="round" type="button" data-aria="play" aria-label="Play">▶</button>
       <button id="btn-fwd" class="round jump" type="button" aria-label="Forward 10 seconds">+10</button>
-      <button class="round tuner-ear" type="button" data-nav="tuner" data-aria="tuner" aria-label="Tuner"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><path d="M15 24.5c-2.2 2.4-2.2 12.6 0 15"/><path d="M9.5 20.5c-3.4 4-3.4 19 0 23"/><path d="M49 24.5c2.2 2.4 2.2 12.6 0 15"/><path d="M54.5 20.5c3.4 4 3.4 19 0 23"/></g><path fill="#fff" d="M39.2 12.6c-6.2-4.6-15.4-2.2-18.6 5.2-1.8 4.2-1.2 8.2 1.2 11.2-2.2 2.2-3.2 5.4-2.4 8.6 1.1 4.4 5.2 7 9.6 6.6 1.4 3.2 4.8 5.6 8.8 5 4.6-.6 7.8-4.6 7.6-9.2 2.4-1.2 4.2-4 4.2-7.4 0-4.2-2.6-7.6-5.6-9 .6-4.2-.6-8.2-5-11z"/><path fill="#111" d="M35.4 22.8c-3.2.4-5.4 3.2-5 6.2.3 2.4 2.4 4 4.8 3.8.2 2.8-.6 5.4-2.8 6.8 2.8 1.2 6.2.4 7.6-2.2.8-1.6.6-3.4-.4-4.8 2-1.4 3-3.8 2.4-6.2-.8-3-3.6-4.8-6.6-4.4z"/></svg></button>
+      <button class="round tuner-ear" type="button" data-nav="tuner" data-aria="tuner" aria-label="Tuner">TUNER</button>
       <button id="btn-loop" class="round ghost" type="button" data-aria="loop" aria-label="Loop" aria-pressed="false">∞</button>
-    </footer>
-    <div class="learn-bar" role="toolbar" aria-label="Learning tools">
-      <div id="now-live" class="now-live" aria-live="polite">READY · tap PLAY</div>
-      <button id="btn-finger47" class="learn-tog" type="button" aria-label="Play fingerstyle" aria-pressed="true"><span>FINGER</span></button>
-      <button id="btn-pick47" class="learn-tog pick48" type="button" aria-label="Play with a pick" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22.2C8.4 18.6 3.6 12.4 3.9 7.6 4.2 3.9 8 2.2 12 2.2s7.8 1.7 8.1 5.4c.3 4.8-4.5 11-8.1 14.6z" fill="currentColor"/></svg><span>PICK</span></button>
-      <button id="btn-slap47" class="learn-tog" type="button" aria-label="Play slap bass" aria-pressed="false"><span>SLAP</span></button>
-      <button id="btn-zoom47" class="learn-tog" type="button" aria-label="Zoom on the fretting hand" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14.6 14.6 20.5 20.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M10 7v6M7 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>ZOOM</span></button>
-      <button id="btn-slow47" class="learn-tog slow47" type="button" aria-label="Slow motion half speed" aria-pressed="false"><b>&frac12;&times;</b><span>SLOW</span></button>
-      <button id="btn-jam" class="learn-tog" type="button" aria-label="Jam free play" aria-pressed="false"><span>JAM</span></button>
-      <button id="btn-metro" class="learn-tog" type="button" aria-label="Metronome" aria-pressed="false"><span>METRO</span></button>
     </div>
   </section>
 
@@ -233,8 +224,8 @@
     <header class="bar tuner-bar">
       <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
       <button class="nav-btn nav-chip light" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
-      <h1 class="logo-type">X-BASS <span class="pipe">|</span> <span data-i="tuner">TUNER</span></h1>
-      <div class="str-count" id="tuner-count" role="group" aria-label="Number of strings"><button type="button" data-sc="auto" class="sc-auto">AUTO</button><button type="button" data-sc="4">4</button><button type="button" data-sc="5">5</button><button type="button" data-sc="6">6</button><span id="tuner-auto">STRINGS</span></div>
+      <h1 class="logo-type" data-i="tuner">TUNER</h1>
+      <div class="str-count" id="tuner-count" role="group" aria-label="Number of strings"><button type="button" data-sc="auto" class="sc-auto">AUTO</button><button type="button" data-sc="4">4</button><button type="button" data-sc="5">5</button><button type="button" data-sc="6">6</button><span id="tuner-auto" hidden>STRINGS</span></div>
     </header>
     <div class="tune-body">
       <div class="gauge-col">
@@ -335,7 +326,7 @@
   </div>
 </main>
 <script>
-/* 5.0.0: contain-fit the X-BASS logo on portrait and landscape, and cover the baked-in background buttons. */
+/* 5.0.1: contain-fit the X-BASS logo on portrait and landscape, and cover the baked-in background buttons. */
 (function () {
   var HITS = [
     ["hit-new",470,416,410,78,"new"],
@@ -471,20 +462,22 @@
 })();
 </script>
 <div id="xbass-veil" aria-hidden="true"></div>
-<script defer src="js/glyphs33.js?v=5.0.0"></script>
-<script defer src="js/meta33.js?v=5.0.0"></script>
-<script defer src="js/score.js?v=5.0.0"></script>
-<script defer src="js/tech35.js?v=5.0.0"></script>
-<script defer src="js/strings37.js?v=5.0.0"></script>
-<script defer src="js/head38.js?v=5.0.0"></script>
-<script defer src="js/tattoo37.js?v=5.0.0"></script>
-<script defer src="js/tat40.js?v=5.0.0"></script>
-<script defer src="js/stage33.js?v=5.0.0"></script>
-<script defer src="js/pickups40.js?v=5.0.0"></script>
-<script defer src="js/synth40.js?v=5.0.0"></script>
-<script defer src="js/app.js?v=5.0.0"></script>
-<script defer src="js/settings33.js?v=5.0.0"></script>
-<script defer src="js/studio37.js?v=5.0.0"></script>
-<script defer src="js/ui496.js?v=5.0.0"></script>
+<script defer src="js/vendor/three-bundle.js?v=5.0.1"></script>
+<script defer src="js/glyphs33.js?v=5.0.1"></script>
+<script defer src="js/meta33.js?v=5.0.1"></script>
+<script defer src="js/score.js?v=5.0.1"></script>
+<script defer src="js/tech35.js?v=5.0.1"></script>
+<script defer src="js/strings37.js?v=5.0.1"></script>
+<script defer src="js/head38.js?v=5.0.1"></script>
+<script defer src="js/tattoo37.js?v=5.0.1"></script>
+<script defer src="js/tat40.js?v=5.0.1"></script>
+<script defer src="js/stage33.js?v=5.0.1"></script>
+<script defer src="js/hands3d.js?v=5.0.1"></script>
+<script defer src="js/pickups40.js?v=5.0.1"></script>
+<script defer src="js/synth40.js?v=5.0.1"></script>
+<script defer src="js/app.js?v=5.0.1"></script>
+<script defer src="js/settings33.js?v=5.0.1"></script>
+<script defer src="js/studio37.js?v=5.0.1"></script>
+<script defer src="js/ui496.js?v=5.0.1"></script>
 </body>
 </html>

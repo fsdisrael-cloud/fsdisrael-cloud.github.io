@@ -972,7 +972,7 @@ html.portrait .lyric-bar { height: 22px; }
 html.portrait .play-title { max-width: 34vw; font-size: 10px; }
 html.portrait .note-card { margin: 3px 6px 2px; padding: 6px 8px; }
 html.portrait .note-badge { min-width: 108px; font-size: 11px; padding: 5px 8px; }
-html.portrait .stage-row { flex: 1 1 auto; min-height: 280px; padding-bottom: 8px; }
+html.portrait .stage-row { flex: 1 1 auto; min-height: 280px; padding-bottom: 2px; }
 html.portrait #view-play .media-slot { top: 6px; right: 52px; width: 58px; height: 32px; }
 html.portrait .play-title { max-width: 22vw; }
 html.portrait .transport { flex-wrap: wrap; }
