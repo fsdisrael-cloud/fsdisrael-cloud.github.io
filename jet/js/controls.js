@@ -9,7 +9,7 @@
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
-import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=86a";
+import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=87c";
 const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
@@ -107,7 +107,7 @@ export function createControls() {
     if (k === "shift") boostKey = false;
     if (k === "z" || k === "control") brakeKey = false;
   });
-  window.addEventListener("blur", () => { keys.clear(); gunHeld = false; });
+  window.addEventListener("blur", () => { keys.clear(); gunHeld = false; releaseStick(true); });
 
   // ---------- on-screen HOTAS stick ----------
   const SVG = `
@@ -154,6 +154,29 @@ export function createControls() {
     el.addEventListener("touchmove", (e) => { for (const t of e.changedTouches) h.move?.(e, "t" + t.identifier, t.clientX, t.clientY); if (e.cancelable) e.preventDefault(); }, { passive: false });
     for (const n of ["touchend", "touchcancel"]) el.addEventListener(n, (e) => { for (const t of e.changedTouches) h.up?.(e, "t" + t.identifier, n); if (e.cancelable) e.preventDefault(); }, { passive: false });
   }
+  function finite(v, fallback = 0) { return Number.isFinite(v) ? v : fallback; }
+  let liveTouches = [];
+  function rememberTouches(e) {
+    if (e && e.touches) liveTouches = e.touches;
+  }
+  function releaseStick(hard = false) {
+    joy.active = false; joy.id = null; joy.od = 0;
+    joy.x = 0; joy.y = 0;
+    stick.roll = hard ? 0 : stick.roll;
+    stickGun = false; joy.lp = false;
+    clearTimeout(holdTO); clearTimeout(tapTO); tapN = 0;
+  }
+  function stickTouchAlive(touches) {
+    if (!joy.active || joy.id == null) return true;
+    if (typeof joy.id === "string" && joy.id.startsWith("p")) return true;
+    const want = String(joy.id).replace(/^t/, "");
+    for (const t of touches || []) if (String(t.identifier) === want) return true;
+    return false;
+  }
+  function watchStickTouches(e) {
+    if (!joy.active) return;
+    if (!e || !e.touches || e.touches.length === 0 || !stickTouchAlive(e.touches)) releaseStick(true);
+  }
   const say = (name) => { try { window.dispatchEvent(new CustomEvent("jet-ctl", { detail: name })); } catch { /* ignore */ } };
   /** Builds the joystick UI inside `root` (the stick only: no weapon buttons on it). */
   function mountStick(root) {
@@ -177,6 +200,7 @@ export function createControls() {
       move(e, id, x, y) {
         if (!joy.active || id !== joy.id) return;
         let dx = (x - joy.sx) / C.stickRadiusPx, dy = (y - joy.sy) / C.stickRadiusPx;
+        dx = finite(dx); dy = finite(dy);
         const m = Math.hypot(dx, dy);
         if (m > 1) { dx /= m; dy /= m; }
         const dist = Math.hypot(x - joy.sx, y - joy.sy), over = dist - C.stickRadiusPx * 1.6;
@@ -199,10 +223,12 @@ export function createControls() {
       up(e, id, eventType) {
         if (!(joy.active && id === joy.id)) return;
         joy.active = false; joy.id = null; joy.od = 0;
+        joy.x = finite(joy.x); joy.y = finite(joy.y);
         const now = e.timeStamp || performance.now();   // input time, not handler time: robust when a frame is slow
         clearTimeout(holdTO);
         const wasGun = stickGun || joy.lp; stickGun = false; joy.lp = false;
         if (eventType === "pointercancel" || eventType === "touchcancel") { clearTimeout(tapTO); tapN = 0; joy.x = joy.y = 0; return; }
+        joy.x = 0; joy.y = 0;
         if (wasGun) { clearTimeout(tapTO); tapN = 0; return; }   // b71: long-press gun ends on release, never a missile/bomb
         // b72: restore two quick left/right stick nudges = evade barrel-roll dodge (uses performance.now() consistently)
         const held = performance.now() - (joy.t0 || 0);
@@ -317,7 +343,8 @@ export function createControls() {
     const ks = 1 - Math.exp(-dt * C.tiltSmoothing);
     smPitch += (rawPitch - smPitch) * ks; smRoll += (rawRoll - smRoll) * ks;
     let tp = 0, tr = 0; tiltOd = 0;
-    if (gyroOn && gotGyroEvent && tiltPref) {
+    if (!(tiltPref && gyroOn && gotGyroEvent && permOk)) { rawPitch = zeroPitch; rawRoll = zeroRoll; smPitch = zeroPitch; smRoll = zeroRoll; }
+    if (gyroOn && gotGyroEvent && tiltPref && permOk && !joy.active) {
       let dp = smPitch - zeroPitch, dr = smRoll - zeroRoll;
       const dz = C.tiltDeadZoneDeg;
       dp = Math.abs(dp) < dz ? 0 : dp - Math.sign(dp) * dz;
@@ -327,7 +354,8 @@ export function createControls() {
       tiltOd = Math.abs(tr) > 1.45 ? Math.sign(tr) : 0;   // b64: tilt well past full = roll
     }
     // joystick (spring back when released)
-    if (!joy.active) { const k = Math.exp(-dt * C.stickReturn); joy.x *= k; joy.y *= k; }
+    joy.x = finite(joy.x); joy.y = finite(joy.y);
+    if (!joy.active) { joy.x = 0; joy.y = 0; }
     const jp = (invertPitch ? -joy.y : joy.y), jr = joy.x;
     let kp = 0, kr = 0;
     const kd = invertPitch ? 1 : -1;
@@ -340,20 +368,76 @@ export function createControls() {
     const r = Math.max(-1, Math.min(1, expoAxis(tr) + expoAxis(jr) + kr));
     const drive = Math.max(Math.abs(p), Math.abs(r));
     const k = 1 - Math.exp(-dt * (26 + drive * drive * 70));
-    stick.pitch += (p - stick.pitch) * k;
-    stick.roll += (r - stick.roll) * k;
+    stick.pitch = finite(stick.pitch) + (finite(p) - finite(stick.pitch)) * k;
+    stick.roll = finite(stick.roll) + (finite(r) - finite(stick.roll)) * k;
+    stick.pitch = Math.max(-1, Math.min(1, finite(stick.pitch)));
+    stick.roll = Math.max(-1, Math.min(1, finite(stick.roll)));
     // head-look eases back to forward when released
     if (LB) { look.yaw += (Math.PI * 0.97 - look.yaw) * Math.min(1, dt * 9); look.pitch *= 0.8; } else   // b33: hold LOOK BACK
     if (!lk.active) { const far = Math.min(1.5, Math.hypot(look.yaw, look.pitch) / 1.2); const kk = Math.exp(-dt * C.lookReturn * (0.7 + far + (lk.rel || 0))); look.yaw *= kk; look.pitch *= kk; if (Math.abs(look.yaw) < 1e-3) look.yaw = 0; if (Math.abs(look.pitch) < 1e-3) look.pitch = 0; }
     if (mslAnim > 0) mslAnim = Math.max(0, mslAnim - dt);
     if (bombAnim > 0) bombAnim = Math.max(0, bombAnim - dt);
     paintStick();
+    keepHotasOnScreen();
+  }
+
+  function keepHotasOnScreen() {
+    const stickRoot = document.getElementById("stick");
+    if (stickRoot && !stickRoot.querySelector(".stk-mover")) mountStickRig(stickRoot);
+    const thrRoot = document.getElementById("thr");
+    if (thrRoot && !thrRoot.querySelector(".thr-mover")) mountThrottle(thrRoot);
+    for (const sel of ["#stick", "#thr"]) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      el.style.visibility = "visible";
+      el.style.opacity = "1";
+      el.style.display = "";
+      el.style.pointerEvents = "auto";
+      const r = el.getBoundingClientRect();
+      if (!Number.isFinite(r.left) || !Number.isFinite(r.top) || r.width < 8 || r.height < 8 || r.bottom < 0 || r.right < 0 || r.left > innerWidth || r.top > innerHeight) {
+        el.style.position = "fixed";
+        el.style.bottom = "0px";
+        if (sel === "#stick") { el.style.right = "0px"; el.style.left = "auto"; }
+        else { el.style.left = "0px"; el.style.right = "auto"; }
+      }
+    }
+    document.querySelectorAll("#stick .hotas-layer, #thr .hotas-layer, #stick .hotas-stk-rig, #thr .hotas-thr-rig").forEach((n) => {
+      n.style.visibility = "visible";
+      n.style.opacity = "1";
+      n.style.display = "";
+    });
+  }
+
+  for (const ev of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
+    window.addEventListener(ev, (e) => {
+      rememberTouches(e);
+      if (ev !== "touchstart") watchStickTouches(e);
+    }, { capture: true, passive: ev === "touchmove" || ev === "touchstart" });
+  }
+  for (const ev of ["pointerup", "pointercancel"]) {
+    window.addEventListener(ev, (e) => {
+      if (joy.active && typeof joy.id === "string" && joy.id === "p" + e.pointerId) releaseStick(true);
+      else if (e.pointerType === "touch" && joy.active) {
+        requestAnimationFrame(() => {
+          if (!joy.active) return;
+          if (!liveTouches || liveTouches.length === 0 || !stickTouchAlive(liveTouches)) releaseStick(true);
+        });
+      } else if (e.touches && e.touches.length === 0) releaseStick(true);
+    }, { capture: true });
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseStick(true); });
+  window.addEventListener("pagehide", () => releaseStick(true));
+  window.addEventListener("blur", () => releaseStick(true));
+  window.addEventListener("resize", () => { releaseStick(true); keepHotasOnScreen(); });
+  if (window.visualViewport) {
+    visualViewport.addEventListener("resize", () => keepHotasOnScreen());
+    visualViewport.addEventListener("scroll", () => keepHotasOnScreen());
   }
 
   return {
     set lookBack(v) { LB = !!v; }, get lookBack() { return LB; },
     stick, look, update, mountStick, bindWeapons, bindAux, bindLookSurface, bindLoops() {},
-    setEnabled(v) { enabled = v; if (!v) { gunHeld = false; stickGun = false; clearTimeout(holdTO); clearTimeout(tapTO); tapN = 0; brakeHeld = false; joy.active = false; lk.active = false; joy.x = joy.y = 0; } },
+    setEnabled(v) { enabled = v; if (!v) { gunHeld = false; stickGun = false; clearTimeout(holdTO); clearTimeout(tapTO); tapN = 0; brakeHeld = false; joy.active = false; lk.active = false; joy.x = joy.y = 0; stick.pitch = 0; stick.roll = 0; } },
     setLookMode(m) { lookMode = m; }, resetLook() { look.yaw = 0; look.pitch = 0; },
     gunHeld: () => gunHeld || stickGun,   // b71: stick long-press = machine gun
     consumeRocket() { const v = rocketEdge || mslHeld; rocketEdge = false; return v; },
@@ -367,11 +451,11 @@ export function createControls() {
     consumeView() { const v = viewEdge; viewEdge = false; return v; },
     requestView() { viewEdge = true; },
     boost: () => boostKey,
-    gyroActive: () => gyroOn && gotGyroEvent && tiltPref,
+    gyroActive: () => gyroOn && gotGyroEvent && tiltPref && permOk,
     tiltOn: () => tiltPref && (permOk || typeof window.DeviceOrientationEvent?.requestPermission !== "function"),
-    setTilt(v) { tiltPref = !!v; wantCal = true; try { localStorage.setItem("jet-tilt-v2", tiltPref ? "1" : "0"); } catch { /* ignore */ } },
+    setTilt(v) { tiltPref = !!v; if (!tiltPref) { gyroOn = false; rawPitch = zeroPitch; rawRoll = zeroRoll; smPitch = zeroPitch; smRoll = zeroRoll; } wantCal = true; try { localStorage.setItem("jet-tilt-v2", tiltPref ? "1" : "0"); } catch { /* ignore */ } },
     /** Game start: never prompts. Platforms without a permission API (Android, desktop) just switch the sensor on if TILT is on. */
-    startTiltIfAllowed() { if (tiltPref && typeof window.DeviceOrientationEvent?.requestPermission !== "function") { gyroOn = true; wantCal = true; } else if (permOk) wantCal = true; },
+    startTiltIfAllowed() { if (tiltPref && typeof window.DeviceOrientationEvent?.requestPermission !== "function") { gyroOn = true; permOk = true; wantCal = true; } else if (tiltPref && permOk) { gyroOn = true; wantCal = true; } else { gyroOn = false; } },
     gyroOn: () => gyroOn,
     needsPermission: () => typeof window.DeviceOrientationEvent?.requestPermission === "function",
     /** Call from the single first tap (iOS needs the user gesture). */
@@ -391,7 +475,8 @@ export function createControls() {
     setInvertLook(v) { invertLook = !!v; try { localStorage.setItem("jet-look-invert", invertLook ? "1" : "0"); } catch {} },
     invertOn: () => invertPitch,
     setInvert(v) { invertPitch = !!v; try { localStorage.setItem("jet-invert-v3", invertPitch ? "1" : "0"); } catch { /* ignore */ } },
-    _joy(x, y) { if (x == null) { joy.active = false; return; } joy.active = true; joy.x = x; joy.y = y; },
+    _joy(x, y) { if (x == null) { releaseStick(true); stick.roll = 0; stick.pitch = 0; return { x: joy.x, y: joy.y, roll: stick.roll, pitch: stick.pitch }; } joy.active = true; joy.x = finite(x); joy.y = finite(y); return { x: joy.x, y: joy.y }; },
+    stickState: () => ({ x: joy.x, y: joy.y, active: joy.active, id: joy.id, roll: stick.roll, pitch: stick.pitch }),
     // test hooks
     _setTilt(p, r) { gyroOn = true; gotGyroEvent = true; rawPitch = smPitch = zeroPitch + p; rawRoll = smRoll = zeroRoll + r; },
   };

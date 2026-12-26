@@ -1,4 +1,4 @@
-// Build 80: LEX vapor, shock-diamond afterburner, sonic-boom ring, G vignette hook.
+// Build 87: wingtip vortex ribbons, always-on Mach diamonds, LEX vapor, sonic boom.
 import * as THREE from "three";
 
 const LEX_SEGS = 24;
@@ -60,20 +60,20 @@ function diamondCone() {
         float d = diamond(q);
         float cell = smoothstep(0.72, 0.18, d);
         float shimmer = 0.92 + 0.08 * sin(uT * 20.0 + z * 12.0);
-        vec3 core = vec3(0.42, 0.62, 1.0);
-        vec3 edge = vec3(0.28, 0.48, 1.0);
-        vec3 hot = vec3(1.0, 0.52, 0.14);
-        vec3 sheath = vec3(1.0, 0.42, 0.12);
+        vec3 core = vec3(0.38, 0.72, 1.55);
+        vec3 edge = vec3(0.22, 0.52, 1.35);
+        vec3 hot = vec3(1.15, 0.58, 0.16);
+        vec3 sheath = vec3(1.15, 0.46, 0.10);
         vec3 col = mix(sheath, mix(edge, core, cell), cell);
-        col = mix(col, hot, (1.0 - cell) * 0.42 + smoothstep(0.55, 1.0, z) * 0.28);
+        col = mix(col, hot, (1.0 - cell) * 0.48 + smoothstep(0.55, 1.0, z) * 0.32);
         float fade = (1.0 - z) * smoothstep(0.0, 0.08, z);
         float rad = 1.0 - abs(vUv.x - 0.5) * 2.0;
-        gl_FragColor = vec4(col * shimmer * (0.72 + cell * 1.7), fade * rad * uK * 1.05);
+        gl_FragColor = vec4(col * shimmer * (0.95 + cell * 2.1), fade * rad * uK * 1.35);
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.42, 7.2, 16, 1, true), mat);
+  const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.48, 9.6, 16, 1, true), mat);
   mesh.rotation.x = Math.PI / 2;
-  mesh.position.set(0, -0.02, 9.4);
+  mesh.position.set(0, -0.02, 10.2);
   mesh.frustumCulled = false;
   return mesh;
 }
@@ -81,7 +81,9 @@ function diamondCone() {
 export function createJetFx(scene) {
   const lexL = ribbonMesh(0xf4fbff);
   const lexR = ribbonMesh(0xf4fbff);
-  scene.add(lexL, lexR);
+  const tipL = ribbonMesh(0xf7fbff);
+  const tipR = ribbonMesh(0xf7fbff);
+  scene.add(lexL, lexR, tipL, tipR);
   const diamonds = [diamondCone(), diamondCone()];
   diamonds[0].position.x = -0.9;
   diamonds[1].position.x = 0.9;
@@ -93,7 +95,9 @@ export function createJetFx(scene) {
   scene.add(boom);
   const histL = [];
   const histR = [];
-  let lexOp = 0, boomT = 0, boomCd = 0, lastMach = false;
+  const histTL = [];
+  const histTR = [];
+  let lexOp = 0, tipOp = 0, boomT = 0, boomCd = 0, lastMach = false;
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _r = new THREE.Vector3(), _f = new THREE.Vector3();
 
   function writeRibbon(mesh, hist, origin, right, width0) {
@@ -134,29 +138,59 @@ export function createJetFx(scene) {
     lexL.material.uniforms.uT.value = elapsed;
     lexR.material.uniforms.uT.value = elapsed;
     lexL.visible = lexR.visible = lexOp > 0.02;
-    if (live && lexOp > 0.02) {
+    const bankAbs = Math.abs(state?.bank || 0);
+    const turning = bankAbs > 0.18 || Math.abs(state?.gload || 0) > 0.28 || spd > 150;
+    const wantTip = live && humidity > 0.15 && turning;
+    const tipWant = wantTip ? Math.min(0.62, 0.22 + bankAbs * 0.55 + Math.max(0, spd - 140) * 0.0016) * humidity : 0;
+    tipOp += (tipWant - tipOp) * (1 - Math.exp(-dt * (wantTip ? 7.5 : 2.6)));
+    tipL.material.uniforms.uOp.value = tipOp;
+    tipR.material.uniforms.uOp.value = tipOp;
+    tipL.material.uniforms.uT.value = elapsed;
+    tipR.material.uniforms.uT.value = elapsed;
+    tipL.visible = tipR.visible = tipOp > 0.02;
+    if (live && (lexOp > 0.02 || tipOp > 0.02)) {
       plane.updateMatrixWorld(true);
       _f.set(0, 0, -1).applyQuaternion(plane.quaternion);
       _r.set(1, 0, 0).applyQuaternion(plane.quaternion);
-      _a.set(-0.55, 0.18, -2.4).applyMatrix4(plane.matrixWorld);
-      _b.set(0.55, 0.18, -2.4).applyMatrix4(plane.matrixWorld);
-      histL.unshift(_a.clone()); histR.unshift(_b.clone());
-      if (histL.length > LEX_SEGS) histL.length = LEX_SEGS;
-      if (histR.length > LEX_SEGS) histR.length = LEX_SEGS;
-      writeRibbon(lexL, histL, _a, _r, 0.55);
-      writeRibbon(lexR, histR, _b, _r, 0.55);
+      if (lexOp > 0.02) {
+        _a.set(-0.55, 0.18, -2.4).applyMatrix4(plane.matrixWorld);
+        _b.set(0.55, 0.18, -2.4).applyMatrix4(plane.matrixWorld);
+        histL.unshift(_a.clone()); histR.unshift(_b.clone());
+        if (histL.length > LEX_SEGS) histL.length = LEX_SEGS;
+        if (histR.length > LEX_SEGS) histR.length = LEX_SEGS;
+        writeRibbon(lexL, histL, _a, _r, 0.55);
+        writeRibbon(lexR, histR, _b, _r, 0.55);
+      } else {
+        histL.length = 0; histR.length = 0;
+      }
+      if (tipOp > 0.02) {
+        const navL = plane.userData.navL, navR = plane.userData.navR;
+        if (navL && navR) {
+          navL.getWorldPosition(_a); navR.getWorldPosition(_b);
+        } else {
+          _a.set(-5.8, -0.05, 2.6).applyMatrix4(plane.matrixWorld);
+          _b.set(5.8, -0.05, 2.6).applyMatrix4(plane.matrixWorld);
+        }
+        histTL.unshift(_a.clone()); histTR.unshift(_b.clone());
+        if (histTL.length > LEX_SEGS) histTL.length = LEX_SEGS;
+        if (histTR.length > LEX_SEGS) histTR.length = LEX_SEGS;
+        writeRibbon(tipL, histTL, _a, _r, 0.42 + bankAbs * 0.28);
+        writeRibbon(tipR, histTR, _b, _r, 0.42 + bankAbs * 0.28);
+      } else {
+        histTL.length = 0; histTR.length = 0;
+      }
     } else {
-      histL.length = 0; histR.length = 0;
+      histL.length = 0; histR.length = 0; histTL.length = 0; histTR.length = 0;
     }
 
-    const ab = live && (boost || throttle > 0.9);
+    const ab = live && (boost || throttle > 0.38);
     const altN = player ? THREE.MathUtils.clamp(player.pos.y / 4000, 0, 1) : 0;
     for (const d of diamonds) {
-      d.visible = !!ab && craft !== "jet";
+      d.visible = !!ab;
       d.material.uniforms.uT.value = elapsed;
-      d.material.uniforms.uK.value = ab ? 0.78 + 0.42 * (boost ? 1 : 0.6) : 0;
+      d.material.uniforms.uK.value = ab ? 0.92 + 0.48 * (boost ? 1 : 0.7) : 0;
       d.material.uniforms.uAlt.value = altN;
-      d.scale.set(1.08 * (ab ? 1.08 : 1), 1, 0.7 + throttle * 0.7 + boost * 0.5);
+      d.scale.set(1.18 * (ab ? 1.12 : 1), 1, 0.95 + throttle * 0.85 + boost * 0.55);
     }
 
     boomCd = Math.max(0, boomCd - dt);
@@ -188,7 +222,7 @@ export function createJetFx(scene) {
   }
 
   function dispose() {
-    scene.remove(lexL, lexR, boom);
+    scene.remove(lexL, lexR, tipL, tipR, boom);
   }
 
   return { update, attach, dispose, diamonds };

@@ -1,7 +1,7 @@
 // Build 86: photoreal sky domes + PMREM. Loads the three biome equirects and
 // the titanium / terrain / armour skins, then builds environment reflections.
 import * as THREE from "three";
-import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=86a";
+import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=87a";
 
 const TEX = {
   skyGolden: new URL("../assets/sky_golden.jpg?v=86", import.meta.url).href,
@@ -317,9 +317,9 @@ export function applyTerrainSkin(materials, env) {
             vec4 sampledDiffuseColor = texture2D(map, vMapUv);
             float coast = 1.0 - smoothstep(1.5, 18.0, vElev);
             float rock = smoothstep(90.0, 280.0, vElev);
-            vec3 sand = vec3(0.76, 0.68, 0.48);
+            vec3 sand = vec3(0.24, 0.23, 0.20);
             vec3 basalt = vec3(0.28, 0.26, 0.24);
-            sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, sand, coast * 0.72);
+            sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, sand, coast * 0.55);
             sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, mix(sampledDiffuseColor.rgb, basalt, 0.55), rock);
             diffuseColor *= sampledDiffuseColor;
           #endif
