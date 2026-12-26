@@ -69,10 +69,10 @@ function diamondCone() {
         float shimmer = 0.90 + 0.10 * sin(uT * 22.0 + z * 14.0);
         float rad = 1.0 - abs(vUv.x - 0.5) * 2.0;
         float coreR = pow(max(rad, 0.0), 2.2);
-        vec3 ice = vec3(0.22, 0.62, 1.55);
-        vec3 core = vec3(1.35, 1.42, 1.55);
-        vec3 hot = vec3(1.55, 0.46, 0.06);
-        vec3 sheath = vec3(1.62, 0.38, 0.04);
+        vec3 ice = vec3(0.18, 0.58, 1.72);
+        vec3 core = vec3(0.42, 0.78, 1.70);
+        vec3 hot = vec3(1.72, 0.62, 0.12);
+        vec3 sheath = vec3(1.78, 0.52, 0.08);
         vec3 inner = mix(ice, core, cell) * pulse;
         vec3 outer = mix(sheath, hot, coreR);
         vec3 col = mix(outer, inner, smoothstep(0.22, 0.78, coreR) * (0.70 + 0.30 * cell));

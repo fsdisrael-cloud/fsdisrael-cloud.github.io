@@ -1,6 +1,6 @@
-// Build 96: player-snapped infinite ocean, Krabi jungle karst, volumetric horizon melt.
+// V 2.05: animated tropical ocean shader, sculpted limestone karst, rounded jungle canopy.
 import * as THREE from "three";
-import { FX } from "./tex.js?v=85a";
+import { FX } from "./tex.js?v=205a";
 import { islandTextures } from "./glworld.js?v=96a";
 import { makeTree, makePalm, pickTreeKind, dryLand } from "./trees93.js?v=93e";
 
@@ -44,8 +44,8 @@ export function createWorldFx(scene) {
       uHorC: { value: new THREE.Color(0xb8d4ee) },
       uFogD: { value: 0.000034 },
       uOceanR: { value: 22000 },
-      uShallow: { value: new THREE.Vector3(0.024, 0.102, 0.220) },
-      uDeep: { value: new THREE.Vector3(0.012, 0.055, 0.145) },
+      uShallow: { value: new THREE.Vector3(0.045, 0.34, 0.46) },
+      uDeep: { value: new THREE.Vector3(0.018, 0.10, 0.28) },
       uFoamC: { value: new THREE.Vector3(0.86, 0.93, 0.98) },
       uNeon: { value: 0 },
       uSky: { value: (() => { const t = new THREE.DataTexture(new Uint8Array([18, 48, 92, 255]), 1, 1); t.needsUpdate = true; return t; })() },
@@ -74,11 +74,11 @@ export function createWorldFx(scene) {
         float fadeHi = 1.0 - smoothstep(280.0, 2400.0, dist);
         vec3 n = vec3(0.0, 1.0, 0.0);
         // Irrational headings (23/67/113/158/201 deg) + prime wavelengths kill periodic polka-dot interference.
-        vec3 d1 = swell(wp.xz, vec2(0.9205, 0.3907), 0.52 * uAmp, 47.0, 7.1, fadeLo, n);
-        vec3 d2 = swell(wp.xz, vec2(0.3907, 0.9205), 0.31 * uAmp, 29.0, 5.3, fadeLo, n);
-        vec3 d3 = swell(wp.xz, vec2(-0.3907, 0.9205), 0.18 * uAmp, 17.0, 3.9, mix(fadeHi, fadeLo, 0.45), n);
-        vec3 d4 = swell(wp.xz, vec2(-0.9272, 0.3746), 0.11 * uAmp, 11.0, 2.7, fadeHi, n);
-        vec3 d5 = swell(wp.xz, vec2(-0.9336, -0.3584), 0.06 * uAmp, 7.0, 2.1, fadeHi * fadeHi, n);
+        vec3 d1 = swell(wp.xz, vec2(0.9205, 0.3907), 1.38 * uAmp, 52.0, 6.4, fadeLo, n);
+        vec3 d2 = swell(wp.xz, vec2(0.3907, 0.9205), 0.82 * uAmp, 31.0, 4.8, fadeLo, n);
+        vec3 d3 = swell(wp.xz, vec2(-0.3907, 0.9205), 0.46 * uAmp, 18.0, 3.6, mix(fadeHi, fadeLo, 0.45), n);
+        vec3 d4 = swell(wp.xz, vec2(-0.9272, 0.3746), 0.26 * uAmp, 11.5, 2.6, fadeHi, n);
+        vec3 d5 = swell(wp.xz, vec2(-0.9336, -0.3584), 0.14 * uAmp, 7.2, 2.0, fadeHi * fadeHi, n);
         wp.xyz += d1 + d2 + d3 + d4 + d5;
         vWP = wp.xyz;
         vN = normalize(n);
@@ -97,25 +97,27 @@ export function createWorldFx(scene) {
         float amp = 1.0;
         float angs[5];
         angs[0] = 0.401426; angs[1] = 1.169371; angs[2] = 1.972222; angs[3] = 2.757620; angs[4] = 3.508112;
-        float freqs[5];
-        freqs[0] = 0.0113; freqs[1] = 0.0197; freqs[2] = 0.0311; freqs[3] = 0.0473; freqs[4] = 0.0719;
-        float fadeHi = 1.0 - smoothstep(220.0, 1800.0, dist);
-        float fadeMid = 1.0 - smoothstep(700.0, 4200.0, dist);
+        float lens[5];
+        lens[0] = 46.0; lens[1] = 27.0; lens[2] = 16.5; lens[3] = 9.8; lens[4] = 6.2;
+        float fadeHi = 1.0 - smoothstep(280.0, 2200.0, dist);
+        float fadeMid = 1.0 - smoothstep(900.0, 4800.0, dist);
         for (int i = 0; i < 5; i++) {
           float octFade = i < 2 ? 1.0 : (i < 4 ? fadeMid : fadeHi);
           vec2 dir = vec2(cos(angs[i]), sin(angs[i]));
-          vec2 p = rot2(angs[i]) * xz * freqs[i] + dir * t * (0.27 + float(i) * 0.073);
-          p += vec2(float(i) * 13.17, float(i) * -9.41);
-          float e = 0.42;
+          float k = 6.2831853 / lens[i];
+          float f = k * (dot(dir, xz) - (5.4 - float(i) * 0.55) * t);
+          n += dir * cos(f) * amp * mix(0.55, 1.15, close) * octFade;
+          vec2 p = rot2(angs[i]) * xz * (1.0 / lens[i]) * 2.4 + dir * t * (0.22 + float(i) * 0.05);
+          float e = 0.38;
           float h = gnoise(p);
           float hx = gnoise(p + vec2(e, 0.0));
           float hz = gnoise(p + vec2(0.0, e));
-          n += vec2(h - hx, h - hz) * amp * mix(0.22, 0.92, close) * octFade;
-          amp *= 0.49;
+          n += vec2(h - hx, h - hz) * amp * mix(0.85, 1.65, close) * octFade;
+          amp *= 0.52;
         }
-        vec2 warp = vec2(fbm(rot2(0.401) * xz * 0.0071 + t * 0.03), fbm(rot2(1.169) * xz * 0.0063 - t * 0.025));
-        n += (warp - 0.5) * 0.18 * fadeMid;
-        return normalize(vec3(n.x * 1.22, 1.0, n.y * 1.22));
+        vec2 warp = vec2(fbm(rot2(0.401) * xz * 0.011 + t * 0.04), fbm(rot2(1.169) * xz * 0.009 - t * 0.03));
+        n += (warp - 0.5) * 0.42 * fadeMid;
+        return normalize(vec3(n.x * 2.85, 1.0, n.y * 2.85));
       }
         vec3 sampleSky(vec3 dir){
         float uu = atan(dir.z, dir.x) * 0.15915494 + 0.5;
@@ -140,55 +142,66 @@ export function createWorldFx(scene) {
         float close = 1.0 - smoothstep(40.0, 820.0, dist);
         float t = uTime;
         vec3 N = waveNormal(vWP.xz, t, close, dist);
-        N = normalize(mix(vec3(0.0, 1.0, 0.0), N, mix(0.18, 0.82, close)));
+        N = normalize(mix(vN, N, 0.72));
+        N = normalize(mix(vec3(0.0, 1.0, 0.0), N, mix(0.62, 0.96, close)));
         vec3 H = normalize(L + V);
         float ndv = max(dot(N, V), 0.0);
-        float fres = pow(1.0 - ndv, 3.4);
-        float spec = pow(max(dot(N, H), 0.0), mix(520.0, 180.0, uStorm));
-        float spark = pow(max(dot(N, H), 0.0), 1100.0);
-        float glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.19 + vec2(t * 0.21, -t * 0.15));
-        float glitter = spark * smoothstep(0.62, 0.92, glitterN) * close;
+        float fres = pow(1.0 - ndv, 2.6);
+        float spec = pow(max(dot(N, H), 0.0), mix(92.0, 42.0, uStorm));
+        float spark = pow(max(dot(N, H), 0.0), 280.0);
+        float glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.11 + vec2(t * 0.18, -t * 0.13));
+        float glitter = spark * smoothstep(0.48, 0.86, glitterN) * mix(0.55, 1.0, close);
         float shallowK = 0.0;
+        float shoreRing = 0.0;
         for (int i = 0; i < 32; i++) {
           if (float(i) >= uIslandN) break;
           float dIsle = length(vWP.xz - uIslands[i].xy);
           float rad = max(uIslands[i].z, 18.0);
-          shallowK = max(shallowK, 1.0 - smoothstep(rad * 0.55, rad * 2.35, dIsle));
+          shallowK = max(shallowK, 1.0 - smoothstep(rad * 0.62, rad * 2.55, dIsle));
+          float ring = smoothstep(rad * 0.78, rad * 1.02, dIsle) * (1.0 - smoothstep(rad * 1.08, rad * 1.62, dIsle));
+          shoreRing = max(shoreRing, ring);
         }
-        vec3 tropic = vec3(0.04, 0.46, 0.40);
-        vec3 body = mix(uDeep, uShallow, 0.22 + close * 0.18);
-        body = mix(body, tropic, shallowK * 0.78);
+        vec3 tropic = vec3(0.07, 0.62, 0.56);
+        vec2 warpXZ = vWP.xz + vec2(fbm(vWP.xz * 0.018 + t * 0.03), fbm(vWP.xz * 0.016 - t * 0.025)) * 18.0;
+        float waveH = 0.5 + 0.5 * sin(dot(warpXZ, vec2(0.118, 0.052)) - t * 1.15);
+        waveH += 0.45 * sin(dot(warpXZ, vec2(-0.046, 0.132)) + t * 0.92);
+        waveH += 0.28 * sin(dot(warpXZ, vec2(0.19, -0.11)) - t * 1.55);
+        waveH = clamp(waveH * 0.42, 0.0, 1.0);
+        vec3 body = mix(uDeep, uShallow, 0.22 + close * 0.18 + waveH * 0.38);
+        body = mix(body, tropic, shallowK * 0.86);
+        body *= 0.78 + 0.34 * waveH;
         body = mix(body, vec3(0.012, 0.028, 0.058), uStorm);
         vec3 col = body;
         vec3 R = reflect(-V, N);
         R.y = abs(R.y);
         vec3 skyR = mix(uFogC, uHorC, 0.55);
-        col = mix(col, skyR, clamp(fres * mix(0.26, 0.10, uStorm), 0.0, 0.38));
-        vec3 sunC = mix(uSunC, vec3(1.0, 0.86, 0.52), 0.38 + uStorm * 0.28);
-        float sunAlign = pow(max(dot(normalize(V.xz + 1e-4), normalize(L.xz + 1e-4)), 0.0), 6.0);
-        float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 42.0) * (0.28 + 0.72 * sunAlign);
-        float ripple = gnoise(rot2(0.73) * vWP.xz * 0.085 + vec2(t * 0.31, -t * 0.22));
-        float ripple2 = gnoise(rot2(1.41) * vWP.xz * 0.17 - vec2(t * 0.44, t * 0.19));
-        N = normalize(N + vec3((ripple - 0.5) * 0.22 * close, 0.0, (ripple2 - 0.5) * 0.22 * close));
+        col = mix(col, skyR, clamp(fres * mix(0.42, 0.14, uStorm), 0.0, 0.52));
+        vec3 sunC = mix(uSunC, vec3(1.0, 0.88, 0.55), 0.42 + uStorm * 0.28);
+        float sunAlign = pow(max(dot(normalize(V.xz + 1e-4), normalize(L.xz + 1e-4)), 0.0), 4.2);
+        float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 28.0) * (0.34 + 0.66 * sunAlign);
+        float ripple = gnoise(rot2(0.73) * vWP.xz * 0.062 + vec2(t * 0.28, -t * 0.19));
+        float ripple2 = gnoise(rot2(1.41) * vWP.xz * 0.12 - vec2(t * 0.36, t * 0.16));
+        N = normalize(N + vec3((ripple - 0.5) * 0.28 * mix(0.55, 1.0, close), 0.0, (ripple2 - 0.5) * 0.28 * mix(0.55, 1.0, close)));
         H = normalize(L + V);
-        spec = pow(max(dot(N, H), 0.0), mix(720.0, 220.0, uStorm));
-        spark = pow(max(dot(N, H), 0.0), 1600.0);
-        glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.23 + vec2(t * 0.27, -t * 0.18));
-        glitter = spark * smoothstep(0.62, 0.92, glitterN) * mix(0.45, 1.0, close);
-        float shine = spec * mix(2.15, 0.08, uStorm) + glitter * mix(2.6, 0.12, uStorm) + sunPath * mix(1.35, 0.0, uStorm);
-        col += sunC * min(shine, mix(1.18, 0.10, uStorm));
-        float gleam = pow(max(dot(N, H), 0.0), 48.0) * (0.18 + 0.62 * sunAlign);
-        col += mix(sunC, vec3(1.0, 0.98, 0.92), 0.35) * min(gleam * mix(0.55, 0.0, uStorm), 0.42);
-        col = mix(col, vec3(0.012, 0.028, 0.055), uStorm * smoothstep(0.18, 0.02, col.b - col.r) * 0.0);
+        spec = pow(max(dot(N, H), 0.0), mix(78.0, 36.0, uStorm));
+        spark = pow(max(dot(N, H), 0.0), 220.0);
+        glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.14 + vec2(t * 0.22, -t * 0.15));
+        glitter = spark * smoothstep(0.46, 0.84, glitterN) * mix(0.62, 1.0, close);
+        float shine = spec * mix(1.85, 0.10, uStorm) + glitter * mix(2.15, 0.12, uStorm) + sunPath * mix(1.55, 0.0, uStorm);
+        col += sunC * min(shine, mix(1.35, 0.12, uStorm));
+        float gleam = pow(max(dot(N, H), 0.0), 28.0) * (0.22 + 0.58 * sunAlign);
+        col += mix(sunC, vec3(1.0, 0.98, 0.92), 0.35) * min(gleam * mix(0.62, 0.0, uStorm), 0.48);
         float beigeStorm = uStorm * smoothstep(0.08, 0.28, col.r - col.b);
         col = mix(col, vec3(0.014, 0.030, 0.058), beigeStorm);
         float streak = fbm(rot2(0.401426) * vec2(vWP.x * 0.018, vWP.z * 0.006) + vec2(t * 0.05, -t * 0.03));
         float foamN = fbm(rot2(1.972222) * vWP.xz * 0.017 + vec2(t * 0.07, -t * 0.04));
-        float foam = smoothstep(0.78, 0.95, foamN) * streak * close * 0.22;
-        foam += smoothstep(0.55, 0.95, vCrest) * close * 0.12;
-        foam += shallowK * smoothstep(0.42, 0.78, foamN) * 0.28;
+        float foam = smoothstep(0.72, 0.92, foamN) * streak * close * 0.28;
+        foam += smoothstep(0.58, 0.96, waveH) * mix(0.16, 0.34, close);
+        foam += smoothstep(0.48, 0.92, vCrest) * mix(0.12, 0.26, close);
+        foam += shallowK * smoothstep(0.36, 0.74, foamN) * 0.34;
+        foam += shoreRing * (0.62 + 0.28 * foamN);
         foam += uStorm * smoothstep(0.62, 0.92, vCrest) * close * 0.28;
-        col = mix(col, uFoamC, foam * mix(0.42, 0.38, uStorm));
+        col = mix(col, uFoamC, clamp(foam * mix(0.72, 0.42, uStorm), 0.0, 0.92));
         float rain = uStorm * smoothstep(0.58, 0.92, gnoise(vec2(vWP.x * 0.42 + t * 1.8, vWP.z * 0.11 - t * 3.4)));
         col += vec3(0.10, 0.14, 0.18) * rain * 0.22;
         col = mix(col, vec3(0.010, 0.024, 0.052), uStorm * 0.28);
@@ -212,7 +225,7 @@ export function createWorldFx(scene) {
         #include <colorspace_fragment>
       }`,
   });
-  const oceanSeg = window.__touchDev ? 128 : 192;
+  const oceanSeg = window.__touchDev ? 160 : 224;
   const oceanGeo = new THREE.PlaneGeometry(80000, 80000, oceanSeg, oceanSeg);
   oceanGeo.rotateX(-Math.PI / 2);
   const ocean = new THREE.Mesh(oceanGeo, oceanMat);
@@ -247,10 +260,10 @@ export function createWorldFx(scene) {
         float pulse = 0.5 + 0.5 * sin(uTime * 1.7 + r * 9.0);
         float n = n2(vUv * 18.0 + uTime * 0.42) * 0.55 + n2(vUv * 42.0 - uTime * 0.62) * 0.45;
         float shallow = (1.0 - smoothstep(0.04, 0.98, r));
-        float foam = smoothstep(0.30, 0.44, r) * (1.0 - smoothstep(0.52, 0.90, r));
-        vec3 turq = mix(vec3(0.12, 0.82, 0.70), vec3(0.05, 0.46, 0.52), r);
-        vec3 col = mix(turq, vec3(0.96, 0.99, 1.0), foam * (0.70 + 0.28 * pulse));
-        float a = shallow * 0.62 * (0.55 + 0.45 * n) + foam * 0.82 * (0.42 + 0.58 * n);
+        float foam = smoothstep(0.28, 0.42, r) * (1.0 - smoothstep(0.50, 0.92, r));
+        vec3 turq = mix(vec3(0.16, 0.86, 0.74), vec3(0.06, 0.50, 0.56), r);
+        vec3 col = mix(turq, vec3(0.97, 0.99, 1.0), foam * (0.78 + 0.22 * pulse));
+        float a = shallow * 0.70 * (0.55 + 0.45 * n) + foam * 0.92 * (0.48 + 0.52 * n);
         if (r > 0.995) a = 0.0;
         gl_FragColor = vec4(col, a);
       }`,
@@ -295,24 +308,30 @@ export function createWorldFx(scene) {
     const c = document.createElement("canvas");
     c.width = 256; c.height = 256;
     const g = c.getContext("2d");
-    g.fillStyle = "#c4b49a";
+    g.fillStyle = "#c8b79a";
     g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 1600; i++) {
+    for (let y = 0; y < 256; y++) {
+      const band = 0.5 + 0.5 * Math.sin((y + seed * 3) * 0.22);
+      const ochre = 168 + band * 42;
+      g.fillStyle = `rgba(${ochre + 18},${ochre + 4},${ochre - 28},${0.22 + band * 0.18})`;
+      g.fillRect(0, y, 256, 1);
+    }
+    for (let i = 0; i < 900; i++) {
       const x = (i * 47 + seed * 13) % 256, y = (i * 29 + seed * 7) % 256;
-      const v = 148 + ((i * 17 + seed) % 62);
-      g.fillStyle = `rgba(${v + 10},${v + 8},${v + 2},${0.16 + (i % 5) * 0.05})`;
-      g.fillRect(x, y, 2 + (i % 4), 2 + (i % 3));
+      const v = 156 + ((i * 17 + seed) % 48);
+      g.fillStyle = `rgba(${v + 14},${v + 8},${v - 4},${0.10 + (i % 5) * 0.03})`;
+      g.fillRect(x, y, 2 + (i % 3), 1 + (i % 2));
     }
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 48; i++) {
       const x = (i * 37 + seed * 11) % 256;
-      g.strokeStyle = `rgba(42,44,46,${0.28 + (i % 5) * 0.06})`;
-      g.lineWidth = 1 + (i % 3);
-      g.beginPath(); g.moveTo(x, 0); g.lineTo(x + ((i % 7) - 3) * 8, 256); g.stroke();
+      g.strokeStyle = `rgba(72,64,54,${0.16 + (i % 5) * 0.04})`;
+      g.lineWidth = 1 + (i % 2);
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x + ((i % 7) - 3) * 6, 256); g.stroke();
     }
-    for (let i = 0; i < 22; i++) {
-      const y = (i * 41 + seed * 5) % 256;
-      g.fillStyle = i % 2 ? `rgba(168,132,86,${0.22 + (i % 3) * 0.05})` : `rgba(214,206,190,${0.18 + (i % 3) * 0.05})`;
-      g.fillRect(0, y, 256, 3 + (i % 3));
+    for (let i = 0; i < 28; i++) {
+      const y = (i * 9 + seed * 5) % 256;
+      g.fillStyle = i % 2 ? `rgba(176,132,78,${0.28 + (i % 3) * 0.06})` : `rgba(214,204,184,${0.22 + (i % 3) * 0.05})`;
+      g.fillRect(0, y, 256, 4 + (i % 4));
     }
     for (let i = 0; i < 28; i++) {
       const x = (i * 53 + seed * 9) % 256;
@@ -323,6 +342,10 @@ export function createWorldFx(scene) {
     const map = new THREE.CanvasTexture(c);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.colorSpace = THREE.SRGBColorSpace;
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    map.magFilter = THREE.LinearFilter;
+    map.generateMipmaps = true;
+    map.anisotropy = 8;
     map.needsUpdate = true;
     const b = document.createElement("canvas");
     b.width = 256; b.height = 256;
@@ -330,6 +353,10 @@ export function createWorldFx(scene) {
     bg.drawImage(c, 0, 0);
     const bump = new THREE.CanvasTexture(b);
     bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+    bump.minFilter = THREE.LinearMipmapLinearFilter;
+    bump.magFilter = THREE.LinearFilter;
+    bump.generateMipmaps = true;
+    bump.anisotropy = 4;
     bump.needsUpdate = true;
     return { map, bump };
   }
@@ -340,7 +367,7 @@ export function createWorldFx(scene) {
     const pos = [], col = [], uv = [], idx = [];
     let vOff = 0;
     for (let t = 0; t < towers; t++) {
-      const segs = 28, rings = 20;
+      const segs = 36, rings = 26;
       const ta = (t / towers) * Math.PI * 2 + hash(t + 2, seed) * 0.7;
       const dist = t === 0 ? 0 : radius * (0.28 + hash(t + 5, seed) * 0.34);
       const ox = Math.cos(ta) * dist, oz = Math.sin(ta) * dist;
@@ -396,20 +423,21 @@ export function createWorldFx(scene) {
   function karstMaterial(seed) {
     const maps = limestoneMaps(seed);
     return new THREE.MeshStandardMaterial({
-      map: maps.map, bumpMap: maps.bump, bumpScale: 2.4,
-      color: 0xd8c8ae, roughness: 0.88, metalness: 0.03,
+      map: maps.map, bumpMap: maps.bump, bumpScale: 1.15,
+      color: 0xd4c2a4, roughness: 0.90, metalness: 0.02,
       vertexColors: true, envMapIntensity: 0.42,
     });
   }
 
-  const leafM = new THREE.MeshStandardMaterial({ color: 0x1a7a32, roughness: 0.84, metalness: 0.02, emissive: 0x0a3014, emissiveIntensity: 0.10 });
-  const leafD = new THREE.MeshStandardMaterial({ color: 0x0f4e24, roughness: 0.88, metalness: 0.02, emissive: 0x082410, emissiveIntensity: 0.08 });
-  const leafL = new THREE.MeshStandardMaterial({ color: 0x4aaa3a, roughness: 0.80, metalness: 0.02, emissive: 0x143818, emissiveIntensity: 0.10 });
-  const leafO = new THREE.MeshStandardMaterial({ color: 0x6a7a28, roughness: 0.86, metalness: 0.02, emissive: 0x1a2410, emissiveIntensity: 0.08 });
+  const leafM = new THREE.MeshStandardMaterial({ color: 0x145c2c, roughness: 0.86, metalness: 0.02, emissive: 0x062414, emissiveIntensity: 0.08 });
+  const leafD = new THREE.MeshStandardMaterial({ color: 0x0c3e22, roughness: 0.90, metalness: 0.02, emissive: 0x04180c, emissiveIntensity: 0.06 });
+  const leafL = new THREE.MeshStandardMaterial({ color: 0x1d6e34, roughness: 0.84, metalness: 0.02, emissive: 0x0a2c14, emissiveIntensity: 0.08 });
+  const leafO = new THREE.MeshStandardMaterial({ color: 0x184e28, roughness: 0.88, metalness: 0.02, emissive: 0x082010, emissiveIntensity: 0.06 });
+  const canopyGeo = new THREE.SphereGeometry(1, 12, 9);
   const islands = [];
   function addKarstFoliage(parent, radius, height, seed) {
     const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
-    const n = 22 + (seed % 8);
+    const n = 28 + (seed % 8);
     const mats = [leafM, leafD, leafL, leafO];
     for (let i = 0; i < n; i++) {
       const a = hash(i + 1, seed) * Math.PI * 2;
@@ -421,8 +449,8 @@ export function createWorldFx(scene) {
       const lobes = 5 + (i % 4);
       for (let k = 0; k < lobes; k++) {
         const s = 5.4 + hash(i + k * 3, seed) * 8.8;
-        const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), mats[(i + k) % 4]);
-        m.scale.set(0.92 + hash(i + k, seed) * 0.42, 1.05 + hash(i + k + 2, seed) * 0.55, 0.88 + hash(i + k + 4, seed) * 0.40);
+        const m = new THREE.Mesh(canopyGeo, mats[(i + k) % 4]);
+        m.scale.set(s * (0.92 + hash(i + k, seed) * 0.42), s * (0.78 + hash(i + k + 2, seed) * 0.38), s * (0.88 + hash(i + k + 4, seed) * 0.40));
         m.position.set((hash(k + 1, i) - 0.5) * s * 1.15, (hash(k + 2, i) - 0.15) * s * 0.55, (hash(k + 3, i) - 0.5) * s * 1.15);
         m.rotation.set(hash(k, i) * 1.2, hash(k + 4, i) * 2.4, hash(k + 5, i) * 0.8);
         cluster.add(m);
@@ -434,8 +462,9 @@ export function createWorldFx(scene) {
       const a = hash(i + 61, seed) * Math.PI * 2;
       const rr = radius * (0.34 + hash(i + 63, seed) * 0.16);
       const y = height * (0.38 + hash(i + 65, seed) * 0.34);
-      const vine = new THREE.Mesh(new THREE.IcosahedronGeometry(4.2 + hash(i, seed) * 3.4, 0), mats[i % 3]);
-      vine.scale.set(1.35, 0.72 + hash(i + 2, seed) * 0.4, 0.85);
+      const vs = 4.2 + hash(i, seed) * 3.4;
+      const vine = new THREE.Mesh(canopyGeo, mats[i % 3]);
+      vine.scale.set(vs * 1.35, vs * (0.72 + hash(i + 2, seed) * 0.4), vs * 0.85);
       vine.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
       vine.rotation.z = (hash(i + 7, seed) - 0.5) * 0.8;
       parent.add(vine);
@@ -473,7 +502,14 @@ export function createWorldFx(scene) {
     rock.castShadow = rock.receiveShadow = true;
     g.add(rock);
     addKarstFoliage(g, radM * 0.72, ht, seed);
-    const halo = new THREE.Mesh(new THREE.CircleGeometry(radM * 1.92, 48), foamMat);
+    const beach = new THREE.Mesh(
+      new THREE.RingGeometry(radM * 0.72, radM * 1.18, 40),
+      new THREE.MeshStandardMaterial({ color: 0xe2c99a, roughness: 0.92, metalness: 0.02 }),
+    );
+    beach.rotation.x = -Math.PI / 2;
+    beach.position.y = 0.55;
+    g.add(beach);
+    const halo = new THREE.Mesh(new THREE.CircleGeometry(radM * 2.15, 56), foamMat);
     halo.rotation.x = -Math.PI / 2;
     halo.position.y = 0.62;
     halo.renderOrder = 2;
@@ -639,8 +675,8 @@ export function createWorldFx(scene) {
   function setGoldenHour() {
     oceanMat.uniforms.uStorm.value = 0;
     oceanMat.uniforms.uAmp.value = 1.12;
-    oceanMat.uniforms.uDeep.value.set(0.035, 0.11, 0.20);
-    oceanMat.uniforms.uShallow.value.set(0.10, 0.30, 0.34);
+    oceanMat.uniforms.uDeep.value.set(0.028, 0.12, 0.26);
+    oceanMat.uniforms.uShallow.value.set(0.08, 0.36, 0.42);
     oceanMat.uniforms.uHorC.value.set(0.48, 0.68, 0.82);
     oceanMat.uniforms.uFogC.value.set(0.46, 0.66, 0.80);
   }
@@ -649,8 +685,8 @@ export function createWorldFx(scene) {
     oceanLook = "cityDay";
     oceanMat.uniforms.uStorm.value = 0;
     oceanMat.uniforms.uAmp.value = 1.04;
-    oceanMat.uniforms.uDeep.value.set(0.04, 0.18, 0.38);
-    oceanMat.uniforms.uShallow.value.set(0.12, 0.38, 0.58);
+    oceanMat.uniforms.uDeep.value.set(0.03, 0.16, 0.36);
+    oceanMat.uniforms.uShallow.value.set(0.10, 0.40, 0.56);
     oceanMat.uniforms.uHorC.value.set(0.42, 0.68, 0.88);
     oceanMat.uniforms.uFogC.value.set(0.46, 0.70, 0.88);
   }
@@ -677,8 +713,8 @@ export function createWorldFx(scene) {
       oceanMat.uniforms.uDeep.value.set(0.010, 0.026, 0.054);
       oceanMat.uniforms.uShallow.value.set(0.016, 0.038, 0.072);
     } else {
-      oceanMat.uniforms.uDeep.value.set(0.012, 0.055, 0.145);
-      oceanMat.uniforms.uShallow.value.set(0.02, 0.09, 0.20);
+      oceanMat.uniforms.uDeep.value.set(0.018, 0.10, 0.28);
+      oceanMat.uniforms.uShallow.value.set(0.045, 0.34, 0.46);
     }
   }
 
@@ -703,8 +739,8 @@ export function createWorldFx(scene) {
       oceanMat.uniforms.uDeep.value.set(0.010, 0.026, 0.054);
       oceanMat.uniforms.uShallow.value.set(0.016, 0.038, 0.072);
     } else {
-      oceanMat.uniforms.uDeep.value.set(0.012, 0.055, 0.145);
-      oceanMat.uniforms.uShallow.value.set(0.02, 0.09, 0.20);
+      oceanMat.uniforms.uDeep.value.set(0.018, 0.10, 0.28);
+      oceanMat.uniforms.uShallow.value.set(0.045, 0.34, 0.46);
     }
     if (b.id === "desert") {
       rockMat.color.setHex(0x8a3e22); grassMat.color.setHex(0x6a4a28); sandMat.color.setHex(0xc45a28);

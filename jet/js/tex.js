@@ -32,7 +32,7 @@ function fbmTile(size, cells, oct, seed) {
 function finish(tex) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
+  tex.generateMipmaps = true; tex.anisotropy = 8; tex.needsUpdate = true;
   return tex;
 }
 
@@ -50,37 +50,19 @@ let _panel = null;
 export function panelTex() {
   if (_panel) return _panel;
   const S = 256, c = document.createElement("canvas"); c.width = c.height = S;
-  const g = c.getContext("2d"), r = rngf(5);
-  g.fillStyle = "#c8c8c8"; g.fillRect(0, 0, S, S);
-  const n = fbmTile(S, 8, 3, 91), im = g.getImageData(0, 0, S, S);
-  for (let i = 0; i < S * S; i++) { const v = 198 + (n[i] - 0.5) * 18; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; }
+  const g = c.getContext("2d");
+  g.fillStyle = "#b8bcc0"; g.fillRect(0, 0, S, S);
+  const n = fbmTile(S, 6, 2, 91), im = g.getImageData(0, 0, S, S);
+  for (let i = 0; i < S * S; i++) { const v = 186 + (n[i] - 0.5) * 8; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; }
   g.putImageData(im, 0, 0);
-  // exhaust / weather streaks along one axis (tile-safe: wrap by drawing at both edges)
-  for (let i = 0; i < 46; i++) {
-    const x = r() * S, w = 1 + r() * 4, y = r() * S, h = 30 + r() * 120;
-    g.fillStyle = `rgba(30,28,24,${0.05 + r() * 0.1})`;
-    for (const dx of [0, -S]) for (const dy of [0, -S]) g.fillRect(x + dx, y + dy, w, h);
-  }
-  // panel seams (darker lines at irregular spacing) + rivet rows
-  g.lineWidth = 1.6; g.strokeStyle = "rgba(10,12,14,0.78)";
-  const xs = [0, 58, 131, 190], ys = [0, 74, 120, 205];
-  for (const x of xs) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke(); }
-  for (const y of ys) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
-  g.strokeStyle = "rgba(255,255,255,0.22)"; g.lineWidth = 1;
-  for (const x of xs) { g.beginPath(); g.moveTo(x + 2, 0); g.lineTo(x + 2, S); g.stroke(); }
-  for (const y of ys) { g.beginPath(); g.moveTo(0, y + 2); g.lineTo(S, y + 2); g.stroke(); }
-  g.fillStyle = "rgba(10,12,14,0.6)";
-  for (const x of xs) for (let y = 6; y < S; y += 11) { g.beginPath(); g.arc(x + 6, y, 0.9, 0, 7); g.fill(); }
-  for (const y of ys) for (let x = 6; x < S; x += 11) { g.beginPath(); g.arc(x, y + 6, 0.9, 0, 7); g.fill(); }
-  // b66: rivet head highlights (catch the sun) + fine streaked weathering between the seams
-  g.fillStyle = "rgba(255,255,255,0.32)";
-  for (const x of xs) for (let y = 6; y < S; y += 11) g.fillRect(x + 5.4, y - 0.8, 0.8, 0.6);
-  for (const y of ys) for (let x = 6; x < S; x += 11) g.fillRect(x - 0.6, y + 5.2, 0.8, 0.6);
-  for (let i = 0; i < 160; i++) { const x = r() * S, y = r() * S; g.fillStyle = "rgba(20,18,16," + (0.03 + r() * 0.06) + ")"; g.fillRect(x, y, 0.6 + r(), 6 + r() * 26); }
-  // access hatches + scuffs
-  g.strokeStyle = "rgba(10,12,14,0.6)"; g.lineWidth = 1.2;
-  for (let i = 0; i < 5; i++) { const x = 8 + r() * 200, y = 8 + r() * 200; g.strokeRect(x, y, 16 + r() * 22, 10 + r() * 14); }
-  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},${0.04 + r() * 0.1})`; g.fillRect(r() * S, r() * S, 2 + r() * 10, 1); }
+  // V 2.05: clean satin panel seams only — no rivet sparkle, no 1px noise.
+  g.lineWidth = 1.35; g.strokeStyle = "rgba(28,32,36,0.42)";
+  const xs = [0, 64, 128, 192], ys = [0, 64, 128, 192];
+  for (const x of xs) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, S); g.stroke(); }
+  for (const y of ys) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(S, y + 0.5); g.stroke(); }
+  g.strokeStyle = "rgba(255,255,255,0.10)"; g.lineWidth = 1;
+  for (const x of xs) { g.beginPath(); g.moveTo(x + 2.2, 0); g.lineTo(x + 2.2, S); g.stroke(); }
+  for (const y of ys) { g.beginPath(); g.moveTo(0, y + 2.2); g.lineTo(S, y + 2.2); g.stroke(); }
   // G channel = roughness offset: seams/scuffs rougher; reuse luminance inverted
   const d = g.getImageData(0, 0, S, S), o = new Uint8Array(S * S * 4);
   for (let i = 0; i < S * S; i++) { const l = d.data[i * 4]; o[i * 4] = l; o[i * 4 + 1] = Math.max(0, Math.min(255, 255 - l + 40)); o[i * 4 + 2] = l; o[i * 4 + 3] = 255; }
@@ -115,7 +97,7 @@ const PV = `#include <common>\nvarying vec3 vDOP; varying vec3 vDON;`;
 const PB = `#include <begin_vertex>\nvDOP = position; vDON = normal;`;
 const cache = new WeakSet();
 // kind "panel" = riveted aircraft skin, "skin" = organic mottling. s = texture repeats per world unit.
-export function patchDetail(mat, { kind = "panel", s = 0.17, k = 0.9 } = {}) {
+export function patchDetail(mat, { kind = "panel", s = 0.17, k = 0.9, bump = true } = {}) {
   if (cache.has(mat)) return mat;
   cache.add(mat);
   const std = !!mat.isMeshStandardMaterial;
@@ -133,10 +115,10 @@ export function patchDetail(mat, { kind = "panel", s = 0.17, k = 0.9 } = {}) {
         vec4 dA = texture2D(uDT, dQ.zy), dB = texture2D(uDT, dQ.xz), dC = texture2D(uDT, dQ.xy);
         vec4 dN = dA * dW.x + dB * dW.y + dC * dW.z;
         ${kind === "skin" ? "float dL = (dN.r - 0.5) * 0.9 + (dN.b - 0.5) * 0.7; diffuseColor.rgb *= 1.0 + dL * uDK;" : "diffuseColor.rgb *= mix(1.0, dN.r * 1.18, uDK);"}`);
-    if (std && kind !== "skin") sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n        normal = ubuBump(normal, -vViewPosition, dN.r * 1.0, 0.1 * uDK);");
-    if (std) sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n        roughnessFactor = clamp(roughnessFactor + ${kind === "skin" ? "(dN.g - 0.5) * 0.4" : "(dN.g - 0.5) * 0.55"}, 0.08, 1.0);`);
+    if (std && kind !== "skin" && bump) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n        normal = ubuBump(normal, -vViewPosition, dN.r * 1.0, 0.035 * uDK);");
+    if (std) sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n        roughnessFactor = clamp(roughnessFactor + ${kind === "skin" ? "(dN.g - 0.5) * 0.4" : "(dN.g - 0.5) * 0.18"}, 0.08, 1.0);`);
   };
-  const key = "ubu-detail-" + kind + "-" + s + "-" + k + (std ? "S" : "T");
+  const key = "ubu-detail-" + kind + "-" + s + "-" + k + (bump ? "B" : "N") + (std ? "S" : "T");
   const pk = mat.customProgramCacheKey?.bind(mat);
   mat.customProgramCacheKey = () => (pk ? pk() : "") + key;
   mat.needsUpdate = true;
