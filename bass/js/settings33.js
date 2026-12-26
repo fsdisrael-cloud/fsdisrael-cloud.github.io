@@ -150,8 +150,9 @@
     const el = document.createElement("div");
     el.id = "set33"; el.className = "set33"; el.hidden = true;
     el.innerHTML =
-      '<div class="s3-head"><button type="button" class="s3-back" data-x="1" aria-label="Back">‹</button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 4.0 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
+      '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 4.9.6 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
       '<section class="s3-card"><h3>Player &amp; Hands</h3>' +
@@ -210,6 +211,7 @@
     const b = e.target.closest("button"); if (!b) return;
     const el = $("set33");
     audio();
+    if (b.dataset.s3home) { close(); try { if (window.XBass) XBass.open("home"); } catch (err) {} return; }
     if (b.dataset.x) { close(); return; }
     if (b.dataset.studio) { if (window.XBassStudio37) XBassStudio37.open(); return; }
     if (b.dataset.learn && window.XBass) {

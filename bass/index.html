@@ -15,9 +15,9 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 4.9.5: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 4.9.6: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '4.9.5', KEY = 'xbass.reloadGuard';
+      var cur = '4.9.6', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -54,8 +54,8 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=4.9.5">
-<link rel="stylesheet" href="css/studio33.css?v=4.9.5">
+  <link rel="stylesheet" href="css/app.css?v=4.9.6">
+<link rel="stylesheet" href="css/studio33.css?v=4.9.6">
 <script>
 (function () {
   function fit() {
@@ -73,20 +73,20 @@
   <section id="view-home" class="view on">
     <img class="home-bg" src="img/home.jpg" alt="" decoding="async">
     <div class="home-chrome">
-      <button class="nav-btn" type="button" data-nav="back" data-aria="back" aria-label="Back">←</button>
-      <button class="nav-btn" type="button" data-nav="home" data-aria="home" aria-label="Home">⌂</button>
+      <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
+      <button class="nav-btn nav-chip" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
     </div>
     <button id="hit-new" class="hit" type="button" data-aria="newPlayer" aria-label="New player"><span>NEW PLAYER</span></button>
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
     <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
     <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
-    <div class="ver">v4.9.5</div>
+    <div class="ver">v4.9.6</div>
   </section>
 
   <section id="view-players" class="view">
     <header class="bar">
-      <button class="nav-btn" type="button" data-nav="back" data-aria="back" aria-label="Back">←</button>
-      <button class="nav-btn" type="button" data-nav="home" data-aria="home" aria-label="Home">⌂</button>
+      <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
+      <button class="nav-btn nav-chip" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
       <h1 data-i="savedPlayers">SAVED PLAYERS</h1>
     </header>
     <div class="sheet">
@@ -96,8 +96,8 @@
 
   <section id="view-song" class="view">
     <header class="bar">
-      <button class="nav-btn" type="button" data-nav="back" data-aria="back" aria-label="Back">←</button>
-      <button class="nav-btn" type="button" data-nav="home" data-aria="home" aria-label="Home">⌂</button>
+      <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
+      <button class="nav-btn nav-chip" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
       <h1 data-i="song">SONG</h1>
       <span id="song-who" class="who"></span>
       <span id="status-song" class="status"></span>
@@ -127,8 +127,8 @@
   <section id="view-play" class="view">
     <div class="top-band">
       <div class="nav-col">
-        <button class="nav-btn" type="button" data-nav="home" data-aria="home" aria-label="Home">⌂</button>
-        <button class="nav-btn" type="button" data-nav="back" data-aria="back" aria-label="Back">←</button>
+        <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
+        <button class="nav-btn nav-chip" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
       </div>
       <div class="staff-col">
         <div class="lane">
@@ -210,8 +210,8 @@
 
   <section id="view-tuner" class="view">
     <header class="bar tuner-bar">
-      <button class="nav-btn" type="button" data-nav="back" data-aria="back" aria-label="Back">←</button>
-      <button class="nav-btn light" type="button" data-nav="home" data-aria="home" aria-label="Home">⌂</button>
+      <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
+      <button class="nav-btn nav-chip light" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
       <h1 class="logo-type">X-BASS <span class="pipe">|</span> <span data-i="tuner">TUNER</span></h1>
       <div class="str-count" id="tuner-count" role="group" aria-label="Number of strings"><button type="button" data-sc="auto" class="sc-auto">AUTO</button><button type="button" data-sc="4">4</button><button type="button" data-sc="5">5</button><button type="button" data-sc="6">6</button><span id="tuner-auto">STRINGS</span></div>
     </header>
@@ -282,8 +282,8 @@
 
   <section id="view-settings" class="view">
     <header class="bar">
-      <button class="nav-btn" type="button" data-nav="back" data-aria="back" aria-label="Back">←</button>
-      <button class="nav-btn" type="button" data-nav="home" data-aria="home" aria-label="Home">⌂</button>
+      <button class="nav-btn nav-chip" type="button" data-nav="back" data-aria="back" aria-label="Back"><span>← BACK</span></button>
+      <button class="nav-btn nav-chip" type="button" data-nav="home" data-aria="home" aria-label="Home"><span>⌂ HOME</span></button>
       <h1 data-i="settings">SETTINGS</h1>
     </header>
     <div class="sheet">
@@ -308,7 +308,7 @@
   </div>
 </main>
 <script>
-/* 4.9.5: start-screen buttons stay visible and tappable before deferred scripts, including rotate/resize. */
+/* 4.9.6: start-screen buttons stay visible and tappable before deferred scripts, including rotate/resize. */
 (function () {
   var HITS = [
     ["hit-new",470,416,410,78,"new"],
@@ -322,26 +322,44 @@
     var vw = view.clientWidth || view.offsetWidth, vh = view.clientHeight || view.offsetHeight;
     if (!vw || !vh) {
       vw = window.innerWidth; vh = window.innerHeight;
-      if (document.documentElement.classList.contains("portrait")) { var s = vw; vw = vh; vh = s; }
     }
     if (!vw || !vh) return;
-    var iw = 1280, ih = 720, scale = Math.max(vw / iw, vh / ih);
-    var ox = (vw - iw * scale) / 2, oy = (vh - ih * scale) / 2, i, h, el;
-    for (i = 0; i < HITS.length; i++) {
-      h = HITS[i]; el = document.getElementById(h[0]);
-      if (!el) continue;
-      if (h[0] === "hit-gear") {
-        el.style.left = "auto";
-        el.style.right = "max(10px, env(safe-area-inset-right))";
-        el.style.top = "max(10px, env(safe-area-inset-top))";
-        el.style.width = "48px";
-        el.style.height = "48px";
-        continue;
+    var i, h, el, portrait = vh > vw + 8;
+    if (portrait) {
+      var bw = Math.min(320, Math.max(220, vw - 36));
+      var bh = 52;
+      var left = Math.round((vw - bw) / 2);
+      var top0 = Math.round(vh * 0.58);
+      var ids = ["hit-new", "hit-saved", "hit-go"];
+      for (i = 0; i < ids.length; i++) {
+        el = document.getElementById(ids[i]);
+        if (!el) continue;
+        el.style.left = left + "px";
+        el.style.top = (top0 + i * (bh + 10)) + "px";
+        el.style.width = bw + "px";
+        el.style.height = bh + "px";
+        el.style.right = "auto";
       }
-      el.style.left = (ox + h[1] * scale) + "px";
-      el.style.top = (oy + h[2] * scale) + "px";
-      el.style.width = Math.max(44, h[3] * scale) + "px";
-      el.style.height = Math.max(36, h[4] * scale) + "px";
+    } else {
+      var iw = 1280, ih = 720, scale = Math.max(vw / iw, vh / ih);
+      var ox = (vw - iw * scale) / 2, oy = (vh - ih * scale) / 2;
+      for (i = 0; i < HITS.length; i++) {
+        h = HITS[i]; el = document.getElementById(h[0]);
+        if (!el || h[0] === "hit-gear") continue;
+        el.style.left = (ox + h[1] * scale) + "px";
+        el.style.top = (oy + h[2] * scale) + "px";
+        el.style.width = Math.max(44, h[3] * scale) + "px";
+        el.style.height = Math.max(44, h[4] * scale) + "px";
+        el.style.right = "auto";
+      }
+    }
+    el = document.getElementById("hit-gear");
+    if (el) {
+      el.style.left = "auto";
+      el.style.right = "max(10px, env(safe-area-inset-right))";
+      el.style.top = "max(10px, env(safe-area-inset-top))";
+      el.style.width = "48px";
+      el.style.height = "48px";
     }
   }
   function goKind(kind, e) {
@@ -397,19 +415,21 @@
   requestAnimationFrame(layout);
 })();
 </script>
-<script defer src="js/glyphs33.js?v=4.9.5"></script>
-<script defer src="js/meta33.js?v=4.9.5"></script>
-<script defer src="js/score.js?v=4.9.5"></script>
-<script defer src="js/tech35.js?v=4.9.5"></script>
-<script defer src="js/strings37.js?v=4.9.5"></script>
-<script defer src="js/head38.js?v=4.9.5"></script>
-<script defer src="js/tattoo37.js?v=4.9.5"></script>
-<script defer src="js/tat40.js?v=4.9.5"></script>
-<script defer src="js/stage33.js?v=4.9.5"></script>
-<script defer src="js/pickups40.js?v=4.9.5"></script>
-<script defer src="js/synth40.js?v=4.9.5"></script>
-<script defer src="js/app.js?v=4.9.5"></script>
-<script defer src="js/settings33.js?v=4.9.5"></script>
-<script defer src="js/studio37.js?v=4.9.5"></script>
+<div id="xbass-veil" aria-hidden="true"></div>
+<script defer src="js/glyphs33.js?v=4.9.6"></script>
+<script defer src="js/meta33.js?v=4.9.6"></script>
+<script defer src="js/score.js?v=4.9.6"></script>
+<script defer src="js/tech35.js?v=4.9.6"></script>
+<script defer src="js/strings37.js?v=4.9.6"></script>
+<script defer src="js/head38.js?v=4.9.6"></script>
+<script defer src="js/tattoo37.js?v=4.9.6"></script>
+<script defer src="js/tat40.js?v=4.9.6"></script>
+<script defer src="js/stage33.js?v=4.9.6g"></script>
+<script defer src="js/pickups40.js?v=4.9.6"></script>
+<script defer src="js/synth40.js?v=4.9.6"></script>
+<script defer src="js/app.js?v=4.9.6"></script>
+<script defer src="js/settings33.js?v=4.9.6"></script>
+<script defer src="js/studio37.js?v=4.9.6"></script>
+<script defer src="js/ui496.js?v=4.9.6"></script>
 </body>
 </html>

@@ -44,7 +44,13 @@
   const imgs = {};
   /* 4.9.2 photoreal hands: three pre-baked photo cut-outs (img/h492), same motion rig, shown in place of the old cut-up sprites */
   const ph = {};
-  const PHC = { pick_hand: { tip: [437, 928], sc: 0.30 }, finger_hand: { tip: [545, 490], sc: 0.46 }, slap_hand: { tip: [957, 555], sc: 0.28 }, fret_hand: { tips: [[228, 22], [152, 55], [92, 100], [30, 140]], span: 230 } };
+  /* 4.9.6: new one-piece photoreal hands — right-hand pick/finger/slap (wrist at the player), left fretting hand, no rings. */
+  const PHC = { pick_hand: { tip: [146, 992], sc: 0.28 }, finger_hand: { tip: [289, 1068], sc: 0.26 }, slap_hand: { tip: [541, 812], sc: 0.30 }, fret_hand: { tips: [[405, 11], [251, 44], [143, 126], [49, 250]], span: 430, wrist: [360, 980] } };
+  /* Fit the whole one-piece hand, wrist included, inside the top panel on every string. */
+  function phFitSc(tipY, baseSc, y) {
+    const avail = Math.max(70, y - 12);
+    return Math.min(baseSc, (avail * 0.90) / Math.max(1, tipY));
+  }
   function phDraw(im, ax, ay, x, y, sc, rotDeg, alpha, shk) {
     if (!im || alpha <= 0.003) return;
     ctx.save(); setStage();
@@ -54,6 +60,74 @@
     ctx.translate(x, y); ctx.rotate(rotDeg * Math.PI / 180); ctx.scale(sc, sc);
     ctx.drawImage(im, -ax, -ay);
     ctx.restore(); ctx.globalAlpha = 1;
+  }
+  /* 4.9.6: warp the one-piece fretting photo so each fingertip travels to its 1-2-3-4 target without cutting the hand into sprites. */
+  function phWarpFret(im, srcTips, dstTips, wrist, sc, rotDeg, anchorSrc, anchorDst) {
+    if (!im) return;
+    const cols = 10, rows = 14;
+    const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    const r = rotDeg * Math.PI / 180, cr = Math.cos(r), sr = Math.sin(r);
+    const mapRigid = (p) => {
+      const dx = (p[0] - anchorSrc[0]) * sc, dy = (p[1] - anchorSrc[1]) * sc;
+      return [anchorDst[0] + cr * dx - sr * dy, anchorDst[1] + sr * dx + cr * dy];
+    };
+    const srcCtrl = srcTips.map(mapRigid).concat([mapRigid(wrist)]);
+    const dstCtrl = dstTips.concat([mapRigid(wrist)]);
+    function disp(x, y) {
+      let wx = 0, wy = 0, wsum = 0;
+      for (let i = 0; i < srcCtrl.length; i++) {
+        const dx = x - srcCtrl[i][0], dy = y - srcCtrl[i][1];
+        const d2 = dx * dx + dy * dy + 36;
+        const w = 1 / (d2 * d2);
+        wx += (dstCtrl[i][0] - srcCtrl[i][0]) * w;
+        wy += (dstCtrl[i][1] - srcCtrl[i][1]) * w;
+        wsum += w;
+      }
+      return [x + wx / wsum, y + wy / wsum];
+    }
+    const grid = [];
+    for (let j = 0; j <= rows; j++) {
+      grid[j] = [];
+      for (let i = 0; i <= cols; i++) {
+        const sx = (i / cols) * iw, sy = (j / rows) * ih;
+        const rig = mapRigid([sx, sy]);
+        grid[j][i] = { sx: sx, sy: sy, p: disp(rig[0], rig[1]) };
+      }
+    }
+    ctx.save(); setStage();
+    ctx.globalAlpha = baseA;
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const a = grid[j][i], b = grid[j][i + 1], c = grid[j + 1][i], d = grid[j + 1][i + 1];
+        drawTri(im, a, b, c); drawTri(im, b, d, c);
+      }
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  function drawTri(im, a, b, c) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(a.p[0], a.p[1]); ctx.lineTo(b.p[0], b.p[1]); ctx.lineTo(c.p[0], c.p[1]); ctx.closePath();
+    ctx.clip();
+    const d = affineFrom(a, b, c);
+    if (d) {
+      ctx.transform(d[0], d[1], d[2], d[3], d[4], d[5]);
+      ctx.drawImage(im, 0, 0);
+    }
+    ctx.restore();
+  }
+  function affineFrom(a, b, c) {
+    const x1 = a.sx, y1 = a.sy, x2 = b.sx, y2 = b.sy, x3 = c.sx, y3 = c.sy;
+    const u1 = a.p[0], v1 = a.p[1], u2 = b.p[0], v2 = b.p[1], u3 = c.p[0], v3 = c.p[1];
+    const den = x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2);
+    if (Math.abs(den) < 1e-4) return null;
+    const m11 = (u1 * (y2 - y3) + u2 * (y3 - y1) + u3 * (y1 - y2)) / den;
+    const m12 = (u1 * (x3 - x2) + u2 * (x1 - x3) + u3 * (x2 - x1)) / den;
+    const m13 = (u1 * (x2 * y3 - x3 * y2) + u2 * (x3 * y1 - x1 * y3) + u3 * (x1 * y2 - x2 * y1)) / den;
+    const m21 = (v1 * (y2 - y3) + v2 * (y3 - y1) + v3 * (y1 - y2)) / den;
+    const m22 = (v1 * (x3 - x2) + v2 * (x1 - x3) + v3 * (x2 - x1)) / den;
+    const m23 = (v1 * (x2 * y3 - x3 * y2) + v2 * (x3 * y1 - x1 * y3) + v3 * (x1 * y2 - x2 * y1)) / den;
+    return [m11, m21, m12, m22, m13, m23];
   }
   let cv = null, ctx = null, dpr = 1, ready = false, loading = false, baseA = 1;
   let bgTop = null, bgBot = null, bgTopB = null, bgBotB = null, tinted = {};
@@ -128,7 +202,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=4.9.5", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=4.9.6f", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -592,8 +666,10 @@
     const w = host.clientWidth, h = host.clientHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     cv.style.width = w + "px"; cv.style.height = h + "px";
-    const s = Math.min(w / W, (h / H) * 1.2);
-    fit = { s: s * dpr, ox: (w - W * s) / 2 * dpr, oy: (h - H * s) / 2 * dpr };
+    /* 4.9.6: fit the whole stage in the host so plucking wrists are never cropped on short iPhone play views */
+    const s = Math.min(w / W, h / H);
+    const oy = h > w + 8 ? 0 : (h - H * s) / 2;
+    fit = { s: s * dpr, ox: (w - W * s) / 2 * dpr, oy: oy * dpr };
   }
   function setT(A, dx, dy) {
     const s = fit.s;
@@ -1088,12 +1164,14 @@
       const kPick = pkM > 0.004 && plec ? ss(pkM) : 0;
       if (!plec) { pick.xi = tx; pick.xm = tx; }
       const F = PHC.finger_hand, P = PHC.pick_hand;
-      if (kPick < 0.999) phDraw(ph.finger_hand, F.tip[0], F.tip[1], tx, tyy, F.sc, 0, 1);
+      const dip = (!still && t - lastOnset < 0.09) ? Math.sin(Math.min(1, (t - lastOnset) / 0.09) * Math.PI) * 5 : 0;
+      if (kPick < 0.999) phDraw(ph.finger_hand, F.tip[0], F.tip[1], tx, tyy + dip, phFitSc(F.tip[1], F.sc, tyy + dip), -8, 1);
       if (kPick > 0.003) {
-        /* 4.9.5: photoreal pick hand stays upright (wrist at the top, pick tip on the string) and rocks with down/up strokes */
+        /* 4.9.6: right-hand pick grip, wrist toward the player, pick tip on the active string, rock with down/up strokes */
         const stroke = notes && notes.length ? pickStroke(t, notes, still) : tyy;
-        const rock = clamp((stroke - tyy) * 0.35, -8, 8);
-        phDraw(ph.pick_hand, P.tip[0], P.tip[1], plec.tip[0], plec.tip[1], P.sc, rock, kPick);
+        const rock = clamp((stroke - tyy) * 0.35, -10, 10);
+        const py = plec.tip[1];
+        phDraw(ph.pick_hand, P.tip[0], P.tip[1], plec.tip[0], py, phFitSc(P.tip[1], P.sc, py), rock - 6, kPick);
       }
       if (pull.s >= 0 && pull.p > 0.3 && pull.p <= PL.loadPx + 0.01) {
         ctx.save(); setStage(); ctx.beginPath(); ctx.rect(pull.x0 - 9, 0, 18, TH); ctx.clip();
@@ -1447,8 +1525,8 @@
     const A2 = handA(s * sc * 0.82, rot - 2, pn[0], pn[1], xNeck - 20, y);
     if (ph.slap_hand && ph.finger_hand) {
       const S1 = PHC.slap_hand, F1 = PHC.finger_hand;
-      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck, sy + off + 2, S1.sc, -8 + 10 * strike, mix * (1 - popMix));
-      if (popMix > 0.02) phDraw(ph.finger_hand, F1.tip[0], F1.tip[1], xNeck - 20, y, F1.sc, 0, mix * popMix);
+      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck, sy + off + 2, phFitSc(S1.tip[1], S1.sc, sy + off + 2), -4 + 10 * strike, mix * (1 - popMix));
+      if (popMix > 0.02) phDraw(ph.finger_hand, F1.tip[0], F1.tip[1], xNeck - 20, y, phFitSc(F1.tip[1], F1.sc, y), -8, mix * popMix);
       if (pull.p > 0.5 && mix > 0.5) { ctx.save(); setStage(); ctx.beginPath(); ctx.rect(xNeck - 90, 0, 150, TH); ctx.clip(); drawStrings(t, null, pull.s); ctx.restore(); }
       return;
     }
@@ -1798,15 +1876,16 @@
     const phF = ph.fret_hand ? PHC.fret_hand : null;
     let phPl = null;
     if (phF) {
-      // photoreal fretting hand: the pressing fingertip lands exactly on its target; the other fingertips follow the photo's pose
+      // photoreal fretting hand: rigid place on the pressing tip, then warp every fingertip onto its 1-2-3-4 target
       const dN = Math.hypot(F_NEU[1][0] - F_NEU[4][0], F_NEU[1][1] - F_NEU[4][1]);
-      const sc = clamp(dN / phF.span, 0.35, 1.4) * 1.04, k0 = press >= 0 ? press : 0;
+      const sc = clamp(dN / phF.span, 0.28, 1.4) * 1.04, k0 = press >= 0 ? press : 0;
       const rot = clamp(tilt * 0.8, -6, 6) + 5;
       const r = rot * Math.PI / 180, cr = Math.cos(r), sr = Math.sin(r);
       const a0 = phF.tips[k0], tgt = info[k0].tip;
+      const solverTips = info.map(function (q) { return q.tip.slice(); });
       const place = (p) => { const dx = (p[0] - a0[0]) * sc, dy = (p[1] - a0[1]) * sc; return [tgt[0] + cr * dx - sr * dy, tgt[1] + sr * dx + cr * dy]; };
-      phPl = { sc: sc, rot: rot, a0: a0, tgt: tgt };
-      info.forEach(function (q, i) { q.tip = place(phF.tips[i]); });
+      phPl = { sc: sc, rot: rot, a0: a0, tgt: tgt, solverTips: solverTips, wrist: phF.wrist || [360, 980] };
+      info.forEach(function (q, i) { q.tip = solverTips[i]; });
     } else {
     if (peek > 0.03) { drawThumb(A, dt, s, peek, boardTop, grip, tilt); setStage(); } else dbg.thumb = null;
     drawLayer("f_palm", A, 1, { a: 0.5, dx: 9, dy: 14 });
@@ -1848,7 +1927,7 @@
       ctx.globalAlpha = 1;
       }
     });
-    if (phPl) phDraw(ph.fret_hand, phPl.a0[0], phPl.a0[1], phPl.tgt[0], phPl.tgt[1], phPl.sc, phPl.rot, 1, 0.8);
+    if (phPl) phWarpFret(ph.fret_hand, PHC.fret_hand.tips, phPl.solverTips, phPl.wrist, phPl.sc, phPl.rot, phPl.a0, phPl.tgt);
     else drawWebs(info);
     // fingers back to front: pinky first; arched joints shaded on pressing and hovering fingers
     for (let k = 3; k >= 0 && !phPl; k--) {
@@ -2050,7 +2129,7 @@
     if (!cv) return null;
     const r = cv.getBoundingClientRect(); if (!r.width) return null;
     // 4.7: upright iPhone = the app is rotated 90 deg, so screen Y is the canvas x axis
-    const P = document.documentElement.classList.contains("portrait");
+    const P = false; /* 4.9.6 upright portrait: no rotated hit mapping */
     let x = P ? cy - r.top : cx - r.left; const y = P ? r.right - cx : cy - r.top;
     const rw = P ? r.height : r.width;
     if (cv.closest && cv.closest("#view-play.lefty")) x = rw - x;

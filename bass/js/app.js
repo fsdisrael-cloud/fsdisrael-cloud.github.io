@@ -111,6 +111,9 @@
   const mutes = { guitar: false, piano: false, vocals: false, drums: false };
   let taps = [];
   let mediaPlaying = false;
+  let chartFallback = false;
+  let chartFallbackAt = 0;
+  let chartFallbackBase = 0;
   let markDrag = null;
   let clockOverride = null;
   let freeTime = 0;
@@ -541,25 +544,44 @@
     const view = $("view-home");
     const vw = view.clientWidth, vh = view.clientHeight;
     if (!vw || !vh) return;
-    const iw = 1280, ih = 720;
-    const scale = Math.max(vw / iw, vh / ih);
-    const ox = (vw - iw * scale) / 2;
-    const oy = (vh - ih * scale) / 2;
-    HITS.forEach(([id, x, y, w, h]) => {
-      const el = $(id);
-      if (id === "hit-gear") {
-        el.style.left = "auto";
-        el.style.right = "max(10px, env(safe-area-inset-right))";
-        el.style.top = "max(10px, env(safe-area-inset-top))";
-        el.style.width = "48px";
-        el.style.height = "48px";
-        return;
-      }
-      el.style.left = (ox + x * scale) + "px";
-      el.style.top = (oy + y * scale) + "px";
-      el.style.width = (w * scale) + "px";
-      el.style.height = (h * scale) + "px";
-    });
+    const portrait = vh > vw + 8;
+    if (portrait) {
+      const bw = Math.min(320, Math.max(220, vw - 36));
+      const bh = 52;
+      const left = Math.round((vw - bw) / 2);
+      const top0 = Math.round(vh * 0.58);
+      ["hit-new", "hit-saved", "hit-go"].forEach((id, i) => {
+        const el = $(id);
+        if (!el) return;
+        el.style.left = left + "px";
+        el.style.top = (top0 + i * (bh + 10)) + "px";
+        el.style.width = bw + "px";
+        el.style.height = bh + "px";
+        el.style.right = "auto";
+      });
+    } else {
+      const iw = 1280, ih = 720;
+      const scale = Math.max(vw / iw, vh / ih);
+      const ox = (vw - iw * scale) / 2;
+      const oy = (vh - ih * scale) / 2;
+      HITS.forEach(([id, x, y, w, h]) => {
+        const el = $(id);
+        if (!el || id === "hit-gear") return;
+        el.style.left = (ox + x * scale) + "px";
+        el.style.top = (oy + y * scale) + "px";
+        el.style.width = Math.max(44, w * scale) + "px";
+        el.style.height = Math.max(44, h * scale) + "px";
+        el.style.right = "auto";
+      });
+    }
+    const gear = $("hit-gear");
+    if (gear) {
+      gear.style.left = "auto";
+      gear.style.right = "max(10px, env(safe-area-inset-right))";
+      gear.style.top = "max(10px, env(safe-area-inset-top))";
+      gear.style.width = "48px";
+      gear.style.height = "48px";
+    }
   }
 
   function show(name) {
@@ -828,12 +850,15 @@
             if (pendingPlay) { ytPlayer.playVideo(); pendingPlay = false; }
             maybeLyrics();
           },
+          onError: function () { startChartFallback(); },
           onStateChange: function (e) {
             const PS = YT.PlayerState;
-            if (e.data === PS.PLAYING) { mountFirstBtn(); applyVideoSync(false); }
+            if (e.data === PS.PLAYING) { chartFallback = false; mountFirstBtn(); applyVideoSync(false); }
             /* 4.9.5: BUFFERING after play is still live playback; only pause/end/cue freeze the chart */
             if (e.data === PS.PLAYING || e.data === PS.BUFFERING) setPlayingFlag(true);
-            else if (e.data === PS.PAUSED || e.data === PS.ENDED || e.data === PS.CUED || e.data === PS.UNSTARTED) setPlayingFlag(false);
+            else if (e.data === PS.PAUSED || e.data === PS.ENDED || e.data === PS.CUED || e.data === PS.UNSTARTED) {
+              if (!chartFallback) setPlayingFlag(false);
+            }
             maybeLyrics();
             if (e.data === PS.ENDED && state.loop && ytPlayer) {
               ytPlayer.seekTo(0, true);
@@ -980,8 +1005,32 @@
     b.addEventListener("touchstart", fire1, { passive: false });
     slot.appendChild(b);
   }
+  function startChartFallback() {
+    chartFallback = true;
+    chartFallbackAt = performance.now();
+    chartFallbackBase = 0;
+    try { chartFallbackBase = mediaTimeRaw(); } catch (e) { chartFallbackBase = 0; }
+    setPlayingFlag(true);
+  }
+  function stopChartFallback() {
+    chartFallback = false;
+  }
+  function mediaTimeRaw() {
+    let real = 0;
+    try {
+      if (state.source && state.source.type === "yt" && ytPlayer && ytPlayer.getCurrentTime) {
+        const n = ytPlayer.getCurrentTime();
+        if (typeof n === "number" && isFinite(n)) real = n;
+      } else if (mediaEl) real = mediaEl.currentTime || 0;
+    } catch (e) {}
+    return real;
+  }
   function mediaTime() {
     if (clockOverride != null && isFinite(clockOverride)) return clockOverride;
+    if (chartFallback) {
+      const rate = state.speed || 1;
+      return chartFallbackBase + ((performance.now() - chartFallbackAt) / 1000) * rate;
+    }
     if (!state.source) return freeTime;
     let real = 0;
     try {
@@ -1029,10 +1078,12 @@
       if (state.source && state.source.type === "yt" && ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(dest, true);
     } catch (e) {}
     if (mediaEl) { try { mediaEl.currentTime = dest; } catch (e) {} }
+    if (chartFallback) { chartFallbackBase = dest; chartFallbackAt = performance.now(); }
   }
   function seekBy(delta) { seekTo(mediaTime() + delta, false); }
   function pauseMedia() {
     pendingPlay = false;
+    stopChartFallback();
     try { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
     if (mediaEl && !mediaEl.paused) mediaEl.pause();
     setPlayingFlag(false);
@@ -1062,11 +1113,20 @@
     }
     if (state.source.type === "yt") {
       try {
-        if (!ytPlayer || !ytPlayer.getPlayerState) { pendingPlay = true; return; }
+        if (chartFallback) { stopChartFallback(); setPlayingFlag(false); return; }
+        if (!ytPlayer || !ytPlayer.getPlayerState) { pendingPlay = true; startChartFallback(); return; }
         const st = ytPlayer.getPlayerState();
-        if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) ytPlayer.pauseVideo();
-        else { pendingPlay = true; ytPlayer.playVideo(); pendingPlay = false; }
-      } catch (e) { pendingPlay = true; }
+        if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) { ytPlayer.pauseVideo(); stopChartFallback(); }
+        else {
+          pendingPlay = true; ytPlayer.playVideo(); pendingPlay = false;
+          setTimeout(function () {
+            try {
+              const now = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+              if (now !== 1 && now !== 3) startChartFallback();
+            } catch (err) { startChartFallback(); }
+          }, 900);
+        }
+      } catch (e) { pendingPlay = true; startChartFallback(); }
       return;
     }
     if (mediaEl) {
@@ -1158,7 +1218,7 @@
     XBassStage33.frame({ zoom: !!state.zoom47, pick: !!state.pick48, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96) });
   }
   function chartLive(noteT) {
-    if (freeRun || mediaPlaying || clockOverride != null) return true;
+    if (freeRun || mediaPlaying || chartFallback || clockOverride != null) return true;
     if (lastClockSeen >= 0 && noteT > lastClockSeen + 0.0008) clockMovedAt = performance.now();
     lastClockSeen = noteT;
     return performance.now() - clockMovedAt < 280;
@@ -1613,7 +1673,7 @@
       try { if (ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(Math.round(v * 100)); } catch (e) {}
       if (mediaEl) { try { mediaEl.volume = v; } catch (e) {} }
     },
-    playing: function () { return state.source ? mediaPlaying : freeRun; },
+    playing: function () { return chartFallback || (state.source ? mediaPlaying : freeRun); },
     rerender: function () { const el = $("note-strip"); if (el) el.dataset.key = ""; },
     setTrack: function (notes, orig) {
       vis.shape = null; vis.left = null; vis.rh = null; vis.key = ""; vis.rY = null;
@@ -2469,15 +2529,14 @@
       if (!seekHold || Math.abs(seekHold.t - start) > 0.25) seekTo(start, false);
     }
   }
-  /* 4.7 iPhone fix: when the phone is upright the whole app is rotated 90 deg (html.portrait), so the strip's time axis
-     runs along screen Y - the old clientX math made the green triangles / strip scrub ignore a real finger drag */
-  function isPortrait() { return document.documentElement.classList.contains("portrait"); }
-  function axisPos(e) { return isPortrait() ? e.clientY : e.clientX; }
+  /* 4.9.6: portrait is an upright layout (no 90° rotate), so strip scrub stays on clientX. */
+  function isPortrait() { return false; }
+  function axisPos(e) { return e.clientX; }
   function timeFromEv(e) {
     const strip = $("note-strip");
     if (!strip) return noteScore();
     const rect = strip.getBoundingClientRect();
-    const lx = isPortrait() ? e.clientY - rect.top : e.clientX - rect.left;
+    const lx = e.clientX - rect.left;
     return noteScore() + (lx - PLAYHEAD) / PPS;
   }
   /* 4.7 yellow focus range (zoom / slow-mo learning window), kept per song */
