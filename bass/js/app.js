@@ -780,12 +780,23 @@
       lyrics: lyricCues([[0.25, "Come As You Are on the E string"], [8.2, "Open E, then G on fret 3, A on fret 5"], [18.4, "Finger 1 and finger 3, keep the thumb behind"], [32.6, "Same four-note cell, even eighths"], [51.0, "Mute unused strings, stay relaxed"], [74.8, "Last cycles, land on open E"]])
     }
   ];
-  function playLibrary(song) {
-    loadSongTiming("lib37:" + song.id);   // 3.7 notes are new - old manual offsets for the old riffs no longer apply
+  function autoSyncSong(song) {
+    const notes = (song && song.notes) || state.track || [];
+    let first = 0;
+    for (let i = 0; i < notes.length; i++) {
+      if (notes[i] && !notes[i].rest) { first = +notes[i].t || 0; break; }
+    }
+    state.firstBassNoteSec = first;
+    /* Library charts are timed to the official video. Offset 0 locks the first bass note
+       to that exact timestamp; lyrics keep their own vocal-entry times. */
     state.noteOffset = 0;
     state.lyricOffset = 0;
     state.noteSynced = true;
     state.lyricSynced = true;
+  }
+  function playLibrary(song) {
+    loadSongTiming("lib37:" + song.id);   // 3.7 notes are new - old manual offsets for the old riffs no longer apply
+    autoSyncSong(song);
     if (song.bpm) setBpm(song.bpm);
     setPlayTitle(song.title);
     state.lyricQuery = { artist: song.artist, title: song.title };
@@ -1115,8 +1126,9 @@
     if (!slot) return;
     const face = $("backing-face");
     if (face) face.remove();
-    slot.style.display = on ? "none" : "";
-    slot.querySelectorAll("iframe").forEach((fr) => { fr.style.visibility = on ? "hidden" : ""; });
+    /* 5.0.4: keep the compact top-right song player visible even if chart fallback starts. */
+    slot.style.display = "";
+    slot.querySelectorAll("iframe").forEach((fr) => { fr.style.visibility = ""; });
   }
   function armYtWatch() {
     clearTimeout(armYtWatch.t);
@@ -1125,9 +1137,11 @@
       let st = -1, dur = 0;
       try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1; } catch (e) {}
       try { dur = ytPlayer && ytPlayer.getDuration ? ytPlayer.getDuration() || 0 : 0; } catch (e) {}
-      if (st !== 1 && st !== 3) startChartFallback();
-      else if (dur < 1 && pendingPlay) startChartFallback();
-    }, 2200);
+      if (st !== 1 && st !== 3) {
+        try { if (ytPlayer && ytPlayer.playVideo) ytPlayer.playVideo(); } catch (e) {}
+        startChartFallback();
+      } else if (dur < 1 && pendingPlay) startChartFallback();
+    }, 5200);
   }
   function startChartFallback() {
     chartFallback = true;
@@ -1196,7 +1210,7 @@
   function latency() { const p = window.XBassPrefs33; return p && isFinite(+p.latency) ? (+p.latency) / 1000 : 0; }
   function noteScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }
   function firstBeatT() { return state.track && state.track.length ? state.track[0].t : 0; }
-  function lyricScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }   // 5.0.2: lyrics follow the bass-note clock automatically
+  function lyricScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.lyricOffset); }
   function seekTo(sec, soft) {
     const dest = Math.max(0, sec);
     seekHold = { t: dest, at: performance.now() };
@@ -1318,7 +1332,8 @@
     drumPrevT = noteT;
   }
   function synthTick(noteT, playing) {
-    if (!window.XBassSynth40 || !playing || !synthPref() || songAudible()) { synthPrevT = noteT; return; }
+    const modeVoice = !!(state.pick48 || state.slap48);
+    if (!window.XBassSynth40 || !playing || !synthPref() || (songAudible() && !modeVoice)) { synthPrevT = noteT; return; }
     if (synthPrevT != null && noteT > synthPrevT && noteT - synthPrevT < 0.25) {
       const all = soundedNotes();
       for (let i = 0; i < all.length; i++) {
@@ -1332,7 +1347,7 @@
           XBassSynth40.slide(open + prevFret, midi, { string: str, dur: Math.min(0.18, Math.abs(fret - prevFret) * 0.028), vel: n.tq && n.tq.lg === "slide" ? 0.55 : 0.34 });
         }
         synthLastFret[str] = fret;
-        XBassSynth40.pluck(midi, { string: str, dur: dur / (state.speed || 1), vel: n.accent ? 1 : 0.85, tech: tech });
+        XBassSynth40.pluck(midi, { string: str, dur: dur / (state.speed || 1), vel: (n.accent ? 1 : 0.85) * (songAudible() ? 0.42 : 1), tech: tech });
       }
     }
     synthPrevT = noteT;
@@ -1971,7 +1986,8 @@
         shape: vis.shape,
         lyric: ($("now-live") && $("now-live").dataset.lyric) || "",
         pick: !!state.pick48,
-        slap: !!state.slap48
+        slap: !!state.slap48,
+        firstBassNoteSec: state.firstBassNoteSec || firstNoteTime()
       };
     }
   };
@@ -2692,7 +2708,14 @@
       if (words[i].t <= score + 1e-4) cur = i;
       else break;
     }
-    const idx = cur < 0 ? 0 : cur;
+    if (cur < 0) {
+      el.textContent = "· · ·";
+      el.dataset.line = "";
+      const nextEl0 = $("lyric-next");
+      if (nextEl0) nextEl0.textContent = words[0] ? words[0].label : "";
+      return;
+    }
+    const idx = cur;
     const line = words[idx].line;
     const text = line == null
       ? words[idx].label
@@ -2948,8 +2971,8 @@
     persistHands();
     paintToggles();
   }
-  function togglePick() { setPlayMode(state.pick48 ? "finger" : "pick"); }
-  function toggleSlap() { setPlayMode(state.slap48 ? "finger" : "slap"); }
+  function togglePick() { setPlayMode("pick"); }
+  function toggleSlap() { setPlayMode("slap"); }
   function placeMarkers(score) {
     const strip = $("note-strip");
     if (!strip) return;

@@ -1,4 +1,4 @@
-/* X-BASS 5.0.3: flush natural nails, seamless wrists, arched fretting claw, portrait pluck centering. */
+/* X-BASS 5.0.4: true right plucking hand, no fake nails, pick/slap poses, tucked left thumb, portrait framing. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -23,6 +23,8 @@
   let left = null, right = null, ready = false, loading = false;
   let skinMat = null, nailMat = null, knuckleMat = null, keyLight = null;
   let shadowBody = null, shadowNeck = null;
+  let pluckRing = null, pluckGlow = null, fretHalo = null, fretCore = null, pickMesh = null;
+  let lastNoteKey = "", lastOnsetT = -1e9;
   const restQ = { left: {}, right: {} };
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -168,19 +170,27 @@
     });
   }
 
-  function addNails(bones, side) {
-    const nails = [];
-    NAIL_BONES.forEach((name) => {
-      const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), nailMat);
-      nail.castShadow = false;
-      nail.renderOrder = 2;
-      nail.name = side + "-nail-" + name;
-      nail.userData.tip = name.replace("phalanx-distal", "tip");
-      nail.userData.distal = name;
-      scene.add(nail);
-      nails.push(nail);
+  function makePick() {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0.014);
+    shape.quadraticCurveTo(0.011, 0.004, 0.007, -0.008);
+    shape.quadraticCurveTo(0, -0.013, -0.007, -0.008);
+    shape.quadraticCurveTo(-0.011, 0.004, 0, 0.014);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.0018, bevelEnabled: true, bevelThickness: 0.0004, bevelSize: 0.0004, bevelSegments: 1 });
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: 0xf0d7a4,
+      roughness: 0.28,
+      metalness: 0.08,
+      clearcoat: 0.62,
+      clearcoatRoughness: 0.22
     });
-    return nails;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = "bass-pick";
+    mesh.castShadow = true;
+    mesh.visible = false;
+    mesh.renderOrder = 4;
+    scene.add(mesh);
+    return mesh;
   }
 
   function addKnuckles(side) {
@@ -233,9 +243,13 @@
     const len = Math.max(96, 0.28 * scale);
     mesh.scale.set(scale * 0.96, len / 0.212, scale * 0.96);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    /* Capsule wrist cap sits inside the palm so the forearm flows off the body with no cut line. */
-    const bury = mesh.userData.side === "left" ? 0.22 : 0.30;
+    /* Right wrist stays buried so the forearm flows off the body. Left capsule is anchored
+       at the wrist and recessed behind the palm so the rounded cap never pokes through. */
+    const bury = mesh.userData.side === "left" ? 0.50 : 0.30;
     mesh.position.copy(wrist).addScaledVector(dir, len * bury);
+    if (mesh.userData.side === "left") {
+      mesh.position.z -= Math.max(14, 0.022 * scale);
+    }
     mesh.visible = true;
   }
 
@@ -250,8 +264,121 @@
     const intoPalm = knuckle.clone().sub(wrist).normalize();
     const r = Math.max(11.5, 0.0238 * scale);
     mesh.visible = true;
-    mesh.position.copy(wrist).addScaledVector(intoPalm, r * 0.22);
-    mesh.scale.set(r * 1.12, r * 0.96, r * 0.90);
+    if (mesh.userData.side === "left") {
+      /* Keep the left wrist blend on the joint, slightly behind the palm so the back of the hand stays smooth. */
+      mesh.position.copy(wrist).addScaledVector(intoPalm, r * 0.04);
+      mesh.position.z -= r * 0.55;
+      mesh.scale.set(r * 0.92, r * 0.78, r * 0.62);
+    } else {
+      mesh.position.copy(wrist).addScaledVector(intoPalm, r * 0.22);
+      mesh.scale.set(r * 1.12, r * 0.96, r * 0.90);
+    }
+  }
+
+  function makeNoteFx() {
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8ea,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xff3b4a,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+    pluckRing = new THREE.Mesh(new THREE.RingGeometry(0.62, 1.0, 40), ringMat);
+    pluckGlow = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.72, 36), glowMat.clone());
+    fretHalo = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.0, 40), glowMat);
+    fretCore = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshBasicMaterial({
+      color: 0xfff4f2,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    }));
+    [pluckRing, pluckGlow, fretHalo, fretCore].forEach((m) => {
+      m.renderOrder = 6;
+      m.visible = false;
+      scene.add(m);
+    });
+  }
+
+  function noteLife(o) {
+    const note = o && o.note;
+    const t = (o && o.t) || 0;
+    const playing = !!(o && o.playing && note && !note.rest);
+    const key = playing ? ((note.key || "") + ":" + (note.string | 0) + ":" + (note.fret | 0) + ":" + (note.t != null ? note.t : t).toFixed(3)) : "";
+    if (playing && key !== lastNoteKey) {
+      lastNoteKey = key;
+      lastOnsetT = t;
+    }
+    if (!playing) return { playing: false, age: 9, fade: 0, pulse: 0, t: t, note: note };
+    const age = Math.max(0, t - lastOnsetT);
+    const fade = Math.max(0, 1 - age / 1.35);
+    const pulse = Math.max(0, 1 - age / 0.28);
+    return { playing: true, age: age, fade: fade * fade, pulse: pulse, t: t, note: note };
+  }
+
+  function placeFx(mesh, x, y, z, sx, sy) {
+    if (!mesh) return;
+    mesh.visible = true;
+    mesh.position.set(x, y, z);
+    mesh.scale.set(sx, sy || sx, 1);
+    mesh.rotation.set(0, 0, 0);
+  }
+
+  function updateNoteFx(view, o) {
+    if (!pluckRing || !view) return;
+    const life = noteLife(o);
+    const hide = () => {
+      [pluckRing, pluckGlow, fretHalo, fretCore].forEach((m) => { if (m) { m.visible = false; m.material.opacity = 0; } });
+    };
+    if (!life.playing || life.fade <= 0.01) { hide(); return; }
+    const G = XBassStage33.geo;
+    const dpr = view.dpr || 1;
+    const hostW = host.clientWidth, hostH = host.clientHeight;
+    const note = life.note;
+    const string = note.string | 0;
+    const fret = note.fret | 0;
+
+    const topFit = panelFit(view, "top");
+    if (topFit) {
+      const portrait = !!(view.portraitSplit || (hostH > hostW + 8));
+      const shiftX = portrait ? hostW * 0.18 : 0;
+      const strY = G.syT[clamp(string, 0, G.syT.length - 1)];
+      const pluck = stageToWorld(topFit, dpr, 1048, strY, hostW, hostH);
+      pluck.x -= shiftX;
+      const ringR = Math.max(10, 18 * pluck.px) * (1 + (1 - life.pulse) * 0.85);
+      const ringA = 0.22 + 0.62 * life.pulse;
+      placeFx(pluckRing, pluck.x, pluck.y, 46, ringR, ringR * 0.72);
+      pluckRing.material.opacity = ringA;
+      placeFx(pluckGlow, pluck.x, pluck.y, 45, ringR * 0.78, ringR * 0.52);
+      pluckGlow.material.opacity = 0.18 + 0.42 * life.pulse;
+    } else {
+      pluckRing.visible = false;
+      pluckGlow.visible = false;
+    }
+
+    const botFit = panelFit(view, "bot");
+    if (botFit && fret > 0) {
+      const px = XBassStage33.pressX(fret);
+      const sy = view.BOT + G.syB[clamp(string, 0, G.syB.length - 1)];
+      const spot = stageToWorld(botFit, dpr, px, sy, hostW, hostH);
+      const haloR = Math.max(11, 16 * spot.px) * (1.05 + 0.18 * Math.sin(life.age * 7.5) * life.fade);
+      placeFx(fretHalo, spot.x, spot.y, 40, haloR, haloR * 0.78);
+      fretHalo.material.opacity = 0.18 + 0.62 * life.fade;
+      placeFx(fretCore, spot.x, spot.y, 39, haloR * 0.42, haloR * 0.34);
+      fretCore.material.opacity = 0.12 + 0.38 * life.fade;
+    } else {
+      fretHalo.visible = false;
+      fretCore.visible = false;
+    }
   }
 
   function makeCatcher() {
@@ -337,6 +464,8 @@
       knuckleMat = makeKnuckle();
       shadowBody = makeCatcher();
       shadowNeck = makeCatcher();
+      makeNoteFx();
+      pickMesh = makePick();
     }
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
@@ -355,8 +484,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.0.3"),
-      loader.loadAsync("assets/hands/right.glb?v=5.0.3")
+      loader.loadAsync("assets/hands/left.glb?v=5.0.4"),
+      loader.loadAsync("assets/hands/right.glb?v=5.0.4")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -365,8 +494,8 @@
       right.bones = reparent(right.root);
       storeRest("left", left.bones);
       storeRest("right", right.bones);
-      left.nails = addNails(left.bones, "left");
-      right.nails = addNails(right.bones, "right");
+      left.nails = [];
+      right.nails = [];
       left.knuckles = addKnuckles("left");
       left.forearm = addForearm("left");
       right.forearm = addForearm("right");
@@ -398,25 +527,29 @@
     return p;
   }
 
-  function syncNails(hand, scale) {
+  function syncNails(hand) {
     if (!hand || !hand.nails) return;
-    hand.nails.forEach((nail) => {
-      const tip = hand.bones[nail.userData.tip];
-      const distal = hand.bones[nail.userData.distal];
-      if (!tip || !distal) { nail.visible = false; return; }
-      const tp = worldOf(tip);
-      const dp = worldOf(distal);
-      const along = tp.clone().sub(dp);
-      if (along.lengthSq() < 1e-6) along.set(0, 1, 0);
-      along.normalize();
-      const r = Math.max(3.6, 0.0044 * scale);
-      nail.visible = true;
-      /* 40% smaller / flatter than v5.0.2 so the plate sits flush in the fingertip. */
-      nail.scale.set(r * 0.62, r * 0.78, r * 0.07);
-      nail.position.copy(tp).addScaledVector(along, -r * 0.42);
-      nail.position.z += r * 0.28;
-      nail.rotation.set(0, 0, Math.atan2(along.y, along.x) - Math.PI / 2);
-    });
+    hand.nails.forEach((nail) => { nail.visible = false; });
+  }
+
+  function pickupAnchor() {
+    const model = window.XBassHead38 ? XBassHead38.model() : "fender";
+    if (model === "fender") return { x: 902, y: (XBassStage33.geo.pickTop || 107) - 8 };
+    if (model === "rick") return { x: 1158, y: (XBassStage33.geo.pickTop || 107) - 4 };
+    if (model === "ibanez") return { x: 1158, y: (XBassStage33.geo.pickTop || 107) - 2 };
+    return { x: 980, y: (XBassStage33.geo.pickTop || 107) - 6 };
+  }
+
+  function placePick(scale, visible) {
+    if (!pickMesh) return;
+    pickMesh.visible = !!visible;
+    if (!visible || !right || !right.bones) return;
+    const thumb = worldOf(right.bones["thumb-tip"]);
+    const index = worldOf(right.bones["index-finger-tip"]);
+    pickMesh.position.set(thumb.x * 0.62 + index.x * 0.38, thumb.y * 0.55 + index.y * 0.45 - 4, Math.max(thumb.z, index.z) + 8);
+    const dx = index.x - thumb.x, dy = index.y - thumb.y;
+    pickMesh.rotation.set(0.2, 0.05, Math.atan2(dy, dx) + Math.PI / 2);
+    pickMesh.scale.setScalar(Math.max(420, scale * 0.92));
   }
 
   function syncKnuckles(hand, scale) {
@@ -466,16 +599,28 @@
       if (left.bones[chain[0]]) left.bones[chain[0]].rotateX(left.sign * (active ? 0.16 : 0.12));
       if (left.bones[chain[1]]) left.bones[chain[1]].rotateZ((i - 1.5) * 0.038);
     });
-    curlFinger(left.bones, "thumb", left.sign, 0.12, 0.08, 0);
+    /* Tuck the left thumb inward and behind the neck: fold the three thumb bones
+       so the tip sits behind the palm / fretboard plane instead of sticking sideways. */
+    curlFinger(left.bones, "thumb", left.sign, 0.58, 0.46, 0);
     if (left.bones["thumb-metacarpal"]) {
-      left.bones["thumb-metacarpal"].rotateY(-0.85);
-      left.bones["thumb-metacarpal"].rotateZ(0.35);
+      left.bones["thumb-metacarpal"].rotateZ(-1.42);
+      left.bones["thumb-metacarpal"].rotateX(left.sign * 1.28);
+      left.bones["thumb-metacarpal"].rotateY(0.08);
+    }
+    if (left.bones["thumb-phalanx-proximal"]) {
+      left.bones["thumb-phalanx-proximal"].rotateZ(-0.52);
+      left.bones["thumb-phalanx-proximal"].rotateX(left.sign * 0.74);
+      left.bones["thumb-phalanx-proximal"].rotateY(0.12);
+    }
+    if (left.bones["thumb-phalanx-distal"]) {
+      left.bones["thumb-phalanx-distal"].rotateX(left.sign * 0.48);
+      left.bones["thumb-phalanx-distal"].rotateZ(-0.18);
     }
 
     left.root.scale.setScalar(scale);
     /* Back of the left hand faces the viewer, with enough tilt that the arched claw reads in silhouette. */
     left.root.rotation.set(0.16, Math.PI / 2, Math.PI);
-    left.root.position.set(tip.x, tip.y - neckPx * 0.55, 28);
+    left.root.position.set(tip.x, tip.y - neckPx * 0.55, 22);
     left.root.updateMatrixWorld(true);
 
     const tipBone = left.bones[CHAINS[FINGERS[pressIdx]][4]];
@@ -488,7 +633,7 @@
     left.root.visible = true;
     aimForearm(left.forearm, left.bones, scale);
     aimWristBlend(left.wristBlend, left.bones, scale);
-    syncNails(left, scale);
+    syncNails(left);
     syncKnuckles(left, scale);
     window.__handDbg = window.__handDbg || {};
     window.__handDbg.left = { tip: tip, scale: scale, px: tip.px, pressIdx: pressIdx, pxStage: px, sy: sy };
@@ -496,6 +641,10 @@
       const wp = worldOf(tipBone);
       window.__handDbg.left.tipWorld = { x: wp.x, y: wp.y, z: wp.z };
     }
+    const thumbTip = left.bones["thumb-tip"];
+    const wristB = left.bones.wrist;
+    if (thumbTip) window.__handDbg.left.thumbTip = worldOf(thumbTip);
+    if (wristB) window.__handDbg.left.wrist = worldOf(wristB);
   }
 
   function poseRight(view, o) {
@@ -508,43 +657,64 @@
     const note = o && o.note;
     const string = note && !note.rest ? (note.string | 0) : (pose.string | 0);
     const portrait = !!(view.portraitSplit || (hostH > hostW + 8));
-    /* Portrait 390px: shift the plucking hand ~18% left so the thumb sits on the P-pickup top-left
-       and both index + middle stay centered over the strings inside the screen. */
-    const shiftX = portrait ? hostW * 0.18 : 0;
-    const thumbX = 902;
-    const thumbY = G.pickTop - 11;
-    const thumb = stageToWorld(fit, dpr, thumbX, thumbY, hostW, hostH);
+    const pickMode = !!(o && o.pick);
+    const slapMode = !!(o && o.slap) && !pickMode;
+    /* Keep the larger right hand inside portrait by easing the old 18% left shift. */
+    const shiftX = portrait ? hostW * 0.10 : 0;
+    const anchor = pickupAnchor();
+    const thumb = stageToWorld(fit, dpr, anchor.x, anchor.y, hostW, hostH);
     thumb.x -= shiftX;
     const strY = G.syT[clamp(string, 0, G.syT.length - 1)];
-    const pluck = stageToWorld(fit, dpr, 1048, strY, hostW, hostH);
+    const pluckX = anchor.x + (window.XBassHead38 && XBassHead38.model() !== "fender" ? -70 : 146);
+    const pluck = stageToWorld(fit, dpr, pluckX, strY, hostW, hostH);
     pluck.x -= shiftX;
     const bodyPx = 90 * thumb.px;
-    const scale = Math.max(1280 * thumb.px, bodyPx * 11.8);
+    /* 35% larger than v5.0.3 so the plucking hand matches the strings and pickups. */
+    const scale = Math.max(1280 * thumb.px, bodyPx * 11.8) * 1.35;
     const t = (o && o.t) || 0;
     const playing = !!(o && o.playing && note && !note.rest);
     const phase = playing ? Math.sin(t * 18) : 0;
     const iStroke = playing && Math.sin(t * 14) > 0;
+    const downStroke = playing && Math.sin(t * 16) > 0;
 
     resetPose("right", right.bones);
-    curlFinger(right.bones, "index", right.sign, iStroke ? 0.28 + 0.16 * Math.abs(phase) : 0.10, iStroke ? 0.22 : 0.08, 0.05);
-    curlFinger(right.bones, "middle", right.sign, !iStroke && playing ? 0.28 + 0.16 * Math.abs(phase) : 0.12, !iStroke && playing ? 0.22 : 0.08, 0.05);
-    curlFinger(right.bones, "ring", right.sign, 0.78, 0.68, 0.40);
-    curlFinger(right.bones, "pinky", right.sign, 0.86, 0.74, 0.44);
-    curlFinger(right.bones, "thumb", right.sign, 0.02, 0.01, 0);
+    if (slapMode) {
+      const slapThumb = playing && (string <= 1) && Math.sin(t * 12) > 0;
+      curlFinger(right.bones, "thumb", right.sign, slapThumb ? 0.22 : 0.04, 0.06, 0);
+      curlFinger(right.bones, "index", right.sign, !slapThumb && playing ? 0.12 + 0.28 * Math.abs(phase) : 0.58, !slapThumb && playing ? 0.10 : 0.40, 0.10);
+      curlFinger(right.bones, "middle", right.sign, 0.55, 0.42, 0.22);
+      curlFinger(right.bones, "ring", right.sign, 0.72, 0.60, 0.34);
+      curlFinger(right.bones, "pinky", right.sign, 0.80, 0.66, 0.38);
+    } else if (pickMode) {
+      curlFinger(right.bones, "thumb", right.sign, 0.52, 0.34, 0);
+      curlFinger(right.bones, "index", right.sign, 0.62 + (downStroke ? 0.12 : 0.0), 0.48, 0.18);
+      curlFinger(right.bones, "middle", right.sign, 0.62, 0.50, 0.28);
+      curlFinger(right.bones, "ring", right.sign, 0.78, 0.66, 0.38);
+      curlFinger(right.bones, "pinky", right.sign, 0.84, 0.72, 0.42);
+    } else {
+      curlFinger(right.bones, "index", right.sign, iStroke ? 0.28 + 0.16 * Math.abs(phase) : 0.10, iStroke ? 0.22 : 0.08, 0.05);
+      curlFinger(right.bones, "middle", right.sign, !iStroke && playing ? 0.28 + 0.16 * Math.abs(phase) : 0.12, !iStroke && playing ? 0.22 : 0.08, 0.05);
+      curlFinger(right.bones, "ring", right.sign, 0.78, 0.68, 0.40);
+      curlFinger(right.bones, "pinky", right.sign, 0.86, 0.74, 0.44);
+      curlFinger(right.bones, "thumb", right.sign, 0.02, 0.01, 0);
+    }
     if (right.bones["thumb-metacarpal"]) {
-      right.bones["thumb-metacarpal"].rotateZ(-1.25);
-      right.bones["thumb-metacarpal"].rotateX(0.04);
-      right.bones["thumb-metacarpal"].rotateY(0.55);
+      right.bones["thumb-metacarpal"].rotateZ(pickMode ? -0.55 : slapMode ? -0.15 : -1.25);
+      right.bones["thumb-metacarpal"].rotateX(pickMode ? 0.28 : slapMode ? 0.42 : 0.04);
+      right.bones["thumb-metacarpal"].rotateY(pickMode ? 0.08 : slapMode ? 0.85 : 0.55);
     }
     if (right.bones["thumb-phalanx-proximal"]) {
-      right.bones["thumb-phalanx-proximal"].rotateZ(-0.38);
+      right.bones["thumb-phalanx-proximal"].rotateZ(pickMode ? -0.22 : -0.38);
       right.bones["thumb-phalanx-proximal"].rotateY(0.12);
     }
 
-    right.root.scale.setScalar(scale);
-    /* Back of the right hand; fingers hang down across the strings, forearm toward the upper-right. */
-    right.root.rotation.set(0.04, Math.PI / 2, 0.02);
-    right.root.position.set(thumb.x + 18, thumb.y + 36, 30);
+    /* Mirror the mesh so the visible plucking hand is a true right hand: thumb toward the neck/pickup,
+       pinky toward the bridge, fingers ordered index → middle → ring → pinky. */
+    right.root.scale.set(-scale, scale, scale);
+    if (slapMode) right.root.rotation.set(0.88, -Math.PI / 2, 0.62);
+    else if (pickMode) right.root.rotation.set(0.16, -Math.PI / 2, -0.18);
+    else right.root.rotation.set(0.04, -Math.PI / 2, -0.02);
+    right.root.position.set(thumb.x - 18, thumb.y + 36, 30);
     right.root.updateMatrixWorld(true);
 
     const thumbTip = right.bones["thumb-tip"];
@@ -554,22 +724,43 @@
       right.root.position.y += thumb.y - wp.y;
       right.root.updateMatrixWorld(true);
     }
-    const work = right.bones[iStroke ? "index-finger-tip" : "middle-finger-tip"];
-    if (work) {
-      const wp = worldOf(work);
-      const dy = pluck.y - wp.y;
-      if (Math.abs(dy) > 4) {
-        const finger = iStroke ? "index" : "middle";
-        curlFinger(right.bones, finger, right.sign, dy > 0 ? -0.08 : 0.18, dy > 0 ? -0.04 : 0.12, 0.04);
+    if (!pickMode && !slapMode) {
+      const work = right.bones[iStroke ? "index-finger-tip" : "middle-finger-tip"];
+      if (work) {
+        const wp = worldOf(work);
+        const dy = pluck.y - wp.y;
+        if (Math.abs(dy) > 4) {
+          const finger = iStroke ? "index" : "middle";
+          curlFinger(right.bones, finger, right.sign, dy > 0 ? -0.08 : 0.18, dy > 0 ? -0.04 : 0.12, 0.04);
+          right.root.updateMatrixWorld(true);
+        }
+      }
+    } else if (pickMode) {
+      const work = right.bones["index-finger-tip"];
+      if (work) {
+        const wp = worldOf(work);
+        right.root.position.y += (pluck.y - wp.y) * 0.35;
+        right.root.updateMatrixWorld(true);
+      }
+    } else if (slapMode && playing) {
+      const work = right.bones[string <= 1 ? "thumb-tip" : "index-finger-tip"];
+      if (work) {
+        const wp = worldOf(work);
+        right.root.position.y += (pluck.y - wp.y) * 0.28;
         right.root.updateMatrixWorld(true);
       }
     }
     right.root.visible = true;
     aimForearm(right.forearm, right.bones, scale);
     aimWristBlend(right.wristBlend, right.bones, scale);
-    syncNails(right, scale);
+    syncNails(right);
+    placePick(scale, pickMode);
     window.__handDbg = window.__handDbg || {};
-    window.__handDbg.right = { thumb: thumb, pluck: pluck, scale: scale, portrait: portrait, shiftX: shiftX };
+    window.__handDbg.right = {
+      thumb: thumb, pluck: pluck, scale: scale, portrait: portrait, shiftX: shiftX,
+      pick: pickMode, slap: slapMode, pickVisible: !!(pickMesh && pickMesh.visible),
+      anchor: anchor
+    };
     const iTip = right.bones["index-finger-tip"], mTip = right.bones["middle-finger-tip"], tTip = right.bones["thumb-tip"];
     if (iTip) window.__handDbg.right.index = worldOf(iTip);
     if (mTip) window.__handDbg.right.middle = worldOf(mTip);
@@ -579,6 +770,7 @@
   function frame(o) {
     const play = document.getElementById("view-play");
     if (!play || !play.classList.contains("on")) {
+      if (pickMesh) pickMesh.visible = false;
       if (renderer) renderer.clear();
       return;
     }
@@ -591,6 +783,7 @@
     placeCatcher(shadowNeck, view, "bot");
     poseLeft(view, o || view.last);
     poseRight(view, o || view.last);
+    updateNoteFx(view, o || view.last);
     renderer.render(scene, camera);
   }
 

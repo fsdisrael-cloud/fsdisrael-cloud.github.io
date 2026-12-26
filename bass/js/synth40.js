@@ -1,4 +1,4 @@
-/* X-BASS 5.0.3 studio bass + drum kit.
+/* X-BASS 5.0.4 studio bass + drum kit.
    Distinct FINGER / PICK / SLAP amp profiles, fret-slide noise, tube warmth, cabinet + glue.
    Kit: punchy kick, snare with body + wires, closed hat with metallic partials.
    AudioContext starts inside the first user gesture (iPhone safe). */
