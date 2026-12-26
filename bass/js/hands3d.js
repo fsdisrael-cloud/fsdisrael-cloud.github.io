@@ -1,4 +1,4 @@
-/* X-BASS 5.0.5: pinched pick, slap wrist, studio key/rim lighting, no fake nails. */
+/* X-BASS 5.0.6: seamless wrist cuff, vibrating 3D strings, under-finger fret glow. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -21,9 +21,10 @@
 
   let renderer, scene, camera, canvas, host;
   let left = null, right = null, ready = false, loading = false;
-  let skinMat = null, nailMat = null, knuckleMat = null, keyLight = null;
+  let skinMat = null, nailMat = null, knuckleMat = null, cuffMat = null, keyLight = null;
   let shadowBody = null, shadowNeck = null;
   let pluckRing = null, pluckGlow = null, fretHalo = null, fretCore = null, pickMesh = null;
+  let stringGroup = null, stringMeshes = [];
   let lastNoteKey = "", lastOnsetT = -1e9;
   const restQ = { left: {}, right: {} };
 
@@ -264,12 +265,16 @@
   }
 
   function addForearm(side) {
-    const geo = new THREE.CapsuleGeometry(0.026, 0.16, 8, 24);
+    /* Wrist-end radius is smaller so the forearm tapers into the wrist pivot instead of a hard cylinder step. */
+    const geo = THREE.CylinderGeometry
+      ? new THREE.CylinderGeometry(0.0215, 0.0295, 0.22, 28, 6, false)
+      : new THREE.CapsuleGeometry(0.026, 0.16, 8, 24);
     const mesh = new THREE.Mesh(geo, skinMat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = side + "-forearm";
     mesh.userData.side = side;
+    mesh.userData.tapered = !!THREE.CylinderGeometry;
     scene.add(mesh);
     return mesh;
   }
@@ -284,8 +289,33 @@
     return mesh;
   }
 
-  function aimForearm(mesh, bones, scale) {
-    if (!mesh || !bones || !bones.wrist) return;
+  function makeCuffMat() {
+    return new THREE.MeshPhysicalMaterial({
+      color: 0x14161a,
+      roughness: 0.82,
+      metalness: 0.06,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.7,
+      sheen: 0.12,
+      sheenColor: new THREE.Color(0x2a2e34)
+    });
+  }
+
+  function addWristCuff(side) {
+    const geo = THREE.TorusGeometry
+      ? new THREE.TorusGeometry(1, 0.28, 12, 28)
+      : new THREE.CylinderGeometry(1.08, 1.08, 0.42, 24, 1, true);
+    const mesh = new THREE.Mesh(geo, cuffMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = side + "-cuff";
+    mesh.userData.side = side;
+    mesh.userData.torus = !!THREE.TorusGeometry;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  function wristDir(mesh, bones) {
     const wrist = new THREE.Vector3();
     const knuckle = new THREE.Vector3();
     bones.wrist.getWorldPosition(wrist);
@@ -297,13 +327,25 @@
     if (mesh.userData.side === "right") dir.x += Math.abs(dir.y) * 0.42;
     if (mesh.userData.side === "left") dir.x -= Math.abs(dir.y) * 0.04;
     dir.normalize();
+    return { wrist: wrist, knuckle: knuckle, dir: dir };
+  }
+
+  function aimForearm(mesh, bones, scale) {
+    if (!mesh || !bones || !bones.wrist) return;
+    const aim = wristDir(mesh, bones);
     const len = Math.max(96, 0.28 * scale);
-    mesh.scale.set(scale * 0.96, len / 0.212, scale * 0.96);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    /* Right wrist stays buried so the forearm flows off the body. Left capsule is anchored
-       at the wrist and recessed behind the palm so the rounded cap never pokes through. */
-    const bury = mesh.userData.side === "left" ? 0.50 : 0.30;
-    mesh.position.copy(wrist).addScaledVector(dir, len * bury);
+    const thick = scale * 0.96;
+    if (mesh.userData.tapered) {
+      mesh.scale.set(thick, len / 0.22, thick);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
+      /* Seat the narrow wrist end just inside the joint so SLAP rotation never opens a cylindrical gap. */
+      mesh.position.copy(aim.wrist).addScaledVector(aim.dir, len * 0.46);
+    } else {
+      mesh.scale.set(thick, len / 0.212, thick);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
+      const bury = mesh.userData.side === "left" ? 0.50 : 0.30;
+      mesh.position.copy(aim.wrist).addScaledVector(aim.dir, len * bury);
+    }
     if (mesh.userData.side === "left") {
       mesh.position.z -= Math.max(14, 0.022 * scale);
     }
@@ -312,23 +354,36 @@
 
   function aimWristBlend(mesh, bones, scale) {
     if (!mesh || !bones || !bones.wrist) return;
-    const wrist = new THREE.Vector3();
-    const knuckle = new THREE.Vector3();
-    bones.wrist.getWorldPosition(wrist);
-    const mid = bones["middle-finger-metacarpal"] || bones["index-finger-metacarpal"];
-    if (mid) mid.getWorldPosition(knuckle);
-    else knuckle.copy(wrist);
-    const intoPalm = knuckle.clone().sub(wrist).normalize();
+    const aim = wristDir(mesh, bones);
+    const intoPalm = aim.knuckle.clone().sub(aim.wrist);
+    if (intoPalm.lengthSq() < 1e-8) intoPalm.set(0, mesh.userData.side === "left" ? 1 : -1, 0);
+    intoPalm.normalize();
     const r = Math.max(11.5, 0.0238 * scale);
     mesh.visible = true;
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
     if (mesh.userData.side === "left") {
-      /* Keep the left wrist blend on the joint, slightly behind the palm so the back of the hand stays smooth. */
-      mesh.position.copy(wrist).addScaledVector(intoPalm, r * 0.04);
+      mesh.position.copy(aim.wrist).addScaledVector(intoPalm, r * 0.04);
       mesh.position.z -= r * 0.55;
-      mesh.scale.set(r * 0.92, r * 0.78, r * 0.62);
+      mesh.scale.set(r * 0.98, r * 0.86, r * 0.70);
     } else {
-      mesh.position.copy(wrist).addScaledVector(intoPalm, r * 0.22);
-      mesh.scale.set(r * 1.12, r * 0.96, r * 0.90);
+      mesh.position.copy(aim.wrist).addScaledVector(intoPalm, r * 0.10);
+      mesh.scale.set(r * 1.08, r * 1.02, r * 0.96);
+    }
+  }
+
+  function aimWristCuff(mesh, bones, scale) {
+    if (!mesh || !bones || !bones.wrist) return;
+    const aim = wristDir(mesh, bones);
+    const r = Math.max(12.4, 0.0256 * scale);
+    mesh.visible = true;
+    mesh.position.copy(aim.wrist).addScaledVector(aim.dir, r * 0.18);
+    if (mesh.userData.side === "left") mesh.position.z -= r * 0.22;
+    if (mesh.userData.torus) {
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), aim.dir);
+      mesh.scale.set(r * 1.02, r * 1.02, r * 0.92);
+    } else {
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
+      mesh.scale.set(r * 1.04, r * 0.42, r * 1.04);
     }
   }
 
@@ -359,12 +414,107 @@
       depthWrite: false,
       blending: THREE.AdditiveBlending
     }));
-    [pluckRing, pluckGlow, fretHalo, fretCore].forEach((m) => {
+    [pluckRing, pluckGlow].forEach((m) => {
       m.renderOrder = 6;
       m.visible = false;
       scene.add(m);
     });
+    /* Fret glow lives on the board plane so the 3D fingertip occludes it instead of wearing it as a halo. */
+    [fretHalo, fretCore].forEach((m) => {
+      m.renderOrder = 1;
+      m.material.depthTest = true;
+      m.material.depthWrite = false;
+      m.visible = false;
+      scene.add(m);
+    });
   }
+
+  function makeStringMeshes() {
+    stringGroup = new THREE.Group();
+    stringGroup.name = "bass-strings-3d";
+    stringMeshes = [];
+    const segs = 36;
+    for (let p = 0; p < 2; p++) {
+      for (let i = 0; i < 6; i++) {
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array((segs + 1) * 2 * 3);
+        const idx = [];
+        for (let k = 0; k < segs; k++) {
+          const a = k * 2, b = a + 1, c = a + 2, d = a + 3;
+          idx.push(a, b, c, b, d, c);
+        }
+        geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        geo.setIndex(idx);
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xf4f7fb,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false,
+          depthTest: true,
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 2;
+        mesh.visible = false;
+        mesh.userData.panel = p ? "bot" : "top";
+        mesh.userData.string = i;
+        mesh.userData.segs = segs;
+        stringGroup.add(mesh);
+        stringMeshes.push(mesh);
+      }
+    }
+    scene.add(stringGroup);
+  }
+
+  function update3DStrings(view, o) {
+    if (!stringMeshes.length || !view) return;
+    const life = noteLife(o);
+    const G = XBassStage33.geo;
+    const dpr = view.dpr || 1;
+    const hostW = host.clientWidth, hostH = host.clientHeight;
+    const NS = (view.NS || (G.syT && G.syT.length) || 4);
+    const active = life.playing ? (life.note.string | 0) : -1;
+    const t = life.t || 0;
+    stringMeshes.forEach((mesh) => {
+      const panel = mesh.userData.panel;
+      const i = mesh.userData.string;
+      if (i >= NS) { mesh.visible = false; return; }
+      const fit = panelFit(view, panel);
+      if (!fit) { mesh.visible = false; return; }
+      const ringing = life.playing && i === active && life.fade > 0.02;
+      if (!ringing) { mesh.visible = false; mesh.material.opacity = 0; return; }
+      const y0 = panel === "bot" ? view.BOT + G.syB[i] : G.syT[i];
+      const x0 = panel === "bot" ? 8 : G.bridgeT;
+      const x1 = panel === "bot" ? G.nut + 2 : WSafe(G);
+      const fret = life.note.fret | 0;
+      const xFret = panel === "bot" && fret > 0 ? XBassStage33.pressX(fret) : x1;
+      const segs = mesh.userData.segs;
+      const pos = mesh.geometry.attributes.position.array;
+      const thick = Math.max(2.2, ((panel === "bot" ? G.thB[i] : G.thT[i]) || 2) * (fit.s / dpr) * 0.78);
+      const amp = (11.5 + 3.4 * life.pulse) * life.fade * (panel === "bot" ? 1.05 : 1.22);
+      const w = 2 * Math.PI * (22 + i * 1.4);
+      for (let k = 0; k <= segs; k++) {
+        const u = k / segs;
+        const xStage = panel === "bot" ? (x0 + (Math.min(x1, xFret) - x0) * u) : (x0 + (x1 - x0) * u);
+        const uu = panel === "bot" && fret > 0 ? clamp((xStage - 8) / Math.max(1, xFret - 8), 0, 1) : u;
+        const standing = Math.sin(Math.PI * uu) * Math.cos(w * life.age) + 0.32 * Math.sin(2 * Math.PI * uu) * Math.cos(2.04 * w * life.age);
+        const yStage = y0 + standing * amp;
+        const world = stageToWorld(fit, dpr, xStage, yStage, hostW, hostH);
+        const o0 = k * 6;
+        pos[o0] = world.x; pos[o0 + 1] = world.y + thick; pos[o0 + 2] = 18;
+        pos[o0 + 3] = world.x; pos[o0 + 4] = world.y - thick; pos[o0 + 5] = 18;
+      }
+      mesh.geometry.attributes.position.needsUpdate = true;
+      mesh.geometry.computeBoundingSphere();
+      const pulse = 0.42 + 0.5 * life.pulse;
+      mesh.material.color.setRGB(1, 0.78 + 0.18 * life.pulse, 0.80 + 0.16 * life.pulse);
+      mesh.material.opacity = pulse;
+      mesh.visible = true;
+    });
+  }
+
+  function WSafe(G) { return (G && G.W) || 1600; }
 
   function noteLife(o) {
     const note = o && o.note;
@@ -428,10 +578,11 @@
       const sy = view.BOT + G.syB[clamp(string, 0, G.syB.length - 1)];
       const spot = stageToWorld(botFit, dpr, px, sy, hostW, hostH);
       const haloR = Math.max(11, 16 * spot.px) * (1.05 + 0.18 * Math.sin(life.age * 7.5) * life.fade);
-      placeFx(fretHalo, spot.x, spot.y, 40, haloR, haloR * 0.78);
-      fretHalo.material.opacity = 0.18 + 0.62 * life.fade;
-      placeFx(fretCore, spot.x, spot.y, 39, haloR * 0.42, haloR * 0.34);
-      fretCore.material.opacity = 0.12 + 0.38 * life.fade;
+      /* Sit the marker on the fretboard plane, under the fretting fingertip (hand root is z≈22). */
+      placeFx(fretHalo, spot.x, spot.y, 7.2, haloR, haloR * 0.78);
+      fretHalo.material.opacity = 0.22 + 0.64 * life.fade;
+      placeFx(fretCore, spot.x, spot.y, 6.8, haloR * 0.42, haloR * 0.34);
+      fretCore.material.opacity = 0.16 + 0.40 * life.fade;
     } else {
       fretHalo.visible = false;
       fretCore.visible = false;
@@ -522,9 +673,11 @@
       skinMat = makeSkin();
       nailMat = makeNail();
       knuckleMat = makeKnuckle();
+      cuffMat = makeCuffMat();
       shadowBody = makeCatcher();
       shadowNeck = makeCatcher();
       makeNoteFx();
+      makeStringMeshes();
       pickMesh = makePick();
     }
     renderer.setPixelRatio(dpr);
@@ -544,8 +697,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.0.5"),
-      loader.loadAsync("assets/hands/right.glb?v=5.0.5")
+      loader.loadAsync("assets/hands/left.glb?v=5.0.6"),
+      loader.loadAsync("assets/hands/right.glb?v=5.0.6")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -562,6 +715,8 @@
       right.forearm = addForearm("right");
       left.wristBlend = addWristBlend("left");
       right.wristBlend = addWristBlend("right");
+      left.cuff = addWristCuff("left");
+      right.cuff = addWristCuff("right");
       scene.add(left.root);
       scene.add(right.root);
       ready = true;
@@ -694,6 +849,7 @@
     left.root.visible = true;
     aimForearm(left.forearm, left.bones, scale);
     aimWristBlend(left.wristBlend, left.bones, scale);
+    aimWristCuff(left.cuff, left.bones, scale);
     syncNails(left);
     syncKnuckles(left, scale);
     window.__handDbg = window.__handDbg || {};
@@ -867,6 +1023,7 @@
     right.root.visible = true;
     aimForearm(right.forearm, right.bones, scale);
     aimWristBlend(right.wristBlend, right.bones, scale);
+    aimWristCuff(right.cuff, right.bones, scale);
     syncNails(right);
     syncKnuckles(right, scale);
     placePick(scale, pickMode);
@@ -886,6 +1043,9 @@
     const play = document.getElementById("view-play");
     if (!play || !play.classList.contains("on")) {
       if (pickMesh) pickMesh.visible = false;
+      stringMeshes.forEach((m) => { m.visible = false; });
+      if (left && left.cuff) left.cuff.visible = false;
+      if (right && right.cuff) right.cuff.visible = false;
       if (renderer) renderer.clear();
       return;
     }
@@ -899,6 +1059,7 @@
     poseLeft(view, o || view.last);
     poseRight(view, o || view.last);
     updateNoteFx(view, o || view.last);
+    update3DStrings(view, o || view.last);
     renderer.render(scene, camera);
   }
 
