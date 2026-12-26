@@ -15,9 +15,9 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 4.9.9: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 5.0.0: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '4.9.9', KEY = 'xbass.reloadGuard';
+      var cur = '5.0.0', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -54,8 +54,9 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=4.9.9">
-<link rel="stylesheet" href="css/studio33.css?v=4.9.9">
+  <link rel="stylesheet" href="css/app.css?v=5.0.0">
+<link rel="stylesheet" href="css/studio33.css?v=5.0.0">
+<link rel="stylesheet" href="css/amp500.css?v=5.0.0">
 <script>
 (function () {
   function fit() {
@@ -71,7 +72,7 @@
 <main id="app">
 
   <section id="view-home" class="view on">
-    <img class="home-bg" src="img/home.jpg?v=4.9.9" alt="X-BASS" decoding="async">
+    <img class="home-bg" src="img/home.jpg?v=5.0.0" alt="X-BASS" decoding="async">
     <div class="home-btn-hide" id="home-btn-hide" aria-hidden="true"></div>
     <div class="home-hero-blend" id="home-hero-blend" aria-hidden="true"></div>
     <div class="home-chrome">
@@ -82,7 +83,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
     <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
     <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
-    <div class="ver">v4.9.9</div>
+    <div class="ver">v5.0.0</div>
   </section>
 
   <section id="view-players" class="view">
@@ -119,6 +120,7 @@
       <p id="song-error" class="error" hidden></p>
       <button id="upload-btn" class="ghost-btn" type="button" data-i="upload">Upload mp3/mp4</button>
       <input id="file-input" type="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.webm" hidden>
+      <button id="btn-jam-song" class="play-go block jam-launch" type="button">JAM / FREE PLAY</button>
       <h2 data-i="songs">SONGS</h2>
       <div id="song-list" class="recents"></div>
       <h2 data-i="recent">RECENT</h2>
@@ -157,9 +159,11 @@
         </div>
       </div>
       <div class="gear-col">
+        <button id="btn-tuner-play" class="text-btn" type="button" data-nav="tuner" data-i="tuner">TUNER</button>
         <button id="btn-gear33" class="gear33" type="button" data-aria="settings" aria-label="Settings"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M20.6 3h6.8l1.1 5.6c1.6.5 3.1 1.1 4.5 2l4.8-3.2 4.8 4.8-3.2 4.8c.9 1.4 1.5 2.9 2 4.5l5.6 1.1v6.8l-5.6 1.1c-.5 1.6-1.1 3.1-2 4.5l3.2 4.8-4.8 4.8-4.8-3.2c-1.4.9-2.9 1.5-4.5 2L27.4 45h-6.8l-1.1-5.6c-1.6-.5-3.1-1.1-4.5-2l-4.8 3.2-4.8-4.8 3.2-4.8c-.9-1.4-1.5-2.9-2-4.5L1 25.4v-6.8l5.6-1.1c.5-1.6 1.1-3.1 2-4.5L5.4 8.2l4.8-4.8 4.8 3.2c1.4-.9 2.9-1.5 4.5-2zM24 16.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z"/></svg></button>
       </div>
     </div>
+    <div id="fret-readout" aria-live="polite"></div>
     <div id="note-card" class="note-card">
       <div class="lyric-pair">
         <div id="lyric-now" class="lyric-now" aria-live="polite">Lyrics sync with the bass line</div>
@@ -220,6 +224,8 @@
       <button id="btn-slap47" class="learn-tog" type="button" aria-label="Play slap bass" aria-pressed="false"><span>SLAP</span></button>
       <button id="btn-zoom47" class="learn-tog" type="button" aria-label="Zoom on the fretting hand" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14.6 14.6 20.5 20.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M10 7v6M7 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>ZOOM</span></button>
       <button id="btn-slow47" class="learn-tog slow47" type="button" aria-label="Slow motion half speed" aria-pressed="false"><b>&frac12;&times;</b><span>SLOW</span></button>
+      <button id="btn-jam" class="learn-tog" type="button" aria-label="Jam free play" aria-pressed="false"><span>JAM</span></button>
+      <button id="btn-metro" class="learn-tog" type="button" aria-label="Metronome" aria-pressed="false"><span>METRO</span></button>
     </div>
   </section>
 
@@ -238,15 +244,15 @@
               <linearGradient id="arcg" x1="0" x2="1">
                 <stop offset="0" stop-color="#e1061c"/>
                 <stop offset=".42" stop-color="#e1061c"/>
-                <stop offset=".5" stop-color="#2fce45"/>
-                <stop offset=".58" stop-color="#e0b000"/>
-                <stop offset="1" stop-color="#e0b000"/>
+                <stop offset=".5" stop-color="#3ddc7a"/>
+                <stop offset=".58" stop-color="#ff4d5c"/>
+                <stop offset="1" stop-color="#e1061c"/>
               </linearGradient>
             </defs>
             <path d="M60 176 A140 140 0 0 1 340 176" fill="none" stroke="url(#arcg)" stroke-width="18"/>
             <g id="needle">
-              <polygon points="200,44 194,176 206,176" fill="#f4f4f4"/>
-              <circle cx="200" cy="176" r="9" fill="#eee" stroke="#9aa" stroke-width="2"/>
+              <polygon points="200,44 194,176 206,176" fill="#f4f7fb"/>
+              <circle cx="200" cy="176" r="9" fill="#d7dee8" stroke="#8e99a8" stroke-width="2"/>
             </g>
           </svg>
           <div class="gauge-read">
@@ -254,6 +260,12 @@
             <div id="tune-cents">—</div>
             <div class="cents-word" data-i="cents">CENTS</div>
           </div>
+        </div>
+        <div class="tune-leds" id="tune-leds" role="group" aria-label="Bass string targets">
+          <button type="button" data-led="0" data-string="0"><i></i>E1</button>
+          <button type="button" data-led="1" data-string="1"><i></i>A1</button>
+          <button type="button" data-led="2" data-string="2"><i></i>D2</button>
+          <button type="button" data-led="3" data-string="3"><i></i>G2</button>
         </div>
         <div class="tune-scale">
           <div id="lab-flat"><b data-i="flat">FLAT</b><span data-i="tuneUp">TUNE UP</span></div>
@@ -323,7 +335,7 @@
   </div>
 </main>
 <script>
-/* 4.9.9: contain-fit the X-BASS logo on portrait and landscape, and cover the baked-in background buttons. */
+/* 5.0.0: contain-fit the X-BASS logo on portrait and landscape, and cover the baked-in background buttons. */
 (function () {
   var HITS = [
     ["hit-new",470,416,410,78,"new"],
@@ -459,20 +471,20 @@
 })();
 </script>
 <div id="xbass-veil" aria-hidden="true"></div>
-<script defer src="js/glyphs33.js?v=4.9.9"></script>
-<script defer src="js/meta33.js?v=4.9.9"></script>
-<script defer src="js/score.js?v=4.9.9"></script>
-<script defer src="js/tech35.js?v=4.9.9"></script>
-<script defer src="js/strings37.js?v=4.9.9"></script>
-<script defer src="js/head38.js?v=4.9.9"></script>
-<script defer src="js/tattoo37.js?v=4.9.9"></script>
-<script defer src="js/tat40.js?v=4.9.9"></script>
-<script defer src="js/stage33.js?v=4.9.9"></script>
-<script defer src="js/pickups40.js?v=4.9.9"></script>
-<script defer src="js/synth40.js?v=4.9.9"></script>
-<script defer src="js/app.js?v=4.9.9"></script>
-<script defer src="js/settings33.js?v=4.9.9"></script>
-<script defer src="js/studio37.js?v=4.9.9"></script>
-<script defer src="js/ui496.js?v=4.9.9"></script>
+<script defer src="js/glyphs33.js?v=5.0.0"></script>
+<script defer src="js/meta33.js?v=5.0.0"></script>
+<script defer src="js/score.js?v=5.0.0"></script>
+<script defer src="js/tech35.js?v=5.0.0"></script>
+<script defer src="js/strings37.js?v=5.0.0"></script>
+<script defer src="js/head38.js?v=5.0.0"></script>
+<script defer src="js/tattoo37.js?v=5.0.0"></script>
+<script defer src="js/tat40.js?v=5.0.0"></script>
+<script defer src="js/stage33.js?v=5.0.0"></script>
+<script defer src="js/pickups40.js?v=5.0.0"></script>
+<script defer src="js/synth40.js?v=5.0.0"></script>
+<script defer src="js/app.js?v=5.0.0"></script>
+<script defer src="js/settings33.js?v=5.0.0"></script>
+<script defer src="js/studio37.js?v=5.0.0"></script>
+<script defer src="js/ui496.js?v=5.0.0"></script>
 </body>
 </html>

@@ -46,7 +46,15 @@
   const ph = {};
   /* 4.9.6: new one-piece photoreal hands — right-hand pick/finger/slap (wrist at the player), left fretting hand, no rings. */
   /* 4.9.7: right-hand photos scale to the same palm / finger thickness as the fretting hand (life-size 1:1). */
-  const PHC = { pick_hand: { tip: [146, 992], sc: 0.66 }, finger_hand: { tip: [289, 1068], sc: 0.68 }, slap_hand: { tip: [12, 198], sc: 0.66 }, fret_hand: { tips: [[405, 11], [251, 44], [143, 126], [49, 250]], span: 430, wrist: [360, 980] } };
+  /* 5.0.0: photos already have the correct bass posture. Finger/pick forearms enter from the top;
+     rotating them ~78 deg laid the hand sideways like a crab claw. Keep a small clockwise tilt so
+     the forearm enters from the upper-right and the fingers stay nearly vertical across the strings. */
+  const PHC = {
+    pick_hand: { tip: [146, 992], thumb: [78, 820], sc: 0.42, rot: 10 },
+    finger_hand: { tip: [289, 1068], thumb: [18, 804], sc: 0.40, rot: 16 },
+    slap_hand: { tip: [12, 198], thumb: [18, 210], sc: 0.58, rot: -18 },
+    fret_hand: { tips: [[405, 11], [251, 44], [143, 126], [49, 250]], span: 430, wrist: [360, 980] }
+  };
   function phLifeSc(name) {
     const spec = PHC[name] || PHC.finger_hand;
     return spec.sc;
@@ -202,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=4.9.9", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.0.0", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -752,12 +760,12 @@
     const u0 = clamp(((x0 || 1060) - G.bridgeT) / Lt, 0.06, 0.94);
     const slap = kind === "slap", pop = kind === "pop";
     // pop releases from the pulled-out position (negative), slap drives the string down into the frets
-    const aT = pop ? -POP_P : slap ? 6.2 : 4.4;
+    const aT = pop ? -POP_P : slap ? 7.4 : 6.2;
     // 3.9: thick low strings ring longer and swing wider (~1.1 s on B/E), thin high strings shimmer tight and die sooner (~0.7 s on G/C)
     const gk = clamp(((G.thT[string] || 2) - 1.4) / 1.5, 0, 1);
     const tau = (pop || slap ? 0.55 : 0.7) + 0.4 * gk;
     vib.top[string].push({ t0: t, fret: fret, a: aT * (0.85 + 0.35 * gk), kind: kind, x0: x0 || 1060, c: modes(u0), tau: tau });
-    vib.bot[string].push({ t0: t, fret: fret, a: (pop ? 4.6 : slap ? 4 : 3.4) * (0.8 + 0.45 * gk), kind: kind, tau: tau });
+    vib.bot[string].push({ t0: t, fret: fret, a: (pop ? 6.2 : slap ? 5.6 : 5.4) * (0.8 + 0.45 * gk), kind: kind, tau: tau });
     ["top", "bot"].forEach((p) => { if (vib[p][string].length > 3) vib[p][string].shift(); });
     if (slap || pop) flash.push({ t0: t, s: string, x0: x0, kind: kind });
     if (flash.length > 4) flash.shift();
@@ -934,13 +942,45 @@
           strokePts(r.pts);
           ctx.globalAlpha = 1;
         }
-        if (look.glow && r.maxA > 0.3) { ctx.shadowColor = "rgba(255,90,90,.9)"; ctx.shadowBlur = 10 * fit.s * Math.min(1, r.maxA / 2); }
+        if (look.glow && r.maxA > 0.3) { ctx.shadowColor = "rgba(255,70,84,.95)"; ctx.shadowBlur = 12 * fit.s * Math.min(1, r.maxA / 2); }
+        if (r.maxA > 0.18) {
+          ctx.save(); ctx.globalAlpha = Math.min(0.55, 0.12 + r.maxA * 0.1);
+          ctx.strokeStyle = "rgba(244,247,251,.95)"; ctx.lineWidth = th * 0.55;
+          strokePts(r.pts); ctx.restore();
+        }
         const gr = ctx.createLinearGradient(0, y0 - th, 0, y0 + th);
         gr.addColorStop(0, "#6e737c"); gr.addColorStop(0.35, "#f4f6fa"); gr.addColorStop(0.6, "#b9bfc9"); gr.addColorStop(1, "#4b5059");
         ctx.strokeStyle = r.maxA > 0.3 && look.glow ? "#fff4f0" : r.maxL > 0.3 ? "#dfe4ec" : gr; ctx.lineWidth = th * (1 + 0.025 * r.maxL);
         strokePts(r.pts);
         ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
         windings(r.pts, th, i, t, r.maxA);
+        if (p && active && !active.rest && (active.string | 0) === i) {
+          const fret = active.fret | 0;
+          const xL = 8, xR = fret > 0 ? pressX(fret) : G.nut;
+          ctx.save();
+          ctx.beginPath();
+          for (let k = 0; k <= 40; k++) {
+            const u = k / 40;
+            const x = xL + (xR - xL) * u;
+            const y = y0 + Math.sin(2 * Math.PI * 8 * t + u * Math.PI * 2.2) * 7.2 * Math.sin(Math.PI * u);
+            if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+          }
+          ctx.strokeStyle = "rgba(255,248,248,.95)";
+          ctx.lineWidth = Math.max(2.2, th * 0.9);
+          ctx.shadowColor = "rgba(255,70,84,.9)";
+          ctx.shadowBlur = 8;
+          ctx.stroke();
+          ctx.restore();
+          if (fret > 0) {
+            ctx.save();
+            ctx.strokeStyle = "rgba(255,59,74,.95)";
+            ctx.lineWidth = 2.8;
+            ctx.shadowColor = "rgba(225,6,28,.95)";
+            ctx.shadowBlur = 12;
+            ctx.beginPath(); ctx.arc(pressX(fret), y0, 11, 0, 7); ctx.stroke();
+            ctx.restore();
+          }
+        }
       }
     }
     if (only == null) drawFlashes(t);
@@ -1205,13 +1245,17 @@
       if (!plec) { pick.xi = tx; pick.xm = tx; }
       const F = PHC.finger_hand, P = PHC.pick_hand;
       const dip = (!still && t - lastOnset < 0.09) ? Math.sin(Math.min(1, (t - lastOnset) / 0.09) * Math.PI) * 5 : 0;
-      if (kPick < 0.999) phDraw(ph.finger_hand, F.tip[0], F.tip[1], tx, tyy + dip, phLifeSc("finger_hand"), 78, 1);
+      /* 5.0.0 fingerstyle: thumb anchored on the P-pickup edge, forearm from the upper-right, I/M nearly vertical */
+      if (kPick < 0.999) {
+        const th = F.thumb || F.tip;
+        phDraw(ph.finger_hand, th[0], th[1], thumbX, thumbY + dip * 0.2, phLifeSc("finger_hand"), (F.rot || 16) + reachT * 0.35, 1);
+      }
       if (kPick > 0.003) {
-        /* 4.9.7: full-size pick grip, wrist toward the player, pick tip on the active string, rock with down/up strokes */
+        /* 5.0.0 pick: same upper-right entry, pick tip on the active string, slight rock on down/up strokes */
         const stroke = notes && notes.length ? pickStroke(t, notes, still) : tyy;
-        const rock = clamp((stroke - tyy) * 0.35, -10, 10);
+        const rock = clamp((stroke - tyy) * 0.35, -8, 8);
         const py = plec.tip[1];
-        phDraw(ph.pick_hand, P.tip[0], P.tip[1], plec.tip[0], py, phLifeSc("pick_hand"), 72 + rock, kPick);
+        phDraw(ph.pick_hand, P.tip[0], P.tip[1], plec.tip[0] + 8, py, phLifeSc("pick_hand"), (P.rot || 10) + rock, kPick);
       }
       if (pull.s >= 0 && pull.p > 0.3 && pull.p <= PL.loadPx + 0.01) {
         ctx.save(); setStage(); ctx.beginPath(); ctx.rect(pull.x0 - 9, 0, 18, TH); ctx.clip();
@@ -1565,8 +1609,9 @@
     const A2 = handA(s * sc * 0.82, rot - 2, pn[0], pn[1], xNeck - 20, y);
     if (ph.slap_hand && ph.finger_hand) {
       const S1 = PHC.slap_hand, F1 = PHC.finger_hand;
-      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck - 28, sy + off + 50, phLifeSc("slap_hand"), 0 + 6 * strike, mix * (1 - popMix));
-      if (popMix > 0.02) phDraw(ph.finger_hand, F1.tip[0], F1.tip[1], xNeck - 20, y, phLifeSc("finger_hand"), 78, mix * popMix);
+      /* 5.0.0 slap: forearm from the upper-right, thumb parallel to the strings over the neck edge */
+      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck - 8, sy + off + 8, phLifeSc("slap_hand"), (S1.rot || -22) + 6 * strike, mix * (1 - popMix));
+      if (popMix > 0.02) phDraw(ph.finger_hand, F1.tip[0], F1.tip[1], xNeck - 6, y, phLifeSc("finger_hand"), F1.rot || 14, mix * popMix);
       if (pull.p > 0.5 && mix > 0.5) { ctx.save(); setStage(); ctx.beginPath(); ctx.rect(xNeck - 90, 0, 150, TH); ctx.clip(); drawStrings(t, null, pull.s); ctx.restore(); }
       return;
     }
@@ -1913,24 +1958,14 @@
     if (press >= 0 && vOn > 0) { bend.s = string; bend.a = 2.4 * vib5; bend.x = info[press].tip[0]; }
     dbg.press = press; dbg.tips = info.map((q) => q.tip.map((v) => +v.toFixed(1))); dbg.tg = tg.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]);
     dbg.fretX = shapeNow.frets && press >= 0 ? [+wireB(shapeNow.frets[press]).toFixed(1), +wireB(shapeNow.frets[press] - 1).toFixed(1)] : null; dbg.sy = sy;
-    const phF = ph.fret_hand ? PHC.fret_hand : null;
+    /* 5.0.0: the flat dorsal fret photo read as stiff sausages pointing straight up. Use the articulated
+       fretting rig so fingers 1-2-3-4 arch over the strings, enter from below the neck, and the pressing
+       pad lands just behind the fret wire. */
+    const phF = null;
     let phPl = null;
-    if (phF) {
-      // photoreal fretting hand: rigid place on the pressing tip, then warp every fingertip onto its 1-2-3-4 target
-      const dN = Math.hypot(F_NEU[1][0] - F_NEU[4][0], F_NEU[1][1] - F_NEU[4][1]);
-      const sc = clamp(dN / phF.span, 0.28, 1.4) * 1.04, k0 = press >= 0 ? press : 0;
-      const rot = clamp(tilt * 0.8, -6, 6) + 5;
-      const r = rot * Math.PI / 180, cr = Math.cos(r), sr = Math.sin(r);
-      const a0 = phF.tips[k0], tgt = info[k0].tip;
-      const solverTips = info.map(function (q) { return q.tip.slice(); });
-      const place = (p) => { const dx = (p[0] - a0[0]) * sc, dy = (p[1] - a0[1]) * sc; return [tgt[0] + cr * dx - sr * dy, tgt[1] + sr * dx + cr * dy]; };
-      phPl = { sc: sc, rot: rot, a0: a0, tgt: tgt, solverTips: solverTips, wrist: phF.wrist || [360, 980] };
-      info.forEach(function (q, i) { q.tip = solverTips[i]; });
-    } else {
     if (peek > 0.03) { drawThumb(A, dt, s, peek, boardTop, grip, tilt); setStage(); } else dbg.thumb = null;
     drawLayer("f_palm", A, 1, { a: 0.5, dx: 9, dy: 14 });
     drawCradle(A, grip, still);
-    }
     // contact: pad shadow + ambient occlusion on the board, the string pressed down to the wood behind the fret wire
     info.forEach(function (q) {
       const k = clamp(1 - q.lift / 0.6, 0, 1);
@@ -2076,11 +2111,14 @@
     mot.actP = sp("actP").to(mot.stillP ? 0 : 1, 6, dt);
     if (mot.actF < 0.002) mot.actF = 0;
     if (mot.actP < 0.002) mot.actP = 0;
-    if (o.playing === false) { for (let i = 0; i < 6; i++) { vib.top[i].length = 0; vib.bot[i].length = 0; } }
+    if (o.playing === false && !(o.keepVib)) { for (let i = 0; i < 6; i++) { vib.top[i].length = 0; vib.bot[i].length = 0; } }
     else if (mot.rest && !mot.wasStill) { ["top", "bot"].forEach((p) => vib[p].forEach((l) => l.forEach((e) => { if (!e.mute) e.mute = t; }))); }
     mot.wasStill = mot.rest;
     // onsets: every note whose time was crossed since the last frame (strums excite each string they brush)
     const tPrev = lastT; lastT = t;
+    if (o.playing !== false && t > tPrev && t - tPrev >= 0.25 && o.note && !o.note.rest) {
+      excite(o.note.string | 0, o.note.fret | 0, t, "finger", 1060, true);
+    }
     if (o.playing !== false && t > tPrev && t - tPrev < 0.25) {
       for (let k = 0; k < notes.length; k++) {
         const n = notes[k];
@@ -2211,8 +2249,33 @@
     if (sy >= 0 && sy <= TH) { const s = near(G.syT, sy, gT); return s < 0 ? null : { panel: "top", string: s, fret: 0 }; }
     return null;
   }
+  const tapGlow = { s: -1, f: 0, until: 0 };
+  function pluckNow(string, fret, kind) {
+    const t = lastT > -1e8 ? lastT : 0;
+    excite(string | 0, fret | 0, t, kind || "finger", 1060, true);
+    tapGlow.s = string | 0; tapGlow.f = fret | 0; tapGlow.until = t + 1.15;
+  }
+  function drawTapGlow(t) {
+    if (tapGlow.s < 0 || t > tapGlow.until) return;
+    const a = Math.max(0, 1 - (tapGlow.until - 1.15 - t) / 1.15);
+    const s = clamp(tapGlow.s, 0, NS - 1);
+    const y = BOT + G.syB[s];
+    const x = tapGlow.f > 0 ? pressX(tapGlow.f) : G.nut - 10;
+    setStage();
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,59,74," + (0.35 + 0.55 * a).toFixed(3) + ")";
+    ctx.lineWidth = 3.2;
+    ctx.shadowColor = "rgba(225,6,28,.9)"; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.stroke();
+    ctx.restore();
+  }
+  const frame0 = frame;
+  frame = function (o) {
+    frame0(o);
+    if (cv && ctx && o) drawTapGlow(o.t || 0);
+  };
   window.XBassStage33 = {
-    mount: mount, frame: frame, resize: resize, setLook: setLook, hit: hit, handArt: handArt, artSpots: function () { return { box: [200, -340, 750, 905], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 2, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 150], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.17), wrist: [TSPOT.p_palm.wrist[0], -92], fing: ["p", "r", "m", "i"].map((f) => PK[f].slice(0, 2).map((v, i) => v + (PK[f][i + 2] - v) * 0.17 * 1.12)), thumb: TH_P1.slice(), side: TSPOT.p_palm.side, tips: [(PK.i[2] + PK.m[2]) / 2, (PK.i[3] + PK.m[3]) / 2] }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
+    mount: mount, frame: frame, resize: resize, setLook: setLook, hit: hit, pluck: pluckNow, handArt: handArt, artSpots: function () { return { box: [200, -340, 750, 905], back: [(PK.i[0] + PK.m[0] + PK.r[0]) / 3 + 2, (PK.i[1] + PK.m[1] + PK.r[1]) / 3 - 150], fingers: PK.m.slice(0, 2).map((v, i) => v + (PK.m[i + 2] - v) * 0.17), wrist: [TSPOT.p_palm.wrist[0], -92], fing: ["p", "r", "m", "i"].map((f) => PK[f].slice(0, 2).map((v, i) => v + (PK[f][i + 2] - v) * 0.17 * 1.12)), thumb: TH_P1.slice(), side: TSPOT.p_palm.side, tips: [(PK.i[2] + PK.m[2]) / 2, (PK.i[3] + PK.m[3]) / 2] }; }, ready: function () { return ready; }, look: look, canvas: function () { return cv; }, geo: G, dbg: dbg,
     motion: function () { return { stillF: mot.stillF, stillP: mot.stillP, rest: mot.rest, actF: mot.actF, actP: mot.actP, energy: motionEnergy() }; }
   };
 })();
