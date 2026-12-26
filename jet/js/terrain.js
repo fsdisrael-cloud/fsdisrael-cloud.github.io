@@ -386,8 +386,8 @@ export async function buildTerrain(lat, lon, { quality = "high", biome = "tropic
       } else {
         const oasisD = Math.hypot(x - 80, z + 40);
         if (d > 0.92) { rawGrid[k] = -10; grid[k] = 0; pos.setY(k, 0); }
-        else if (oasisD < 310) { rawGrid[k] = -2.6; grid[k] = 0; pos.setY(k, 0); }
-        else if (oasisD < 390) { const h = 2.4 + noise(i * 0.05, j * 0.05) * 1.1; grid[k] = h; rawGrid[k] = h; pos.setY(k, h); }
+        else if (oasisD < 332) { rawGrid[k] = -2.6; grid[k] = 0; pos.setY(k, 0); }
+        else if (oasisD < 410) { const h = 2.4 + noise(i * 0.05, j * 0.05) * 1.1; grid[k] = h; rawGrid[k] = h; pos.setY(k, h); }
         else {
           const dune = 8 + 16 * Math.abs(Math.sin(x * 0.0026 + z * 0.0012)) + 12 * noise(i * 0.026, j * 0.024) + 16 * Math.max(0, noise(i * 0.01, j * 0.009) - 0.52);
           const ridge = 14 * Math.max(0, noise(i * 0.015 + 3, j * 0.013) - 0.58);

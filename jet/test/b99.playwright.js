@@ -82,7 +82,7 @@ async function main() {
   {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     attachErrors(page, pageErrors, consoleErrors);
-    await page.goto(`http://127.0.0.1:8765/jet/index.html?v=201a&nocache=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.goto(`http://127.0.0.1:8765/jet/index.html?v=202a&nocache=${Date.now()}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForFunction(() => window.__jet?.game && document.body.classList.contains("gl-ready"), null, { timeout: 90000 });
     await page.waitForTimeout(1200);
     const opening = await page.evaluate(() => ({
@@ -90,7 +90,7 @@ async function main() {
       scrollW: document.documentElement.scrollWidth,
       innerW: innerWidth,
     }));
-    assert.ok(/V 2\.01/.test(opening.ver), "badge " + opening.ver);
+    assert.ok(/V 2\.02/.test(opening.ver), "badge " + opening.ver);
     assert.ok(opening.scrollW <= opening.innerW + 0.5, "right-edge overflow");
     report.opening = opening;
     await page.screenshot({ path: "/tmp/b99_portrait_title.png", type: "png", timeout: 90000 });

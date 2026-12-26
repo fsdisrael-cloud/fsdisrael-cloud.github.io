@@ -1,38 +1,38 @@
 // Ubu game world: flight model, camera, targets, AI, weapons, effects, objectives.
 import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
-import { buildTerrain } from "./terrain.js?v=201a";
-import { createSky } from "./sky.js?v=201a";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=201a";
-import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=201a";
-import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=201a";
+import { buildTerrain } from "./terrain.js?v=202a";
+import { createSky } from "./sky.js?v=202a";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=202a";
+import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=202a";
+import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=202a";
 import { createWrightFlyer } from "./wright.js?v=88c";
 import { createWarbird } from "./warbird.js?v=88c";
 import { createSpacecraft } from "./spacecraft.js?v=88c";
 import { createCinema } from "./cinema.js?v=85a";
-import { createWorldFx } from "./worldfx.js?v=201a";
-import { fogForMission, fogColorFor } from "./glworld.js?v=201a";
+import { createWorldFx } from "./worldfx.js?v=202a";
+import { fogForMission, fogColorFor } from "./glworld.js?v=202a";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
 import { POINTS, LABEL, LABEL1, mulberry32 } from "./missions.js?v=95d";
 import { setQuality, FX as FXQ } from "./tex.js?v=85a";
-import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=201a";
+import { style, patchTerrain, waveAt, createDreamShapes, onStyle, setLake } from "./surreal.js?v=202a";
 import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=87d";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=89a";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
-import { biomeForLevel } from "./biomes.js?v=201a";
-import { createSceneDressing } from "./scenes89.js?v=201a";
+import { biomeForLevel } from "./biomes.js?v=202a";
+import { createSceneDressing } from "./scenes89.js?v=202a";
 import { dressTarget, seatTarget, tickTargetSignature, reseatMoving } from "./targets89.js?v=89p";
 import { attachJetSignature, tickJetSignature, addGiftShaft, tickGiftShaft, corridorGiftPoint } from "./combat89.js?v=89p";
-import { enhanceEjectRig, makeMilitaryChute, setChuteStage, ejectCameraBetweenLegs, ejectCameraChute } from "./eject89.js?v=201a";
-import { createCinemaFx } from "./fx90.js?v=201a";
+import { enhanceEjectRig, makeMilitaryChute, setChuteStage, ejectCameraBetweenLegs, ejectCameraChute } from "./eject89.js?v=202a";
+import { createCinemaFx } from "./fx90.js?v=202a";
 import { dressRedAce, tickRedAce, killCallout, showArcadeCallout, showComboHud, wavePlan, rankForWave, saveBestRun, showWaveBanner, hideWaveBanner } from "./combat90.js?v=91a";
 import { noseCamPose, noseCamFov, boomCamPose } from "./mslcam90.js?v=90a";
-import { createJetFx } from "./jetfx.js?v=201a";
-import { createStormCarrierFx } from "./storm92.js?v=201a";
-import { createMoabFx } from "./moab93.js?v=201a";
-import { readTod } from "./tod93.js?v=201a";
+import { createJetFx } from "./jetfx.js?v=202a";
+import { createStormCarrierFx } from "./storm92.js?v=202a";
+import { createMoabFx } from "./moab93.js?v=202a";
+import { readTod } from "./tod93.js?v=202a";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=88a";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
@@ -802,6 +802,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       for (let j = 0; j < n; j++) {
         const a = (j / n) * Math.PI * 2 + rng() * 0.4, r = 55 + rng() * 55;
         const p = new THREE.Vector3(c.x + Math.cos(a) * r, 0, c.z + Math.sin(a) * r);
+        if (terrain.isWater(p.x, p.z)) continue;
         p.y = groundAt(p.x, p.z) + 0.1;
         const sub = subs[(placed + j) % subs.length];
         const t = addTarget("base", createBaseBuilding(sub), p, { sub });
@@ -825,6 +826,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         const hd = rng() * Math.PI * 2;
         for (let j = 0; j < 3 && i < count; j++, i++) {
           const p = c.clone().add(new THREE.Vector3(Math.sin(hd) * j * 70, 0, Math.cos(hd) * j * 70));
+          if (terrain.isWater(p.x, p.z)) continue;
           p.y = groundAt(p.x, p.z);
           const jp = rng() < 0.4;
           const t = addTarget("tank", jp ? createJeep() : createTank(), p, { heading: hd });
@@ -3279,7 +3281,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const g = new THREE.Group();
       const shMat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
         toneMapped: false,
         uniforms: {
           uTime: { value: 0 }, uCam: { value: new THREE.Vector3() },
@@ -3302,22 +3304,27 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
           void main(){
             vec3 N = normalize(vN);
             vec3 V = normalize(uCam - vWP);
-            float fres = pow(1.0 - abs(dot(N, V)), 1.85);
+            float ndv = abs(dot(N, V));
+            float fres = pow(1.0 - ndv, 3.15);
             vec3 n = normalize(vL);
-            float lon = atan(n.z, n.x);
+            float lon = atan(n.z, n.x) + uTime * 0.18;
             float lat = asin(clamp(n.y, -1.0, 1.0));
-            vec2 hp = vec2(lon * 2.35, lat * 3.15);
-            vec2 cell = hp * 2.15;
+            vec2 hp = vec2(lon * 2.45, lat * 3.25);
+            vec2 cell = hp * 2.25;
             vec2 f = fract(cell) - 0.5;
             float hd = hexDist(f);
-            float hex = smoothstep(0.46, 0.34, hd) * (1.0 - smoothstep(0.34, 0.22, hd));
+            float hex = smoothstep(0.48, 0.36, hd) * (1.0 - smoothstep(0.36, 0.24, hd));
             float scan = 0.5 + 0.5 * sin(lat * 18.0 - uTime * 3.4);
-            vec3 cyan = vec3(0.08, 0.78, 1.22);
-            vec3 ice = vec3(0.28, 0.96, 1.28);
-            vec3 col = mix(cyan, ice, fres * 0.72 + hex * 0.28);
-            col += ice * hex * 0.55;
-            float alpha = (0.028 + fres * 0.30 + hex * 0.20 + scan * 0.03) * uPulse * uFade;
-            gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.46));
+            float hexMask = hex * (0.05 + 0.95 * fres);
+            vec3 cyan = vec3(0.10, 0.86, 1.18);
+            vec3 ice = vec3(0.42, 0.98, 1.28);
+            vec3 col = mix(cyan, ice, fres * 0.82 + hexMask * 0.18);
+            col += ice * hexMask * 0.72;
+            col += ice * scan * fres * 0.08;
+            float alpha = mix(0.09, 0.82, fres);
+            alpha += hexMask * 0.06;
+            alpha *= uPulse * uFade;
+            gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
           }`,
       });
       const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(8.6, 3), shMat);
@@ -3326,8 +3333,29 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       dome.frustumCulled = false;
       dome.renderOrder = 8;
       const rim = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(8.85, 2),
-        new THREE.MeshBasicMaterial({ color: 0x66f0ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.BackSide, toneMapped: false }),
+        new THREE.IcosahedronGeometry(8.85, 3),
+        new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, side: THREE.BackSide, fog: false,
+          blending: THREE.AdditiveBlending, toneMapped: false,
+          uniforms: { uCam: { value: new THREE.Vector3() }, uFade: { value: 1 } },
+          vertexShader: `
+            varying vec3 vN; varying vec3 vWP;
+            void main(){
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }`,
+          fragmentShader: `
+            uniform vec3 uCam; uniform float uFade;
+            varying vec3 vN; varying vec3 vWP;
+            void main(){
+              vec3 N = normalize(vN);
+              vec3 V = normalize(uCam - vWP);
+              float fres = pow(1.0 - abs(dot(N, V)), 2.6);
+              vec3 col = vec3(0.35, 0.95, 1.25);
+              gl_FragColor = vec4(col, fres * 0.72 * uFade);
+            }`,
+        }),
       );
       rim.scale.copy(dome.scale);
       rim.userData.shieldPart = true;
@@ -3336,7 +3364,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       g.userData.shieldPart = true;
       g.frustumCulled = false;
       plane.add(g);
-      shieldFx = { g, dome, rim, mat: shMat };
+      shieldFx = { g, dome, rim, mat: shMat, rimMat: rim.material };
     }
     const pulse = 0.86 + 0.14 * Math.sin(performance.now() * 0.0064);
     const fade = Math.max(0, Math.min(1, shieldFade));
@@ -3348,7 +3376,12 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       shieldFx.mat.uniforms.uPulse.value = pulse;
       shieldFx.mat.uniforms.uFade.value = fade;
     }
-    if (shieldFx.rim?.material) shieldFx.rim.material.opacity = 0.10 + 0.10 * pulse * fade;
+    if (shieldFx.rimMat?.uniforms) {
+      shieldFx.rimMat.uniforms.uCam.value.copy(camera.position);
+      shieldFx.rimMat.uniforms.uFade.value = fade * pulse;
+    } else if (shieldFx.rim?.material && shieldFx.rim.material.opacity != null) {
+      shieldFx.rim.material.opacity = 0.04 + 0.06 * pulse * fade;
+    }
   }
   function landCombat(dt) {
     const allowed = L.weapons;
@@ -5733,6 +5766,77 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
         }
         updatePlaneTransform(); snapCamera();
         return { ccip: !!ccip, bombs: player.bombs, moabs };
+      },
+      b202OasisAudit: () => sceneDress.oasisAudit?.() || { inWater: -1 },
+      b202Desert: () => {
+        if (!player) return null;
+        ops = null;
+        try { setCraft("jet"); } catch { /* ignore */ }
+        setView("chase");
+        const w = terrain?.center || center;
+        player.pos.set(w.x + 40, 0, w.z + 460);
+        player.pos.y = Math.max(groundAt(player.pos.x, player.pos.z) + 132, 140);
+        player.yaw = 0.08; player.pitch = -0.30; player.bank = 0.06;
+        player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.06, "YXZ"));
+        player.speed = 168; throttle = 0.7;
+        gearWant = 0; gearAnim = 0; plane.userData.setGear?.(0);
+        hideMuzzleFlash();
+        updatePlaneTransform();
+        const ox = w.x + 80, oz = w.z - 40;
+        camera.position.set(ox - 160, 48, oz + 410);
+        camera.up.set(0, 1, 0);
+        camera.fov = 52;
+        camera.lookAt(ox + 20, 70, oz - 180);
+        camera.updateProjectionMatrix();
+        return { oasis: true, y: Math.round(player.pos.y), audit: sceneDress.oasisAudit?.() };
+      },
+      b202Shield: () => {
+        if (!player) return null;
+        ops = null; shieldT = 8; shieldFade = 1;
+        setView("chase");
+        player.yaw = 0.22; player.pitch = 0.08; player.bank = 0.18;
+        player.q.setFromEuler(_eu.set(player.pitch, player.yaw, 0.18, "YXZ"));
+        player.speed = 188; throttle = 0.72;
+        inspectDist = 14;
+        hideMuzzleFlash();
+        updatePlaneTransform(); snapCamera();
+        tickShieldFx(0.016);
+        const f = fwdFrom(player.yaw, player.pitch, V()), r = V().set(-f.z, 0, f.x);
+        camera.position.copy(player.pos).addScaledVector(f, -22).addScaledVector(r, 16);
+        camera.position.y += 6.2;
+        camera.lookAt(player.pos.x + f.x * 4, player.pos.y + 0.6, player.pos.z + f.z * 4);
+        camera.fov = 48; camera.updateProjectionMatrix();
+        return { shield: shieldT, fade: shieldFade };
+      },
+      b202Moab: () => {
+        if (!player) return null;
+        ops = null;
+        setView("chase");
+        const w = terrain?.center || center;
+        const p = new THREE.Vector3(w.x - 180, 0, w.z + 160);
+        p.y = Math.max(2, groundAt(p.x, p.z));
+        try { moabFx.clear?.(); } catch { /* ignore */ }
+        try { moabFx.detonate(p, p.y); } catch { /* ignore */ }
+        blast(p, 520, 140);
+        try { moabFx.update(1.72); } catch { /* ignore */ }
+        camCut = null;
+        camera.position.set(p.x + 250, p.y + 118, p.z + 340);
+        camera.up.set(0, 1, 0);
+        camera.fov = 46;
+        camera.lookAt(p.x, p.y + 128, p.z);
+        camera.updateProjectionMatrix();
+        lastMoab = p.clone();
+        return { live: moabFx.live(), at: p.toArray() };
+      },
+      b202MoabCam: () => {
+        const p = lastMoab;
+        if (!p) return null;
+        camera.position.set(p.x + 250, p.y + 118, p.z + 340);
+        camera.up.set(0, 1, 0);
+        camera.fov = 46;
+        camera.lookAt(p.x, p.y + 128, p.z);
+        camera.updateProjectionMatrix();
+        return { live: moabFx.live(), at: p.toArray() };
       },
       b201Desert: () => {
         if (!player) return null;

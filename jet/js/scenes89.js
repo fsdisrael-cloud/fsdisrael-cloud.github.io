@@ -1,9 +1,9 @@
-// Build 89: selectable terrains — City Bombing, Desert Oasis, Island Archipelago, Storm Carrier.
+// Build 202: selectable terrains — sculpted Desert Oasis cliffs, clean lake shore, City / Island / Carrier.
 import * as THREE from "three";
-import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=201a";
+import { makeOasisLakeMaterial, tickOasisLake } from "./fx90.js?v=202a";
 import { makeTree, pickTreeKind, dryLand } from "./trees93.js?v=93e";
-import { applyTodToRun } from "./tod93.js?v=201a";
-import { createTank, createSamSite } from "./models.js?v=201a";
+import { applyTodToRun } from "./tod93.js?v=202a";
+import { createTank, createSamSite } from "./models.js?v=202a";
 
 export const SCENE_PRESETS = [
   { id: "island", name: "ISLAND ARCHIPELAGO", biome: "tropical", carrier: false, time: "day", weather: "clear", place: { name: "Kauai coast", lat: 22.1, lon: -159.5, sea: true, biome: "valley" } },
@@ -161,37 +161,148 @@ function craneMesh() {
   return g;
 }
 
-function mesaMesh(r, h) {
-  const g = new THREE.Group();
-  const layers = [
-    { w: r * 2.55, d: r * 1.85, ht: h * 0.34, y: 0, col: 0x9a341c, yaw: 0.12 },
-    { w: r * 2.05, d: r * 1.48, ht: h * 0.28, y: h * 0.32, col: 0xc24a28, yaw: -0.18 },
-    { w: r * 1.52, d: r * 1.12, ht: h * 0.24, y: h * 0.58, col: 0x8a2c18, yaw: 0.22 },
-    { w: r * 1.08, d: r * 0.82, ht: h * 0.18, y: h * 0.80, col: 0xd06034, yaw: -0.08 },
-  ];
-  for (const L of layers) {
-    const m = new THREE.Mesh(
-      new THREE.BoxGeometry(L.w, L.ht, L.d),
-      new THREE.MeshStandardMaterial({ color: L.col, roughness: 0.93, metalness: 0.03 })
-    );
-    m.position.y = L.y + L.ht * 0.5;
-    m.rotation.y = L.yaw;
-    g.add(m);
-    const cliff = new THREE.Mesh(
-      new THREE.BoxGeometry(L.w * 0.18, L.ht * 0.96, L.d * 0.22),
-      new THREE.MeshStandardMaterial({ color: 0x6e2414, roughness: 0.96 })
-    );
-    cliff.position.set(L.w * 0.40, L.y + L.ht * 0.48, L.d * 0.36);
-    cliff.rotation.y = L.yaw;
-    g.add(cliff);
+function sandstoneStrataTexture(seed = 1) {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#b86a3c";
+  g.fillRect(0, 0, 256, 512);
+  for (let y = 0; y < 512; y++) {
+    const wave = Math.sin(y * 0.045 + seed) * 10 + Math.sin(y * 0.11 + seed * 1.7) * 6;
+    const r = 168 + wave + hash(y, seed) * 16;
+    const gg = 92 + wave * 0.45 + hash(y, seed + 2) * 12;
+    const b = 48 + hash(y, seed + 4) * 10;
+    g.fillStyle = `rgba(${r | 0},${gg | 0},${b | 0},0.55)`;
+    g.fillRect(0, y, 256, 1);
   }
-  const cap = new THREE.Mesh(
-    new THREE.BoxGeometry(r * 0.98, 3.4, r * 0.74),
-    new THREE.MeshStandardMaterial({ color: 0xc86a3c, roughness: 0.92 })
-  );
-  cap.position.y = h * 0.96;
-  g.add(cap);
+  for (let i = 0; i < 90; i++) {
+    const x = hash(i, seed) * 256, y = hash(i + 3, seed) * 512;
+    const w = 8 + hash(i, 7) * 28, h = 10 + hash(i, 9) * 36;
+    g.fillStyle = `rgba(${120 + hash(i, 2) * 50 | 0},${58 + hash(i, 4) * 30 | 0},28,${0.10 + hash(i, 5) * 0.16})`;
+    g.fillRect(x, y, w, h);
+  }
+  for (let i = 0; i < 40; i++) {
+    g.strokeStyle = `rgba(78,36,18,${0.12 + hash(i, seed) * 0.16})`;
+    g.lineWidth = 1 + hash(i, 3);
+    g.beginPath();
+    const x = hash(i, 8) * 256;
+    g.moveTo(x, 0);
+    g.bezierCurveTo(x + 12, 160, x - 10, 340, x + 6, 512);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2.2, 1.8);
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+function sandstoneMaterial(seed = 1) {
+  const map = sandstoneStrataTexture(seed);
+  const m = new THREE.MeshStandardMaterial({
+    map, color: 0xffffff, roughness: 0.94, metalness: 0.02, bumpMap: map, bumpScale: 9.5,
+  });
+  m.userData.own = 1;
+  return m;
+}
+
+function displaceRock(geo, seed, amp, ridgeFreq = 5) {
+  const pos = geo.attributes.position;
+  geo.computeBoundingBox();
+  const y0 = geo.boundingBox.min.y, y1 = geo.boundingBox.max.y;
+  const span = Math.max(1, y1 - y0);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const rad = Math.hypot(x, z);
+    if (rad < 0.04) continue;
+    const ang = Math.atan2(z, x);
+    const yn = (y - y0) / span;
+    const n1 = hash(Math.floor((ang + Math.PI) * 6.4) + seed, Math.floor(yn * 9) + seed);
+    const n2 = hash(Math.floor((ang + Math.PI) * 14.2) - seed, Math.floor(yn * 13) + 3);
+    const ridge = Math.sin(ang * ridgeFreq + seed * 0.7) * 0.18
+      + Math.sin(ang * (ridgeFreq + 3.4) - yn * 4.2) * 0.11
+      + Math.sin(ang * 2.2 + yn * 6.5 + seed) * 0.08;
+    const taperJitter = 1 - yn * 0.08;
+    const k = (1 + ridge + (n1 - 0.5) * amp + (n2 - 0.5) * amp * 0.55) * taperJitter;
+    const yLift = (n2 - 0.5) * amp * 7.5 + Math.sin(ang * 3.1 + seed) * amp * 3.2;
+    pos.setXYZ(i, x * k, y + yLift, z * k);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function sculptedButteGeometry(r, h, seed = 1) {
+  const radial = 40, stacks = 18;
+  const topR = r * 0.58, botR = r * 1.38;
+  const geo = new THREE.CylinderGeometry(topR, botR, h, radial, stacks, false);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const rad0 = Math.hypot(x, z);
+    const yn = (y + h * 0.5) / h;
+    if (rad0 < 0.02) {
+      pos.setY(i, y + Math.sin(seed) * 1.2);
+      continue;
+    }
+    const ang = Math.atan2(z, x);
+    const lobe = 0.14 * Math.sin(ang * 3.0 + seed) + 0.09 * Math.sin(ang * 5.6 - yn * 2.4 + seed);
+    const crack = 0.06 * Math.sin(ang * 8.5 + yn * 5.0);
+    const n = (hash(Math.floor((ang + Math.PI) * 7) + seed, Math.floor(yn * 10) + 2) - 0.5) * 0.16;
+    const k = 1 + lobe + crack + n;
+    const yy = y + Math.sin(ang * 3.4 + seed) * h * 0.025;
+    pos.setXYZ(i, Math.cos(ang) * rad0 * k, yy, Math.sin(ang) * rad0 * k);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function mesaMesh(r, h, seed = 1) {
+  const g = new THREE.Group();
+  g.name = "sandstoneButte202";
+  const mat = sandstoneMaterial(seed);
+  const body = new THREE.Mesh(sculptedButteGeometry(r, h, seed), mat);
+  body.rotation.y = hash(seed, 2) * 0.8;
+  g.add(body);
+  const spur = new THREE.Mesh(sculptedButteGeometry(r * 0.46, h * 0.62, seed + 11), mat);
+  spur.position.set(r * 0.72, 0, r * 0.18);
+  spur.rotation.y = 0.7;
+  g.add(spur);
+  for (let i = 0; i < 3; i++) {
+    const hr = r * (0.16 + hash(seed, i + 8) * 0.10);
+    const hh = h * (0.34 + hash(seed, i + 9) * 0.28);
+    const hoodoo = new THREE.Mesh(sculptedButteGeometry(hr, hh, seed + 40 + i), mat);
+    const a = 0.6 + i * 1.9 + hash(seed, i) * 0.4;
+    hoodoo.position.set(Math.cos(a) * r * 1.18, 0, Math.sin(a) * r * 1.05);
+    g.add(hoodoo);
+  }
+  g.userData.foot = r * 1.85;
   return g;
+}
+
+function tentMesh(seed = 1) {
+  const g = new THREE.Group();
+  const cloth = new THREE.MeshStandardMaterial({ color: seed % 2 ? 0xc4a06a : 0xb88850, roughness: 0.86 });
+  const canvas = new THREE.Mesh(new THREE.ConeGeometry(7.4, 6.2, 4, 1), cloth);
+  canvas.position.y = 3.1;
+  canvas.rotation.y = Math.PI / 4;
+  g.add(canvas);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 6.6, 5), new THREE.MeshStandardMaterial({ color: 0x5a3a22 }));
+  pole.position.y = 3.3;
+  g.add(pole);
+  g.userData.kind = "tent";
+  return g;
+}
+
+function boulderMesh(seed = 1) {
+  const geo = displaceRock(new THREE.DodecahedronGeometry(3.4 + hash(seed, 2) * 2.8, 1), seed + 5, 0.28, 4);
+  const m = new THREE.Mesh(geo, sandstoneMaterial(seed + 3));
+  m.scale.set(1.15, 0.72 + hash(seed, 4) * 0.28, 1.05);
+  m.userData.kind = "boulder";
+  return m;
 }
 
 function duneMesh(len, h, w, col = 0xd8a85a) {
@@ -386,25 +497,32 @@ export function createSceneDressing(scene) {
   function addDesert(terrain) {
     const { center, half, heightAt, isWater } = terrain;
     const oasisR = 320;
+    const lakeMargin = 56;
     const ox = center.x + 80, oz = center.z - 40;
+    const lakeKeep = oasisR + lakeMargin;
+    const inLake = (x, z, extra = 0) => Math.hypot(x - ox, z - oz) <= lakeKeep + extra;
+    const drySpot = (x, z, extra = 0) => !inLake(x, z, extra) && !isWater(x, z) && dryLand(terrain, x, z, 1.45);
     const lake = new THREE.Mesh(
-      new THREE.CircleGeometry(oasisR, 64),
+      new THREE.CircleGeometry(oasisR, 72),
       makeOasisLakeMaterial()
     );
     lake.name = "oasisLake90";
+    lake.userData.shore = 1;
     lake.rotation.x = -Math.PI / 2;
     lake.position.set(ox, 1.45, oz);
     root.add(lake);
-    oasis = { x: ox, z: oz, r: oasisR, lake };
-    const shore = new THREE.Mesh(new THREE.RingGeometry(oasisR * 0.88, oasisR * 1.28, 64), new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: 0.82 }));
-    shore.rotation.x = -Math.PI / 2; shore.position.set(ox, 1.55, oz); root.add(shore);
-    const sandShelf = new THREE.Mesh(new THREE.RingGeometry(oasisR * 1.22, oasisR * 1.62, 64), new THREE.MeshStandardMaterial({ color: 0xd8b06a, roughness: 0.94 }));
-    sandShelf.rotation.x = -Math.PI / 2; sandShelf.position.set(ox, 1.62, oz); root.add(sandShelf);
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * Math.PI * 2 + hash(i, 2) * 0.28;
-      const r = oasisR * (1.06 + hash(i, 4) * 0.26);
+    oasis = { x: ox, z: oz, r: oasisR, lake, margin: lakeMargin };
+    const wetSand = new THREE.Mesh(new THREE.RingGeometry(oasisR * 0.98, oasisR + 18, 72), new THREE.MeshStandardMaterial({ color: 0xc4a066, roughness: 0.88 }));
+    wetSand.rotation.x = -Math.PI / 2; wetSand.position.set(ox, 1.52, oz); wetSand.userData.shore = 1; wetSand.name = "oasisWetSand"; root.add(wetSand);
+    const shore = new THREE.Mesh(new THREE.RingGeometry(oasisR + 12, oasisR + 46, 72), new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: 0.82 }));
+    shore.rotation.x = -Math.PI / 2; shore.position.set(ox, 1.56, oz); shore.userData.shore = 1; shore.name = "oasisPalmBand"; root.add(shore);
+    const sandShelf = new THREE.Mesh(new THREE.RingGeometry(oasisR + 38, oasisR + 118, 72), new THREE.MeshStandardMaterial({ color: 0xd8b06a, roughness: 0.94 }));
+    sandShelf.rotation.x = -Math.PI / 2; sandShelf.position.set(ox, 1.62, oz); sandShelf.userData.shore = 1; sandShelf.name = "oasisSandBank"; root.add(sandShelf);
+    for (let i = 0; i < 84; i++) {
+      const a = (i / 84) * Math.PI * 2 + hash(i, 2) * 0.22;
+      const r = lakeKeep + 8 + hash(i, 4) * 52;
       const x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
-      if (!dryLand(terrain, x, z, 1.45)) continue;
+      if (!drySpot(x, z)) continue;
       const h = heightAt(x, z);
       if (h <= 1.5) continue;
       const tree = palmTree(i + 11);
@@ -412,112 +530,186 @@ export function createSceneDressing(scene) {
       tree.rotation.y = a + hash(i, 7) * 1.4;
       tree.rotation.z = (hash(i, 8) - 0.5) * 0.16;
       tree.scale.setScalar(1.45 + hash(i, 6) * 1.05);
+      tree.userData.kind = "palm";
       root.add(tree);
+    }
+    for (let c = 0; c < 8; c++) {
+      const a0 = (c / 8) * Math.PI * 2 + 0.18;
+      for (let k = 0; k < 4; k++) {
+        const a = a0 + (k - 1.5) * 0.07;
+        const r = lakeKeep + 14 + k * 7;
+        const x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
+        if (!drySpot(x, z)) continue;
+        const tree = palmTree(80 + c * 5 + k);
+        tree.position.set(x, Math.max(1.7, heightAt(x, z)), z);
+        tree.rotation.y = a;
+        tree.scale.setScalar(1.7 + hash(c, k) * 0.7);
+        tree.userData.kind = "palm";
+        root.add(tree);
+      }
     }
     for (let i = 0; i < 28; i++) {
       const a = hash(i, 31) * Math.PI * 2;
       const rad = 480 + hash(i, 32) * 1100;
       const x = center.x + Math.cos(a) * rad, z = center.z + Math.sin(a) * rad;
-      if (isWater(x, z) || Math.hypot(x - ox, z - oz) < oasisR + 70) continue;
+      if (!drySpot(x, z, 40)) continue;
       const dune = duneMesh(120 + hash(i, 33) * 150, 18 + hash(i, 34) * 22, 58 + hash(i, 35) * 70, i % 2 ? 0xc48432 : 0xd49a40);
       dune.position.set(x, Math.max(1.2, heightAt(x, z) - 0.6), z);
       dune.rotation.y = a + hash(i, 36);
+      dune.userData.kind = "dune";
       root.add(dune);
     }
-    for (let i = 0; i < 40; i++) {
-      const a = hash(i, 8) * Math.PI * 2, r = oasisR * (0.7 + hash(i, 9) * 0.28);
+    for (let i = 0; i < 36; i++) {
+      const a = hash(i, 8) * Math.PI * 2, r = lakeKeep + 4 + hash(i, 9) * 18;
+      const x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
+      if (inLake(x, z, -8)) continue;
       const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3.4 + hash(i, 10) * 1.6, 4), new THREE.MeshStandardMaterial({ color: 0x4a8a32 }));
-      reed.position.set(ox + Math.cos(a) * r, 2.6, oz + Math.sin(a) * r);
+      reed.position.set(x, 2.6, z);
+      reed.userData.kind = "reed";
       root.add(reed);
     }
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2 + 0.28;
-      const rad = 540 + (i % 4) * 160;
+      const rad = 620 + (i % 4) * 170;
       const x = center.x + Math.cos(a) * rad, z = center.z + Math.sin(a) * rad;
-      if (isWater(x, z)) continue;
-      const mesa = mesaMesh(142 + (i % 3) * 38, 78 + (i % 4) * 18);
+      const mesaR = 118 + (i % 3) * 26;
+      if (!drySpot(x, z, mesaR * 1.7)) continue;
+      const mesa = mesaMesh(mesaR, 188 + (i % 4) * 28, i + 3);
       mesa.position.set(x, heightAt(x, z), z);
       mesa.rotation.y = a * 0.4;
+      mesa.userData.kind = "mesa";
+      root.add(mesa);
+    }
+    const vista = [
+      [ox - 40, oz - 560, 132, 236, 31],
+      [ox + 280, oz - 520, 124, 214, 32],
+      [ox - 340, oz - 500, 118, 198, 33],
+      [ox + 520, oz + 80, 112, 186, 34],
+    ];
+    for (const [x, z, mesaR, mh, seed] of vista) {
+      if (!drySpot(x, z, mesaR * 1.95)) continue;
+      const mesa = mesaMesh(mesaR, mh, seed);
+      mesa.position.set(x, heightAt(x, z), z);
+      mesa.rotation.y = hash(seed, 2) * 1.4;
+      mesa.userData.kind = "mesa";
       root.add(mesa);
     }
     // fortified desert airbase + radar / tank / SAM batteries
     const bx = center.x - 520, bz = center.z + 380, bh = heightAt(bx, bz);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(180, 1.2, 90), new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 0.8 }));
-    pad.position.set(bx, bh + 0.6, bz); root.add(pad);
-    const hang = new THREE.Mesh(new THREE.BoxGeometry(48, 16, 28), new THREE.MeshStandardMaterial({ color: 0x6a5a40, roughness: 0.7 }));
-    hang.position.set(bx - 30, bh + 8, bz); root.add(hang);
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(8, 22, 8), new THREE.MeshStandardMaterial({ color: 0x5a5040 }));
-    tower.position.set(bx + 50, bh + 11, bz + 20); root.add(tower);
-    const radar = radarStation();
-    radar.position.set(center.x + 460, heightAt(center.x + 460, center.z + 280), center.z + 280);
-    root.add(radar);
-    const radar2 = radarStation();
-    radar2.position.set(center.x - 280, heightAt(center.x - 280, center.z - 520), center.z - 520);
-    radar2.rotation.y = 0.8;
-    root.add(radar2);
+    if (!inLake(bx, bz, 90)) {
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(180, 1.2, 90), new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 0.8 }));
+      pad.position.set(bx, bh + 0.6, bz); pad.userData.kind = "base"; root.add(pad);
+      const hang = new THREE.Mesh(new THREE.BoxGeometry(48, 16, 28), new THREE.MeshStandardMaterial({ color: 0x6a5a40, roughness: 0.7 }));
+      hang.position.set(bx - 30, bh + 8, bz); hang.userData.kind = "base"; root.add(hang);
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(8, 22, 8), new THREE.MeshStandardMaterial({ color: 0x5a5040 }));
+      tower.position.set(bx + 50, bh + 11, bz + 20); tower.userData.kind = "base"; root.add(tower);
+    }
+    const placeRadar = (rx, rz, yaw = 0) => {
+      if (!drySpot(rx, rz, 24)) return;
+      const radar = radarStation();
+      radar.position.set(rx, heightAt(rx, rz), rz);
+      radar.rotation.y = yaw;
+      radar.userData.kind = "radar";
+      root.add(radar);
+    };
+    placeRadar(center.x + 460, center.z + 280, 0);
+    placeRadar(center.x - 280, center.z - 520, 0.8);
     for (let i = 0; i < 4; i++) {
       try {
-        const tank = createTank(false);
         const tx = bx + 70 + (i % 2) * 28, tz = bz - 50 - Math.floor(i / 2) * 26;
+        if (!drySpot(tx, tz, 12)) continue;
+        const tank = createTank(false);
         tank.position.set(tx, heightAt(tx, tz), tz);
         tank.rotation.y = 0.4 + i * 0.3;
         tank.scale.multiplyScalar(1.15);
+        tank.userData.kind = "tank";
         root.add(tank);
       } catch { /* ignore */ }
     }
     for (let i = 0; i < 3; i++) {
       try {
-        const sam = createSamSite();
         const sx = center.x + 220 + i * 70, sz = center.z + 520;
+        if (!drySpot(sx, sz, 16)) continue;
+        const sam = createSamSite();
         sam.position.set(sx, heightAt(sx, sz), sz);
         sam.rotation.y = -0.4 + i * 0.25;
+        sam.userData.kind = "sam";
         root.add(sam);
       } catch { /* ignore */ }
     }
+    for (let i = 0; i < 6; i++) {
+      const a = 0.4 + i * 1.02;
+      const r = lakeKeep + 70 + hash(i, 41) * 90;
+      const x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
+      if (!drySpot(x, z, 10)) continue;
+      const tent = tentMesh(i + 2);
+      tent.position.set(x, heightAt(x, z), z);
+      tent.rotation.y = a + 0.4;
+      root.add(tent);
+    }
+    for (let i = 0; i < 18; i++) {
+      const a = hash(i, 51) * Math.PI * 2;
+      const r = lakeKeep + 24 + hash(i, 52) * 260;
+      const x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
+      if (!drySpot(x, z, 8)) continue;
+      const b = boulderMesh(i + 7);
+      b.position.set(x, heightAt(x, z) + 1.1, z);
+      b.rotation.y = a;
+      root.add(b);
+    }
 
+    const walkR = lakeKeep + 18;
     for (let i = 0; i < 5; i++) {
       const c = camelMesh();
       const a = (i / 5) * Math.PI * 2;
-      c.position.set(ox + Math.cos(a) * (oasisR + 22), 1.6, oz + Math.sin(a) * (oasisR + 22));
+      c.position.set(ox + Math.cos(a) * walkR, 1.6, oz + Math.sin(a) * walkR);
       c.scale.multiplyScalar(2.6);
+      c.userData.kind = "camel";
       root.add(c);
-      animals.push({ obj: c, kind: "camel", a, r: oasisR + 20 + i * 5, spd: 0.08 + i * 0.01, ox, oz });
+      animals.push({ obj: c, kind: "camel", a, r: walkR + i * 4, spd: 0.08 + i * 0.01, ox, oz });
     }
     const shoreCamels = [
-      [ox - 150, oz + 150],
-      [ox - 95, oz + 118],
-      [ox + 130, oz + 132],
-      [ox + 175, oz + 168],
+      [ox - (lakeKeep + 28), oz + 36],
+      [ox - (lakeKeep + 52), oz - 18],
+      [ox + (lakeKeep + 34), oz + 22],
+      [ox + (lakeKeep + 60), oz - 40],
     ];
     for (const [cx, cz] of shoreCamels) {
+      if (!drySpot(cx, cz, 8)) continue;
       const c = camelMesh();
       c.position.set(cx, Math.max(1.6, heightAt(cx, cz)), cz);
       c.scale.multiplyScalar(2.8);
       c.rotation.y = 1.1;
+      c.userData.kind = "camel";
       root.add(c);
     }
-    for (const [gx, gz] of [[ox - 175, oz + 175], [ox + 155, oz + 190]]) {
+    for (const [gx, gz] of [[ox - (lakeKeep + 40), oz + 70], [ox + (lakeKeep + 46), oz + 64]]) {
+      if (!drySpot(gx, gz, 8)) continue;
       const gzMesh = gazelleMesh();
       gzMesh.position.set(gx, Math.max(1.6, heightAt(gx, gz)), gz);
       gzMesh.scale.multiplyScalar(2.6);
+      gzMesh.userData.kind = "gazelle";
       root.add(gzMesh);
     }
     for (let i = 0; i < 3; i++) {
       const gz = gazelleMesh();
       gz.scale.multiplyScalar(3.6);
+      gz.userData.kind = "gazelle";
       root.add(gz);
-      animals.push({ obj: gz, kind: "gazelle", a: 1.55 + i * 0.18, r: oasisR + 10, spd: 0.07, ox, oz });
+      animals.push({ obj: gz, kind: "gazelle", a: 1.55 + i * 0.18, r: walkR + 8, spd: 0.07, ox, oz });
     }
     for (let i = 0; i < 6; i++) {
       const gz = gazelleMesh();
       const a = (i / 6) * Math.PI * 2 + 0.5;
-      gz.position.set(ox + Math.cos(a) * (oasisR + 48), 1.6, oz + Math.sin(a) * (oasisR + 48));
+      gz.position.set(ox + Math.cos(a) * (walkR + 28), 1.6, oz + Math.sin(a) * (walkR + 28));
       gz.scale.multiplyScalar(2.8);
+      gz.userData.kind = "gazelle";
       root.add(gz);
-      animals.push({ obj: gz, kind: "gazelle", a, r: oasisR + 44 + i * 6, spd: 0.16 + i * 0.02, ox, oz });
+      animals.push({ obj: gz, kind: "gazelle", a, r: walkR + 26 + i * 5, spd: 0.16 + i * 0.02, ox, oz });
     }
     for (let i = 0; i < 8; i++) {
       const b = birdMesh();
+      b.userData.kind = "bird";
       root.add(b);
       animals.push({ obj: b, kind: "bird", a: i, r: 90 + i * 18, spd: 0.35 + i * 0.04, ox, oz, y: 38 + i * 4 });
     }
@@ -561,5 +753,23 @@ export function createSceneDressing(scene) {
     }
   }
 
-  return { root, build, update, clear, oasis: () => oasis, biome: () => biomeId };
+  function oasisAudit() {
+    if (!oasis) return { inWater: -1, checked: 0 };
+    let inWater = 0, checked = 0;
+    const hits = [];
+    for (const child of root.children) {
+      if (child.userData?.shore || child.name === "oasisLake90") continue;
+      if (child.userData?.kind === "bird") continue;
+      const x = child.position.x, z = child.position.z;
+      const d = Math.hypot(x - oasis.x, z - oasis.z);
+      checked++;
+      if (d <= oasis.r + 8) {
+        inWater++;
+        hits.push({ kind: child.userData?.kind || child.name || child.type, d: +d.toFixed(1) });
+      }
+    }
+    return { inWater, checked, hits, lakeR: oasis.r, margin: oasis.margin };
+  }
+
+  return { root, build, update, clear, oasis: () => oasis, biome: () => biomeId, oasisAudit };
 }
