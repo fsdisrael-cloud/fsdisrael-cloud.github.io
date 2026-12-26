@@ -124,17 +124,18 @@ export function makeMilitaryChute() {
   g.add(vent);
   const pts = [];
   const base = R * Math.sin(Math.PI * 0.50), by = R * Math.cos(Math.PI * 0.50) * (H / R);
+  const shoulderY = -7.28;
   for (let i = 0; i < N; i++) {
     const a = ((i + 0.5) / N) * Math.PI * 2;
-    pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.22 : -0.22), -8.35, 0.04));
+    pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.24 : -0.24), shoulderY, 0.02));
   }
   const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xefece2, transparent: true, opacity: 0.92 }));
   lines.frustumCulled = false;
   g.add(lines);
   const riserM = new THREE.MeshStandardMaterial({ color: 0x2a2c28, roughness: 0.55 });
-  const riserL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.85, 6), riserM);
-  riserL.position.set(-0.22, -8.85, 0.02); g.add(riserL);
-  const riserR = riserL.clone(); riserR.position.x = 0.22; g.add(riserR);
+  const riserL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.42, 6), riserM);
+  riserL.position.set(-0.24, shoulderY - 0.18, 0.02); g.add(riserL);
+  const riserR = riserL.clone(); riserR.position.x = 0.24; g.add(riserR);
   g.userData = { lines, stage: 0 };
   return g;
 }

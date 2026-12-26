@@ -54,12 +54,12 @@ function windowTexture(night) {
   const c = document.createElement("canvas");
   c.width = 128; c.height = 256;
   const g = c.getContext("2d");
-  g.fillStyle = night ? "#0c121c" : "#8aa0b4";
+  g.fillStyle = night ? "#070b12" : "#8aa0b4";
   g.fillRect(0, 0, 128, 256);
   for (let y = 6; y < 250; y += 10) {
     for (let x = 6; x < 122; x += 10) {
-      const lit = hash(x * 0.17, y * 0.11) > (night ? 0.22 : 0.42);
-      if (night) g.fillStyle = lit ? (hash(x, y) > 0.5 ? "#ffe7a0" : "#d8f0ff") : "#121820";
+      const lit = hash(x * 0.17, y * 0.11) > (night ? 0.18 : 0.42);
+      if (night) g.fillStyle = lit ? (hash(x, y) > 0.5 ? "#ffd27a" : "#e8f6ff") : "#0a0e14";
       else g.fillStyle = lit ? (hash(x, y) > 0.45 ? "#d8eef8" : "#9ec4dc") : "#6a7c8c";
       g.fillRect(x, y, 6, 6);
     }
@@ -214,16 +214,16 @@ export function createSceneDressing(scene) {
     const { center, half, heightAt, isWater } = terrain;
     const tex = windowTexture(night);
     const mats = night ? [
-      new THREE.MeshStandardMaterial({ map: tex, color: 0x6a7380, roughness: 0.28, metalness: 0.62, emissive: 0xffc878, emissiveIntensity: 0.55 }),
-      new THREE.MeshStandardMaterial({ map: tex, color: 0x8a9098, roughness: 0.42, metalness: 0.38, emissive: 0xd8e8ff, emissiveIntensity: 0.42 }),
-      new THREE.MeshStandardMaterial({ map: tex, color: 0xc8b89a, roughness: 0.55, metalness: 0.18, emissive: 0xffd090, emissiveIntensity: 0.28 }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x121820, roughness: 0.62, metalness: 0.28, emissive: 0xffc060, emissiveIntensity: 1.15, emissiveMap: tex }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x10161e, roughness: 0.58, metalness: 0.32, emissive: 0xd8ecff, emissiveIntensity: 0.95, emissiveMap: tex }),
+      new THREE.MeshStandardMaterial({ map: tex, color: 0x16140f, roughness: 0.70, metalness: 0.12, emissive: 0xffd090, emissiveIntensity: 0.82, emissiveMap: tex }),
     ] : [
       new THREE.MeshStandardMaterial({ map: tex, color: 0xb8c8d4, roughness: 0.18, metalness: 0.72, emissive: 0x1a2834, emissiveIntensity: 0.08 }),
       new THREE.MeshStandardMaterial({ map: tex, color: 0xd4d0c6, roughness: 0.62, metalness: 0.08, emissive: 0x000000, emissiveIntensity: 0 }),
       new THREE.MeshStandardMaterial({ map: tex, color: 0xc8c2b4, roughness: 0.58, metalness: 0.1, emissive: 0x000000, emissiveIntensity: 0 }),
     ];
     mats.forEach((m) => { m.userData.own = 1; });
-    const streetM = new THREE.MeshStandardMaterial({ color: night ? 0x1a1e24 : 0x2a2e34, roughness: 0.88, metalness: 0.08, emissive: night ? 0x3a3018 : 0x000000, emissiveIntensity: night ? 0.22 : 0 });
+    const streetM = new THREE.MeshStandardMaterial({ color: night ? 0x0c1016 : 0x2a2e34, roughness: 0.88, metalness: 0.08, emissive: night ? 0xffc878 : 0x000000, emissiveIntensity: night ? 0.55 : 0 });
     streetM.userData.own = 1;
     const lots = [];
     const asphalt = new THREE.MeshStandardMaterial({ color: night ? 0x161a20 : 0x2c3036, roughness: 0.94, metalness: 0.06 });
@@ -268,11 +268,11 @@ export function createSceneDressing(scene) {
       laneZ.position.set(center.x, h + 0.38, center.z + i * block - block * 0.5);
       root.add(laneZ);
       for (let k = -gridSpan; k <= gridSpan; k += 2) {
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(night ? 0.85 : 0.45, 6, 5), new THREE.MeshBasicMaterial({ color: night ? 0xffe2a0 : 0xf4f0e4, fog: false }));
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(night ? 1.15 : 0.45, 6, 5), new THREE.MeshBasicMaterial({ color: night ? 0xffd27a : 0xf4f0e4, fog: false }));
         lamp.position.set(center.x + i * block - block * 0.5 + 7, h + 6.4, center.z + k * block);
         root.add(lamp);
         if (night) {
-          const glow = new THREE.PointLight(0xffd090, 1.4, 42, 2);
+          const glow = new THREE.PointLight(0xffd090, 2.4, 56, 2);
           glow.position.copy(lamp.position); root.add(glow);
         }
       }

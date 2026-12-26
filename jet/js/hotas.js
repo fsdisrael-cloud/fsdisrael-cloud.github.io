@@ -65,11 +65,14 @@ function sealCorner(side) {
 function finite(v, fallback = 0) { return Number.isFinite(v) ? v : fallback; }
 
 function springTo(cur, vel, target, dt, omega = 18) {
-  cur = finite(cur); vel = finite(vel); target = finite(target); dt = finite(dt, 0.016);
+  cur = finite(cur); vel = finite(vel); target = finite(target); dt = Math.min(0.033, Math.max(0.008, finite(dt, 0.016)));
   const x = cur - target;
   const acc = -2 * omega * vel - omega * omega * x;
   vel += acc * dt;
   cur += vel * dt;
+  if (!Number.isFinite(cur) || !Number.isFinite(vel) || Math.abs(cur) > 4 || Math.abs(vel) > 40) {
+    cur = target; vel = 0;
+  }
   return [finite(cur), finite(vel)];
 }
 
@@ -94,8 +97,11 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
   const dt = Math.min(0.05, Math.max(0.008, (now - (lastPaint || now)) / 1000));
   lastPaint = now;
   [spring.t, spring.tv] = springTo(spring.t, spring.tv, Math.max(0, Math.min(1, throttle)), dt, 16);
-  [spring.p, spring.pv] = springTo(spring.p, spring.pv, pitch, dt, 18);
-  [spring.r, spring.rv] = springTo(spring.r, spring.rv, roll, dt, 18);
+  [spring.p, spring.pv] = springTo(spring.p, spring.pv, Math.max(-1, Math.min(1, finite(pitch))), dt, 18);
+  [spring.r, spring.rv] = springTo(spring.r, spring.rv, Math.max(-1, Math.min(1, finite(roll))), dt, 18);
+  spring.t = Math.max(0, Math.min(1, finite(spring.t, 0.35)));
+  spring.p = Math.max(-1.05, Math.min(1.05, finite(spring.p)));
+  spring.r = Math.max(-1.05, Math.min(1.05, finite(spring.r)));
 
   const t = Math.max(0, Math.min(1, finite(spring.t, 0.35)));
   const mover = document.querySelector("#thr .thr-mover");
@@ -104,11 +110,15 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
     const y = finite((0.5 - t) * 72);
     const rot = finite((t - 0.5) * 6);
     const sc = finite(0.98 + t * 0.04, 1);
-    mover.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+    const thrTf = `translate3d(0, ${y.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+    mover.style.transform = thrTf;
+    mover.style.webkitTransform = thrTf;
     mover.style.visibility = "visible";
     mover.style.opacity = "1";
     mover.style.display = "block";
     mover.style.webkitBackfaceVisibility = "hidden";
+    mover.style.filter = "none";
+    mover.style.webkitFilter = "none";
   }
   if (thrSleeve) {
     const lift = Math.max(0, t - 0.38);
@@ -122,17 +132,22 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
   const rollN = Math.max(-1, Math.min(1, finite(spring.r)));
   const moverR = document.querySelector("#stick .stk-mover");
   const moverFallback = document.querySelector("#stick .stk-mover-fallback");
-  const y = finite(pull * 22);
-  const rz = finite(rollN * 22);
-  const sy = finite(1 - Math.max(0, -pull) * 0.05 + Math.max(0, pull) * 0.04, 1);
-  const tx = finite(rollN * 24);
+  const y = Math.max(-28, Math.min(28, finite(pull * 22)));
+  const rz = Math.max(-24, Math.min(24, finite(rollN * 22)));
+  const sy = Math.max(0.92, Math.min(1.08, finite(1 - Math.max(0, -pull) * 0.05 + Math.max(0, pull) * 0.04, 1)));
+  const tx = Math.max(-26, Math.min(26, finite(rollN * 24)));
   const stickTf = `translate3d(${tx.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rz.toFixed(2)}deg) scaleY(${sy.toFixed(3)})`;
   for (const node of [moverR, moverFallback]) {
     if (!node) continue;
     node.style.transform = stickTf;
+    node.style.webkitTransform = stickTf;
     node.style.visibility = "visible";
     node.style.opacity = "1";
     node.style.display = "block";
+    node.style.filter = "none";
+    node.style.webkitFilter = "none";
+    node.style.webkitBackfaceVisibility = "hidden";
+    node.style.clipPath = "none";
   }
   const stkSleeve = document.querySelector("#stick .stk-sleeve");
   if (stkSleeve) {

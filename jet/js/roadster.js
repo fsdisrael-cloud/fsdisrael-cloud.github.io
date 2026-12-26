@@ -156,10 +156,11 @@ function makeWheel(tireM, rimM, discM, coverM) {
 
 function puffMesh(mat) {
   const g = new THREE.Group();
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.35, 10, 1, true), mat);
-  g.add(cone);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat);
-  core.position.y = 0.06; g.add(core);
+  for (let i = 0; i < 4; i++) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.07 + i * 0.025, 8, 6), mat);
+    puff.position.set((i % 2 ? 0.04 : -0.03), 0.02 * i, 0.05 * i);
+    g.add(puff);
+  }
   g.visible = false;
   return g;
 }
@@ -181,7 +182,17 @@ export function createRoadster() {
   const cyan = plume(0x6ec8ff, 0.62);
   const cyanCore = plume(0xd8f4ff, 0.78);
   const puffM = plume(0xd8f6ff, 0.0);
-  const steamM = new THREE.MeshBasicMaterial({ color: 0xf2f7fb, transparent: true, opacity: 0.0, depthWrite: false, fog: false });
+  const glowTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d");
+    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grd.addColorStop(0, "rgba(180,230,255,0.85)");
+    grd.addColorStop(0.45, "rgba(90,170,255,0.28)");
+    grd.addColorStop(1, "rgba(40,90,160,0)");
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.needsUpdate = true; return t;
+  })();
+  const steamM = new THREE.SpriteMaterial({ map: glowTex, color: 0xb8e4ff, transparent: true, opacity: 0.0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const whiteSuit = pbr({ color: 0xf2f4f6, metalness: 0.04, roughness: 0.62, clearcoat: 0.15 });
   const glove = pbr({ color: 0xe8eaee, metalness: 0.08, roughness: 0.38 });
   const seatM = pbr({ color: 0xf7f8fa, metalness: 0.05, roughness: 0.55 });
@@ -281,8 +292,9 @@ export function createRoadster() {
     const dMat = diamondMat();
     const d = new THREE.Mesh(new THREE.ConeGeometry(0.10, 2.05, 14, 1, true), dMat);
     d.rotation.x = -PI / 2; d.position.set(x, -0.07, 5.28); root.add(d); diamonds.push(d);
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), steamM.clone());
-    puff.position.set(x, -0.18, 5.55); root.add(puff); steam.push(puff);
+    const puff = new THREE.Sprite(steamM.clone());
+    puff.scale.set(0.42, 0.42, 1);
+    puff.position.set(x, -0.07, 4.55); root.add(puff); steam.push(puff);
   }
 
   const attitude = [];
@@ -422,8 +434,8 @@ export function createRoadster() {
         d.visible = k > 0.18;
       }
       for (const s of steam) {
-        s.material.opacity = Math.min(0.28, 0.06 + k * 0.12);
-        s.scale.setScalar(0.8 + k * 0.7);
+        s.material.opacity = Math.min(0.34, 0.08 + k * 0.14);
+        s.scale.set(0.38 + k * 0.22, 0.38 + k * 0.22, 1);
         s.visible = k > 0.35;
       }
       const firing = [
@@ -439,9 +451,9 @@ export function createRoadster() {
       attitude.forEach((p, i) => {
         const on = !!firing[i];
         p.visible = on;
-        const s = on ? 1.15 + Math.random() * 0.4 + boost * 0.4 : 0.2;
+        const s = on ? 0.85 + Math.random() * 0.25 + boost * 0.18 : 0.2;
         p.scale.setScalar(s);
-        p.traverse((m) => { if (m.material && m.material.opacity != null) m.material.opacity = on ? 0.88 + Math.random() * 0.1 : 0; });
+        p.traverse((m) => { if (m.material && m.material.opacity != null) m.material.opacity = on ? 0.22 + Math.random() * 0.10 : 0; });
       });
       for (const w of wheels) w.rotation.x -= 0.18 + fl * 0.22;
     },
@@ -461,16 +473,16 @@ export function createRoadster() {
 export function setRoadsterCockpit(plane, on) {
   const u = plane?.userData;
   if (!plane || !u) return;
-  if (u.canopy) u.canopy.visible = !on;
-  if (u.pilot) u.pilot.visible = !on;
-  if (u.cockpit) u.cockpit.visible = !!on;
-  if (u.flame) u.flame.visible = !on;
-  if (u.core) u.core.visible = !on;
-  plane.traverse((o) => {
-    if (!o.isMesh) return;
-    let keep = false;
-    for (let q = o; q; q = q.parent) if (q === u.cockpit) { keep = true; break; }
-    o.visible = on ? keep : true;
-  });
-  if (u.cockpit) u.cockpit.visible = !!on;
+  const playerMesh = plane;
+  if (on) {
+    playerMesh.visible = false;
+    return;
+  }
+  playerMesh.visible = true;
+  if (u.canopy) u.canopy.visible = true;
+  if (u.pilot) u.pilot.visible = true;
+  if (u.cockpit) u.cockpit.visible = false;
+  if (u.flame) u.flame.visible = true;
+  if (u.core) u.core.visible = true;
+  plane.traverse((o) => { if (o.isMesh) o.visible = true; });
 }

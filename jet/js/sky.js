@@ -12,7 +12,7 @@ const TOD = {
       day: { elev: 16, az: 248, top: 0x0a2f78, hor: 0xe8b888, bot: 0x1a4a78, sun: 0xffc878, sunI: 2.55, hs: 0xffe0b0, hg: 0x1a3a58, hI: 1.05, fog: 0xc8a878, tint: 0xffe2c0, cloud: 0xffe6c4, exp: 0.94, stars: 0 },
   dawn: { elev: 11, az: 85, top: 0x2a3a78, hor: 0xff9a62, bot: 0xffc090, sun: 0xffb070, sunI: 1.95, hs: 0xffd8c0, hg: 0x5a4a50, hI: 0.9, fog: 0xf0bc9c, tint: 0xffe2cc, cloud: 0xffd2bc, exp: 1.02, stars: 0.12 },
   dusk: { elev: 5, az: 252, top: 0x050814, hor: 0xff6e2c, bot: 0x0c1018, sun: 0xff9a48, sunI: 1.85, hs: 0x8aa0b8, hg: 0x1a1814, hI: 1.05, fog: 0x141820, tint: 0xc8b8a8, cloud: 0xc5ced8, exp: 0.98, stars: 0.35 },
-  night: { elev: 28, az: 200, top: 0x081428, hor: 0x1a3048, bot: 0x0c1824, sun: 0xd0ecff, sunI: 1.25, hs: 0x4a6a88, hg: 0x1a2830, hI: 0.95, fog: 0x142033, tint: 0x9aadc0, cloud: 0x6a7a88, exp: 1.18, stars: 0.85 },
+  night: { elev: 22, az: 200, top: 0x040814, hor: 0x0c1730, bot: 0x050910, sun: 0x8aa0c0, sunI: 0.38, hs: 0x1a2838, hg: 0x080c12, hI: 0.28, fog: 0x0c1730, tint: 0x4a5564, cloud: 0x1a2430, exp: 0.64, stars: 1.0 },
 };
 const WX = {
   clear: { over: 0.0, near: 9000, far: 42000, clouds: 38, sunK: 1, rain: 0, snow: 0, lightning: false },
@@ -153,9 +153,9 @@ export function createSky(scene, renderer) {
           }
         }
         if (night > 0.5) {
-          float hzBand = exp(-abs(h) * 18.0);
-          col = mix(col, vec3(0.18, 0.28, 0.48), hzBand * 0.45);
-          col = max(col, vec3(0.02, 0.03, 0.06));
+          float hzBand = exp(-abs(h) * 14.0);
+          col = mix(col, vec3(0.035, 0.055, 0.10), hzBand * 0.55);
+          col = max(col, vec3(0.012, 0.018, 0.035));
         }
         if (over > 0.28) {
           col = mix(col, top * 1.18, smoothstep(0.03, 0.38, h) * 0.82);
@@ -394,7 +394,7 @@ export function createSky(scene, renderer) {
     hemi.color.setHex(T.hs); hemi.groundColor.setHex(T.hg);
     baseHemi = T.hI * (0.75 + 0.25 * (1 - over));
     hemi.intensity = baseHemi;
-    baseAmb = time === "night" ? 0.62 : 0.24;
+    baseAmb = time === "night" ? 0.16 : 0.24;
     amb.intensity = baseAmb;
     scene.fog = null;
     renderer.toneMappingExposure = T.exp;
@@ -411,7 +411,7 @@ export function createSky(scene, renderer) {
     if (over > 0.5) ct.multiplyScalar(1 - (over - 0.5) * 0.6);
     if (pl) ct.setHex(pl.cloud).multiplyScalar(nK);
     cloudMat.color.copy(ct); cloudReal.uniforms.uCol.value.copy(ct); cloudReal.uniforms.uDark.value = over > 0.5 ? 1 : 0; cloudReal.uniforms.uAmb.value.copy(hemiSkyColor(T, nK));
-    cloudMat.emissive.copy(ct).multiplyScalar(time === "night" ? 0.34 : 0.28);
+    cloudMat.emissive.copy(ct).multiplyScalar(time === "night" ? 0.08 : 0.28);
     buildClouds(Math.max(W.clouds, 28), center, half, weather === "storm" || over > 0.35 || time === "dusk", seed, 14);
     rain.visible = W.rain > 0;
     rainMat.uniforms.uOp.value = weather === "storm" ? 0.42 : 0.16 + 0.1 * Math.min(1, W.rain - 0.5);

@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=93i";
+import { createGame } from "./game.js?v=94b";
 import { createHud } from "./hud.js?v=93i";
-import { createControls } from "./controls.js?v=93b";
+import { createControls } from "./controls.js?v=94a";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=93b";
+import { createAudio, trackFor } from "./audio.js?v=94b";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
 import { readTod, writeTod } from "./tod93.js?v=93a";
@@ -12,8 +12,8 @@ import { createLoading } from "./loading.js?v=48";
 import { logo3dHTML, initLogo3d } from "./logo3d.js?v=55";
 import { setSurreal, tickStyle } from "./surreal.js?v=74c";
 import { LANGS, getLang, langInfo, setLang, initLang, applyDom, watchDom, tr } from "./i18n.js?v=48";
-import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=93a";
-import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=93a";
+import { LEVELS, BIOMES, buildLevel, levelCount, loadLevelNo, saveLevelNo } from "./levels.js?v=94a";
+import { SCENE_PRESETS, writeScenePreset, readScenePreset } from "./scenes89.js?v=94a";
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,8 +30,19 @@ try {
   for (let i = 0; i < 70; i++) { const x = rn() * 256, y = rn() * 256, a = rn() * 6.28, l = 8 + rn() * 40; w.strokeStyle = `rgba(210,215,220,${0.05 + rn() * 0.16})`; w.lineWidth = 0.6 + rn() * 0.5; w.beginPath(); w.moveTo(x, y); w.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); w.stroke(); }
   for (let i = 0; i < 500; i++) { w.fillStyle = `rgba(${rn() < 0.5 ? "255,255,255" : "0,0,0"},${0.03 + rn() * 0.08})`; w.fillRect(rn() * 256, rn() * 256, 1 + rn() * 2, 1 + rn() * 2); }
   document.documentElement.style.setProperty("--worn", `url(${wc.toDataURL("image/png")})`);
+  const brn = document.createElement("canvas"); brn.width = 256; brn.height = 64;
+  const br = brn.getContext("2d"); sd = 19;
+  const grd = br.createLinearGradient(0, 0, 0, 64);
+  grd.addColorStop(0, "#4a3423"); grd.addColorStop(0.45, "#2c1e14"); grd.addColorStop(1, "#1a110b");
+  br.fillStyle = grd; br.fillRect(0, 0, 256, 64);
+  for (let y = 0; y < 64; y++) {
+    br.fillStyle = `rgba(255,220,160,${0.015 + rn() * 0.05})`;
+    br.fillRect(0, y, 256, 1);
+    if (rn() < 0.55) { br.fillStyle = `rgba(0,0,0,${0.04 + rn() * 0.10})`; br.fillRect(rn() * 256, y, 40 + rn() * 180, 1); }
+  }
+  document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 93;
+const BUILD = 94;
 { const t = $("build-tag"); if (t) t.textContent = "X-JET b" + BUILD; }
 function hardReload(b) {
   const k = "jet-reload-" + b;
@@ -67,7 +78,8 @@ try {
   renderer = new THREE.WebGLRenderer({ canvas: canvas || undefined, antialias: false, alpha: false });
 }
 // b25: phones render at <=1.5x (sharp, but ~45% fewer pixels than 2x) and the adaptive check below still steps down if fps dips
-let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let pixelRatio = Math.min(window.devicePixelRatio || 1, IS_IOS || IS_TOUCH ? 1.5 : 1.75);
 renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
@@ -152,12 +164,49 @@ document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("touchmove", (e) => { if (e.target.closest?.(".hs-wrap, #lang-list, #panel-body, .toggles")) return; e.preventDefault(); }, { passive: false });
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("dblclick", (e) => e.preventDefault());
+function snapNavBlack() {
+  const el = document.getElementById("nav-black");
+  if (!el) return;
+  el.classList.add("snap");
+  el.classList.remove("fade");
+}
+function fadeNavBlack() {
+  const el = document.getElementById("nav-black");
+  if (!el) return;
+  el.classList.add("fade");
+  el.classList.remove("snap");
+  setTimeout(() => { el.classList.remove("fade"); }, 460);
+}
+function syncMenuNav() {
+  const nav = document.getElementById("menu-nav");
+  if (!nav) return;
+  const panelOpen = !$("panel")?.classList.contains("hidden");
+  const settingsOpen = $("settings")?.classList.contains("open") && document.body.classList.contains("on-title");
+  nav.classList.toggle("hidden", !(panelOpen || settingsOpen));
+}
+function closeMenusHome() {
+  snapNavBlack();
+  $("panel")?.classList.add("hidden");
+  document.body.classList.remove("panel-open");
+  try { window.__settingsOpen?.(false); } catch { /* ignore */ }
+  syncMenuNav();
+  fadeNavBlack();
+}
 // every button: pressed animation + click sound + haptic tick
 document.addEventListener("pointerdown", (e) => {
   const b = e.target.closest?.("button");
   if (!b || b.disabled) return;
-  if (!b.classList.contains("wbtn")) { audio.click(); }
+  try { audio.click(); } catch { /* iOS Safari */ }
   if (b.classList.contains("metal-btn")) { b.classList.add("pressed"); setTimeout(() => b.classList.remove("pressed"), 140); }
+  const navish = b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.id === "era-prev" || b.id === "era-next" || b.id === "btn-cam" || b.dataset.tod;
+  if (navish) snapNavBlack();
+}, { capture: true });
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("button");
+  if (!b) return;
+  const navish = b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.id === "era-prev" || b.id === "era-next" || b.id === "btn-cam" || b.dataset.scene || b.dataset.craft || b.dataset.jet;
+  if (navish) setTimeout(fadeNavBlack, 280);
+  setTimeout(syncMenuNav, 0);
 }, { capture: true });
 
 // ---------- Music / Effects toggles (always available) ----------
@@ -189,7 +238,7 @@ lookBtn.addEventListener("click", () => { controls.setInvertLook(!controls.inver
 // settings gear (top right): open on the opening screen, collapsed in play, tap the gear to open / close
 {
   const st = $("settings"); let tm = 0;
-  const setOpen = (v) => { st.classList.toggle("open", v); clearTimeout(tm); if (v && document.body.classList.contains("in-game")) tm = setTimeout(() => st.classList.remove("open"), 6000); };
+  const setOpen = (v) => { st.classList.toggle("open", v); clearTimeout(tm); if (v && document.body.classList.contains("in-game")) tm = setTimeout(() => st.classList.remove("open"), 6000); syncMenuNav(); };
   // b28: iOS sometimes swallows the synthetic click over the 3D canvas -> act on touchend/pointerup directly (deduped)
   let lastT = 0; const gearTap = (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); const n = performance.now(); if (n - lastT < 350) return; lastT = n; setOpen(!st.classList.contains("open")); };
   const gb = $("btn-settings"); gb.addEventListener("touchend", gearTap, { passive: false }); gb.addEventListener("click", gearTap);
@@ -281,8 +330,10 @@ function buildMenu() {
   const sl = $("sec-links"); sl.innerHTML = "";
   for (const b of SEC_LINKS) { const el = document.createElement("button"); el.type = "button"; el.className = "slink"; el.textContent = b.label; el.addEventListener("click", (e) => { e.stopPropagation(); b.run(); }); sl.appendChild(el); }
 }
-function showPanel(title, html) { $("panel-title").textContent = title; $("panel-body").innerHTML = html; $("panel").classList.remove("hidden"); document.body.classList.add("panel-open"); }
-$("panel-close").addEventListener("click", () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); });
+function showPanel(title, html) { snapNavBlack(); $("panel-title").textContent = title; $("panel-body").innerHTML = html; $("panel").classList.remove("hidden"); document.body.classList.add("panel-open"); syncMenuNav(); fadeNavBlack(); }
+$("panel-close").addEventListener("click", () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); syncMenuNav(); });
+$("menu-back")?.addEventListener("click", (e) => { e.stopPropagation(); closeMenusHome(); });
+$("menu-home")?.addEventListener("click", (e) => { e.stopPropagation(); closeMenusHome(); });
 
 // ---------- b26: language picker ----------
 initLang();
@@ -692,7 +743,7 @@ requestAnimationFrame(frame);
     const tod = readTod();
     const roadThumb = `<svg class="era-road-thumb" viewBox="0 0 120 64" aria-hidden="true"><path d="M8 40 L28 28 L78 24 L108 34 L112 42 L18 46 Z" fill="#f3f1ea"/><path d="M34 28 C48 16 78 16 90 28 L86 34 L40 34 Z" fill="#c8922a"/><rect x="86" y="36" width="24" height="3" fill="#ff2030"/><circle cx="36" cy="46" r="7" fill="#1a1d22"/><circle cx="92" cy="46" r="7" fill="#1a1d22"/><rect x="96" y="40" width="3" height="3" fill="#8ad4ff"/><rect x="101" y="40" width="3" height="3" fill="#8ad4ff"/><rect x="106" y="40" width="3" height="3" fill="#8ad4ff"/></svg>`;
     showPanel("SCENE & JET", `<div class="era-pick" id="era-pick"><div class="era-head"><button type="button" id="era-back" class="era-back">← BACK</button><b>SCENE &amp; JET</b></div><div class="era-tod"><button type="button" data-tod="day" class="${tod === "day" ? "on" : ""}">DAY</button><button type="button" data-tod="night" class="${tod === "night" ? "on" : ""}">NIGHT</button></div><div class="era-terrains" id="era-terrains">${scenes}</div><div class="era-grid">${cards.replace('data-craft="roadster"', 'data-craft="roadster"')}</div><div class="era-road-preview">${roadThumb}<span>2026 ROADSTER 2 · ROCKET</span></div><div class="era-favs" id="era-favs">${jets}</div><div class="era-scene"><button type="button" id="era-prev">PREV SCENE</button><button type="button" id="era-next">NEW SCENE</button></div></div>`);
-    const close = () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); };
+    const close = () => { $("panel").classList.add("hidden"); document.body.classList.remove("panel-open"); syncMenuNav(); };
     document.getElementById("era-back")?.addEventListener("click", (ev) => { ev.stopPropagation(); close(); });
     document.getElementById("era-pick")?.addEventListener("click", (ev) => {
       const todBtn = ev.target.closest("button[data-tod]");
@@ -839,7 +890,13 @@ fetch("version.json?t=" + Date.now()).then(r => r.json()).then(j => { const e = 
 
 // b34: WebGL context lost (iOS memory) -> clear message + one-tap reload instead of a black screen
 renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); const d = document.createElement("div"); d.style.cssText = "position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:#070c12;color:#ffd36a;font:800 20px system-ui;text-align:center"; d.textContent = "Graphics reset - tap to continue"; d.id = "gl-lost"; d.onclick = () => location.reload(); document.body.appendChild(d); });
-renderer.domElement.addEventListener("webglcontextrestored", () => { document.getElementById("gl-lost")?.remove(); });   // b65: resume drawing when iOS gives the context back
+renderer.domElement.addEventListener("webglcontextrestored", () => { document.getElementById("gl-lost")?.remove(); try { onResize(); } catch { /* ignore */ } });
+document.addEventListener("visibilitychange", () => {
+  try { controls?._joy?.(null); } catch { /* ignore */ }
+  try { if (window.__applyThrottle) window.__applyThrottle(parseFloat(document.getElementById("thr")?.style.getPropertyValue("--t") || "0.58") || 0.58, false); } catch { /* ignore */ }
+});
+window.addEventListener("pointercancel", () => { try { controls?._joy?.(null); } catch { /* ignore */ } }, true);
+window.addEventListener("touchcancel", () => { try { controls?._joy?.(null); } catch { /* ignore */ } }, true);
 // b35: title layout - caption + SCENE & JET live in a row directly above TAP TO FLY (flow layout, never overlaps)
 (function titleRow() {
   const lab = document.getElementById("scene-label"), rr = document.getElementById("btn-reroll"), tap = document.getElementById("tap-fly");
