@@ -1,7 +1,7 @@
-// Build 87: wingtip vortex ribbons, always-on Mach diamonds, LEX vapor, sonic boom.
+// Build 99: high-G wingtip condensation ribbons, Mach diamonds, LEX vapor, sonic boom.
 import * as THREE from "three";
 
-const LEX_SEGS = 24;
+const LEX_SEGS = 36;
 
 function ribbonMesh(color) {
   const geo = new THREE.BufferGeometry();
@@ -28,10 +28,10 @@ function ribbonMesh(color) {
     fragmentShader: `
       varying vec2 vUv; uniform float uOp, uT; uniform vec3 uCol;
       void main(){
-        float edge = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
-        float along = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
-        float twist = 0.55 + 0.45 * sin(vUv.y * 18.0 + uT * 6.0 + vUv.x * 4.0);
-        gl_FragColor = vec4(uCol, uOp * edge * along * twist);
+        float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+        float along = smoothstep(0.0, 0.06, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));
+        float twist = 0.62 + 0.38 * sin(vUv.y * 16.0 + uT * 5.4 + vUv.x * 3.2);
+        gl_FragColor = vec4(uCol * 1.12, uOp * edge * along * twist);
       }`,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -121,7 +121,7 @@ export function createJetFx(scene) {
     }
   }
 
-  function gloadLike(state) { return (state?.gload || 0) > 0.62 || Math.abs(state?.bank || 0) > 0.72; }
+  function gloadLike(state) { return (state?.gload || 0) > 0.42 || Math.abs(state?.bank || 0) > 0.48 || Math.abs(state?.pitch || 0) > 0.32; }
   function update(dt, state) {
     const {
       plane, player, gload = 0, throttle = 0, boost = 0, humidity = 1,
@@ -141,10 +141,11 @@ export function createJetFx(scene) {
     lexR.material.uniforms.uT.value = elapsed;
     lexL.visible = lexR.visible = lexOp > 0.02;
     const bankAbs = Math.abs(state?.bank || 0);
-    const turning = bankAbs > 0.18 || Math.abs(state?.gload || 0) > 0.28 || spd > 150;
-    const wantTip = live && humidity > 0.15 && turning;
-    const tipWant = wantTip ? Math.min(0.62, 0.22 + bankAbs * 0.55 + Math.max(0, spd - 140) * 0.0016) * humidity : 0;
-    tipOp += (tipWant - tipOp) * (1 - Math.exp(-dt * (wantTip ? 7.5 : 2.6)));
+    const pitchAbs = Math.abs(state?.pitch || 0);
+    const turning = bankAbs > 0.22 || pitchAbs > 0.22 || Math.abs(state?.gload || 0) > 0.34;
+    const wantTip = live && humidity > 0.12 && turning;
+    const tipWant = wantTip ? Math.min(0.88, 0.34 + bankAbs * 0.72 + pitchAbs * 0.42 + Math.max(0, (state?.gload || 0) - 0.28) * 0.55) * humidity : 0;
+    tipOp += (tipWant - tipOp) * (1 - Math.exp(-dt * (wantTip ? 9.2 : 2.4)));
     tipL.material.uniforms.uOp.value = tipOp;
     tipR.material.uniforms.uOp.value = tipOp;
     tipL.material.uniforms.uT.value = elapsed;
@@ -176,8 +177,8 @@ export function createJetFx(scene) {
         histTL.unshift(_a.clone()); histTR.unshift(_b.clone());
         if (histTL.length > LEX_SEGS) histTL.length = LEX_SEGS;
         if (histTR.length > LEX_SEGS) histTR.length = LEX_SEGS;
-        writeRibbon(tipL, histTL, _a, _r, 0.42 + bankAbs * 0.28);
-        writeRibbon(tipR, histTR, _b, _r, 0.42 + bankAbs * 0.28);
+        writeRibbon(tipL, histTL, _a, _r, 1.25 + bankAbs * 0.88 + pitchAbs * 0.38);
+        writeRibbon(tipR, histTR, _b, _r, 1.25 + bankAbs * 0.88 + pitchAbs * 0.38);
       } else {
         histTL.length = 0; histTR.length = 0;
       }

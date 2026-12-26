@@ -3,7 +3,7 @@ import { FX } from "./tex.js?v=85a";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
-import { createVolumetricClouds } from "./glworld.js?v=98b";
+import { createVolumetricClouds } from "./glworld.js?v=99d";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -132,7 +132,7 @@ export function createSky(scene, renderer) {
           vec3 t1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0001))); vec3 t2 = cross(sd, t1);
           float ra = atan(dot(d, t2), dot(d, t1));
           float rays = pow(0.5 + 0.5 * sin(ra * 19.0 + sin(ra * 5.0 + uT * 0.05) * 2.6), 3.0) * (0.6 + 0.4 * n2(vec2(ra * 6.0, uT * 0.1)));
-          col += sunCol * vec3(1.0, 0.82, 0.55) * rays * pow(sdot, 14.0) * 0.0 * (1.0 - over * 0.8) * (0.25 + lowSun) * (1.0 - night);
+          col += sunCol * vec3(1.0, 0.82, 0.55) * rays * pow(sdot, 12.0) * 0.078 * (1.0 - over * 0.8) * (0.35 + lowSun) * (1.0 - night);
           // b65: two layered cloud decks drifting with parallax (high cirrus streaks + a lower altocumulus bank)
           if (h > 0.0) {
             vec2 pl = d.xz / (h + 0.06);
@@ -153,7 +153,7 @@ export function createSky(scene, renderer) {
             float acS = smoothstep(0.55, 0.8, fbm2(q2 * 1.4 + 3.7 + normalize(sd.xz + 1e-4) * 0.09));
             float thick = smoothstep(0.0, 0.5, acS - ac * 0.4);
             accC *= 1.0 - 0.32 * thick * (1.0 - night);
-            accC += sunCol * vec3(1.0, 0.82, 0.55) * clamp(ac - acS, 0.0, 1.0) * (0.9 + 1.2 * lowSun) * (1.0 - night);
+            accC += sunCol * vec3(1.0, 0.80, 0.48) * clamp(ac - acS, 0.0, 1.0) * (1.15 + 1.35 * lowSun) * (1.0 - night);
             col = mix(col, cirC, ci * 0.10 * k);
             col = mix(col, accC, ac * 0.08 * k * (1.0 - smoothstep(0.35, 0.8, h)));
             col = mix(col, mix(shC * 0.88, litC, 0.42 + 0.4 * fbm2(q2 * 3.6) + sl * 0.28), cu * 0.06 * k * (1.0 - smoothstep(0.22, 0.62, h)));

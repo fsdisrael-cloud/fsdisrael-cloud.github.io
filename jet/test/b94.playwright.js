@@ -93,7 +93,7 @@ async function main() {
         innerW: innerWidth,
       };
     });
-    assert.ok(/V 1\.98/.test(opening.ver), "badge " + opening.ver);
+    assert.ok(/V 1\.99/.test(opening.ver), "badge " + opening.ver);
     assert.ok(opening.levels && opening.settings, "LEVELS/SETTINGS missing");
     assert.ok(opening.settings.left - opening.levels.right >= 8, `LEVELS/SETTINGS gap ${opening.settings.left - opening.levels.right}`);
     assert.ok(opening.scrollW <= opening.innerW + 0.5, "right-edge overflow");

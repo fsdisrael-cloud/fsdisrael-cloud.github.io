@@ -1,6 +1,6 @@
 // Ubu HUD: round radar (top), target markers / lock / crosshair / bomb circle (2D overlay), DOM readouts.
 import * as THREE from "three";
-import { placeLabel } from "./labelplace.js?v=98b";
+import { placeLabel } from "./labelplace.js?v=99d";
 import { paintAceBar, showComboHud } from "./combat90.js?v=91a";
 
 // b73: concentric lock reticle replaces square boxes and X marks
