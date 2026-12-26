@@ -4,18 +4,32 @@ import * as THREE from "three";
 export function enhanceEjectRig(rig) {
   if (!rig || rig.enhanced89) return rig;
   rig.enhanced89 = true;
-  const flameM = new THREE.MeshBasicMaterial({ color: 0xff8a22, transparent: true, opacity: 0.95, fog: false, blending: THREE.AdditiveBlending, depthWrite: false });
-  const coreM = new THREE.MeshBasicMaterial({ color: 0xfff4d0, fog: false });
+  const flameM = new THREE.MeshBasicMaterial({ color: 0xff8a22, transparent: true, opacity: 0.92, fog: false, blending: THREE.AdditiveBlending, depthWrite: false });
+  const coreM = new THREE.MeshBasicMaterial({ color: 0xfff4d0, transparent: true, opacity: 0.95, fog: false, blending: THREE.AdditiveBlending, depthWrite: false });
   rig.rockets = [];
-  for (const x of [-0.22, 0.22]) {
-    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.16, 2.1, 8), flameM.clone());
-    plume.position.set(x, -1.05, 0.12);
+  for (const x of [-0.18, 0.18]) {
+    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.055, 2.8, 18), flameM.clone());
+    plume.position.set(x, -2.05, 0.08);
     plume.rotation.x = Math.PI;
     plume.name = "rocket89";
     rig.seat.add(plume);
-    const core = new THREE.Mesh(new THREE.ConeGeometry(0.07, 1.15, 6), coreM);
-    core.position.set(x, -0.7, 0.12);
+    const core = new THREE.Mesh(new THREE.ConeGeometry(0.022, 1.7, 14), coreM);
+    core.position.set(x, -1.72, 0.08);
     core.rotation.x = Math.PI;
+    const viewFlame = new THREE.Mesh(new THREE.ConeGeometry(0.045, 1.15, 14), flameM.clone());
+    viewFlame.scale.set(1.6, 1.35, 1.6);
+    viewFlame.position.set(x * 0.55, -1.55, -1.05);
+    viewFlame.rotation.x = Math.PI * 0.92;
+    viewFlame.name = "rocketView89";
+    rig.root.add(viewFlame);
+    const smoke = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xf7f4ee, transparent: true, opacity: 0.5, depthWrite: false, fog: false })
+    );
+    smoke.scale.setScalar(1.8);
+    smoke.position.set(x * 0.55, -2.15, -1.35);
+    smoke.name = "rocketSmoke89";
+    rig.root.add(smoke);
     rig.seat.add(core);
     rig.rockets.push(plume);
   }
@@ -23,11 +37,43 @@ export function enhanceEjectRig(rig) {
   pack.position.set(0, 0.72, 0.16);
   pack.name = "pack89";
   rig.pilot.add(pack);
+  addCineLegs(rig);
+  hideSeatBulk(rig);
   rig.pilotChute = makePilotChute();
   rig.pilotChute.visible = false;
   rig.root.add(rig.pilotChute);
   rig.chute.userData.stage = 0;
   return rig;
+}
+
+function hideSeatBulk(rig) {
+  rig.seat.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.name === "rocket89") return;
+    o.visible = false;
+  });
+}
+
+function addCineLegs(rig) {
+  const suit = new THREE.MeshStandardMaterial({ color: 0x7c7254, roughness: 0.88 });
+  const boot = new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.5 });
+  const legs = new THREE.Group();
+  legs.name = "cineLegs89";
+  for (const s of [-1, 1]) {
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.26, 4, 8), suit);
+    thigh.position.set(s * 0.16, -0.08, -0.22);
+    thigh.rotation.x = 1.15;
+    legs.add(thigh);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.24, 4, 8), suit);
+    shin.position.set(s * 0.18, -0.22, -0.52);
+    shin.rotation.x = 0.42;
+    legs.add(shin);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.16), boot);
+    shoe.position.set(s * 0.18, -0.34, -0.70);
+    legs.add(shoe);
+  }
+  rig.root.add(legs);
+  rig.cineLegs = legs;
 }
 
 function makePilotChute() {
@@ -95,16 +141,22 @@ export function ejectCameraBetweenLegs(camera, rig, plane, t, dt) {
   const origin = new THREE.Vector3();
   root.getWorldPosition(origin);
   const q = root.quaternion;
-  const back = new THREE.Vector3(0.0, -0.22, 2.35).applyQuaternion(q);
-  const look = new THREE.Vector3(0, 1.55, -2.6).applyQuaternion(q);
-  const desired = origin.clone().add(back);
+  // Sit behind and below the seat, looking up between the knees so exhaust trails downward.
+  const back = new THREE.Vector3(0.0, -0.72, -0.05).applyQuaternion(q);
+  const look = new THREE.Vector3(0, 1.85, -3.3).applyQuaternion(q);
   camera.near = 0.04;
-  camera.position.copy(desired);
+  camera.position.copy(origin).add(back);
   camera.up.set(0, 1, 0);
-  camera.fov = 72;
+  camera.fov = 74;
   camera.lookAt(origin.clone().add(look));
-  if (plane) {
-    // keep the damaged jet in the far field by not chasing it
-  }
+  camera.updateProjectionMatrix();
+}
+
+export function ejectCameraChute(camera, pos, jetPos) {
+  camera.position.set(pos.x + 34, pos.y + 6, pos.z + 42);
+  camera.up.set(0, 1, 0);
+  camera.fov = 50;
+  camera.near = 0.2;
+  camera.lookAt(pos.x, pos.y + 10, pos.z);
   camera.updateProjectionMatrix();
 }

@@ -15,36 +15,33 @@ export function dressTarget(t, { groundAt, biomeId } = {}) {
   const sea = SEA.has(t.kind);
   if (!ground && !sea) return t;
 
-  const extra = ground ? 1.28 : 1.22;
-  t.obj.scale.multiplyScalar(extra);
-  t.radius = (t.radius || 10) * extra;
-  if (t.obj.userData) t.obj.userData.radius = (t.obj.userData.radius || 10) * extra;
+  const extra = 1;
+  if (extra !== 1) {
+    t.obj.scale.multiplyScalar(extra);
+    t.radius = (t.radius || 10) * extra;
+    if (t.obj.userData) t.obj.userData.radius = (t.obj.userData.radius || 10) * extra;
+  }
 
   const sig = new THREE.Group();
   sig.name = "sig89";
   const desert = biomeId === "oasis" || biomeId === "desert";
+  const inv = 1 / Math.max(0.001, t.obj.scale.x || 1);
+  sig.scale.setScalar(inv);
   if (ground) {
-    const padR = t.kind === "base" ? 22 : t.kind === "tank" ? 14 : 16;
+    const padR = t.kind === "base" ? 7.2 : t.kind === "tank" ? 4.6 : 5.4;
     const pad = new THREE.Mesh(
-      new THREE.CylinderGeometry(padR, padR * 1.05, 0.7, 16),
-      new THREE.MeshStandardMaterial({ color: desert ? 0x2a2420 : 0x1c2024, roughness: 0.9, metalness: 0.08 })
+      new THREE.CylinderGeometry(padR, padR * 1.04, 0.28, 12),
+      new THREE.MeshStandardMaterial({ color: desert ? 0x3a342c : 0x2a2e32, roughness: 0.88, metalness: 0.1 })
     );
-    pad.position.y = 0.2;
+    pad.position.y = 0.12;
     sig.add(pad);
-    if (desert) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(padR * 0.92, padR * 1.18, 20), new THREE.MeshBasicMaterial({ color: 0x1a1410, side: THREE.DoubleSide }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.58; sig.add(ring);
-    }
   }
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(ground ? 1.35 : 1.8, 8, 6), strobeMat());
-  beacon.position.y = t.kind === "ship" ? 18 : t.kind === "base" ? 16 : 9;
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(ground ? 0.28 : 0.36, 8, 6), strobeMat());
+  beacon.position.y = t.kind === "ship" ? 14 : t.kind === "base" ? 11 : 6.2;
   beacon.name = "strobe89";
   sig.add(beacon);
-  const glow = new THREE.PointLight(0xff7a28, 1.6, 90, 2);
-  glow.position.copy(beacon.position);
-  sig.add(glow);
   const smoke = new THREE.Mesh(
-    new THREE.ConeGeometry(1.1, 7.5, 7, 1, true),
+    new THREE.ConeGeometry(0.45, 4.2, 7, 1, true),
     new THREE.MeshBasicMaterial({ color: 0x6a6258, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, fog: true })
   );
   smoke.position.set(0.6, beacon.position.y + 5, 0.2);
@@ -82,7 +79,7 @@ export function tickTargetSignature(t, elapsed) {
   if (strobe) {
     strobe.visible = true;
     strobe.material.color.setHex(on ? 0xffb040 : 0xff3a18);
-    strobe.scale.setScalar(on ? 1.25 : 0.7);
+    strobe.scale.setScalar(on ? 1.05 : 0.72);
   }
   if (wisp) {
     wisp.rotation.y = elapsed * 0.4;

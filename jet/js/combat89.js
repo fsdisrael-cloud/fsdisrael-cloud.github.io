@@ -49,20 +49,20 @@ export function tickJetSignature(t, scene, elapsed, puff) {
 export function addGiftShaft(mesh) {
   if (!mesh || mesh.userData.shaft89) return mesh;
   const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.4, 3.6, 86, 10, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x7af0ff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })
+    new THREE.CylinderGeometry(0.16, 0.38, 22, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x7af0ff, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })
   );
-  shaft.position.y = 28;
+  shaft.position.y = 10;
   shaft.name = "shaft89";
   mesh.add(shaft);
   const gold = new THREE.Mesh(
-    new THREE.TorusGeometry(8.4, 0.28, 6, 18),
-    new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.85, fog: false })
+    new THREE.TorusGeometry(2.15, 0.045, 6, 20),
+    new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.42, fog: false })
   );
   gold.rotation.x = Math.PI / 2;
   gold.name = "goldRing89";
   mesh.add(gold);
-  mesh.scale.multiplyScalar(1.35);
+  mesh.scale.multiplyScalar(0.28);
   mesh.userData.shaft89 = shaft;
   return mesh;
 }
@@ -71,7 +71,7 @@ export function tickGiftShaft(mesh, t) {
   if (!mesh) return;
   const shaft = mesh.userData.shaft89;
   if (shaft) {
-    shaft.material.opacity = 0.16 + 0.12 * Math.sin(t * 3.2);
+    shaft.material.opacity = 0.07 + 0.04 * Math.sin(t * 3.2);
     shaft.rotation.y = t * 0.4;
   }
   const ring = mesh.getObjectByName("goldRing89");

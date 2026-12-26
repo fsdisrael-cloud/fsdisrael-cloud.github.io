@@ -66,29 +66,45 @@ function windowTexture(night) {
   return t;
 }
 
-function makeBuilding(w, h, d, mat) {
+function makeBuilding(w, h, d, mat, kind = "tower") {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   body.position.y = h * 0.5;
   g.add(body);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 1.04, 1.4, d * 1.04), new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.7, metalness: 0.25 }));
-  roof.position.y = h + 0.6;
+  if (kind === "tower" && h > 70) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, h * 0.28, d * 0.72), mat);
+    step.position.y = h + h * 0.12;
+    g.add(step);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.38, 6, d * 0.38), new THREE.MeshStandardMaterial({ color: 0x3a424c, metalness: 0.4, roughness: 0.35 }));
+    crown.position.y = h + h * 0.28;
+    g.add(crown);
+  } else if (kind === "mid") {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(w * 1.15, h * 0.55, d * 0.7), mat);
+    wing.position.set(w * 0.2, h * 0.28, 0);
+    g.add(wing);
+  }
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 1.1, d * 1.02), new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.7, metalness: 0.25 }));
+  roof.position.y = h + 0.5;
   g.add(roof);
   return g;
 }
 
 function palmTree() {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 11, 7), new THREE.MeshStandardMaterial({ color: 0x6a4a28, roughness: 0.9 }));
-  trunk.position.y = 5.5;
-  g.add(trunk);
-  const leafM = new THREE.MeshStandardMaterial({ color: 0x2f8a32, roughness: 0.7, side: THREE.DoubleSide });
-  for (let i = 0; i < 8; i++) {
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.55, 6.4, 5), leafM);
-    const a = (i / 8) * Math.PI * 2;
-    leaf.position.set(Math.cos(a) * 2.1, 11.1, Math.sin(a) * 2.1);
-    leaf.rotation.z = Math.cos(a) * 0.95;
-    leaf.rotation.x = Math.sin(a) * 0.95;
+  const trunkM = new THREE.MeshStandardMaterial({ color: 0x6a4a28, roughness: 0.9 });
+  for (let i = 0; i < 5; i++) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.38 - i * 0.03, 0.5 - i * 0.03, 2.4, 7), trunkM);
+    seg.position.set(Math.sin(i * 0.18) * 0.35, 1.2 + i * 2.2, 0);
+    seg.rotation.z = 0.08;
+    g.add(seg);
+  }
+  const leafM = new THREE.MeshStandardMaterial({ color: 0x2f8a32, roughness: 0.65, side: THREE.DoubleSide });
+  for (let i = 0; i < 10; i++) {
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.42, 7.2, 5), leafM);
+    const a = (i / 10) * Math.PI * 2;
+    leaf.position.set(Math.cos(a) * 2.4, 12.2, Math.sin(a) * 2.4);
+    leaf.rotation.z = Math.cos(a) * 1.05;
+    leaf.rotation.x = Math.sin(a) * 1.05;
     g.add(leaf);
   }
   return g;
@@ -157,12 +173,34 @@ function craneMesh() {
 }
 
 function mesaMesh(r, h) {
-  const geo = new THREE.CylinderGeometry(r * 0.72, r, h, 8, 1);
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xa34428, roughness: 0.92, metalness: 0.04 }));
-  m.position.y = h * 0.5;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r * 0.74, 3.2, 8), new THREE.MeshStandardMaterial({ color: 0x8a3820, roughness: 0.9 }));
-  cap.position.y = h + 1.2;
-  const g = new THREE.Group(); g.add(m, cap);
+  const g = new THREE.Group();
+  const layers = [
+    { w: r * 2.55, d: r * 2.05, ht: h * 0.36, y: 0, col: 0xa87848, yaw: 0.08 },
+    { w: r * 2.05, d: r * 1.62, ht: h * 0.30, y: h * 0.34, col: 0xc4a06a, yaw: -0.12 },
+    { w: r * 1.52, d: r * 1.22, ht: h * 0.26, y: h * 0.62, col: 0xb88858, yaw: 0.18 },
+  ];
+  for (const L of layers) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(L.w, L.ht, L.d),
+      new THREE.MeshStandardMaterial({ color: L.col, roughness: 0.95, metalness: 0.02 })
+    );
+    m.position.y = L.y + L.ht * 0.5;
+    m.rotation.y = L.yaw;
+    g.add(m);
+    const cliff = new THREE.Mesh(
+      new THREE.BoxGeometry(L.w * 0.22, L.ht * 0.92, L.d * 0.18),
+      new THREE.MeshStandardMaterial({ color: 0x8d6840, roughness: 0.96 })
+    );
+    cliff.position.set(L.w * 0.42, L.y + L.ht * 0.46, L.d * 0.38);
+    cliff.rotation.y = L.yaw;
+    g.add(cliff);
+  }
+  const cap = new THREE.Mesh(
+    new THREE.BoxGeometry(r * 1.42, 2.2, r * 1.12),
+    new THREE.MeshStandardMaterial({ color: 0xc9a06e, roughness: 0.93 })
+  );
+  cap.position.y = h * 0.90;
+  g.add(cap);
   return g;
 }
 
@@ -195,40 +233,49 @@ export function createSceneDressing(scene) {
     mats.forEach((m) => { m.userData.own = 1; });
     const streetM = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.85, metalness: 0.1, emissive: 0x3a2a10, emissiveIntensity: 0.18 });
     streetM.userData.own = 1;
-    let placed = 0;
     const lots = [];
-    for (let i = 0; i < 220 && placed < 96; i++) {
-      const x = center.x + ((hash(i, 2.2) * 2 - 1) * half * 0.42);
-      const z = center.z + ((hash(i, 7.7) * 2 - 1) * half * 0.42);
-      if (isWater(x, z)) continue;
-      const h = heightAt(x, z);
-      if (h < 2) continue;
-      const w = 18 + hash(i, 1) * 22, d = 16 + hash(i, 3) * 20, ht = 42 + hash(i, 4) * 110;
-      const b = makeBuilding(w, ht, d, mats[i % mats.length]);
-      b.position.set(x, h, z);
-      b.rotation.y = hash(i, 9) * 0.4;
-      root.add(b);
-      lots.push({ x, z, h, ht, w, d });
-      placed++;
-    }
-    for (let i = 0; i < 18; i++) {
-      const x = center.x + (hash(i, 11) * 2 - 1) * half * 0.38;
-      const z = center.z + (hash(i, 13) * 2 - 1) * half * 0.38;
-      if (isWater(x, z)) continue;
-      const h = heightAt(x, z);
-      const road = new THREE.Mesh(new THREE.BoxGeometry(18, 0.4, 220), streetM);
-      road.position.set(x, h + 0.25, z);
-      road.rotation.y = (i % 2) * Math.PI * 0.5;
-      root.add(road);
-      for (let k = -4; k <= 4; k++) {
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.1, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffd27a, fog: false }));
-        lamp.position.set(x + (i % 2 ? k * 22 : 8), h + 7.5, z + (i % 2 ? 8 : k * 22));
-        root.add(lamp);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 7, 5), streetM);
-        pole.position.set(lamp.position.x, h + 3.5, lamp.position.z);
-        root.add(pole);
+    const asphalt = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.92, metalness: 0.08 });
+    asphalt.userData.own = 1;
+    const gridSpan = 8, block = 86;
+    for (let ix = -gridSpan; ix <= gridSpan; ix++) {
+      for (let iz = -gridSpan; iz <= gridSpan; iz++) {
+        const x = center.x + ix * block + (hash(ix + 20, iz) - 0.5) * 8;
+        const z = center.z + iz * block + (hash(ix, iz + 9) - 0.5) * 8;
+        if (isWater(x, z)) continue;
+        const h = heightAt(x, z);
+        if (h < 2) continue;
+        const plaza = new THREE.Mesh(new THREE.BoxGeometry(block * 0.78, 0.35, block * 0.78), asphalt);
+        plaza.position.set(x, h + 0.18, z);
+        root.add(plaza);
+        const kindN = hash(ix + 3, iz + 5);
+        const kind = kindN > 0.72 ? "tower" : kindN > 0.38 ? "mid" : "ware";
+        const w = kind === "tower" ? 28 + hash(ix, iz) * 22 : kind === "mid" ? 34 + hash(iz, ix) * 18 : 42 + hash(ix, iz + 2) * 16;
+        const d = kind === "tower" ? 26 + hash(iz, ix) * 18 : kind === "mid" ? 28 + hash(ix, iz) * 14 : 24 + hash(iz, ix + 1) * 12;
+        const ht = kind === "tower" ? 88 + hash(ix, iz + 4) * 120 : kind === "mid" ? 36 + hash(iz, ix + 3) * 42 : 16 + hash(ix, iz) * 14;
+        const b = makeBuilding(w, ht, d, mats[(ix + iz + 20) % mats.length], kind);
+        b.position.set(x, h, z);
+        b.rotation.y = (hash(ix, iz) - 0.5) * 0.18;
+        root.add(b);
+        lots.push({ x, z, h, ht, w, d });
       }
     }
+    for (let i = -gridSpan; i <= gridSpan; i++) {
+      const h = heightAt(center.x, center.z);
+      const roadX = new THREE.Mesh(new THREE.BoxGeometry(16, 0.28, gridSpan * block * 2.1), streetM);
+      roadX.position.set(center.x + i * block - block * 0.5, h + 0.22, center.z);
+      root.add(roadX);
+      const roadZ = new THREE.Mesh(new THREE.BoxGeometry(gridSpan * block * 2.1, 0.28, 16), streetM);
+      roadZ.position.set(center.x, h + 0.22, center.z + i * block - block * 0.5);
+      root.add(roadZ);
+      for (let k = -gridSpan; k <= gridSpan; k += 2) {
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffd27a, fog: false }));
+        lamp.position.set(center.x + i * block - block * 0.5 + 7, h + 6.4, center.z + k * block);
+        root.add(lamp);
+      }
+    }
+    const quay = new THREE.Mesh(new THREE.BoxGeometry(half * 0.7, 2.2, 28), new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.8 }));
+    quay.position.set(center.x, 2.4, center.z + half * 0.34);
+    root.add(quay);
     // elevated highway
     const hwY = 28;
     const deck = new THREE.Mesh(new THREE.BoxGeometry(28, 2.2, half * 0.7), new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.7 }));
@@ -273,26 +320,26 @@ export function createSceneDressing(scene) {
 
   function addDesert(terrain) {
     const { center, half, heightAt, isWater } = terrain;
-    const oasisR = 210;
+    const oasisR = 320;
     const ox = center.x + 80, oz = center.z - 40;
     const lake = new THREE.Mesh(
-      new THREE.CircleGeometry(oasisR, 48),
-      new THREE.MeshStandardMaterial({ color: 0x1ec8c0, roughness: 0.18, metalness: 0.35, emissive: 0x0a4a48, emissiveIntensity: 0.25, transparent: true, opacity: 0.92 })
+      new THREE.CircleGeometry(oasisR, 56),
+      new THREE.MeshStandardMaterial({ color: 0x14d4cc, roughness: 0.12, metalness: 0.42, emissive: 0x0a6a64, emissiveIntensity: 0.38, transparent: true, opacity: 0.94 })
     );
     lake.rotation.x = -Math.PI / 2;
-    lake.position.set(ox, 1.35, oz);
+    lake.position.set(ox, 1.45, oz);
     root.add(lake);
     oasis = { x: ox, z: oz, r: oasisR };
-    const shore = new THREE.Mesh(new THREE.RingGeometry(oasisR * 0.92, oasisR * 1.18, 48), new THREE.MeshStandardMaterial({ color: 0x3d8a38, roughness: 0.85 }));
-    shore.rotation.x = -Math.PI / 2; shore.position.set(ox, 1.5, oz); root.add(shore);
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2 + hash(i, 2) * 0.2;
-      const r = oasisR * (0.95 + hash(i, 4) * 0.22);
+    const shore = new THREE.Mesh(new THREE.RingGeometry(oasisR * 0.9, oasisR * 1.22, 56), new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: 0.82 }));
+    shore.rotation.x = -Math.PI / 2; shore.position.set(ox, 1.55, oz); root.add(shore);
+    for (let i = 0; i < 42; i++) {
+      const a = (i / 42) * Math.PI * 2 + hash(i, 2) * 0.2;
+      const r = oasisR * (0.96 + hash(i, 4) * 0.18);
       const x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
       const palm = palmTree();
       palm.position.set(x, Math.max(1.4, heightAt(x, z)), z);
       palm.rotation.y = a;
-      palm.scale.setScalar(1.3 + hash(i, 6) * 0.6);
+      palm.scale.setScalar(2.15 + hash(i, 6) * 0.85);
       root.add(palm);
     }
     for (let i = 0; i < 40; i++) {
@@ -301,13 +348,14 @@ export function createSceneDressing(scene) {
       reed.position.set(ox + Math.cos(a) * r, 2.6, oz + Math.sin(a) * r);
       root.add(reed);
     }
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + 0.4;
-      const rad = 780 + (i % 3) * 260;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.35;
+      const rad = 560 + (i % 3) * 150;
       const x = center.x + Math.cos(a) * rad, z = center.z + Math.sin(a) * rad;
       if (isWater(x, z)) continue;
-      const mesa = mesaMesh(70 + (i % 3) * 28, 55 + (i % 4) * 22);
+      const mesa = mesaMesh(118 + (i % 3) * 28, 36 + (i % 4) * 10);
       mesa.position.set(x, heightAt(x, z), z);
+      mesa.rotation.y = a * 0.4;
       root.add(mesa);
     }
     // fortified desert airbase
@@ -322,16 +370,43 @@ export function createSceneDressing(scene) {
     for (let i = 0; i < 5; i++) {
       const c = camelMesh();
       const a = (i / 5) * Math.PI * 2;
-      c.position.set(ox + Math.cos(a) * (oasisR + 18), 1.5, oz + Math.sin(a) * (oasisR + 18));
+      c.position.set(ox + Math.cos(a) * (oasisR + 22), 1.6, oz + Math.sin(a) * (oasisR + 22));
+      c.scale.multiplyScalar(2.6);
       root.add(c);
-      animals.push({ obj: c, kind: "camel", a, r: oasisR + 16 + i * 4, spd: 0.08 + i * 0.01, ox, oz });
+      animals.push({ obj: c, kind: "camel", a, r: oasisR + 20 + i * 5, spd: 0.08 + i * 0.01, ox, oz });
+    }
+    const shoreCamels = [
+      [ox - 150, oz + 150],
+      [ox - 95, oz + 118],
+      [ox + 130, oz + 132],
+      [ox + 175, oz + 168],
+    ];
+    for (const [cx, cz] of shoreCamels) {
+      const c = camelMesh();
+      c.position.set(cx, Math.max(1.6, heightAt(cx, cz)), cz);
+      c.scale.multiplyScalar(6.2);
+      c.rotation.y = 1.1;
+      root.add(c);
+    }
+    for (const [gx, gz] of [[ox - 175, oz + 175], [ox + 155, oz + 190]]) {
+      const gzMesh = gazelleMesh();
+      gzMesh.position.set(gx, Math.max(1.6, heightAt(gx, gz)), gz);
+      gzMesh.scale.multiplyScalar(5.4);
+      root.add(gzMesh);
+    }
+    for (let i = 0; i < 3; i++) {
+      const gz = gazelleMesh();
+      gz.scale.multiplyScalar(3.6);
+      root.add(gz);
+      animals.push({ obj: gz, kind: "gazelle", a: 1.55 + i * 0.18, r: oasisR + 10, spd: 0.07, ox, oz });
     }
     for (let i = 0; i < 6; i++) {
       const gz = gazelleMesh();
       const a = (i / 6) * Math.PI * 2 + 0.5;
-      gz.position.set(ox + Math.cos(a) * (oasisR + 55), 1.5, oz + Math.sin(a) * (oasisR + 55));
+      gz.position.set(ox + Math.cos(a) * (oasisR + 48), 1.6, oz + Math.sin(a) * (oasisR + 48));
+      gz.scale.multiplyScalar(2.8);
       root.add(gz);
-      animals.push({ obj: gz, kind: "gazelle", a, r: oasisR + 48 + i * 6, spd: 0.16 + i * 0.02, ox, oz });
+      animals.push({ obj: gz, kind: "gazelle", a, r: oasisR + 44 + i * 6, spd: 0.16 + i * 0.02, ox, oz });
     }
     for (let i = 0; i < 8; i++) {
       const b = birdMesh();

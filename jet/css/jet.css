@@ -72,6 +72,39 @@ canvas#hud-canvas { position: fixed; inset: 0; width: 100%; height: 100%; height
 /* ---------- HUD ---------- */
 .hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none; }
 body.in-game .hud { display: block; }
+body.eject-cine.in-game #stick,
+body.eject-cine.in-game #stick.stick,
+body.eject-cine.in-game #thr,
+body.eject-cine.in-game #thr.hotas-thr,
+body.eject-cine.in-game #weapons,
+body.eject-cine.in-game #aux,
+body.eject-cine.in-game #btn-autoland,
+body.eject-cine.in-game #eject-handles,
+body.eject-cine.in-game #btn-eject,
+body.eject-cine.in-game #specials,
+body.eject-cine.in-game .hotas-thr,
+body.eject-cine.in-game .radar-wrap,
+body.eject-cine.in-game #tgt-tally,
+body.eject-cine.in-game #vitals,
+body.eject-cine.in-game #wcam,
+body.eject-cine.in-game .top-center,
+body.eject-cine.in-game #stats,
+body.eject-cine.in-game #btn-six,
+body.eject-cine.in-game #hud-obj,
+body.eject-cine.in-game #hud-canvas,
+body.eject-cine.in-game #settings,
+body.eject-cine.in-game #btn-settings,
+body.eject-cine.in-game #btn-exit,
+body.eject-cine.in-game #alert,
+body.eject-cine.in-game .alert,
+body.eject-cine.in-game .toasts,
+body.eject-cine.in-game #toasts {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+#eject-status { display: none; position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 40; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); background: rgba(8,10,14,.72); color: #f4f7fb; font: 700 12px "Fredoka", sans-serif; letter-spacing: .08em; }
+body.eject-chute.in-game #eject-status { display: block; }
 body.on-title .hud { display: none; }
 .radar-wrap { position: absolute; left: calc(var(--safe-l) + 10px); top: calc(var(--safe-t) + 10px); width: var(--radar); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 #radar { width: var(--radar); height: var(--radar); display: block; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }

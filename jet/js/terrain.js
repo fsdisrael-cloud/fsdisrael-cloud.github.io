@@ -148,9 +148,14 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
     const nse = Math.sin(x * 0.071 + y * 0.053) * 0.5 + Math.sin(x * 0.019 - y * 0.027) * 0.5;
     let r, gg, b;
     if (biome === "city") {
-      if (raw < 0.2 || h < 0.4) { r = 10; gg = 28 + nse * 4; b = 52 + nse * 6; }
-      else if (h < 6) { r = 48 + nse * 4; gg = 50; b = 54; }
-      else { r = 42 + nse * 5; gg = 46 + nse * 3; b = 50; }
+      const gx = Math.abs(((x * 0.085) % 1 + 1) % 1 - 0.5);
+      const gz = Math.abs(((y * 0.085) % 1 + 1) % 1 - 0.5);
+      const avenue = gx < 0.07 || gz < 0.07;
+      const block = gx > 0.12 && gz > 0.12;
+      if (raw < 0.2 || h < 0.4) { r = 8; gg = 22 + nse * 3; b = 38 + nse * 5; }
+      else if (avenue) { r = 28 + nse * 3; gg = 30 + nse * 2; b = 34; }
+      else if (block) { r = 46 + nse * 4; gg = 48 + nse * 3; b = 52; }
+      else { r = 36 + nse * 3; gg = 38; b = 42; }
     } else if (biome === "oasis" || biome === "desert") {
       const strata = Math.sin(h * 0.28 + nse * 3.1);
       const scrub = Math.sin(x * 0.037 + y * 0.029) * 0.5 + Math.sin(x * 0.011 - y * 0.041) * 0.5;
@@ -381,8 +386,8 @@ export async function buildTerrain(lat, lon, { quality = "high", biome = "tropic
       } else {
         const oasisD = Math.hypot(x - 80, z + 40);
         if (d > 0.92) { rawGrid[k] = -10; grid[k] = 0; pos.setY(k, 0); }
-        else if (oasisD < 200) { rawGrid[k] = -2.4; grid[k] = 0; pos.setY(k, 0); }
-        else if (oasisD < 250) { const h = 2.2; grid[k] = h; rawGrid[k] = h; pos.setY(k, h); }
+        else if (oasisD < 310) { rawGrid[k] = -2.6; grid[k] = 0; pos.setY(k, 0); }
+        else if (oasisD < 370) { const h = 2.0; grid[k] = h; rawGrid[k] = h; pos.setY(k, h); }
         else {
           const dune = 8 + 16 * Math.abs(Math.sin(x * 0.0032 + z * 0.0014)) + 10 * noise(i * 0.035, j * 0.03) + 18 * Math.max(0, noise(i * 0.012, j * 0.011) - 0.55);
           const mesa = noise(i * 0.018 + 3, j * 0.016) > 0.72 ? 38 + noise(i * 0.05, j * 0.04) * 22 : 0;
