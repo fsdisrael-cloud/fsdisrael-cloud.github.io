@@ -78,17 +78,13 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
   border-radius: 18px;
   box-shadow: 0 0 28px 18px #07070a;
 }
-.home-vignette {
+.home-hero-blend {
   position: absolute;
   z-index: 7;
   pointer-events: none;
-  border-radius: 50%;
-}
-.home-vignette-bl {
-  background: radial-gradient(circle, rgba(7,7,10,.92) 0%, rgba(7,7,10,.55) 48%, rgba(7,7,10,0) 74%);
-}
-.home-vignette-tr {
-  background: radial-gradient(circle, rgba(7,7,10,.94) 0%, rgba(7,7,10,.5) 46%, rgba(7,7,10,0) 72%);
+  background:
+    radial-gradient(ellipse 18% 22% at 8% 92%, rgba(92, 18, 22, .28) 0%, rgba(92, 18, 22, 0) 72%),
+    radial-gradient(ellipse 16% 20% at 96% 8%, rgba(48, 10, 14, .22) 0%, rgba(48, 10, 14, 0) 70%);
 }
 html.portrait .home-bg {
   object-fit: contain;
@@ -564,7 +560,7 @@ html.portrait .pill { height: 32px; padding: 0 10px; }
 /* 4.6 ad pill + one-tap first-note lock (inside the video box, never over the chart) */
 .ad-pill46{position:absolute;top:4px;left:50%;transform:translateX(-50%);max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:6;padding:2px 6px;border-radius:999px;background:rgba(10,10,12,.78);color:#ffd36b;font:600 8px/1.2 -apple-system,system-ui,sans-serif;letter-spacing:.04em;border:1px solid rgba(255,211,107,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .2s}
 .ad-pill46.on{opacity:1}
-	.first46{position:absolute;left:0;right:0;top:calc(100% + 3px);width:100%;min-height:22px;height:22px;z-index:6;padding:0 4px;white-space:nowrap;text-align:center;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:linear-gradient(180deg,rgba(40,40,46,.85),rgba(14,14,18,.85));color:#fff;font:700 9px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 2px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18);touch-action:manipulation}
+	.first46{position:static;left:auto;right:auto;top:auto;width:auto;min-height:28px;height:28px;z-index:6;padding:0 8px;white-space:nowrap;text-align:center;border-radius:999px;border:1px solid rgba(212,175,55,.7);background:linear-gradient(180deg,rgba(90,52,18,.9),rgba(28,14,8,.9));color:#ffe7a0;font:700 9px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 2px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18);touch-action:manipulation}
 .first46.did{background:linear-gradient(180deg,#3ad07a,#1a8a4a);border-color:#7ff0ad}
 .media-slot iframe, .media-slot video { border-radius: inherit; }
 
@@ -585,8 +581,8 @@ html.portrait .pill { height: 32px; padding: 0 10px; }
 
 /* 4.9 tighter chart: just enough room under the staff for low notes, lyrics right under it; the freed height goes to the bass */
 @media (max-height: 430px) { .strip-box { height: 60px; } .lyric-bar { height: 20px; } .lyric-lane .sync-btn { height: 20px; } .lane:not(.lyric-lane) .sync-btn { height: 28px; } }
-html.portrait .strip-box { height: 60px; }
-html.portrait .lyric-bar { height: 20px; }
+html.portrait .strip-box { height: 118px; }
+html.portrait .lyric-bar { height: 22px; }
 html.portrait .lyric-word, html.portrait .lyric-ph { font-size: 13px; top: 1px; }
 html.portrait .lyric-lane .sync-btn { height: 20px; }
 html.portrait .lane .sync-btn { height: 28px; }
@@ -805,17 +801,184 @@ html.portrait #view-home::after {
   content: "";
   position: absolute;
   left: 0; right: 0; bottom: 0;
-  height: 52%;
+  height: 48%;
   z-index: 4;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(7,7,10,0), rgba(7,7,10,.92) 28%, rgba(7,7,10,.98));
+  background: linear-gradient(180deg, rgba(7,7,10,0), rgba(18,8,8,.55) 34%, rgba(7,7,10,.96));
 }
 html.portrait .transport { flex-wrap: wrap; overflow-x: hidden; }
 html.portrait .learn-bar { flex-wrap: wrap; }
 html.portrait .bar { gap: 4px; }
 html.portrait .bar h1 { font-size: 13px; }
 html.portrait .nav-btn.nav-chip { min-width: 68px; font-size: 9px !important; }
-html.portrait .lyric-now { font-size: 13px; min-height: 20px; padding: 1px 8px 3px; }
+html.portrait .lyric-now { font-size: 15px; min-height: 20px; padding: 0; background: transparent; }
 @media (max-height: 430px) {
-  .lyric-now { font-size: 12px; min-height: 18px; padding: 1px 8px 2px; }
+  .lyric-now { font-size: 13px; min-height: 18px; padding: 0; }
+}
+
+/* ========== 4.9.9 portrait balance, unobstructed staff, bronze mixer ========== */
+.play-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: none;
+  padding: 0 4px;
+}
+.play-title {
+  max-width: 42vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ffe7a0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+.backing-pill {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #d4af37;
+  color: #ffe7a0;
+  font: 800 8px/1.2 "Avenir Next", "Segoe UI", sans-serif;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  background:
+    linear-gradient(180deg, rgba(255,226,160,.2), rgba(20,10,6,.4)),
+    url("../img/bronze_brush.webp") center / cover;
+  box-shadow: inset 0 1px 0 rgba(255,236,190,.45), 0 2px 6px rgba(0,0,0,.35);
+}
+.note-card {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 8px 2px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #d4af37;
+  background:
+    linear-gradient(180deg, rgba(255,226,160,.14), rgba(18,10,6,.55)),
+    url("../img/bronze_brush.webp") center / cover;
+  box-shadow: inset 0 1px 0 rgba(255,236,190,.4), 0 4px 12px rgba(0,0,0,.35);
+}
+.lyric-pair { flex: 1; min-width: 0; }
+.lyric-now {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  color: #ffd978;
+  font-size: 15px;
+  text-align: left;
+  text-shadow: 0 0 10px rgba(255, 210, 110, .35), 0 1px 0 #1a0e08;
+}
+.lyric-next {
+  margin-top: 2px;
+  color: rgba(246, 226, 176, .48);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note-badge {
+  flex: none;
+  min-width: 118px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  text-align: center;
+  color: #fff4cc;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .03em;
+  background: radial-gradient(circle at 35% 28%, rgba(255,244,204,.28), rgba(90,52,18,.55) 62%, rgba(28,14,8,.8));
+  border: 1px solid #f0d078;
+  box-shadow: 0 0 16px rgba(228,195,106,.38), inset 0 1px 0 rgba(255,236,190,.5);
+}
+#view-play .media-slot {
+  top: max(6px, env(safe-area-inset-top, 0px));
+  right: 54px;
+  bottom: auto;
+  width: 68px;
+  height: 38px;
+  aspect-ratio: auto;
+  z-index: 9;
+}
+#view-play .first46 {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 72px;
+  height: 28px;
+  margin-left: 4px;
+}
+#view-play .fader .stem {
+  width: 7px;
+  height: 24px;
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, rgba(255,226,160,.2), rgba(20,10,6,.5)),
+    url("../img/bronze_brush.webp") center / cover;
+  box-shadow: inset 0 0 0 1px #d4af37, inset 0 1px 2px rgba(0,0,0,.55);
+}
+#view-play .fader .stem i {
+  width: 14px;
+  height: 14px;
+  top: -3px;
+  background: radial-gradient(circle at 34% 28%, #fff6d2 0%, #e4c36a 38%, #8a5a22 78%, #4a2c10 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 2px rgba(0,0,0,.45), 0 0 8px rgba(228,195,106,.4);
+}
+.speed input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255,226,160,.16), rgba(20,10,6,.5)),
+    url("../img/bronze_brush.webp") center / cover;
+  border: 1px solid #d4af37;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.55);
+}
+.speed input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff6d2 0%, #e4c36a 40%, #8a5a22 80%, #4a2c10 100%);
+  border: 1.5px solid #f3dd9a;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 2px 6px rgba(0,0,0,.5);
+}
+.speed input[type="range"]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff6d2 0%, #e4c36a 40%, #8a5a22 80%, #4a2c10 100%);
+  border: 1.5px solid #f3dd9a;
+}
+html.portrait #view-play .top-band {
+  flex-wrap: wrap;
+  align-items: center;
+  padding-bottom: 2px;
+}
+html.portrait #view-play .nav-col { order: 0; }
+html.portrait #view-play .play-meta { order: 1; flex: 1; min-width: 0; }
+html.portrait #view-play .gear-col { order: 2; margin-left: auto; }
+html.portrait #view-play .staff-col { flex: 1 1 100%; width: 100%; min-width: 0; order: 3; }
+html.portrait .strip-box { height: 118px; }
+html.portrait .lyric-bar { height: 22px; }
+html.portrait .play-title { max-width: 34vw; font-size: 10px; }
+html.portrait .note-card { margin: 3px 6px 2px; padding: 6px 8px; }
+html.portrait .note-badge { min-width: 108px; font-size: 11px; padding: 5px 8px; }
+html.portrait .stage-row { flex: 1 1 auto; min-height: 280px; padding-bottom: 8px; }
+html.portrait #view-play .media-slot { top: 6px; right: 52px; width: 58px; height: 32px; }
+html.portrait .play-title { max-width: 22vw; }
+html.portrait .transport { flex-wrap: wrap; }
+@media (max-height: 430px) {
+  .strip-box { height: 78px; }
+  .note-card { margin: 2px 6px; padding: 4px 8px; }
+  .note-badge { min-width: 120px; font-size: 11px; }
+  #view-play .media-slot { top: 4px; right: 48px; width: 64px; height: 34px; }
 }
