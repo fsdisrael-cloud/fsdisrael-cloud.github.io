@@ -107,10 +107,10 @@ export function createHud() {
   const _hv = new THREE.Vector3(), _hr = new THREE.Vector3(), _hu = new THREE.Vector3(), _hd = new THREE.Vector3();
   let hmdK = 0, smPitch = 0, smBank = 0;
   function hudTone(s) {
-    return { main: HG, cue: HA, glow: "rgba(90,255,170,0.35)", name: "normal" };
+    return { main: "#f3e6c4", cue: HA, glow: "rgba(0,0,0,0.35)", name: "normal" };
   }
   function hline(x1, y1, x2, y2, col, lw = 1.6) {
-    ctx.lineWidth = lw + 2; ctx.strokeStyle = HK; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.lineWidth = lw + 1; ctx.strokeStyle = HK; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
   }
   function htext(t, x, y, col = HG, size = 12, al = "center") {
@@ -142,7 +142,7 @@ export function createHud() {
     const HGX = tone.main, HAX = tone.cue;
     const SPD = "#3de8ff", ALT = "#ffc45a";
     ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * hmdK; ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.shadowColor = tone.glow; ctx.shadowBlur = 3;
+    ctx.shadowColor = tone.glow; ctx.shadowBlur = 1;
     const cx = W / 2, sc = Math.min(W, H) / 420;
     const land = W > H;
     const cy = land ? H / 2 : H / 2 - H * 0.035;
@@ -165,7 +165,7 @@ export function createHud() {
     if (lockHud) {
       const ld = Math.round(lockHud.pos.distanceTo(s.player.pos));
       const nm = lockHud.heli ? "CHOPPER" : String(lockHud.kind || "TGT").toUpperCase();
-      label(ax, ay + 22 * sc, `${locked ? "LOCK" : "LOCKING"}: ${nm} ${ld}M`, locked ? "#ff4a4a" : "#ffb52e", 11);
+      label(ax, ay + 22 * sc, `${locked ? "LOCK" : "LOCKING"}: ${nm} ${ld}M`, locked ? "#ffb08a" : "#f3d9a4", 9);
     }
     if (s.viewMode === "cockpit") {
       const pitch = (P.pitch || 0) * 180 / Math.PI;
@@ -229,30 +229,29 @@ export function createHud() {
     }
     ctx.fillStyle = HGX;
     ctx.beginPath(); ctx.moveTo(cx, ty + 14 * sc); ctx.lineTo(cx - 5 * sc, ty + 21 * sc); ctx.lineTo(cx + 5 * sc, ty + 21 * sc); ctx.closePath(); ctx.fill();
-    htext("SCORE  " + String(Math.max(0, s.score | 0)).padStart(6, "0").replace(/\B(?=(\d{3})+(?!\d))/g, ","), cx, ty + (land ? 40 : 34) * sc, HGX, 11 * sc);
+    htext(String(Math.max(0, s.score | 0)).padStart(6, "0").replace(/\B(?=(\d{3})+(?!\d))/g, ","), cx, ty + (land ? 36 : 34) * sc, HGX, 10 * sc);
     {
       const mission = String(s.missionName || "").toUpperCase();
       const obj = String(s.missionObj || "").toUpperCase();
-      if (mission) htext(mission, cx, ty + (land ? 54 : 48) * sc, HA, 9 * sc);
-      if (obj) htext(obj, cx, ty + (land ? 66 : 60) * sc, HGX, 8 * sc);
+      if (mission && (s.elapsed == null || s.elapsed < 5)) htext(mission, cx, ty + (land ? 50 : 48) * sc, HA, 9 * sc);
+      if (obj && (s.elapsed == null || s.elapsed < 5)) htext(obj, cx, ty + (land ? 62 : 60) * sc, HGX, 8 * sc);
     }
 
     const spd = P.speed * 3.6, alt = P.pos.y;
-    const yL = cy + (land ? -6 : 8), xL = land ? Math.max(188, W * 0.22) : 16, xR = land ? W - Math.max(248, W * 0.29) : W - 78;
+    const yL = cy + (land ? 62 : 8), xL = land ? W * 0.29 : 16, xR = land ? W - Math.max(248, W * 0.29) : W - 78;
     const tape = (x, val, step, side, label, fmt, digit) => {
-      const hh = (land ? 92 : 118) * sc, px = 14 * sc;
-      ctx.save(); ctx.beginPath(); ctx.rect(side < 0 ? x - 8 * sc : x - 46 * sc, yL - hh - 4, 54 * sc, hh * 2 + 8); ctx.clip();
-      for (let k = -10; k <= 10; k++) {
-        const v0 = Math.round(val / step) * step + k * step, y = yL - (v0 - val) / step * px;
-        if (Math.abs(y - yL) > hh + 8) continue;
-        const major = Math.abs((v0 / step) % 2) < 0.01 || Math.abs((v0 / step) % 2) > 1.99;
-        hline(x, y, x + side * (major ? 8 : 4) * sc, y, HGX, 0.95);
-        if (major && Math.abs(y - yL) > 16 * sc) htext(fmt(v0), x + side * 22 * sc, y, HGX, 9 * sc);
-      }
+      const tx = x + side * 18 * sc;
+      ctx.save();
+      ctx.fillStyle = "rgba(35,24,15,0.48)";
+      ctx.strokeStyle = "rgba(220,184,112,0.55)";
+      ctx.lineWidth = 1;
+      const bw = 66 * sc, bh = 34 * sc;
+      ctx.beginPath();
+      ctx.roundRect(tx - bw / 2, yL - bh / 2, bw, bh, 4 * sc);
+      ctx.fill(); ctx.stroke();
       ctx.restore();
-      hline(x, yL - hh, x, yL + hh, HGX, 1.05);
-      htext(label, x + side * 18 * sc, yL + 22 * sc, HGX, 9 * sc);
-      htext(fmt(val), x + side * 18 * sc, yL + 38 * sc, digit, 16 * sc);
+      htext(label, tx, yL - 8 * sc, "#e6d5ad", 8 * sc);
+      htext(fmt(val), tx, yL + 5 * sc, "#fff6df", 14 * sc);
     };
     tape(xL, spd, 50, 1, "SPEED", (v) => String(Math.max(0, Math.round(v))), SPD);
     tape(xR, alt, 250, -1, "ALT", (v) => String(Math.max(0, Math.round(v))) + "M", ALT);
@@ -261,7 +260,7 @@ export function createHud() {
       const hh = (land ? 92 : 118) * sc;
       const segs = 8, gap = 2 * sc, barW = (land ? 58 : 52) * sc, barH = 8 * sc;
       const fx = Math.max(8, Math.min(W - barW - (land ? 8 : 86), xR - barW + 6 * sc));
-      const fy = land ? yL + 52 * sc : Math.min(yL + 52 * sc, H - 292);
+      const fy = land ? yL + 25 * sc : yL + 25 * sc;
       const sw = (barW - gap * (segs - 1)) / segs;
       const lit = Math.round(fuel * segs);
       ctx.save();
@@ -350,7 +349,7 @@ export function createHud() {
           const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 54 : 46);
           if (!overJet) lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
           if (!overJet && d < 900) label(pr.x, pr.y + R + 12, Math.round(d) + "M", col, 11, true);
-          if (!overJet && (locked || k > 0.35) && ch.on) {
+          if (false && !overJet && (locked || k > 0.35) && ch.on) {
             ctx.save();
             const dx = pr.x - ch.x, dy = pr.y - ch.y, len = Math.hypot(dx, dy) || 1;
             const cut = Math.min(len * 0.42, 28);
@@ -434,7 +433,7 @@ export function createHud() {
       else arrows.push({ t: { kind: "ring", pos: r.pos }, d: r.pos.distanceTo(s.player.pos), pr });
     }
     arrows.sort((a, b) => a.d - b.d);
-    arrows.slice(0, 8).forEach((a) => {
+    arrows.slice(0, 3).forEach((a) => {
       const air = a.t.kind === "jet" || a.t.kind === "boss" || a.t.heli;
       const sea = a.t.kind === "ship" || a.t.kind === "sub";
       edgeArrow(a.t.pos, cam, air ? "#ff2a2a" : sea ? "#3de8ff" : a.t.kind === "ring" || a.t.kind === "pad" ? "#7dffb4" : "#ffd24a");
@@ -489,7 +488,7 @@ export function createHud() {
       missileArc(m.p, cam);
     }
     // CCIP marker
-    if (s.ccip) { const pr = project(s.ccip, cam); if (pr.on) { ctx.save(); ctx.shadowColor = "rgba(80,255,160,.85)"; ctx.shadowBlur = 10; circle(pr.x, pr.y, 16, "#7dffb4", 2.4); circle(pr.x, pr.y, 8, "#ffd27a", 1.6); ctx.fillStyle = "#eafff2"; ctx.beginPath(); ctx.arc(pr.x, pr.y, 2.6, 0, 7); ctx.fill(); ctx.restore(); } }
+    if (s.ccip) { const pr = project(s.ccip, cam); if (pr.on) { ctx.save(); ctx.shadowColor = "rgba(80,255,160,.85)"; ctx.shadowBlur = 10; circle(pr.x, pr.y, 11, "rgba(255,240,200,0.75)", 1.2); ctx.fillStyle = "#eafff2"; ctx.beginPath(); ctx.arc(pr.x, pr.y, 2.6, 0, 7); ctx.fill(); ctx.restore(); } }
     // b21: bomb aim: line from the impact point to the snapped ground target + a bright cross on the target
     if (s.bombAim) {
       const pa = project(s.bombAim, cam), pc = s.ccip ? project(s.ccip, cam) : null;

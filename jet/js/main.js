@@ -1,6 +1,6 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=205d";
+import { createGame } from "./game.js?v=206";
 import { createHud } from "./hud.js?v=204a";
 import { createControls } from "./controls.js?v=204a";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 105;
+const BUILD = 106;
 function verLabel(n) {
   const b = +n || 0;
   if (b >= 100) return "V 2." + String(b - 100).padStart(2, "0");
@@ -77,14 +77,14 @@ const IS_TOUCH = matchMedia("(pointer: coarse)").matches || /iPhone|iPad|iPod/.t
 window.__touchDev = IS_TOUCH;
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_TOUCH, stencil: true, powerPreference: "high-performance", desynchronized: true });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance", desynchronized: true });
 } catch (e) {
   console.warn("webgl fallback", e);
   renderer = new THREE.WebGLRenderer({ canvas: canvas || undefined, antialias: false, alpha: false });
 }
 // b25: phones render at <=1.5x (sharp, but ~45% fewer pixels than 2x) and the adaptive check below still steps down if fps dips
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-let pixelRatio = Math.min(window.devicePixelRatio || 1, IS_IOS || IS_TOUCH ? 1.5 : 1.75);
+let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
@@ -414,7 +414,7 @@ initLang();
 }
 buildMenu(); applyDom(); watchDom();
 game.attachWeaponCam($("wcam-c"));
-window.__jet.game = game; window.__jet.audio = audio;
+window.__jet.game = game; window.__jet.previewResolution = () => { pixelRatio = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(pixelRatio); onResize(); }; window.__jet.audio = audio;
 
 // ---------- start / levels ----------
 async function launch(n, fromTap, sv) {
@@ -743,7 +743,7 @@ function frame(now) {
       if (fpsAcc > 2) {
         const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
         window.__b82fps = fps;
-        if (fps < 46 && pixelRatio > 1) { if (++slowT >= 2) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); onResize(); slowT = 0; } }
+        if (fps < 46 && pixelRatio > 1.25) { if (++slowT >= 2) { pixelRatio = Math.max(1.25, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); onResize(); slowT = 0; } }
         else slowT = 0;
       }
     } else if (state === "title") {

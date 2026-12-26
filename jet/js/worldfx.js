@@ -1,3 +1,4 @@
+import { ATM, OCEAN_FRAGMENT } from "./cinema206.js?v=206";
 // V 2.05: animated tropical ocean shader, sculpted limestone karst, rounded jungle canopy.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=205a";
@@ -86,145 +87,9 @@ export function createWorldFx(scene) {
         vFoam = 0.0;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
-    fragmentShader: `
-      uniform float uTime, uStorm, uFogD, uNeon, uHasSky, uOceanR, uIslandN; uniform vec3 uSunD, uSunC, uCam, uFogC, uHorC, uShallow, uDeep, uFoamC;
-      uniform sampler2D uSky;
-      uniform vec3 uIslands[32];
-      varying vec3 vWP; varying vec3 vN; varying float vFoam; varying float vCrest;
-      ${OCEAN_NOISE}
-      vec3 waveNormal(vec2 xz, float t, float close, float dist){
-        vec2 n = vec2(0.0);
-        float amp = 1.0;
-        float angs[5];
-        angs[0] = 0.401426; angs[1] = 1.169371; angs[2] = 1.972222; angs[3] = 2.757620; angs[4] = 3.508112;
-        float lens[5];
-        lens[0] = 46.0; lens[1] = 27.0; lens[2] = 16.5; lens[3] = 9.8; lens[4] = 6.2;
-        float fadeHi = 1.0 - smoothstep(280.0, 2200.0, dist);
-        float fadeMid = 1.0 - smoothstep(900.0, 4800.0, dist);
-        for (int i = 0; i < 5; i++) {
-          float octFade = i < 2 ? 1.0 : (i < 4 ? fadeMid : fadeHi);
-          vec2 dir = vec2(cos(angs[i]), sin(angs[i]));
-          float k = 6.2831853 / lens[i];
-          float f = k * (dot(dir, xz) - (5.4 - float(i) * 0.55) * t);
-          n += dir * cos(f) * amp * mix(0.55, 1.15, close) * octFade;
-          vec2 p = rot2(angs[i]) * xz * (1.0 / lens[i]) * 2.4 + dir * t * (0.22 + float(i) * 0.05);
-          float e = 0.38;
-          float h = gnoise(p);
-          float hx = gnoise(p + vec2(e, 0.0));
-          float hz = gnoise(p + vec2(0.0, e));
-          n += vec2(h - hx, h - hz) * amp * mix(0.85, 1.65, close) * octFade;
-          amp *= 0.52;
-        }
-        vec2 warp = vec2(fbm(rot2(0.401) * xz * 0.011 + t * 0.04), fbm(rot2(1.169) * xz * 0.009 - t * 0.03));
-        n += (warp - 0.5) * 0.42 * fadeMid;
-        return normalize(vec3(n.x * 2.85, 1.0, n.y * 2.85));
-      }
-        vec3 sampleSky(vec3 dir){
-        float uu = atan(dir.z, dir.x) * 0.15915494 + 0.5;
-        float vv = asin(clamp(dir.y, -1.0, 1.0)) * 0.31830989 + 0.5;
-        vec3 photo = texture2D(uSky, vec2(uu, vv)).rgb;
-        float lum = dot(photo, vec3(0.30, 0.59, 0.11));
-        photo *= mix(1.22, 1.02, smoothstep(0.08, 0.42, lum));
-        vec3 horSample = texture2D(uSky, vec2(uu, 0.50)).rgb;
-        float horBeige = smoothstep(0.04, 0.16, horSample.r - horSample.b);
-        horSample = mix(horSample, uFogC, horBeige);
-        vec3 atmos = mix(uFogC, horSample, 0.28);
-        float band = 1.0 - smoothstep(0.0, 0.16, abs(vv - 0.5));
-        photo = mix(photo, atmos, band * 0.82);
-        float photoBeige = smoothstep(0.05, 0.18, photo.r - photo.b) * band;
-        photo = mix(photo, atmos, photoBeige);
-        return photo;
-      }
-      void main(){
-        vec3 V = normalize(uCam - vWP);
-        vec3 L = normalize(uSunD);
-        float dist = length(vWP.xz - uCam.xz);
-        float close = 1.0 - smoothstep(40.0, 820.0, dist);
-        float t = uTime;
-        vec3 N = waveNormal(vWP.xz, t, close, dist);
-        N = normalize(mix(vN, N, 0.72));
-        N = normalize(mix(vec3(0.0, 1.0, 0.0), N, mix(0.62, 0.96, close)));
-        vec3 H = normalize(L + V);
-        float ndv = max(dot(N, V), 0.0);
-        float fres = pow(1.0 - ndv, 2.6);
-        float spec = pow(max(dot(N, H), 0.0), mix(92.0, 42.0, uStorm));
-        float spark = pow(max(dot(N, H), 0.0), 280.0);
-        float glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.11 + vec2(t * 0.18, -t * 0.13));
-        float glitter = spark * smoothstep(0.48, 0.86, glitterN) * mix(0.55, 1.0, close);
-        float shallowK = 0.0;
-        float shoreRing = 0.0;
-        for (int i = 0; i < 32; i++) {
-          if (float(i) >= uIslandN) break;
-          float dIsle = length(vWP.xz - uIslands[i].xy);
-          float rad = max(uIslands[i].z, 18.0);
-          shallowK = max(shallowK, 1.0 - smoothstep(rad * 0.62, rad * 2.55, dIsle));
-          float ring = smoothstep(rad * 0.78, rad * 1.02, dIsle) * (1.0 - smoothstep(rad * 1.08, rad * 1.62, dIsle));
-          shoreRing = max(shoreRing, ring);
-        }
-        vec3 tropic = vec3(0.07, 0.62, 0.56);
-        vec2 warpXZ = vWP.xz + vec2(fbm(vWP.xz * 0.018 + t * 0.03), fbm(vWP.xz * 0.016 - t * 0.025)) * 18.0;
-        float waveH = 0.5 + 0.5 * sin(dot(warpXZ, vec2(0.118, 0.052)) - t * 1.15);
-        waveH += 0.45 * sin(dot(warpXZ, vec2(-0.046, 0.132)) + t * 0.92);
-        waveH += 0.28 * sin(dot(warpXZ, vec2(0.19, -0.11)) - t * 1.55);
-        waveH = clamp(waveH * 0.42, 0.0, 1.0);
-        vec3 body = mix(uDeep, uShallow, 0.22 + close * 0.18 + waveH * 0.38);
-        body = mix(body, tropic, shallowK * 0.86);
-        body *= 0.78 + 0.34 * waveH;
-        body = mix(body, vec3(0.012, 0.028, 0.058), uStorm);
-        vec3 col = body;
-        vec3 R = reflect(-V, N);
-        R.y = abs(R.y);
-        vec3 skyR = mix(uFogC, uHorC, 0.55);
-        col = mix(col, skyR, clamp(fres * mix(0.42, 0.14, uStorm), 0.0, 0.52));
-        vec3 sunC = mix(uSunC, vec3(1.0, 0.88, 0.55), 0.42 + uStorm * 0.28);
-        float sunAlign = pow(max(dot(normalize(V.xz + 1e-4), normalize(L.xz + 1e-4)), 0.0), 4.2);
-        float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 28.0) * (0.34 + 0.66 * sunAlign);
-        float ripple = gnoise(rot2(0.73) * vWP.xz * 0.062 + vec2(t * 0.28, -t * 0.19));
-        float ripple2 = gnoise(rot2(1.41) * vWP.xz * 0.12 - vec2(t * 0.36, t * 0.16));
-        N = normalize(N + vec3((ripple - 0.5) * 0.28 * mix(0.55, 1.0, close), 0.0, (ripple2 - 0.5) * 0.28 * mix(0.55, 1.0, close)));
-        H = normalize(L + V);
-        spec = pow(max(dot(N, H), 0.0), mix(78.0, 36.0, uStorm));
-        spark = pow(max(dot(N, H), 0.0), 220.0);
-        glitterN = gnoise(rot2(1.169371) * vWP.xz * 0.14 + vec2(t * 0.22, -t * 0.15));
-        glitter = spark * smoothstep(0.46, 0.84, glitterN) * mix(0.62, 1.0, close);
-        float shine = spec * mix(1.85, 0.10, uStorm) + glitter * mix(2.15, 0.12, uStorm) + sunPath * mix(1.55, 0.0, uStorm);
-        col += sunC * min(shine, mix(1.35, 0.12, uStorm));
-        float gleam = pow(max(dot(N, H), 0.0), 28.0) * (0.22 + 0.58 * sunAlign);
-        col += mix(sunC, vec3(1.0, 0.98, 0.92), 0.35) * min(gleam * mix(0.62, 0.0, uStorm), 0.48);
-        float beigeStorm = uStorm * smoothstep(0.08, 0.28, col.r - col.b);
-        col = mix(col, vec3(0.014, 0.030, 0.058), beigeStorm);
-        float streak = fbm(rot2(0.401426) * vec2(vWP.x * 0.018, vWP.z * 0.006) + vec2(t * 0.05, -t * 0.03));
-        float foamN = fbm(rot2(1.972222) * vWP.xz * 0.017 + vec2(t * 0.07, -t * 0.04));
-        float foam = smoothstep(0.72, 0.92, foamN) * streak * close * 0.28;
-        foam += smoothstep(0.58, 0.96, waveH) * mix(0.16, 0.34, close);
-        foam += smoothstep(0.48, 0.92, vCrest) * mix(0.12, 0.26, close);
-        foam += shallowK * smoothstep(0.36, 0.74, foamN) * 0.34;
-        foam += shoreRing * (0.62 + 0.28 * foamN);
-        foam += uStorm * smoothstep(0.62, 0.92, vCrest) * close * 0.28;
-        col = mix(col, uFoamC, clamp(foam * mix(0.72, 0.42, uStorm), 0.0, 0.92));
-        float rain = uStorm * smoothstep(0.58, 0.92, gnoise(vec2(vWP.x * 0.42 + t * 1.8, vWP.z * 0.11 - t * 3.4)));
-        col += vec3(0.10, 0.14, 0.18) * rain * 0.22;
-        col = mix(col, vec3(0.010, 0.024, 0.052), uStorm * 0.28);
-        if (uNeon > 0.5) {
-          float glow = gnoise(rot2(0.9) * vWP.xz * 0.012 + vec2(t * 0.05, -t * 0.04));
-          col += vec3(1.0, 0.42, 0.16) * smoothstep(0.62, 0.88, glow) * 0.16;
-        }
-        vec3 ray = normalize(vWP - uCam);
-        float dayH = smoothstep(0.10, 0.32, dot(uHorC, vec3(0.30, 0.50, 0.20)));
-        vec3 horSky = mix(uHorC, vec3(0.52, 0.72, 0.86), 0.45 * dayH * (1.0 - uStorm));
-        horSky = mix(horSky, vec3(0.06, 0.09, 0.13), uStorm);
-        float distN = dist / max(uOceanR, 1.0);
-        float hazeR = smoothstep(0.06, 0.55, distN);
-        float hazeV = smoothstep(700.0, 6400.0, dist);
-        float graze = 1.0 - smoothstep(0.0, 0.42, abs(ray.y));
-        float haze = clamp(max(hazeR, hazeV) * mix(0.55, 1.0, graze), 0.0, 1.0);
-        float rim = smoothstep(5200.0, 16000.0, dist);
-        col = mix(col, horSky, max(haze, rim));
-        gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
+    fragmentShader: OCEAN_FRAGMENT,
   });
+  Object.assign(oceanMat.uniforms, ATM);
   const oceanSeg = window.__touchDev ? 160 : 224;
   const oceanGeo = new THREE.PlaneGeometry(80000, 80000, oceanSeg, oceanSeg);
   oceanGeo.rotateX(-Math.PI / 2);
@@ -362,163 +227,91 @@ export function createWorldFx(scene) {
   }
 
   function cliffMesh(radius, height, seed) {
-    const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
-    const towers = 3 + (seed % 3);
-    const pos = [], col = [], uv = [], idx = [];
-    let vOff = 0;
-    for (let t = 0; t < towers; t++) {
-      const segs = 36, rings = 26;
-      const ta = (t / towers) * Math.PI * 2 + hash(t + 2, seed) * 0.7;
-      const dist = t === 0 ? 0 : radius * (0.28 + hash(t + 5, seed) * 0.34);
-      const ox = Math.cos(ta) * dist, oz = Math.sin(ta) * dist;
-      const tr = radius * (t === 0 ? 0.46 : 0.22 + hash(t + 7, seed) * 0.16);
-      const th = height * (t === 0 ? 1.0 : 0.52 + hash(t + 9, seed) * 0.42);
-      const stretchX = 0.78 + hash(t, seed) * 0.28;
-      const stretchZ = 0.70 + hash(t + 3, seed) * 0.30;
-      for (let iy = 0; iy <= rings; iy++) {
-        const v = iy / rings;
-        for (let ix = 0; ix <= segs; ix++) {
-          const u = ix / segs;
-          const ang = u * Math.PI * 2;
-          const flute = Math.sin(ang * (7 + (seed % 4)) + t) * 0.14
-            + Math.sin(ang * 13.0 + seed) * 0.06
-            + Math.sin(ang * 3.0 + t * 1.7) * 0.10
-            + (hash(Math.cos(ang) * 5.4 + t, Math.sin(ang) * 5.4) - 0.5) * 0.16;
-          let radK = 0.88 + flute * 1.35 - v * 0.18;
-          radK *= 0.82 + 0.28 * Math.sin(ang * 2.0 + t * 0.9 + seed * 0.05);
-          if (v < 0.08) radK *= 1.12;
-          if (v > 0.68) radK *= 1.0 - (v - 0.68) * 1.35;
-          const jag = (hash(ang * 3.1 + t, seed) - 0.28) * 0.34;
-          const y = v * th * (0.86 + 0.14 * hash(ang + t, seed)) + (v > 0.78 ? jag * th * 0.22 : 0);
-          const x = ox + Math.cos(ang) * tr * radK * stretchX;
-          const z = oz + Math.sin(ang) * tr * radK * stretchZ;
-          pos.push(x, y, z);
-          uv.push(u * 2.4, v * 3.8);
-          const crevice = Math.max(0, -flute) * 2.6;
-          const band = 0.5 + 0.5 * Math.sin(v * 26 + seed + t);
-          const ochre = 0.62 + v * 0.08 - crevice * 0.26;
-          const moss = Math.max(0, Math.sin(ang * 5.0 + v * 9.0 + seed) * 0.5 + 0.15) * (v > 0.18 && v < 0.88 ? 0.28 : 0.04);
-          col.push(ochre + band * 0.10 - moss * 0.18, ochre + band * 0.05 + moss * 0.16, ochre * 0.82 - moss * 0.12);
+    const pos=[], col=[], uv=[], idx=[];
+    const towers=4+(seed%2);
+    let off=0;
+    const rnd=k=>{const x=Math.sin(k*127.1+seed*311.7)*43758.5453;return x-Math.floor(x);};
+    for(let t=0;t<towers;t++){
+      const segs=48,rings=32;
+      const ta=t*2.399+seed*0.17;
+      const dist=t===0?0:radius*(0.30+rnd(t+5)*0.18);
+      const ox=Math.cos(ta)*dist,oz=Math.sin(ta)*dist;
+      const tr=radius*(t===0?0.57:0.30+rnd(t+7)*0.13);
+      const th=height*(t===0?0.88:0.43+rnd(t+9)*0.40);
+      for(let iy=0;iy<=rings;iy++){
+        const v=iy/rings;
+        for(let ix=0;ix<=segs;ix++){
+          const u=ix/segs,ang=u*Math.PI*2;
+          const flute=Math.sin(ang*5+t+seed)*0.10+Math.sin(ang*9-v*3+t)*0.055+Math.sin(ang*3+v*5+seed)*0.12;
+          const dome=v<0.62?1.0-v*0.16:Math.sqrt(Math.max(0,1-Math.pow((v-0.62)/0.38,2)))*0.90;
+          const base=1+0.22*Math.exp(-v*12);
+          const rr=tr*dome*base*(0.91+flute);
+          const lean=Math.sin(v*2.4+t)*tr*0.10*v;
+          const x=ox+Math.cos(ang)*rr+lean;
+          const z=oz+Math.sin(ang)*rr*0.82;
+          const y=-3+(th+3)*v+(v>0.1?Math.sin(ang*4+v*8+t)*th*0.012*Math.sin(v*Math.PI):0);
+          pos.push(x,y,z);uv.push(u,v);col.push(1,1,1);
         }
       }
-      for (let iy = 0; iy < rings; iy++) {
-        for (let ix = 0; ix < segs; ix++) {
-          const a = vOff + iy * (segs + 1) + ix;
-          const b = a + segs + 1;
-          idx.push(a, b, a + 1, b, b + 1, a + 1);
-        }
+      for(let iy=0;iy<rings;iy++)for(let ix=0;ix<segs;ix++){
+        const a=off+iy*(segs+1)+ix,b=a+segs+1;
+        idx.push(a,b,a+1,b,b+1,a+1);
       }
-      vOff += (rings + 1) * (segs + 1);
+      off+=(rings+1)*(segs+1);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    geo.computeBoundingBox();
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+    geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+    geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingBox();
     return geo;
   }
-
-  function karstMaterial(seed) {
-    const maps = limestoneMaps(seed);
-    return new THREE.MeshStandardMaterial({
-      map: maps.map, bumpMap: maps.bump, bumpScale: 1.15,
-      color: 0xd4c2a4, roughness: 0.90, metalness: 0.02,
-      vertexColors: true, envMapIntensity: 0.42,
-    });
+  const sharedKarst=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.92,metalness:0});
+  function karstMaterial(seed){return sharedKarst;}
+  const leafM=new THREE.MeshStandardMaterial({color:0x245c2c,roughness:0.92});
+  const canopyGeo=new THREE.IcosahedronGeometry(1,1);
+  {
+    const p=canopyGeo.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const k=1+0.16*Math.sin(x*8+y*5)*Math.cos(z*7-y*3)+0.08*Math.sin(z*15+x*11);
+      p.setXYZ(i,x*k,y*k,z*k);
+    }
+    canopyGeo.computeVertexNormals();
   }
-
-  const leafM = new THREE.MeshStandardMaterial({ color: 0x145c2c, roughness: 0.86, metalness: 0.02, emissive: 0x062414, emissiveIntensity: 0.08 });
-  const leafD = new THREE.MeshStandardMaterial({ color: 0x0c3e22, roughness: 0.90, metalness: 0.02, emissive: 0x04180c, emissiveIntensity: 0.06 });
-  const leafL = new THREE.MeshStandardMaterial({ color: 0x1d6e34, roughness: 0.84, metalness: 0.02, emissive: 0x0a2c14, emissiveIntensity: 0.08 });
-  const leafO = new THREE.MeshStandardMaterial({ color: 0x184e28, roughness: 0.88, metalness: 0.02, emissive: 0x082010, emissiveIntensity: 0.06 });
-  const canopyGeo = new THREE.SphereGeometry(1, 12, 9);
-  const islands = [];
-  function addKarstFoliage(parent, radius, height, seed) {
-    const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
-    const n = 28 + (seed % 8);
-    const mats = [leafM, leafD, leafL, leafO];
-    for (let i = 0; i < n; i++) {
-      const a = hash(i + 1, seed) * Math.PI * 2;
-      const rr = radius * (0.02 + hash(i + 3, seed) * 0.34);
-      const y = height * (0.62 + hash(i + 5, seed) * 0.34);
-      if (y < 10) continue;
-      const cluster = new THREE.Group();
-      cluster.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
-      const lobes = 5 + (i % 4);
-      for (let k = 0; k < lobes; k++) {
-        const s = 5.4 + hash(i + k * 3, seed) * 8.8;
-        const m = new THREE.Mesh(canopyGeo, mats[(i + k) % 4]);
-        m.scale.set(s * (0.92 + hash(i + k, seed) * 0.42), s * (0.78 + hash(i + k + 2, seed) * 0.38), s * (0.88 + hash(i + k + 4, seed) * 0.40));
-        m.position.set((hash(k + 1, i) - 0.5) * s * 1.15, (hash(k + 2, i) - 0.15) * s * 0.55, (hash(k + 3, i) - 0.5) * s * 1.15);
-        m.rotation.set(hash(k, i) * 1.2, hash(k + 4, i) * 2.4, hash(k + 5, i) * 0.8);
-        cluster.add(m);
-      }
-      parent.add(cluster);
+  const islands=[];
+  function addKarstFoliage(parent,rock,radius,height,seed){
+    const p=rock.geometry.attributes.position;
+    let seedN=seed*31+7;
+    const rnd=()=>((seedN=(seedN*16807)%2147483647)/2147483647);
+    const count=140;
+    const mesh=new THREE.InstancedMesh(canopyGeo,leafM,count);
+    const m=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),loc=new THREE.Vector3();
+    const axis=new THREE.Vector3(0,1,0);
+    for(let i=0;i<count;i++){
+      const tower=i%4,per=49*33;
+      const ring=tower===0?23+Math.floor(rnd()*9):21+Math.floor(rnd()*11);
+      const seg=Math.floor(rnd()*48);
+      loc.fromBufferAttribute(p,Math.min(p.count-1,tower*per+ring*49+seg));
+      const size=radius*(0.035+rnd()*0.045);
+      q.setFromAxisAngle(axis,rnd()*Math.PI*2);
+      sc.set(size*1.25,size*(0.65+rnd()*0.35),size);
+      m.compose(loc,q,sc);mesh.setMatrixAt(i,m);
     }
-    const hang = 10 + (seed % 6);
-    for (let i = 0; i < hang; i++) {
-      const a = hash(i + 61, seed) * Math.PI * 2;
-      const rr = radius * (0.34 + hash(i + 63, seed) * 0.16);
-      const y = height * (0.38 + hash(i + 65, seed) * 0.34);
-      const vs = 4.2 + hash(i, seed) * 3.4;
-      const vine = new THREE.Mesh(canopyGeo, mats[i % 3]);
-      vine.scale.set(vs * 1.35, vs * (0.72 + hash(i + 2, seed) * 0.4), vs * 0.85);
-      vine.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
-      vine.rotation.z = (hash(i + 7, seed) - 0.5) * 0.8;
-      parent.add(vine);
-    }
-    const palms = 8 + (seed % 4);
-    for (let i = 0; i < palms; i++) {
-      const a = hash(i + 21, seed) * Math.PI * 2;
-      const rr = radius * (0.04 + hash(i + 23, seed) * 0.30);
-      const y = height * (0.70 + hash(i + 25, seed) * 0.24);
-      if (y < 14) continue;
-      const palm = makePalm(seed + i * 7);
-      palm.scale.setScalar(6.4 + hash(i + 27, seed) * 3.4);
-      palm.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
-      palm.rotation.y = a;
-      parent.add(palm);
-    }
-    const trees = 7 + (seed % 4);
-    for (let i = 0; i < trees; i++) {
-      const a = hash(i + 41, seed) * Math.PI * 2;
-      const rr = radius * (0.04 + hash(i + 43, seed) * 0.28);
-      const y = height * (0.66 + hash(i + 45, seed) * 0.26);
-      if (y < 14) continue;
-      const tree = makeTree(pickTreeKind(seed + i * 5, "tropical"), seed + 80 + i);
-      tree.scale.setScalar(4.2 + hash(i + 47, seed) * 2.2);
-      tree.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
-      parent.add(tree);
-    }
+    mesh.instanceMatrix.needsUpdate=true;
+    mesh.computeBoundingSphere();
+    mesh.rotation.copy(rock.rotation);mesh.position.copy(rock.position);
+    mesh.userData.cinemaSurface="leaf";parent.add(mesh);
   }
-
-  function addKarstIsland(x, z, radM, ht, seed, yBase) {
-    const g = new THREE.Group();
-    const rock = new THREE.Mesh(cliffMesh(radM, ht, seed), karstMaterial(seed));
-    rock.position.y = 0.4;
-    rock.rotation.y = (seed % 17) * 0.21;
-    rock.castShadow = rock.receiveShadow = true;
+  function addKarstIsland(x,z,radM,ht,seed,yBase){
+    const g=new THREE.Group();g.name="karst-island";
+    const rock=new THREE.Mesh(cliffMesh(radM,ht,seed),karstMaterial(seed));
+    rock.position.y=0.4;rock.rotation.y=(seed%17)*0.21;
+    rock.userData.cinemaSurface="rock";
     g.add(rock);
-    addKarstFoliage(g, radM * 0.72, ht, seed);
-    const beach = new THREE.Mesh(
-      new THREE.RingGeometry(radM * 0.72, radM * 1.18, 40),
-      new THREE.MeshStandardMaterial({ color: 0xe2c99a, roughness: 0.92, metalness: 0.02 }),
-    );
-    beach.rotation.x = -Math.PI / 2;
-    beach.position.y = 0.55;
-    g.add(beach);
-    const halo = new THREE.Mesh(new THREE.CircleGeometry(radM * 2.15, 56), foamMat);
-    halo.rotation.x = -Math.PI / 2;
-    halo.position.y = 0.62;
-    halo.renderOrder = 2;
-    g.add(halo);
-    foams.push(halo);
-    g.position.set(x, yBase || 0, z);
-    life.add(g);
-    islands.push({ x, z, r: radM });
-    syncIslands();
+    addKarstFoliage(g,rock,radM,ht,seed);
+    g.position.set(x,yBase||0,z);life.add(g);
+    islands.push({x,z,r:radM});syncIslands();
     return g;
   }
 
@@ -615,6 +408,7 @@ export function createWorldFx(scene) {
       foam.rotation.x = -Math.PI / 2;
       foam.position.set(x, 1.42, z);
       foam.renderOrder = 2;
+    foam.visible = false;
       life.add(foam);
       foams.push(foam);
     }
@@ -764,6 +558,11 @@ export function createWorldFx(scene) {
     ocean.position.z = Math.round(az / snap) * snap;
     ocean.position.y = 0.42;
     oceanMat.uniforms.uCam.value.copy(cam);
+    if (life.visible && islands.length) {
+      const nearest = islands.slice().sort((a,b) => ((a.x-ax)**2+(a.z-az)**2)-((b.x-ax)**2+(b.z-az)**2)).slice(0,32);
+      oceanMat.uniforms.uIslandN.value = nearest.length;
+      nearest.forEach((v,i) => oceanMat.uniforms.uIslands.value[i].set(v.x,v.z,v.r));
+    } else oceanMat.uniforms.uIslandN.value = 0;
   }
 
   function update(dt, cam, ships, strip, elapsed, storm, anchor) {
@@ -827,9 +626,15 @@ export function createWorldFx(scene) {
       const radM = 90 + (i % 3) * 24;
       const ht = 158 + (i % 4) * 30;
       addKarstIsland(x, z, radM, ht, 6100 + i * 19, 0);
+      islands[islands.length - 1].showcase = true;
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.12 + (i % 2) * 0.16;
+      const dist = 1350 + (i % 4) * 420;
+      addKarstIsland(cx + Math.cos(a) * dist, cz + Math.sin(a) * dist, 110 + (i % 4) * 32, 175 + (i % 5) * 35, 7200 + i * 23, 0);
     }
   }
 
   function setLifeVisible(on) { life.visible = !!on; }
-  return { ocean, addIslandLife, addShowcaseIslands, update, followOcean, clearLife, setMood, setFog, setHorizon, setBiome, setSkyTex, setGoldenHour, setCityDay, setCityNight, setLifeVisible };
+  return { ocean, life, islands, addIslandLife, addShowcaseIslands, update, followOcean, clearLife, setMood, setFog, setHorizon, setBiome, setSkyTex, setGoldenHour, setCityDay, setCityNight, setLifeVisible };
 }

@@ -222,6 +222,10 @@ export function createJetFx(scene) {
       boom.material.opacity = 0.5 * (1 - k);
     } else boom.visible = false;
 
+    if (craft === "jet") {
+      lexL.visible = lexR.visible = tipL.visible = tipR.visible = false;
+      for (const d of diamonds) d.visible = false;
+    }
     return {
       lex: lexOp,
       diamonds: !!ab,
