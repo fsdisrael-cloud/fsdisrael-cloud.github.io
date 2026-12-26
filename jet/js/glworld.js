@@ -247,14 +247,14 @@ function makeCloudPuffTex(storm) {
       const n = puffFbm(u * 2.15 + 2.4, v * 2.15 - 1.3);
       const n2 = puffFbm(u * 4.8 - 3.1, v * 4.6 + 5.2);
       const radial = Math.max(0, 1 - r);
-      const fall = Math.pow(radial, 1.55);
-      let dens = fall * (0.38 + 0.92 * n) * (0.62 + 0.5 * n2);
-      dens = Math.max(0, dens - (storm ? 0.01 : 0.04));
-      dens *= radial * radial * (0.85 + 0.3 * n);
+      const fall = Math.pow(radial, 2.15);
+      let dens = fall * (0.34 + 0.98 * n) * (0.58 + 0.55 * n2);
+      dens = Math.max(0, dens - (storm ? 0.01 : 0.05));
+      dens *= Math.pow(radial, 2.4) * (0.82 + 0.28 * n);
       if (storm) dens = Math.min(1, dens * 1.18);
       const top = 1 - y / (S - 1);
-      const cream = storm ? [0.78, 0.74, 0.70] : [1.0, 0.97, 0.90];
-      const under = storm ? [0.22, 0.30, 0.42] : [0.52, 0.64, 0.78];
+      const cream = storm ? [0.78, 0.74, 0.70] : [1.0, 0.96, 0.88];
+      const under = storm ? [0.18, 0.24, 0.34] : [0.38, 0.46, 0.58];
       const rim = storm ? [1.0, 0.72, 0.42] : [1.0, 0.86, 0.58];
       const k = Math.min(1, top * 0.72 + n * 0.28);
       let cr = under[0] + (cream[0] - under[0]) * k;
@@ -284,8 +284,8 @@ export function createVolumetricClouds(scene) {
   const group = new THREE.Group();
   group.frustumCulled = true;
   scene.add(group);
-    const MAX = 42;
-    const PUFF_MAX = 260;
+    const MAX = 48;
+    const PUFF_MAX = 300;
   let banks = [];
   let stormOn = false;
   let landClear = null;
@@ -334,10 +334,11 @@ export function createVolumetricClouds(scene) {
       void main() {
         vec4 t = texture2D(map, vUv);
         if (t.a < 0.035 || vFade < 0.02) discard;
-        vec3 lit = mix(vec3(0.32, 0.40, 0.54), vec3(1.0, 0.88, 0.58), vUv.y);
-        vec3 stormC = mix(vec3(0.22, 0.24, 0.30), vec3(0.78, 0.52, 0.32), vUv.y);
+        vec3 lit = mix(vec3(0.30, 0.38, 0.52), vec3(1.0, 0.94, 0.82), smoothstep(0.18, 0.92, vUv.y));
+        vec3 stormC = mix(vec3(0.18, 0.20, 0.26), vec3(0.78, 0.52, 0.32), vUv.y);
         vec3 col = mix(t.rgb * lit, t.rgb * stormC, uStorm);
-        gl_FragColor = vec4(col * 1.08, min(1.0, t.a * uOpacity * vFade * 0.92));
+        float edge = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x) * smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.84, vUv.y);
+        gl_FragColor = vec4(col * 1.06, min(1.0, t.a * uOpacity * vFade * 0.94 * edge));
         #include <fog_fragment>
       }`,
   });
@@ -355,7 +356,7 @@ export function createVolumetricClouds(scene) {
   }
 
   function addBank(b) {
-    const puffN = 5 + Math.floor((b.ph * 10) % 4);
+    const puffN = 7 + Math.floor((b.ph * 10) % 4);
     b.puffs = [];
     for (let i = 0; i < puffN && puffs.length < PUFF_MAX; i++) {
       const ang = b.ph + i * 2.15;
@@ -405,8 +406,8 @@ export function createVolumetricClouds(scene) {
       addBank({
         cx: center.x + (rnd() * 2 - 1) * half * 1.05,
         cz: center.z + (rnd() * 2 - 1) * half * 1.05,
-        cy: 210 + rnd() * 160,
-        sx: 240 + rnd() * 220, sy: 140 + rnd() * 120, sz: 210 + rnd() * 200,
+        cy: 168 + rnd() * 210,
+        sx: 260 + rnd() * 240, sy: 150 + rnd() * 130, sz: 230 + rnd() * 210,
         ph: rnd() * 6.28,
       });
     }
@@ -415,7 +416,7 @@ export function createVolumetricClouds(scene) {
       addBank({
         cx: center.x + (rnd() * 2 - 1) * half * 0.8,
         cz: center.z + (rnd() * 2 - 1) * half * 0.8,
-        cy: 188 + rnd() * 90,
+        cy: 142 + rnd() * 110,
         sx: 220 + rnd() * 140, sy: 90 + rnd() * 50, sz: 180 + rnd() * 120,
         ph: rnd() * 6.28,
       });
@@ -426,8 +427,8 @@ export function createVolumetricClouds(scene) {
       addBank({
         cx: center.x + Math.cos(a) * (720 + (i % 3) * 280),
         cz: center.z + Math.sin(a) * (720 + (i % 3) * 280),
-        cy: 228 + (i % 4) * 22,
-        sx: 280 + (i % 3) * 40, sy: 150, sz: 250,
+        cy: 176 + (i % 4) * 28,
+        sx: 300 + (i % 3) * 48, sy: 168, sz: 270,
         ph: a,
       });
     }

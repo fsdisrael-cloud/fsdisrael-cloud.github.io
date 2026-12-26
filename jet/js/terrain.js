@@ -397,6 +397,10 @@ export async function buildTerrain(lat, lon, { quality = "high", biome = "tropic
       }
     }
   }
+  // Build 96: sink water under the infinite ocean so the terrain square never draws a horizon seam.
+  for (let i = 0; i < pos.count; i++) {
+    if (rawGrid[i] < 1.2 || grid[i] < 1.4) pos.setY(i, -4.2);
+  }
   geo.computeVertexNormals();
   const texSize = quality === "low" ? 1024 : 2048;
   const detailCanvas = stylizedFromHeight(grid, rawGrid, SEG, 76, biome);
