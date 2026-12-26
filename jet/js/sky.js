@@ -3,7 +3,7 @@ import { FX } from "./tex.js?v=85a";
 import * as THREE from "three";
 import { PartBuilder, G, getGradientMap, outlineMaterial } from "./toon.js?v=68";
 import { style, skyHueChunk } from "./surreal.js?v=74c";
-import { createVolumetricClouds } from "./glworld.js?v=85g";
+import { createVolumetricClouds } from "./glworld.js?v=86f";
 
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "fog", "snow", "storm"];
@@ -65,6 +65,19 @@ export function createSky(scene, renderer) {
       void main(){
         vec3 d = normalize(vDir);
         float h = d.y;
+        if (uPhoto > 0.5) {
+          float uu = atan(d.z, d.x) * 0.15915494 + 0.5;
+          float vv = asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5;
+          vec3 photo = texture2D(uSky, vec2(uu, vv)).rgb;
+          float lum = dot(photo, vec3(0.30, 0.59, 0.11));
+          photo *= mix(1.85, 1.06, smoothstep(0.08, 0.42, lum));
+          photo += vec3(0.03, 0.025, 0.02) * (1.0 - smoothstep(0.05, 0.28, lum));
+          photo += vec3(0.85, 0.9, 1.0) * flash;
+          gl_FragColor = vec4(photo, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          return;
+        }
         vec3 col = h > 0.0 ? mix(hor, top, pow(smoothstep(0.0, 0.75, h), 0.8)) : mix(hor, bot, smoothstep(0.0, -0.25, h));
         float sdot = max(dot(d, normalize(sunDir)), 0.0);
         if (uSur < 0.5) {
@@ -174,13 +187,6 @@ export function createSky(scene, renderer) {
           float sw = sin(d.x * 9.0 + uTime * 0.4) * sin(d.z * 7.0 - uTime * 0.3) * smoothstep(0.0, 0.5, h);
           col += vec3(0.08, 0.05, 0.1) * sw;
         }
-        if (uPhoto > 0.5) {
-          float uu = atan(d.z, d.x) * 0.15915494 + 0.5;
-          float vv = asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5;
-          vec3 baked = pow(max(texture2D(uSky, vec2(uu, vv)).rgb, vec3(0.0)), vec3(2.2));
-          col = mix(col, baked, 0.97);
-        }
-        // b76: photo sky disabled — stylized atmospheric dome only
         if (h > 0.02) {
           float dust = fbm2(d.xz * 4.2 + vec2(uT * 0.03, -uT * 0.018));
           col += sunCol * vec3(1.0, 0.62, 0.38) * dust * exp(-abs(h) * 3.4) * 0.10 * (1.0 - night);
@@ -398,7 +404,7 @@ export function createSky(scene, renderer) {
     cloudMat.emissive.copy(ct).multiplyScalar(time === "night" ? 0.34 : 0.28);
     buildClouds(Math.max(W.clouds, 28), center, half, weather === "storm" || over > 0.35 || time === "dusk", seed, 14);
     rain.visible = W.rain > 0;
-    rainMat.uniforms.uOp.value = 0.32 + 0.18 * Math.min(1, W.rain - 0.5);
+    rainMat.uniforms.uOp.value = 0.16 + 0.1 * Math.min(1, W.rain - 0.5);
     rainMat.uniforms.uCol.value.setHex(time === "night" ? 0x8aa0d0 : 0xd8e4ff);
     snow.visible = W.snow > 0;
     nextBolt = 3 + Math.random() * 5;
@@ -439,9 +445,16 @@ export function createSky(scene, renderer) {
     apply, update, state: () => state, cloudDensityAt, cloudAt: (i) => CP.length > i * 6 ? [CP[i * 6], CP[i * 6 + 1], CP[i * 6 + 2]] : null, cloudColor: () => cloudReal.uniforms.uCol.value,
     setPhotoSky(tex) {
       if (tex) {
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
         skyMat.uniforms.uSky.value = tex;
         skyMat.uniforms.uPhoto.value = 1;
-      } else skyMat.uniforms.uPhoto.value = 0;
+        scene.background = tex;
+        sky.visible = true;
+      } else {
+        skyMat.uniforms.uPhoto.value = 0;
+        sky.visible = true;
+      }
     },
     reapply() { if (lastArgs) apply(...lastArgs); },
     setThunderHandler(fn) { onThunder = fn; },

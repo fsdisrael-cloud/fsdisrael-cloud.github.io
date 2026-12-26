@@ -85,7 +85,11 @@ export function buildLevel(n, run0) {
   }
   const biome80 = biomeForLevel(n);
   const hint = biomePlaceHint(biome80.id);
-  if (hint && !run0) run = { ...run, place: { ...hint }, time: biome80.time, weather: biome80.weather };
+  if (hint && !run0) {
+    let qTime = "", qWx = "";
+    try { const q = new URLSearchParams(location.search); qTime = q.get("time") || ""; qWx = q.get("weather") || ""; } catch { /* ignore */ }
+    run = { ...run, place: { ...hint }, time: qTime || biome80.time, weather: qWx || biome80.weather };
+  }
   const missionSlot = ((n - 1) % 5) + 1;
   const MISSIONS81 = [
     { kind: "carrier", title: "Carrier Defense", obj: "Defend the carrier and splash inbound jets" },

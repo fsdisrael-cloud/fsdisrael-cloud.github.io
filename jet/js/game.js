@@ -2,13 +2,13 @@
 import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=85a";
-import { createSky } from "./sky.js?v=85e";
-import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=85b";
-import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene } from "./photoreal.js?v=85e";
+import { createSky } from "./sky.js?v=86g";
+import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=86c";
+import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=86b";
 import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=83gl";
 import { createCinema } from "./cinema.js?v=85a";
-import { createWorldFx } from "./worldfx.js?v=85g";
-import { fogForMission, fogColorFor } from "./glworld.js?v=85g";
+import { createWorldFx } from "./worldfx.js?v=86e";
+import { fogForMission, fogColorFor } from "./glworld.js?v=86a";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
 import { toonMaterial, outlineMaterial, toonModel, PartBuilder, G, outlineUniforms } from "./toon.js?v=68";
@@ -19,7 +19,7 @@ import { createGiftObject, faceGiftCamera } from "./giftslook.js?v=79gl14";
 import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
 import { biomeForLevel } from "./biomes.js?v=85a";
-import { createJetFx } from "./jetfx.js?v=85a";
+import { createJetFx } from "./jetfx.js?v=86b";
 import { createPlayerChopper, stepChopper } from "./chopper.js?v=82gl";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
@@ -439,13 +439,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       puff(tB.copy(p).add(tA.clone().multiplyScalar(0.25)), tA.multiplyScalar(0.55), size * 0.45, size * (1.0 + rng() * 0.8), std ? 3.4 + rng() * 3 : 1.6, std ? (rng() < 0.45 ? 0x2a1c16 : rng() < 0.55 ? 0x5a3018 : 0x8a4a22) : WS.fx, true);
     }
     if (big >= 1) spawnDebris(p, 8 + Math.round(big * 6), size * 3.6);
-    if (std) {   // b73: multi-stage - white-hot core, shock ring, fire/smoke plume, debris sparks
-      fx(p, null, size * 0.55, size * 0.95, 0.06, 0xffe0a8, 0, 0);
-      fx(p, null, size * 0.7, size * 1.65, 0.16, 0xff7a22, 0, 0);
+    if (std) {   // b86: incandescent flash + fireball + soot + sparks
+      fx(p, null, size * 0.72, size * 1.15, 0.07, 0xfff4d8, 0, 0);
+      fx(p, null, size * 0.95, size * 1.85, 0.18, 0xff7a22, 0, 0);
+      fx(p, null, size * 0.42, size * 0.7, 0.05, 0xffffff, 0, 0);
       shock(p, size * (3.8 + big));
-      const nd = Math.round(12 + big * 8);
+      const nd = Math.round(18 + big * 10);
       for (let i = 0; i < nd; i++) { tA.set(rng() - 0.5, rng() * 0.8 + 0.1, rng() - 0.5).normalize().multiplyScalar(size * (7 + rng() * 8)); fx(p, tA, Math.max(0.6, size * 0.1), 0.15, 1.0 + rng() * 0.9, rng() < 0.5 ? 0xffd080 : 0xff8030, GRAV * 0.8, 0.3); }
-      for (let i = 0; i < 5 + big * 3; i++) { tA.set((rng() - 0.5) * size * 0.7, size * (1.3 + rng()), (rng() - 0.5) * size * 0.7); puff(tB.copy(p).addScaledVector(tA, 0.2), tA.multiplyScalar(0.55), size * 0.48, size * (1.05 + rng() * 0.55), 1.7 + rng(), rng() < 0.5 ? 0xb0501c : 0x6a3818, true); }
+      for (let i = 0; i < 8 + big * 4; i++) { tA.set((rng() - 0.5) * size * 0.7, size * (1.3 + rng()), (rng() - 0.5) * size * 0.7); puff(tB.copy(p).addScaledVector(tA, 0.2), tA.multiplyScalar(0.55), size * 0.52, size * (1.15 + rng() * 0.55), 2.1 + rng(), rng() < 0.45 ? 0x1a1614 : rng() < 0.6 ? 0x3a2418 : 0x6a3818, true); }
     }
     const d = camera.position.distanceTo(p);
     audio.explosion(big, d);
@@ -1114,7 +1115,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     rng = mulberry32(level.seed ^ 0x5eed);
     clearWorld();
     events.onLoading?.("Loading " + level.place.name + "…", 0.05);
-    try { await loadPhotoreal(); photoEnv = buildEnvFromSky(renderer, { force: true, storm: ((level.n || 1) % 2) === 0 }); if (photoEnv) setEnvTexture(photoEnv); } catch (e) { console.warn("photoreal", e); photoEnv = null; }
+    try { await loadPhotoreal(); photoEnv = buildEnvFromSky(renderer, { force: true, key: "golden" }); if (photoEnv) setEnvTexture(photoEnv); } catch (e) { console.warn("photoreal", e); photoEnv = null; }
     terrain = await buildTerrain(level.place.lat, level.place.lon, { quality: opts.quality, biome: (level.biome80 || biomeForLevel(level.n))?.id, onProgress: (f) => events.onLoading?.(null, 0.05 + 0.75 * f) });
     events.onLoading?.("Deploying forces…", 0.85);
     scene.add(terrain.detail, terrain.far);
@@ -1138,15 +1139,21 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       style.uDesert.value = 1;
       for (const m of terrain.materials) { if (m?.color) m.color.setHex(0xc46a38); m.needsUpdate = true; }
     }
-    try { sky.setPhotoSky?.(null, 0); } catch (e) { console.warn(e); }
-    const stormMood = level.weather === "storm" || level.time === "dusk";
+    const stormMood = level.weather === "storm" || level.time === "dusk" || level.time === "night";
+    const skyKey = skyKeyForMood({ title: false, time: level.time, weather: level.weather, biomeId: biome80?.id, carrier: !!level.carrier });
     const fogC = new THREE.Color(biome80?.fog || fogColorFor(stormMood, level.time === "day" || level.time === "dawn").getHex());
-    const fogD = (biome80?.haze || fogForMission(level.n, stormMood || level.weather === "fog", 0)) * (level.weather === "fog" ? 6.4 : (biome80?.id === "desert" ? 0.72 : 1.15));
+    const fogD = (biome80?.haze || fogForMission(level.n, stormMood || level.weather === "fog", 0)) * (level.weather === "fog" ? 6.4 : (biome80?.id === "desert" ? 0.72 : 0.72));
     scene.fog = new THREE.FogExp2(fogC.getHex(), fogD);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = stormMood ? 0.96 : (biome80?.id === "desert" ? 0.74 : 1.02);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMappingExposure = stormMood ? 1.38 : 1.1;
     try { worldFx.setMood?.(stormMood); worldFx.setBiome?.(biome80); worldFx.setFog?.(fogC, fogD); worldFx.addIslandLife(terrain); } catch (e) { console.warn(e); }
-    try { photoEnv = buildEnvFromSky(renderer, { force: true, storm: stormMood }); if (photoEnv) { setEnvTexture(photoEnv); applyEnvToScene(scene, photoEnv); } try { sky.setPhotoSky?.(photorealSky()); } catch (e2) { console.warn(e2); } } catch (e) { console.warn(e); }
+    try {
+      photoEnv = buildEnvFromSky(renderer, { force: true, storm: stormMood, key: skyKey });
+      const skyTex = photorealSky(skyKey);
+      if (photoEnv) { setEnvTexture(photoEnv); applyEnvToScene(scene, photoEnv); }
+      if (skyTex) { sky.setPhotoSky?.(skyTex); scene.background = skyTex; scene.environment = photoEnv; worldFx.setSkyTex?.(skyTex); }
+    } catch (e) { console.warn(e); }
 
     for (const o of level.objectives) progress[o.kind] = 0;
     setTargetStyle(level.run?.tgt || "army");
@@ -2363,7 +2370,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const cine = cinema.update({ plane, speed: player.speed, boost: boostK, rolling: !!(maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2, craft, elapsed, audio, inCloud });
       const spdK = THREE.MathUtils.clamp((player.speed - 140) / 240, 0, 1);
       camera.fov = (portrait ? 56 : 50) + spdK * 14 + boostK * 5 + gload * 1.2 + (cine.fov || 0) * 0.22 + (Math.max(0, controls.stick.pitch) > 0.55 ? 3 : 0);
-      const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 14.2 : 12.0) : craft === "chopper" ? (portrait ? 26 : 22) : (portrait ? 12.4 : 10.8)) + (camSurge - 0.35) * 3.2 + gload * 0.8 + boostK * 1.2;
+      const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 14.2 : 12.0) : craft === "chopper" ? (portrait ? 26 : 22) : (portrait ? 13.8 : 12.2)) + (camSurge - 0.35) * 3.2 + gload * 0.8 + boostK * 1.2;
       const rollingNow = (maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2;
       const camLag = rollingNow ? 4.2 : Math.max(3.2, (assist ? 3.8 : 4.2) - gload * 0.5);
       camQ.slerp(player.q, snap ? 1 : 1 - Math.exp(-dt * camLag));
@@ -2388,7 +2395,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       _camF.set(0, 0, -1).applyQuaternion(camQ);
       tC.copy(player.pos).addScaledVector(_camF, lookAhead);
       tC.addScaledVector(_camR, -Math.sin(bank) * 5.2 + (portrait ? 0.25 : 0.4));
-      tC.addScaledVector(_camU, pitch * 2.2 + (craft === "chopper" ? (portrait ? -8 : -6) : craft === "roadster" ? (portrait ? 6.4 : 5.2) : (portrait ? 8.6 : 7.4)));
+      tC.addScaledVector(_camU, pitch * 2.2 + (craft === "chopper" ? (portrait ? -8 : -6) : craft === "roadster" ? (portrait ? 6.4 : 5.2) : (portrait ? 1.6 : 0.4)));
       camera.up.copy(_camU).addScaledVector(_camR, Math.sin(bank) * 0.22);
       camera.lookAt(tC);
     }
@@ -4857,14 +4864,14 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (boomLight.intensity > 0.5) boomLight.intensity *= Math.exp(-dt * 4.5); else if (boomLight.intensity) boomLight.intensity = 0;
     sky.update(dt, camera.position, tA.set(0, 0, 0));
     // Same rear three-quarter framing that kept the jet under the title plate.
-    const az = (172 + Math.sin(t * 0.12) * 3) * Math.PI / 180, el = 8 * Math.PI / 180;
-    const dist = innerWidth < innerHeight ? 17.5 : 20;
+    const az = (168 + Math.sin(t * 0.12) * 3) * Math.PI / 180, el = 3.2 * Math.PI / 180;
+    const dist = innerWidth < innerHeight ? 19.4 : 22.0;
     tA.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(dist).applyQuaternion(TS.hq).add(TS.hp);
     TS.cam.lerp(tA, TS.camInit ? Math.min(1, dtr * 2.4) : 1); TS.camInit = true;
     camera.position.copy(TS.cam);
-    tB.set(0, -1.2, -2).applyQuaternion(TS.hq).add(TS.hp);
+    tB.set(0, -2.4, -1.2).applyQuaternion(TS.hq).add(TS.hp);
     TS.look.copy(tB);
-    camera.up.set(0, 1, 0); camera.lookAt(TS.look); camera.fov = innerWidth < innerHeight ? 44 : 40; camera.aspect = innerWidth / innerHeight;
+    camera.up.set(0, 1, 0); camera.lookAt(TS.look); camera.fov = innerWidth < innerHeight ? 42 : 38; camera.aspect = innerWidth / innerHeight;
     camera.clearViewOffset(); camera.updateProjectionMatrix();
     camera.position.y = Math.max(camera.position.y, TS.hp.y + 2.4, groundAt(camera.position.x, camera.position.z) + 18);
     for (const a of TS.A) {
@@ -4877,6 +4884,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   function titleOn() {
     if (TS.on) return;
     TS.on = true; TS.camInit = false; cinema.hide();
+    try {
+      const skyTex = photorealSky("golden");
+      const env = buildEnvFromSky(renderer, { key: "golden" });
+      if (env) { photoEnv = env; setEnvTexture(env); applyEnvToScene(scene, env); scene.environment = env; }
+      if (skyTex) { sky.setPhotoSky?.(skyTex); scene.background = skyTex; worldFx.setSkyTex?.(skyTex); worldFx.setMood?.(false); }
+      renderer.toneMappingExposure = 1.1;
+    } catch (e) { console.warn(e); }
     for (const t of targets) { t.obj.visible = false; }
     for (const a of allies) a.obj.visible = false;
     if (pad) pad.obj.visible = false;
@@ -4887,6 +4901,17 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     audio.setTitle?.(false);
     if (!TS.on) return;
     TS.on = false; tsClear();
+    try {
+      const biome80 = L?.biome80;
+      const stormMood = L && (L.weather === "storm" || L.time === "dusk" || L.time === "night");
+      const skyKey = skyKeyForMood({ title: false, time: L?.time, weather: L?.weather, biomeId: biome80?.id, carrier: !!L?.carrier });
+      const skyTex = photorealSky(skyKey);
+      const env = buildEnvFromSky(renderer, { key: skyKey });
+      if (env) { photoEnv = env; setEnvTexture(env); applyEnvToScene(scene, env); scene.environment = env; }
+      if (skyTex) { sky.setPhotoSky?.(skyTex); scene.background = skyTex; worldFx.setSkyTex?.(skyTex); }
+      worldFx.setMood?.(!!stormMood);
+      renderer.toneMappingExposure = stormMood ? 1.38 : 1.1;
+    } catch (e) { console.warn(e); }
     for (const t of targets) { if (t.alive) t.obj.visible = true; }
     for (const a of allies) a.obj.visible = true;
     if (pad) pad.obj.visible = true;
@@ -4933,7 +4958,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       post.render(scene, camera, p);
     } else {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
+      renderer.toneMappingExposure = (L && (L.weather === "storm" || L.time === "dusk" || L.time === "night") && !TS.on) ? 1.38 : 1.1;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
     } } catch (e) { console.warn("b65 render fallback", e); post = null; try { renderer.setRenderTarget(null); renderer.render(scene, camera); } catch (e2) { /* next frame */ } }

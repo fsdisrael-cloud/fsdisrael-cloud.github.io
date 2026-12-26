@@ -152,7 +152,7 @@ export function createJetFx(scene) {
     const ab = live && (boost || throttle > 0.9);
     const altN = player ? THREE.MathUtils.clamp(player.pos.y / 4000, 0, 1) : 0;
     for (const d of diamonds) {
-      d.visible = !!ab;
+      d.visible = !!ab && craft !== "jet";
       d.material.uniforms.uT.value = elapsed;
       d.material.uniforms.uK.value = ab ? 0.78 + 0.42 * (boost ? 1 : 0.6) : 0;
       d.material.uniforms.uAlt.value = altN;
