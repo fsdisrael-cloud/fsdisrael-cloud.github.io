@@ -15,7 +15,7 @@
   <meta http-equiv="Expires" content="0">
   <style>html,body{background:#07070a;margin:0}</style>
   <script>
-    /* 5.1.1: iPhone Ring/Silent switch mutes Web Audio unless the page uses the playback session. */
+    /* 5.1.2: iPhone Ring/Silent switch mutes Web Audio unless the page uses the playback session. */
     (function () {
       function armPlayback() {
         try { if ("audioSession" in navigator) navigator.audioSession.type = "playback"; } catch (e) {}
@@ -27,9 +27,9 @@
     })();
   </script>
   <script>
-    /* 5.1.1: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
+    /* 5.1.2: never blocks first paint, never loops. Runs after load; at most one reload per build per 30 min (localStorage, survives iOS Home Screen relaunch). */
     (function(){
-      var cur = '5.1.1', KEY = 'xbass.reloadGuard';
+      var cur = '5.1.2', KEY = 'xbass.reloadGuard';
       function guardOk(b){
         try { var g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g && g.b === b && Date.now() - g.t < 1800000) return false; } catch (e) {}
         return true;
@@ -66,9 +66,9 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?v=5.1.1">
-<link rel="stylesheet" href="css/studio33.css?v=5.1.1">
-<link rel="stylesheet" href="css/amp500.css?v=5.1.1">
+  <link rel="stylesheet" href="css/app.css?v=5.1.2">
+<link rel="stylesheet" href="css/studio33.css?v=5.1.2">
+<link rel="stylesheet" href="css/amp500.css?v=5.1.2">
 <script>
 (function () {
   function fit() {
@@ -84,7 +84,7 @@
 <main id="app">
 
   <section id="view-home" class="view on">
-    <img class="home-bg" src="img/home.jpg?v=5.1.1" alt="X-BASS" decoding="async">
+    <img class="home-bg" src="img/home.jpg?v=5.1.2" alt="X-BASS" decoding="async">
     <div class="home-btn-hide" id="home-btn-hide" aria-hidden="true"></div>
     <div class="home-hero-blend" id="home-hero-blend" aria-hidden="true"></div>
     <div class="home-chrome">
@@ -95,7 +95,7 @@
     <button id="hit-saved" class="hit" type="button" data-aria="savedPlayers" aria-label="Saved players"><span>SAVED PLAYERS</span></button>
     <button id="hit-go" class="hit hit-go" type="button" data-aria="continue" aria-label="Continue"><span>CONTINUE</span></button>
     <button id="hit-gear" class="hit hit-gear" type="button" data-aria="settings" aria-label="Settings"><span aria-hidden="true">⚙</span></button>
-    <div class="ver">v5.1.1</div>
+    <div class="ver">v5.1.2</div>
   </section>
 
   <section id="view-players" class="view">
@@ -119,6 +119,12 @@
       <span class="spacer"></span>
       <button class="text-btn" type="button" data-nav="tuner" data-i="tuner">TUNER</button>
     </header>
+    <div id="song-filter" class="song-filter" role="toolbar" aria-label="Difficulty filter">
+      <button type="button" class="song-filt on" data-diff="ALL" aria-pressed="true">ALL 18</button>
+      <button type="button" class="song-filt" data-diff="EASY" aria-pressed="false">EASY</button>
+      <button type="button" class="song-filt" data-diff="MEDIUM" aria-pressed="false">MEDIUM</button>
+      <button type="button" class="song-filt" data-diff="PRO" aria-pressed="false">PRO</button>
+    </div>
     <div class="sheet">
       <form id="find-form" class="song-form">
         <input id="find-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Song or artist" data-ph="searchPh">
@@ -261,25 +267,29 @@
             </g>
           </svg>
           <div class="gauge-read">
-            <div id="tune-name">A</div>
-            <div id="tune-cents">—</div>
-            <div class="cents-word" data-i="cents">CENTS</div>
+            <div id="tune-name">A1</div>
+            <div class="tune-read-col">
+              <div id="tune-cents">—</div>
+              <div id="tune-hz" class="tune-hz">— Hz</div>
+            </div>
           </div>
         </div>
         <div class="tune-meter" id="tune-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="cents-rail" aria-hidden="true"><span>−50¢</span><span>0¢</span><span>+50¢</span></div>
         <div class="tune-leds" id="tune-leds" role="group" aria-label="Bass string targets">
           <button type="button" data-led="0" data-string="0"><i></i>E1</button>
           <button type="button" data-led="1" data-string="1"><i></i>A1</button>
           <button type="button" data-led="2" data-string="2"><i></i>D2</button>
           <button type="button" data-led="3" data-string="3"><i></i>G2</button>
+          <button type="button" id="btn-mic-listen" class="mic-listen" aria-pressed="false">MIC LISTEN</button>
         </div>
+        <p id="mic-msg" class="mic-msg" hidden></p>
         <div class="tune-scale">
           <div id="lab-flat"><b data-i="flat">FLAT</b><span data-i="tuneUp">TUNE UP</span></div>
           <div id="lab-ok"><b data-i="inTune">IN TUNE</b></div>
           <div id="lab-sharp"><b data-i="sharp">SHARP</b><span data-i="tuneDown">TUNE DOWN</span></div>
         </div>
         <button id="mic-btn" class="mic" type="button" hidden data-i="enableMic">Enable microphone</button>
-        <p id="mic-msg" class="mic-msg" hidden></p>
       </div>
       <div class="head-col">
         <svg id="head-svg" viewBox="0 0 640 320">
@@ -477,22 +487,22 @@
 })();
 </script>
 <div id="xbass-veil" aria-hidden="true"></div>
-<script defer src="js/vendor/three-bundle.js?v=5.1.1"></script>
-<script defer src="js/glyphs33.js?v=5.1.1"></script>
-<script defer src="js/meta33.js?v=5.1.1"></script>
-<script defer src="js/score.js?v=5.1.1"></script>
-<script defer src="js/tech35.js?v=5.1.1"></script>
-<script defer src="js/strings37.js?v=5.1.1"></script>
-<script defer src="js/head38.js?v=5.1.1"></script>
-<script defer src="js/tattoo37.js?v=5.1.1"></script>
-<script defer src="js/tat40.js?v=5.1.1"></script>
-<script defer src="js/stage33.js?v=5.1.1"></script>
-<script defer src="js/hands3d.js?v=5.1.1"></script>
-<script defer src="js/pickups40.js?v=5.1.1"></script>
-<script defer src="js/synth40.js?v=5.1.1"></script>
-<script defer src="js/app.js?v=5.1.1"></script>
-<script defer src="js/settings33.js?v=5.1.1"></script>
-<script defer src="js/studio37.js?v=5.1.1"></script>
-<script defer src="js/ui496.js?v=5.1.1"></script>
+<script defer src="js/vendor/three-bundle.js?v=5.1.2"></script>
+<script defer src="js/glyphs33.js?v=5.1.2"></script>
+<script defer src="js/meta33.js?v=5.1.2"></script>
+<script defer src="js/score.js?v=5.1.2"></script>
+<script defer src="js/tech35.js?v=5.1.2"></script>
+<script defer src="js/strings37.js?v=5.1.2"></script>
+<script defer src="js/head38.js?v=5.1.2"></script>
+<script defer src="js/tattoo37.js?v=5.1.2"></script>
+<script defer src="js/tat40.js?v=5.1.2"></script>
+<script defer src="js/stage33.js?v=5.1.2"></script>
+<script defer src="js/hands3d.js?v=5.1.2"></script>
+<script defer src="js/pickups40.js?v=5.1.2"></script>
+<script defer src="js/synth40.js?v=5.1.2"></script>
+<script defer src="js/app.js?v=5.1.2"></script>
+<script defer src="js/settings33.js?v=5.1.2"></script>
+<script defer src="js/studio37.js?v=5.1.2"></script>
+<script defer src="js/ui496.js?v=5.1.2"></script>
 </body>
 </html>

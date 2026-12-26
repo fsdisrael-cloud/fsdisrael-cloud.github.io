@@ -58,7 +58,8 @@
       tuneUp: "TUNE UP", tuneDown: "TUNE DOWN", back: "Back", home: "Home",
       playerName: "Player name", save: "Save", emptyPlayers: "No saved players",
       emptyRecent: "No recent songs", delete: "Delete", cents: "CENTS",
-      enableMic: "Enable microphone", micDenied: "Microphone unavailable",
+      enableMic: "Enable microphone", micDenied: "Mic unavailable — tap E1/A1/D2/G2 for reference tones",
+      micListen: "MIC LISTEN",
       invalid: "That is not a YouTube link", tap: "Tap tempo", loop: "Loop", pause: "Pause"
     },
     he: {
@@ -77,7 +78,8 @@
       tuneUp: "מתח למעלה", tuneDown: "שחרר למטה", back: "חזרה", home: "בית",
       playerName: "שם הנגן", save: "שמור", emptyPlayers: "אין נגנים שמורים",
       emptyRecent: "אין שירים אחרונים", delete: "מחק", cents: "סנט",
-      enableMic: "הפעל מיקרופון", micDenied: "אין גישה למיקרופון",
+      enableMic: "הפעל מיקרופון", micDenied: "Mic unavailable — tap E1/A1/D2/G2 for reference tones",
+      micListen: "MIC LISTEN",
       invalid: "זה לא קישור יוטיוב", tap: "קצב בהקשה", loop: "לולאה", pause: "השהה"
     }
   };
@@ -136,7 +138,11 @@
   let lastDetect = 0;
   let needle = 0;
   let tuneDir = 0;
+  let micListen = false;
+  let lastFreq = null;
+  let songDiff = "ALL";
   const wave = new Float32Array(8192);
+  const MIC_UNAVAILABLE = "Mic unavailable — tap E1/A1/D2/G2 for reference tones";
 
   const NS = "http://www.w3.org/2000/svg";
   const $ = (id) => document.getElementById(id);
@@ -626,7 +632,7 @@
     if (name !== "tuner") tunerLeave();
     if (name === "play") startLoop(); else stopLoop();
     if (name === "players") renderPlayers();
-    if (name === "song") { renderLibrary(); renderRecent(); $("song-who").textContent = state.current || ""; }
+    if (name === "song") { paintSongFilter(); renderLibrary(); renderRecent(); $("song-who").textContent = state.current || ""; }
     if (name === "home") requestAnimationFrame(layoutHome);
     /* stage images (including h492 hands) start only after the splash is left, and never block the tap */
     if (name !== "home") setTimeout(ensureStage, 0);
@@ -891,11 +897,31 @@
     maybeLyrics();
     armYtWatch();
   }
+  function paintSongFilter() {
+    const bar = $("song-filter");
+    if (!bar) return;
+    const allBtn = bar.querySelector('[data-diff="ALL"]');
+    if (allBtn) allBtn.textContent = "ALL " + LIBRARY.length;
+    bar.querySelectorAll(".song-filt").forEach((b) => {
+      const on = (b.dataset.diff || "ALL") === songDiff;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function setSongDiff(level) {
+    const next = String(level || "ALL").toUpperCase();
+    songDiff = next === "EASY" || next === "MEDIUM" || next === "PRO" ? next : "ALL";
+    paintSongFilter();
+    renderLibrary();
+  }
   function renderLibrary() {
     const box = $("song-list");
     if (!box) return;
+    paintSongFilter();
     box.replaceChildren();
     LIBRARY.forEach((song) => {
+      const level = String(song.difficulty || "MEDIUM").toUpperCase();
+      if (songDiff !== "ALL" && level !== songDiff) return;
       const b = document.createElement("button");
       b.type = "button";
       b.className = "recent song-card";
@@ -909,7 +935,6 @@
       const meta = document.createElement("span");
       meta.className = "song-meta";
       const diff = document.createElement("i");
-      const level = String(song.difficulty || "MEDIUM").toUpperCase();
       diff.className = "diff-pill diff-" + level.toLowerCase();
       diff.textContent = level;
       const bpm = document.createElement("i");
@@ -1889,7 +1914,11 @@
     document.querySelectorAll("#str-btns button").forEach((b) => {
       b.classList.toggle("on", +b.dataset.string === i);
     });
-    $("tune-name").textContent = (window.XBassStrings37 ? XBassStrings37.names() : STR)[i] || "";
+    if (!micListen) {
+      const names = window.XBassStrings37 ? XBassStrings37.names() : STR;
+      const midi = (window.XBassStrings37 ? XBassStrings37.midi() : [28, 33, 38, 43])[i];
+      $("tune-name").textContent = midi != null ? pitchOctave(midi) : (names[i] || "");
+    }
     (state._pegs || []).forEach((p, n) => {
       const line = $("hss" + n);
       if (!line) return;
@@ -2073,49 +2102,49 @@
   }
 
   function detectPitch(buf, sampleRate) {
-    const step = 4;
-    const n = (buf.length / step) | 0;
-    if (n < 64) return null;
+    /* 5.1.2: time-domain autocorrelation tuned for bass fundamentals 38–220 Hz. */
+    const n = buf.length;
+    if (n < 256) return null;
     let energy = 0;
-    const b = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const v = buf[i * step];
-      b[i] = v;
-      energy += v * v;
-    }
-    if (energy / n < 0.0008) return null;
-    const sr = sampleRate / step;
-    const minLag = Math.max(2, (sr / 500) | 0);
-    const maxLag = Math.min(n - 3, (sr / 28) | 0);
-    const cm = new Float32Array(maxLag + 1);
-    let run = 0;
-    for (let tau = 1; tau <= maxLag; tau++) {
-      let sum = 0;
-      const len = n - tau;
-      for (let i = 0; i < len; i++) {
-        const d = b[i] - b[i + tau];
-        sum += d * d;
+    for (let i = 0; i < n; i++) energy += buf[i] * buf[i];
+    if (energy / n < 0.00035) return null;
+    const sr = sampleRate || 48000;
+    const minLag = Math.max(2, Math.floor(sr / 220));
+    const maxLag = Math.min(n - 3, Math.floor(sr / 38));
+    if (maxLag <= minLag + 2) return null;
+    let bestLag = -1, bestCorr = 0;
+    const step = n > 4096 ? 2 : 1;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let corr = 0, e1 = 0, e2 = 0;
+      const len = n - lag;
+      for (let i = 0; i < len; i += step) {
+        const a = buf[i], b = buf[i + lag];
+        corr += a * b;
+        e1 += a * a;
+        e2 += b * b;
       }
-      run += sum;
-      cm[tau] = run > 0 ? (sum * tau) / run : 1;
+      const denom = Math.sqrt(e1 * e2);
+      const c = denom > 1e-12 ? corr / denom : 0;
+      if (c > bestCorr) { bestCorr = c; bestLag = lag; }
     }
-    const TH = 0.12;
-    let tau = minLag;
-    while (tau <= maxLag && cm[tau] > TH) tau++;
-    if (tau > maxLag) {
-      let best = minLag;
-      for (let t0 = minLag; t0 <= maxLag; t0++) if (cm[t0] < cm[best]) best = t0;
-      if (cm[best] > 0.35) return null;
-      tau = best;
+    if (bestLag < 0 || bestCorr < 0.52) return null;
+    const lag0 = bestLag;
+    let corrM = 0, corr0 = 0, corrP = 0, e1m = 0, e2m = 0, e10 = 0, e20 = 0, e1p = 0, e2p = 0;
+    const span = n - lag0 - 1;
+    for (let i = 0; i < span; i += step) {
+      const a = buf[i];
+      const bm = buf[i + lag0 - 1], b0 = buf[i + lag0], bp = buf[i + lag0 + 1];
+      corrM += a * bm; e1m += a * a; e2m += bm * bm;
+      corr0 += a * b0; e10 += a * a; e20 += b0 * b0;
+      corrP += a * bp; e1p += a * a; e2p += bp * bp;
     }
-    let best = tau;
-    while (best + 1 <= maxLag && cm[best + 1] < cm[best]) best++;
-    if (cm[best] > 0.4) return null;
-    const xm = cm[best - 1], x0 = cm[best], xp = cm[best + 1] || x0;
-    const denom = xm - 2 * x0 + xp;
-    const shift = denom ? (xm - xp) / (2 * denom) : 0;
-    const freq = sr / (best + shift);
-    if (!(freq > 28 && freq < 500)) return null;
+    const cM = corrM / (Math.sqrt(e1m * e2m) || 1);
+    const c0 = corr0 / (Math.sqrt(e10 * e20) || 1);
+    const cP = corrP / (Math.sqrt(e1p * e2p) || 1);
+    const denom = cM - 2 * c0 + cP;
+    const shift = denom ? 0.5 * (cM - cP) / denom : 0;
+    const freq = sr / (lag0 + clamp(shift, -0.5, 0.5));
+    if (!(freq >= 38 && freq <= 220)) return null;
     return freq;
   }
   function foldNear(freq, target) {
@@ -2133,6 +2162,106 @@
     document.querySelectorAll("#tuner-count [data-sc]").forEach((b) => b.classList.toggle("on", b.dataset.sc === "auto" ? au : +b.dataset.sc === n));
     const tag = $("tuner-auto"); if (tag) tag.textContent = au ? n + " (Auto)" : "STRINGS";
   }
+  function paintMicListen() {
+    const btn = $("btn-mic-listen");
+    if (btn) {
+      btn.classList.toggle("on", !!micListen);
+      btn.setAttribute("aria-pressed", micListen ? "true" : "false");
+    }
+  }
+  function showMicUnavailable() {
+    micListen = false;
+    paintMicListen();
+    const msg = $("mic-msg");
+    if (msg) {
+      msg.hidden = false;
+      msg.textContent = MIC_UNAVAILABLE;
+    }
+    const btn = $("mic-btn");
+    if (btn) btn.hidden = true;
+  }
+  function hideMicStatus() {
+    const msg = $("mic-msg");
+    if (msg) { msg.hidden = true; msg.textContent = ""; }
+    const btn = $("mic-btn");
+    if (btn) btn.hidden = true;
+  }
+  function stopMicListen() {
+    micListen = false;
+    paintMicListen();
+    if (tunerRaf) cancelAnimationFrame(tunerRaf);
+    tunerRaf = 0;
+    try { if (stream) stream.getTracks().forEach((tr) => tr.stop()); } catch (e) {}
+    stream = null;
+    try { if (audioCtx) audioCtx.close().catch(function () {}); } catch (e) {}
+    audioCtx = null;
+    analyser = null;
+    micPending = false;
+    lastFreq = null;
+    paintNeedle(null);
+  }
+  function startMicListen() {
+    if (!tunerOn) tunerOn = true;
+    hideMicStatus();
+    try {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        showMicUnavailable();
+        return;
+      }
+    } catch (e) {
+      showMicUnavailable();
+      return;
+    }
+    if (stream && analyser) {
+      micListen = true;
+      paintMicListen();
+      tunerLoop();
+      return;
+    }
+    if (micPending) return;
+    micPending = true;
+    micListen = true;
+    paintMicListen();
+    const fallback = function () {
+      try { return navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { return Promise.reject(e); }
+    };
+    let req;
+    try {
+      req = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e) {
+      req = fallback();
+    }
+    Promise.resolve(req).catch(fallback).then(function (s) {
+      micPending = false;
+      if (!s || typeof s.getTracks !== "function") throw new Error("mic");
+      if (!tunerOn || !micListen) {
+        try { s.getTracks().forEach((tr) => tr.stop()); } catch (e) {}
+        return;
+      }
+      stream = s;
+      try { if (window.XBassAudioUnlock && XBassAudioUnlock.session) XBassAudioUnlock.session(); else if ("audioSession" in navigator) navigator.audioSession.type = "playback"; } catch (e) {}
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const resume = audioCtx.resume();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 8192;
+        audioCtx.createMediaStreamSource(s).connect(analyser);
+        Promise.resolve(resume).then(tunerLoop).catch(function () {});
+      } catch (e) {
+        stopMicListen();
+        showMicUnavailable();
+      }
+    }).catch(function () {
+      micPending = false;
+      stopMicListen();
+      showMicUnavailable();
+    });
+  }
+  function toggleMicListen() {
+    if (micListen) { stopMicListen(); hideMicStatus(); return; }
+    startMicListen();
+  }
   function tunerEnter() {
     tunerOn = true;
     buildHead();   // 3.8: rebuild every visit - maker, string count and headstock colour may have changed
@@ -2140,86 +2269,80 @@
     paintCount();
     selectString(state.stringSel);
     needle = 0;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      $("mic-btn").hidden = false;
-      $("mic-msg").hidden = false;
-      $("mic-msg").textContent = t("micDenied");
-      return;
-    }
-    if (stream) { tunerLoop(); return; }
-    if (micPending) return;
-    micPending = true;
-    $("mic-btn").hidden = true;
-    $("mic-msg").hidden = true;
-    const constraints = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } };
-    navigator.mediaDevices.getUserMedia(constraints).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }))
-      .then((s) => {
-        micPending = false;
-        if (!tunerOn) { s.getTracks().forEach((tr) => tr.stop()); return; }
-        stream = s;
-        try { if (window.XBassAudioUnlock && XBassAudioUnlock.session) XBassAudioUnlock.session(); else if ("audioSession" in navigator) navigator.audioSession.type = "playback"; } catch (e) {}
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const resume = audioCtx.resume();
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 8192;
-        audioCtx.createMediaStreamSource(s).connect(analyser);
-        Promise.resolve(resume).then(tunerLoop);
-      })
-      .catch(() => {
-        micPending = false;
-        $("mic-btn").hidden = false;
-        $("mic-msg").hidden = false;
-        $("mic-msg").textContent = t("micDenied");
-      });
+    paintMicListen();
+    hideMicStatus();
+    paintNeedle(null);
+    if (micListen) startMicListen();
   }
   function tunerLeave() {
     tunerOn = false;
-    if (tunerRaf) cancelAnimationFrame(tunerRaf);
-    tunerRaf = 0;
-    if (stream) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; }
-    if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; analyser = null; }
-    micPending = false;
+    stopMicListen();
+    hideMicStatus();
   }
   function tunerLoop() {
-    if (!tunerOn) return;
+    if (!tunerOn || !micListen) return;
     tunerRaf = requestAnimationFrame(tunerLoop);
     const now = performance.now();
     if (!analyser || now - lastDetect < 60) {
-      paintNeedle(null, false);
+      paintNeedle(lastFreq, !!lastFreq);
       return;
     }
     lastDetect = now;
-    analyser.getFloatTimeDomainData(wave);
-    const raw = detectPitch(wave, audioCtx.sampleRate || 48000);
+    try { analyser.getFloatTimeDomainData(wave); } catch (e) { paintNeedle(lastFreq); return; }
+    let raw = null;
+    try { raw = detectPitch(wave, (audioCtx && audioCtx.sampleRate) || 48000); } catch (e) { raw = null; }
+    lastFreq = raw;
     paintNeedle(raw, !!raw);
   }
   function paintNeedle(freq) {
-    const targetHz = (window.XBassStrings37 ? XBassStrings37.pitch() : PITCH)[state.stringSel] || PITCH[1];
+    const pitches = window.XBassStrings37 ? XBassStrings37.pitch() : PITCH;
+    let targetHz = pitches[state.stringSel] || PITCH[1];
+    if (freq && micListen) {
+      let best = 0, bestD = 1e9;
+      for (let i = 0; i < pitches.length; i++) {
+        const d = Math.abs(1200 * Math.log2(freq / pitches[i]));
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      if (best !== state.stringSel && bestD < 80) {
+        state.stringSel = best;
+        document.querySelectorAll("#str-btns button").forEach((b) => {
+          b.classList.toggle("on", +b.dataset.string === best);
+        });
+      }
+      targetHz = pitches[state.stringSel] || targetHz;
+    }
     let cents = null;
     if (freq) {
       const folded = foldNear(freq, targetHz);
       cents = 1200 * Math.log2(folded / targetHz);
     }
+    const inTune = cents != null && Math.abs(cents) <= 5;
     const goal = cents == null ? 0 : clamp(cents, -50, 50);
     needle += (goal - needle) * (cents == null ? 0.08 : 0.35);
     $("needle").setAttribute("transform", "rotate(" + (needle / 50 * 78).toFixed(2) + " 200 176)");
+    const hzEl = $("tune-hz");
     if (cents == null) {
       $("tune-cents").textContent = "—";
+      if (hzEl) hzEl.textContent = "— Hz";
       tuneDir = 0;
     } else {
       const rounded = Math.round(cents);
-      const shown = clamp(rounded, -99, 99);
-      $("tune-cents").textContent = (shown > 0 ? "+" : "") + shown;
-      tuneDir = rounded < -7 ? -1 : rounded > 7 ? 1 : 0;
+      const shown = clamp(rounded, -50, 50);
+      $("tune-cents").textContent = (shown > 0 ? "+" : shown < 0 ? "−" : "") + Math.abs(shown) + "¢";
+      if (hzEl) hzEl.textContent = freq.toFixed(1) + " Hz";
+      tuneDir = rounded < -5 ? -1 : rounded > 5 ? 1 : 0;
     }
     $("lab-flat").classList.toggle("hot", tuneDir < 0);
-    $("lab-ok").classList.toggle("hot", cents != null && tuneDir === 0);
+    $("lab-ok").classList.toggle("hot", inTune);
     $("lab-sharp").classList.toggle("hot", tuneDir > 0);
-    document.querySelectorAll("#tune-leds button").forEach((b, i) => {
+    const read = document.querySelector("#view-tuner .gauge-read");
+    if (read) read.classList.toggle("in-tune", inTune);
+    document.querySelectorAll("#tune-leds button[data-string]").forEach((b) => {
+      const i = +b.dataset.string;
       const on = i === state.stringSel;
       b.classList.toggle("on", on);
       b.classList.toggle("hot", on && cents != null);
-      b.classList.toggle("in", on && cents != null && tuneDir === 0);
+      b.classList.toggle("in", on && inTune);
     });
     const meter = $("tune-meter");
     if (meter) {
@@ -2230,12 +2353,15 @@
       leds.forEach((led, i) => {
         const dist = pos < 0 ? 99 : Math.abs(i - pos);
         led.classList.toggle("on", dist < 0.85);
-        led.classList.toggle("in", cents != null && Math.abs(cents) <= 7 && Math.abs(i - mid) < 1.2);
+        led.classList.toggle("in", inTune && Math.abs(i - mid) < 1.2);
       });
     }
-    if (freq && freq >= 28 && freq <= 220) {
+    if (freq && freq >= 38 && freq <= 220) {
       const midi = Math.round(69 + 12 * Math.log2(freq / 440));
       $("tune-name").textContent = pitchOctave(midi);
+    } else if (!micListen) {
+      const midi = (window.XBassStrings37 ? XBassStrings37.midi() : [28, 33, 38, 43])[state.stringSel];
+      if (midi != null) $("tune-name").textContent = pitchOctave(midi);
     }
     placeHand();
   }
@@ -3670,7 +3796,7 @@
         mute.classList.toggle("off", mutes[k]);
         mute.setAttribute("aria-pressed", mutes[k] ? "true" : "false");
       }
-      const sb = e.target.closest("#str-btns button, #tune-leds button");
+      const sb = e.target.closest("#str-btns button, #tune-leds button[data-string]");
       if (sb) {
         try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (err) {}
         selectString(+sb.dataset.string);
@@ -3770,7 +3896,14 @@
     });
     $("lang-en").addEventListener("click", () => { state.lang = "en"; persist(); applyI18n(); });
     $("lang-he").addEventListener("click", () => { state.lang = "he"; persist(); applyI18n(); });
-    $("mic-btn").addEventListener("click", () => { tunerLeave(); tunerOn = true; tunerEnter(); });
+    $("mic-btn").addEventListener("click", () => { startMicListen(); });
+    const micListenBtn = $("btn-mic-listen");
+    if (micListenBtn) micListenBtn.addEventListener("click", (e) => { e.preventDefault(); toggleMicListen(); });
+    const songFilter = $("song-filter");
+    if (songFilter) songFilter.addEventListener("click", (e) => {
+      const b = e.target.closest && e.target.closest(".song-filt");
+      if (b) setSongDiff(b.dataset.diff);
+    });
 
     window.addEventListener("resize", () => { paintSongSelectLabel(); paintJamDrums(); paintJamScale(); if (current === "home") layoutHome(); });
     window.addEventListener("orientationchange", () => { setTimeout(() => { if (current === "home") layoutHome(); }, 80); });
