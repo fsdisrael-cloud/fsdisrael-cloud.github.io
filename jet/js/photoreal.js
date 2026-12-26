@@ -100,8 +100,54 @@ function albedoTex(img, repeat = false) {
   return finishTex(t, { srgb: true, repeat });
 }
 
+function healSkyHorizon(img) {
+  const c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const W = c.width, H = c.height;
+  const data = g.getImageData(0, 0, W, H);
+  const px = data.data;
+  const y0 = Math.floor(H * (0.5 - 0.16)), y1 = Math.ceil(H * (0.5 + 0.16));
+  const rowAvg = (y) => {
+    let r = 0, gc = 0, b = 0, n = 0;
+    const yy = Math.max(0, Math.min(H - 1, y));
+    for (let x = 0; x < W; x += 2) {
+      const i = (yy * W + x) * 4; r += px[i]; gc += px[i + 1]; b += px[i + 2]; n++;
+    }
+    return [r / n, gc / n, b / n];
+  };
+  const topC = rowAvg(Math.floor(H * 0.34));
+  const botC = rowAvg(Math.floor(H * 0.66));
+  const src = new Uint8ClampedArray(px);
+  for (let y = y0; y <= y1; y++) {
+    const t = (y - y0) / Math.max(1, y1 - y0);
+    const fade = Math.sin(Math.PI * t);
+    const k = 0.62 + 0.22 * fade;
+    for (let x = 0; x < W; x++) {
+      let r = 0, gc = 0, b = 0, n = 0;
+      for (let dx = -18; dx <= 18; dx++) {
+        const xx = (x + dx + W) % W;
+        const i = (y * W + xx) * 4;
+        r += src[i]; gc += src[i + 1]; b += src[i + 2]; n++;
+      }
+      r /= n; gc /= n; b /= n;
+      const ar = topC[0] * (1 - t) + botC[0] * t;
+      const ag = topC[1] * (1 - t) + botC[1] * t;
+      const ab = topC[2] * (1 - t) + botC[2] * t;
+      const i = (y * W + x) * 4;
+      px[i] = src[i] * (1 - k) + (r * 0.72 + ar * 0.28) * k;
+      px[i + 1] = src[i + 1] * (1 - k) + (gc * 0.72 + ag * 0.28) * k;
+      px[i + 2] = src[i + 2] * (1 - k) + (b * 0.72 + ab * 0.28) * k;
+    }
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
 function skyTextureFrom(img) {
-  const t = new THREE.Texture(img);
+  const healed = healSkyHorizon(img);
+  const t = new THREE.CanvasTexture(healed);
   t.mapping = THREE.EquirectangularReflectionMapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;

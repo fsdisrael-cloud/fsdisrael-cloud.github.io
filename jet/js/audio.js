@@ -520,6 +520,43 @@ export function createAudio() {
           if (engine.twg) set(engine.twg.gain, 0.02 * gK, 0.2);
           return;
         }
+        if (craft === "wright" || craft === "warbird") {
+          const radial = craft === "warbird";
+          set(engine.o.frequency, (radial ? 42 : 28) + thr * (radial ? 70 : 48), 0.12);
+          set(engine.o2.frequency, (radial ? 84 : 56) + thr * (radial ? 90 : 62), 0.12);
+          set(engine.nf.frequency, (radial ? 220 : 140) + thr * (radial ? 280 : 180), 0.14);
+          set(engine.of.frequency, (radial ? 160 : 110) + thr * 90, 0.16);
+          set(engine.g.gain, (0.04 + thr * 0.07) * gK, 0.12);
+          set(engine.nf.Q, 0.7, 0.18);
+          set(engine.wh.frequency, (radial ? 180 : 120) + thr * 80, 0.12);
+          if (engine.wh2) set(engine.wh2.frequency, (radial ? 360 : 240) + thr * 90, 0.12);
+          set(engine.whg.gain, (0.01 + thr * 0.016) * gK, 0.14);
+          set(engine.wf.frequency, 180 + sk * 90, 0.15);
+          set(engine.wg.gain, (0.018 + sk * 0.03) * gK, 0.15);
+          set(engine.bg.gain, (0.05 + thr * 0.08) * gK, 0.12);
+          set(engine.lg.gain, 0.16 + thr * 0.12, 0.1);
+          set(engine.lfo.frequency, radial ? 28 + thr * 10 : 18 + thr * 8, 0.12);
+          if (engine.twg) set(engine.twg.gain, 0.015 * gK, 0.2);
+          return;
+        }
+        if (craft === "spacecraft") {
+          set(engine.o.frequency, 70 + thr * 160 + sk * 60, 0.12);
+          set(engine.o2.frequency, 140 + thr * 220, 0.12);
+          set(engine.nf.frequency, 900 + thr * 1400, 0.12);
+          set(engine.of.frequency, 600 + thr * 500, 0.14);
+          set(engine.g.gain, (0.02 + thr * 0.045) * gK, 0.12);
+          set(engine.nf.Q, 1.6, 0.16);
+          set(engine.wh.frequency, 520 + thr * 480, 0.1);
+          if (engine.wh2) set(engine.wh2.frequency, 1040 + thr * 640, 0.1);
+          set(engine.whg.gain, (0.014 + thr * 0.022) * gK, 0.12);
+          set(engine.wf.frequency, 1600 + sk * 800, 0.12);
+          set(engine.wg.gain, (0.028 + sk * 0.07) * gK, 0.12);
+          set(engine.bg.gain, 0.012 * gK, 0.15);
+          set(engine.lg.gain, 0.03, 0.15);
+          set(engine.lfo.frequency, 18, 0.2);
+          if (engine.twg) set(engine.twg.gain, (0.03 + (turnLoad || 0) * 0.08) * gK, 0.16);
+          return;
+        }
         if (craft === "roadster") {
           set(engine.o.frequency, 90 + thr * 220 + sk * 80, 0.12);
           set(engine.o2.frequency, 180 + thr * 260, 0.12);

@@ -2,12 +2,15 @@
 import { createPost } from "./post.js?v=83c";
 import * as THREE from "three";
 import { buildTerrain } from "./terrain.js?v=85a";
-import { createSky } from "./sky.js?v=87i";
+import { createSky } from "./sky.js?v=88c";
 import { createPilot, createSeat, createChute, createAirstrip, STRIP, createPlayerJet, setCockpitMode, createEnemyJet, createAllyJet, createTank, createJeep, createShip, createWarship, createSub, createSamSite, createRocket, createHeli, createBomb, puffGeometry, initEnv, setEnvTexture, createCarrier, CARRIER, createBaseBuilding, createFlakGun, HARDPOINTS, setTargetStyle, glowSprite } from "./models.js?v=87c";
-import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=87a";
-import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=83gl";
+import { loadPhotoreal, buildEnvFromSky, photorealSky, photorealEnv, applyJetSkin, applyBossSkin, applyTerrainSkin, applyEnvToScene, skyKeyForMood } from "./photoreal.js?v=88c";
+import { createRoadster, setRoadsterCockpit } from "./roadster.js?v=88d";
+import { createWrightFlyer } from "./wright.js?v=88c";
+import { createWarbird } from "./warbird.js?v=88c";
+import { createSpacecraft } from "./spacecraft.js?v=88c";
 import { createCinema } from "./cinema.js?v=85a";
-import { createWorldFx } from "./worldfx.js?v=87h";
+import { createWorldFx } from "./worldfx.js?v=88c";
 import { fogForMission, fogColorFor } from "./glworld.js?v=87a";
 import { JET_TYPES, FOE_TYPES, SEASONS, runLabel } from "./variety.js?v=73";
 import { createRing, createBalloon, createPracticeTarget, createDrone } from "./entities.js?v=68";
@@ -20,7 +23,7 @@ import { giftPoints, giftHighPoint } from "./giftspawn.js?v=79e";
 import { stepBody, coastRates, chaseSlot, frontalMissile, bankToTurn, inducedDrag } from "./flightstep.js?v=82gl";
 import { biomeForLevel } from "./biomes.js?v=85a";
 import { createJetFx } from "./jetfx.js?v=87a";
-import { createPlayerChopper, stepChopper } from "./chopper.js?v=82gl";
+import { createPlayerChopper, stepChopper } from "./chopper.js?v=88a";
 import { spawnCasForces, updateCasForces, soldierMesh } from "./groundcas.js?v=81gl";
 import { bossPlan } from "./bossplan.js?v=59";
 import { createBossMesh, createBossTurret } from "./bosslook.js?v=75";
@@ -86,12 +89,22 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   const cinema = createCinema(scene);
   const worldFx = createWorldFx(scene);
   const jetFx = createJetFx(scene);
+  const CRAFT_IDS = ["jet", "wright", "warbird", "chopper", "roadster", "spacecraft"];
+  const isCraftId = (id) => CRAFT_IDS.includes(id);
+  function craftScale(id = craft) {
+    if (id === "roadster") return 1.36;
+    if (id === "chopper") return 1.08;
+    if (id === "wright") return 0.62;
+    if (id === "warbird") return 1.02;
+    if (id === "spacecraft") return 1.04;
+    return 0.98;
+  }
   let craft = "jet";
   let craftPick = null;
-  try { const q = new URLSearchParams(location.search).get("craft"); if (q === "chopper" || q === "roadster" || q === "jet") craftPick = q; } catch { /* ignore */ }
-  try { const s = sessionStorage.getItem("jet-craft-session"); if (!craftPick && (s === "chopper" || s === "roadster" || s === "jet")) craftPick = s; } catch { /* ignore */ }
+  try { const q = new URLSearchParams(location.search).get("craft"); if (isCraftId(q)) craftPick = q; } catch { /* ignore */ }
+  try { const s = sessionStorage.getItem("jet-craft-session"); if (!craftPick && isCraftId(s)) craftPick = s; } catch { /* ignore */ }
   function craftForLevel(n) {
-    if (craftPick === "roadster" || craftPick === "jet" || craftPick === "chopper") return craftPick;
+    if (isCraftId(craftPick)) return craftPick;
     if (((n || 1) % 20 === 0)) return "roadster";
     if (L?.casMission || ((n || 1) % 5 === 3)) return "chopper";
     return "jet";
@@ -461,9 +474,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const env = photoEnv || initEnv(renderer);
     if (craft === "roadster") {
       plane = createRoadster();
-      plane.scale.setScalar(1.18);
+      plane.scale.setScalar(craftScale());
     } else if (craft === "chopper") {
       plane = createPlayerChopper();
+      plane.scale.setScalar(craftScale());
       plane.traverse((o) => {
         if (!o.isMesh || !o.material || o.material.isMeshBasicMaterial) return;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -474,6 +488,15 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
           m.needsUpdate = true;
         }
       });
+    } else if (craft === "wright") {
+      plane = createWrightFlyer();
+      plane.scale.setScalar(craftScale());
+    } else if (craft === "warbird") {
+      plane = createWarbird();
+      plane.scale.setScalar(craftScale());
+    } else if (craft === "spacecraft") {
+      plane = createSpacecraft();
+      plane.scale.setScalar(craftScale());
     } else {
       plane = createPlayerJet(colorKey, JET_TYPES[colorKey] || null);
       plane.scale.setScalar(0.98);
@@ -509,21 +532,25 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (player && plane) { plane.position.copy(player.pos); plane.quaternion.copy(player.q); }
     if (craft === "roadster") events.toast?.("ROADSTER ROCKET DEPLOYED", "good");
     if (craft === "chopper") events.toast?.("CHOPPER CAS DEPLOYED", "good");
+    if (craft === "wright") events.toast?.("WRIGHT 1903 FLYER", "good");
+    if (craft === "warbird") events.toast?.("WW2 WARBIRD", "good");
+    if (craft === "spacecraft") events.toast?.("ORBITAL SPACECRAFT", "good");
     return craft;
   }
   function setCraft(next) {
-    craftPick = next === "roadster" || next === "chopper" || next === "jet" ? next : craftPick;
+    craftPick = isCraftId(next) ? next : craftPick;
     try { if (craftPick) sessionStorage.setItem("jet-craft-session", craftPick); } catch { /* ignore */ }
     craft = craftForLevel(L?.n);
     try { if (craftPick) localStorage.setItem("jet-craft-pick", craftPick); } catch { /* ignore */ }
-    if (plane && player) {
-      const keep = { p: player.pos.clone(), q: player.q.clone() };
+    if (plane) {
+      const keep = player ? { p: player.pos.clone(), q: player.q.clone() } : null;
       makePlayer(L?.run?.jet || "viper");
-      plane.position.copy(keep.p); plane.quaternion.copy(keep.q);
+      if (keep) { plane.position.copy(keep.p); plane.quaternion.copy(keep.q); }
       setCockpitMode(plane, viewMode === "cockpit");
       if (craft === "roadster") setRoadsterCockpit(plane, viewMode === "cockpit");
     }
-    events.toast?.(craft === "roadster" ? "ROADSTER ROCKET DEPLOYED" : craft === "chopper" ? "CHOPPER CAS DEPLOYED" : "FIGHTER JET", "good");
+    const names = { roadster: "ROADSTER ROCKET DEPLOYED", chopper: "CHOPPER CAS DEPLOYED", wright: "WRIGHT 1903 FLYER", warbird: "WW2 WARBIRD", spacecraft: "ORBITAL SPACECRAFT", jet: "FIGHTER JET" };
+    events.toast?.(names[craft] || "FIGHTER JET", "good");
     return craft;
   }
 
@@ -1164,6 +1191,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     makePlayer(level.run?.jet || "viper");
     if (craft === "roadster") events.toast?.("ROADSTER ROCKET DEPLOYED", "good");
     if (craft === "chopper") events.toast?.("CHOPPER CAS DEPLOYED", "good");
+    if (craft === "wright") events.toast?.("WRIGHT 1903 FLYER", "good");
+    if (craft === "warbird") events.toast?.("WW2 WARBIRD", "good");
+    if (craft === "spacecraft") events.toast?.("ORBITAL SPACECRAFT", "good");
     { const env = photoEnv || initEnv(renderer); for (const m of terrain.materials) { m.envMap = env; m.needsUpdate = true; } try { applyEnvToScene(scene, env); } catch (e) { console.warn(e); } }
 
     // spawn: south of centre heading north, biased toward the coast so ocean and islands read in chase view
@@ -1620,7 +1650,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     syncAngles();
     // speed
     const boost = (controls.boost() || throttle > 0.94 || overdriveT > 0) ? 1 : 0;
-    let target = ((window.__touchDev ? 92 : 78) + throttle * (window.__touchDev ? 236 : 214)) * (assist ? 1 - 0.12 * ezv() : 1) + boost * (craft === "roadster" ? 128 : 112) - Math.sin(player.pitch) * 55;
+    let target = ((window.__touchDev ? 92 : 78) + throttle * (window.__touchDev ? 236 : 214)) * (assist ? 1 - 0.12 * ezv() : 1) + boost * (craft === "roadster" || craft === "spacecraft" ? 128 : 112) - Math.sin(player.pitch) * 55;
+    if (craft === "wright") target *= 0.46;
+    if (craft === "warbird") target *= 0.78;
+    if (craft === "spacecraft") target *= 1.14;
     // b32 ARCADE CHASE: an enemy close ahead -> auto match its speed (sit ~250 m behind) and softly slide in behind it (height + line)
     { const ct = (lockTarget && lockTarget.alive && (lockTarget.kind === "jet" || lockTarget.heli)) ? lockTarget : null; if (ct && !boost && !stickOn) { const d = ct.pos.distanceTo(player.pos), want = ct.speed + THREE.MathUtils.clamp((d - 280) * 0.1, -20, 30); target += (want - target) * 0.35;
       player.pos.y += THREE.MathUtils.clamp(ct.pos.y - player.pos.y, -40, 40) * 0.35 * dt;
@@ -1631,7 +1664,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (nearPad) target = Math.min(target, 100);
     if (fuelV <= 0) target = Math.min(target, 64);
     if (craft !== "chopper") {
-      player.speed += (target - player.speed) * dt * (craft === "roadster" ? 2.6 : 1.4 + 2.2 * brkV);
+      player.speed += (target - player.speed) * dt * (craft === "roadster" || craft === "spacecraft" ? 2.6 : craft === "wright" ? 1.1 : 1.4 + 2.2 * brkV);
       player.speed = Math.max(assist ? 52 - 14 * brkV : 62, player.speed);
     }
     { const dq = Math.min(1, Math.abs(player.q.dot(prevQ))); const om = dt > 0 ? 2 * Math.acos(dq) / dt : 0; prevQ.copy(player.q); gload += (THREE.MathUtils.clamp(om / 1.25, 0, 1) - gload) * (1 - Math.exp(-dt * 6)); }
@@ -1645,9 +1678,9 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const prevFlyX = player.pos.x, prevFlyY = player.pos.y, prevFlyZ = player.pos.z;
     if (craft !== "chopper") player.pos.addScaledVector(player.vel, dt);
     const g2 = groundAt(player.pos.x, player.pos.z);
-    const ceil = craft === "roadster" ? 14000 : craft === "chopper" ? 600 : 5000;
+    const ceil = craft === "roadster" || craft === "spacecraft" ? 14000 : craft === "chopper" ? 600 : craft === "wright" ? 1800 : craft === "warbird" ? 4200 : 5000;
     if (player.pos.y > g2 + ceil) player.pos.y = g2 + ceil;
-    if (craft === "roadster") {
+    if (craft === "roadster" || craft === "spacecraft") {
       const alt = player.pos.y - g2;
       const spaceK = THREE.MathUtils.clamp((alt - 5000) / 9000, 0, 1);
       try { sky.setSpace?.(spaceK); } catch { /* ignore */ }
@@ -1698,6 +1731,8 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     // flame + nav lights + vapour
     const u = plane.userData;
     { u.burn(0.72 + 0.55 * throttle + 0.28 * boost, Math.max(boost, throttle > 0.42 ? 0.55 : 0), 0); if (stealthOn) dimStealthBurn(); }
+    u.ctl?.({ pitch: st.pitch, roll: st.roll, yaw: st.roll, brake: controls.brake?.() ? 1 : 0, burn: boost, boost });
+    u.spin?.(dt, 0.4 + throttle * 0.6);
     if ((boost || throttle > 0.9) && player.speed > 210 && Math.random() < dt * 8) {
       tA.set(0, 0.1, 1.2).applyMatrix4(plane.matrixWorld);
       puff(tA, tB.set((Math.random() - 0.5) * 6, 1.5, (Math.random() - 0.5) * 6), 3.2, 11, 0.45, 0xe8f2ff);
@@ -2370,7 +2405,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       cinema.hide();
       camera.near = 0.08;
       const boostK = (controls.boost() || throttle > 0.94) ? 1 : 0;
-      camera.fov = (portrait ? 88 : 66) + boostK * (craft === "roadster" ? 14 : 8) + Math.max(0, player.speed - 220) * 0.04;
+      camera.fov = (portrait ? 88 : 66) + boostK * (craft === "roadster" || craft === "spacecraft" ? 14 : 8) + Math.max(0, player.speed - 220) * 0.04;
       const eye = plane.userData.eye || tA.set(0, 1, -2.4);
       plane.updateMatrixWorld(true);
       tA.copy(eye).applyMatrix4(plane.matrixWorld);
@@ -2388,7 +2423,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       const cine = cinema.update({ plane, speed: player.speed, boost: boostK, rolling: !!(maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2, craft, elapsed, audio, inCloud });
       const spdK = THREE.MathUtils.clamp((player.speed - 140) / 240, 0, 1);
       camera.fov = (portrait ? 56 : 50) + spdK * 14 + boostK * 5 + gload * 1.2 + (cine.fov || 0) * 0.22 + (Math.max(0, controls.stick.pitch) > 0.55 ? 3 : 0);
-      const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 13.4 : 11.4) : craft === "chopper" ? (portrait ? 26 : 22) : (portrait ? 12.2 : 10.8)) + (camSurge - 0.35) * 2.4 + gload * 0.6 + boostK * 0.9;
+      const dist = inspectDist > 0 ? inspectDist : (craft === "roadster" ? (portrait ? 11.4 : 10.0) : craft === "chopper" ? (portrait ? 34 : 28) : craft === "wright" ? (portrait ? 16.8 : 14.6) : craft === "spacecraft" ? (portrait ? 15.4 : 13.4) : craft === "warbird" ? (portrait ? 14.2 : 12.4) : (portrait ? 12.2 : 10.8)) + (camSurge - 0.35) * 2.4 + gload * 0.6 + boostK * 0.9;
       const rollingNow = (maneuver && maneuver.kind === "roll") || Math.abs(rollRate) > 1.2;
       const camLag = rollingNow ? 4.2 : Math.max(3.2, (assist ? 3.8 : 4.2) - gload * 0.5);
       camQ.slerp(player.q, snap ? 1 : 1 - Math.exp(-dt * camLag));
@@ -2403,8 +2438,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       tA.addScaledVector(_camR, Math.sin(bank) * dist * 0.34 + (portrait ? 0.35 : 0.55));
       tA.addScaledVector(_camU, pitch * dist * 0.06 + dist * (portrait ? 0.10 : 0.08));
       const want = tB.copy(player.pos).add(tA);
-      const stiff = snap ? 1 : 1 - Math.exp(-dt * 6.4);
+      const follow = 6.4 + Math.min(5.5, Math.max(0, (player.speed || 0) - 190) * 0.018);
+      const stiff = snap ? 1 : 1 - Math.exp(-dt * follow);
       camera.position.lerp(want, stiff);
+      if (!snap && camera.position.distanceTo(want) > dist * 0.72) camera.position.lerp(want, 0.26);
       camera.position.y -= gload * 0.28;
       camera.rotateZ = camera.rotateZ;
       const gy = groundAt(camera.position.x, camera.position.z) + 4;
@@ -2413,7 +2450,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       _camF.set(0, 0, -1).applyQuaternion(camQ);
       tC.copy(player.pos).addScaledVector(_camF, lookAhead);
       tC.addScaledVector(_camR, -Math.sin(bank) * 5.2 + (portrait ? 0.25 : 0.4));
-      tC.addScaledVector(_camU, pitch * 2.2 + (craft === "chopper" ? (portrait ? -8 : -6) : craft === "roadster" ? (portrait ? 6.4 : 5.2) : (portrait ? -0.35 : -0.55)));
+      tC.addScaledVector(_camU, pitch * 2.2 + (craft === "chopper" ? (portrait ? -2.4 : -1.8) : craft === "roadster" ? (portrait ? -0.55 : -0.35) : craft === "wright" ? (portrait ? -0.15 : -0.25) : (portrait ? -0.35 : -0.55)));
       camera.up.copy(_camU).addScaledVector(_camR, Math.sin(bank) * 0.22);
       camera.lookAt(tC);
     }
@@ -2446,12 +2483,13 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
   }
 
   function setView(m) {
-    viewMode = "chase";
-    try { localStorage.setItem("jet-view", "chase"); } catch { /* ignore */ }
-    setCockpitMode(plane, false);
-    if (craft === "roadster") setRoadsterCockpit(plane, false);
-    controls.setLookMode("chase");
-    events.onView?.("chase");
+    viewMode = m === "cockpit" ? "cockpit" : "chase";
+    try { localStorage.setItem("jet-view", viewMode); } catch { /* ignore */ }
+    const cock = viewMode === "cockpit";
+    setCockpitMode(plane, cock);
+    if (craft === "roadster") setRoadsterCockpit(plane, cock);
+    controls.setLookMode(viewMode);
+    events.onView?.(viewMode);
   }
 
   // ---------- damage / kills ----------
@@ -2637,7 +2675,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     stats.shots++;
     audio.gun(craft);
     muzzle.visible = true; muzzle.position.set(0, craft === "chopper" ? -0.88 : -0.28 / 1.15, craft === "chopper" ? -4.05 : -8.6 / 1.15); muzzle.scale.setScalar((craft === "chopper" ? 1.15 : 0.7) + Math.random() * 0.5);
-    if (craft === "chopper") plane.userData.flashGun?.(true);
+    if (craft === "chopper" || craft === "warbird") plane.userData.flashGun?.(true);
     if (viewMode === "chase") fx(origin, player.vel, craft === "chopper" ? 2.1 : 1.3 + Math.random() * 0.5, 0.4, 0.04, 0xffc864, 0, 0);   // b72: subtle realistic muzzle flash
   }
   function fireRocket() {
@@ -3295,8 +3333,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       return;
     }
     if (!endless) { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; finish("complete"); return; } }
-    controls.consumeView();
-    if (viewMode !== "chase") setView("chase");
+    if (controls.consumeView()) setView(viewMode === "cockpit" ? "chase" : "cockpit");
     updateGear(dt);
     if (player && craft !== "chopper" && craft !== "roadster") {
       const aglGear = player.pos.y - groundAt(player.pos.x, player.pos.z);
@@ -4691,7 +4728,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
       missionName: L?.missionName || "", missionObj: L?.missionObj || (L?.objectives || []).map((o) => o.label).filter(Boolean)[0] || "",
       fwd: player ? fwdFrom(player.yaw, player.pitch, V()) : null,
       boost: !!(controls.boost() || throttle > 0.94), craft, incoming: missiles.some((m) => m.active && m.enemy),
-      coldGas: craft === "roadster" && (Math.abs(controls.stick.roll) > 0.22 || !!(controls.brake && controls.brake())),
+      coldGas: craft === "roadster" && (Math.abs(controls.stick.roll) > 0.18 || Math.abs(controls.stick.pitch) > 0.18 || !!(controls.brake && controls.brake()) || throttle > 0.9),
       heat, overheated, crashing: !!crashing, pad, baseCenters, landingOpen, landing: !!landing, autoGun, rack: RACK, rockets: player ? player.rockets : 0, bombs: player ? player.bombs : 0,
       rocketRefill: player && player.rockets < RACK ? rocketRegen / ROCKET_REGEN : 0, bombRefill: player && player.bombs < RACK ? bombRegen / BOMB_REGEN : 0, rocketCd: Math.max(0, rocketCd), bombCd: Math.max(0, bombCd), endless, allies, lowAlt, maneuver: maneuver ? maneuver.dir : 0,
     };
@@ -4799,8 +4836,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     const yaw = Math.PI - ang;
     TS.hp.set(hp.x, hp.y, hp.z);
     tsFrameQ(yaw, -0.32 + Math.sin(t * 0.5) * 0.06, 0.07, TS.hq);
-    plane.position.copy(TS.hp); plane.quaternion.copy(TS.hq); plane.scale.setScalar(1.05); plane.visible = true; plane.userData.setGear?.(0);
+    plane.position.copy(TS.hp); plane.quaternion.copy(TS.hq); plane.scale.setScalar(craftScale()); plane.visible = true; plane.userData.setGear?.(0);
     plane.userData.burn?.(0.95 + Math.sin(t * 9) * 0.06, 1.0);
+    plane.userData.spin?.(dt, 0.95);
+    plane.userData.ctl?.({ pitch: 0.12, roll: Math.sin(t * 0.7) * 0.35, yaw: Math.sin(t * 0.7) * 0.2, boost: 1, burn: 1 });
     if (plane.userData.flame) plane.userData.flame.visible = true;
     if (plane.userData.core) plane.userData.core.visible = true;
     if (blobSh) blobSh.visible = false;
@@ -4883,7 +4922,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     sky.update(dt, camera.position, tA.set(0, 0, 0));
     // Same rear three-quarter framing that kept the jet under the title plate.
     const az = (158 + Math.sin(t * 0.12) * 3) * Math.PI / 180, el = 24 * Math.PI / 180;
-    const dist = innerWidth < innerHeight ? 17.6 : 20.2;
+    const dist = (innerWidth < innerHeight ? 17.6 : 20.2) * (craft === "chopper" ? 1.55 : craft === "wright" ? 1.28 : craft === "roadster" ? 1.18 : craft === "spacecraft" ? 1.12 : 1);
     tA.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(dist).applyQuaternion(TS.hq).add(TS.hp);
     TS.cam.lerp(tA, TS.camInit ? Math.min(1, dtr * 2.4) : 1); TS.camInit = true;
     camera.position.copy(TS.cam);
@@ -4913,7 +4952,10 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const a of allies) a.obj.visible = false;
     if (pad) pad.obj.visible = false;
     try { if (terrain?.detail) terrain.detail.visible = false; if (terrain?.far) terrain.far.visible = false; } catch { /* title ocean only */ }
-    if (craft !== "jet") { craft = "jet"; if (plane) makePlayer(L?.run?.jet || "viper"); }
+    {
+      const want = craftForLevel(L?.n);
+      if (craft !== want || !plane) { craft = want; makePlayer(L?.run?.jet || "viper"); }
+    }
     tsBuild();
     if (!TS.islands) {
       try { if (TS.F) worldFx.addShowcaseIslands?.(TS.F.x, TS.F.z); TS.islands = true; } catch (e) { console.warn(e); }
@@ -4940,7 +4982,7 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     for (const a of allies) a.obj.visible = true;
     if (pad) pad.obj.visible = true;
     camera.fov = 60; camera.clearViewOffset(); camera.updateProjectionMatrix();
-    if (player && plane) { plane.scale.setScalar(craft === "roadster" ? 1.18 : craft === "chopper" ? 1.22 : 0.98); if (plane.userData.flame) plane.userData.flame.visible = true; if (plane.userData.core) plane.userData.core.visible = true; updatePlaneTransform(); snapCamera(); }
+    if (player && plane) { plane.scale.setScalar(craftScale()); if (plane.userData.flame) plane.userData.flame.visible = true; if (plane.userData.core) plane.userData.core.visible = true; updatePlaneTransform(); snapCamera(); }
     for (const e of explosions) { e.active = false; e.g.visible = false; }
     fxs.length = 0; puffs.length = 0; rbClear(); boomLight.intensity = 0;
   }
@@ -4948,11 +4990,11 @@ export function createGame({ renderer, audio, controls, haptics, events }) {
     if (!TS.on) titleOn();
     audio.setTitle?.(true);
     audio.startEngine?.();
-    audio.updateEngine?.(0.16, false, 48, 0, 0.11);
+    audio.updateEngine?.(0.16, false, 48, 0, 0.11, 0, craft);
     audio.setBurner?.(false);
     if (!TS.built) return;
     cinema.hide();
-    try { jetFx.update(dtr, { plane, player: null, crashing: true, craft: "jet" }); } catch (e) { /* title: no LEX / condensation */ }
+    try { jetFx.update(dtr, { plane, player: null, crashing: true, craft }); } catch (e) { /* title: no LEX / condensation */ }
     tsUpdate(Math.min(dtr, 0.05));
     tickJetLights();
     try { worldFx.setMood?.(false); worldFx.update(dtr, camera.position, TS.A.filter((a) => a.kind === "ship" && a.alive), null, TS.t, false); } catch (e) { /* title ocean follows the camera */ }

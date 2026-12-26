@@ -1,4 +1,4 @@
-// Build 81: photoreal AH-64 Apache gunship + collective / cyclic flight.
+// Build 88: dark tactical attack helicopter + collective / cyclic flight.
 import * as THREE from "three";
 
 const PI = Math.PI;
@@ -9,11 +9,11 @@ function pbr(o) {
 
 export function createPlayerChopper() {
   const root = new THREE.Group();
-  const olive = pbr({ color: 0x5c6844, metalness: 0.16, roughness: 0.6, clearcoat: 0.12, clearcoatRoughness: 0.5, emissive: 0x2a331c, emissiveIntensity: 0.18 });
-  const dark = pbr({ color: 0x2c3224, metalness: 0.34, roughness: 0.52, emissive: 0x161a12, emissiveIntensity: 0.08 });
-  const glass = pbr({ color: 0x7ab8c8, metalness: 0.12, roughness: 0.05, transparent: true, opacity: 0.48, envMapIntensity: 1.85, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const metal = pbr({ color: 0x6a7068, metalness: 0.78, roughness: 0.32 });
-  const pod = pbr({ color: 0x4a5438, metalness: 0.4, roughness: 0.42, emissive: 0x1c2214, emissiveIntensity: 0.1 });
+  const olive = pbr({ color: 0x2a333c, metalness: 0.32, roughness: 0.44, clearcoat: 0.22, clearcoatRoughness: 0.36, emissive: 0x12181e, emissiveIntensity: 0.16 });
+  const dark = pbr({ color: 0x1a2128, metalness: 0.46, roughness: 0.38, emissive: 0x0c1014, emissiveIntensity: 0.08 });
+  const glass = pbr({ color: 0x4a7080, metalness: 0.18, roughness: 0.05, transparent: true, opacity: 0.52, envMapIntensity: 1.85, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const metal = pbr({ color: 0x5a6268, metalness: 0.82, roughness: 0.28 });
+  const pod = pbr({ color: 0x1a2026, metalness: 0.48, roughness: 0.38, emissive: 0x0c1014, emissiveIntensity: 0.08 });
   const add = (geo, mat, pos, rot, scale, parent = root) => {
     const m = new THREE.Mesh(geo, mat);
     if (pos) m.position.set(...pos);
@@ -29,7 +29,8 @@ export function createPlayerChopper() {
   add(new THREE.BoxGeometry(0.08, 0.42, 1.55), dark, [0.42, 0.72, -1.85]);
   add(new THREE.BoxGeometry(0.08, 0.42, 1.55), dark, [-0.42, 0.72, -1.85]);
   add(new THREE.BoxGeometry(0.62, 0.38, 0.95), dark, [0, -0.18, -3.62]);
-  const chain = add(new THREE.CylinderGeometry(0.07, 0.09, 1.55, 10), metal, [0, -0.88, -3.22], [PI / 2, 0, 0]);
+  const chain = add(new THREE.CylinderGeometry(0.055, 0.07, 1.55, 10), metal, [-0.07, -0.88, -3.22], [PI / 2, 0, 0]);
+  add(new THREE.CylinderGeometry(0.055, 0.07, 1.55, 10), metal, [0.07, -0.88, -3.22], [PI / 2, 0, 0]);
   const muz = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 10, 8),
     new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -95,7 +96,7 @@ export function createPlayerChopper() {
   root.add(navL, navR);
   const flame = new THREE.Group(), core = new THREE.Group();
   root.add(flame, core);
-  root.scale.setScalar(1.22);
+  root.scale.setScalar(1.0);
   root.userData = {
     craft: "chopper", rotor, tail, disc, discMat, wash, navL, navR, flame, core, chain, muz,
     radius: 12, eye: new THREE.Vector3(0, 1.15, -1.6),

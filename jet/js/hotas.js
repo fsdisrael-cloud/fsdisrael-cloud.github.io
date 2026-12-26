@@ -2,9 +2,9 @@
 
 const THR_HTML = `
 <div class="hotas-thr-rig" aria-hidden="true">
-  <img class="hotas-layer hotas-base thr-base" src="assets/hotas_left_base.png?v=85a" alt="" draggable="false" />
-  <img class="hotas-layer hotas-sleeve thr-sleeve" src="assets/hotas_left_sleeve.png?v=85a" alt="" draggable="false" />
-  <img class="hotas-layer hotas-full thr-mover" src="assets/hotas_left_mover.png?v=85a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-base thr-base" src="assets/hotas_left_base.png?v=88a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-sleeve thr-sleeve" src="assets/hotas_left_sleeve.png?v=88a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-full thr-mover" src="assets/hotas_left_mover.png?v=88a" alt="" draggable="false" />
 </div>`;
 
 const STK_HTML = `
@@ -87,13 +87,14 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
   const mover = document.querySelector("#thr .thr-mover");
   const thrSleeve = document.querySelector("#thr .thr-sleeve");
   if (mover) {
-    const y = finite((0.5 - t) * 78);
+    const y = finite((0.5 - t) * 72);
     const rot = finite((t - 0.5) * 6);
     const sc = finite(0.98 + t * 0.04, 1);
     mover.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
     mover.style.visibility = "visible";
     mover.style.opacity = "1";
     mover.style.display = "block";
+    mover.style.webkitBackfaceVisibility = "hidden";
   }
   if (thrSleeve) {
     const lift = Math.max(0, t - 0.38);
@@ -149,6 +150,7 @@ export function paintHotas({ throttle = 0.35, pitch = 0, roll = 0, invertPitch =
   }
 
   document.querySelectorAll("#thr .hotas-layer, #stick .hotas-layer, #thr, #stick").forEach((el) => {
+    if (el.hidden) return;
     el.style.filter = "none";
     el.style.webkitFilter = "none";
     el.style.mixBlendMode = "normal";
