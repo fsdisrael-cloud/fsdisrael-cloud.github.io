@@ -78,6 +78,18 @@ h2 { font-size: 12px; letter-spacing: .14em; margin: 18px 0 8px; }
   border-radius: 18px;
   box-shadow: 0 0 28px 18px #07070a;
 }
+.home-vignette {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.home-vignette-bl {
+  background: radial-gradient(circle, rgba(7,7,10,.92) 0%, rgba(7,7,10,.55) 48%, rgba(7,7,10,0) 74%);
+}
+.home-vignette-tr {
+  background: radial-gradient(circle, rgba(7,7,10,.94) 0%, rgba(7,7,10,.5) 46%, rgba(7,7,10,0) 72%);
+}
 html.portrait .home-bg {
   object-fit: contain;
   object-position: center center;
@@ -626,7 +638,7 @@ html.portrait .lane .sync-btn { height: 28px; }
 .learn-tog b { font-size: 14px; }
 .learn-tog.on { background: linear-gradient(180deg, #ffd84a, #e0a800); color: #1a1300; box-shadow: 0 0 0 2px #fff3a0, 0 0 14px rgba(255,210,60,.55); }
 html.portrait .learn-bar { min-height: 38px; gap: 6px; }
-html.portrait .learn-tog { height: 32px; min-width: 64px; }
+html.portrait .learn-tog { height: 32px; min-width: 54px; padding: 0 7px; }
 html.portrait .now-live { font-size: 11px; }
 @media (max-height: 430px) {
   .learn-bar { min-height: 38px; gap: 6px; }

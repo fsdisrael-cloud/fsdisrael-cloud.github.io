@@ -46,7 +46,7 @@
   const ph = {};
   /* 4.9.6: new one-piece photoreal hands — right-hand pick/finger/slap (wrist at the player), left fretting hand, no rings. */
   /* 4.9.7: right-hand photos scale to the same palm / finger thickness as the fretting hand (life-size 1:1). */
-  const PHC = { pick_hand: { tip: [146, 992], sc: 0.66 }, finger_hand: { tip: [289, 1068], sc: 0.68 }, slap_hand: { tip: [541, 812], sc: 0.70 }, fret_hand: { tips: [[405, 11], [251, 44], [143, 126], [49, 250]], span: 430, wrist: [360, 980] } };
+  const PHC = { pick_hand: { tip: [146, 992], sc: 0.66 }, finger_hand: { tip: [289, 1068], sc: 0.68 }, slap_hand: { tip: [12, 198], sc: 0.66 }, fret_hand: { tips: [[405, 11], [251, 44], [143, 126], [49, 250]], span: 430, wrist: [360, 980] } };
   function phLifeSc(name) {
     const spec = PHC[name] || PHC.finger_hand;
     return spec.sc;
@@ -202,7 +202,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=4.9.7", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=4.9.8", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1525,7 +1525,7 @@
     const A2 = handA(s * sc * 0.82, rot - 2, pn[0], pn[1], xNeck - 20, y);
     if (ph.slap_hand && ph.finger_hand) {
       const S1 = PHC.slap_hand, F1 = PHC.finger_hand;
-      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck, sy + off + 2, phLifeSc("slap_hand"), 70 + 10 * strike, mix * (1 - popMix));
+      if (popMix < 0.98) phDraw(ph.slap_hand, S1.tip[0], S1.tip[1], xNeck - 28, sy + off + 50, phLifeSc("slap_hand"), 0 + 6 * strike, mix * (1 - popMix));
       if (popMix > 0.02) phDraw(ph.finger_hand, F1.tip[0], F1.tip[1], xNeck - 20, y, phLifeSc("finger_hand"), 78, mix * popMix);
       if (pull.p > 0.5 && mix > 0.5) { ctx.save(); setStage(); ctx.beginPath(); ctx.rect(xNeck - 90, 0, 150, TH); ctx.clip(); drawStrings(t, null, pull.s); ctx.restore(); }
       return;
@@ -2027,6 +2027,8 @@
     }
     if (window.XBassTech35) XBassTech35.classify(notes);
     pickOn48 = !!o.pick;
+    if (o.slap) look.slap = true;
+    else if (o.slap === false && window.XBassPrefs33 && !XBassPrefs33.slap) look.slap = false;
     assignFingers(notes);
     restState(o, t, notes);
     mot.actF = sp("actF").to(mot.stillF ? 0 : 1, 6, dt);
@@ -2071,7 +2073,7 @@
     drawStrings(t, mot.rest ? null : o.note);
     // pluck hand (clip to top panel)
     // slap posture holds through a slap/pop passage (auto-detected), fingerstyle elsewhere
-    let slapOn = look.slap && !pickOn48;
+    let slapOn = (look.slap || o.slap) && !pickOn48;
     // 4.6: the posture holds through the whole slap/pop passage (no flicker between notes) and the switch itself is a
     // quick ~70 ms dissolve, so the two hand poses are never seen double-exposed for long
     if (!slapOn && look.autoSlap && !pickOn48) for (let k = 0; k < notes.length; k++) { const n = notes[k]; if (n.tq && n.tq.k !== "finger" && n.t > t - 0.9 && n.t < t + 0.3) { slapOn = true; break; } }
@@ -2079,7 +2081,7 @@
     dbg.slapMix = +mix.toFixed(3);
     ctx.save(); setStage();
     /* 4.9.7: keep the life-size right hand on the body, and let the palm / wrist rise above the top panel instead of shrinking to fit. */
-    ctx.beginPath(); ctx.rect(-40, -80, W + 80, TH + 90); ctx.clip();
+    ctx.beginPath(); ctx.rect(-40, -140, W + 80, TH + 160); ctx.clip();
     if (mix < 0.98) { ctx.globalAlpha = 1; drawPluckAlpha(t, dt, notes, o.beat || 0.5, 1 - mix); }
     if (mix > 0.02) drawSlap(t, dt, notes, mix);
     ctx.restore();

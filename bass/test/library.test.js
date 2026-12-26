@@ -1,0 +1,48 @@
+"use strict";
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const src = fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8");
+const cueStart = src.indexOf("function lyricCues");
+const start = src.indexOf("const LIBRARY = [");
+const end = src.indexOf("function playLibrary");
+assert.ok(cueStart > 0 && start > cueStart && end > start, "LIBRARY block present");
+const block = src.slice(cueStart, end) + "\nthis.LIBRARY = LIBRARY;";
+const ctx = { LIBRARY: null };
+vm.runInNewContext(block, ctx);
+const LIBRARY = ctx.LIBRARY;
+assert.strictEqual(LIBRARY.length, 5);
+
+const OPEN = [28, 33, 38, 43];
+function midi(n) { return OPEN[n.string] + n.fret; }
+function firstPitches(song, count) {
+  return song.notes.filter((n) => !n.rest).slice(0, count).map(midi);
+}
+
+const dust = LIBRARY.find((s) => s.id === "dust");
+assert.strictEqual(JSON.stringify(firstPitches(dust, 8)), JSON.stringify([28, 31, 28, 28, 28, 31, 33, 28]));
+
+const together = LIBRARY.find((s) => s.id === "together");
+assert.strictEqual(JSON.stringify(firstPitches(together, 8)), JSON.stringify([50, 33, 38, 38, 45, 52, 31, 38]));
+
+const billie = LIBRARY.find((s) => s.id === "billie");
+assert.strictEqual(JSON.stringify(firstPitches(billie, 8)), JSON.stringify([30, 37, 40, 42, 40, 37, 35, 37]));
+
+const army = LIBRARY.find((s) => s.id === "army");
+assert.strictEqual(JSON.stringify(firstPitches(army, 7)), JSON.stringify([40, 40, 43, 40, 38, 36, 35]));
+
+const money = LIBRARY.find((s) => s.id === "money");
+assert.strictEqual(JSON.stringify(firstPitches(money, 8)), JSON.stringify([35, 47, 42, 35, 30, 33, 35, 38]));
+
+LIBRARY.forEach((song) => {
+  assert.ok(song.lyrics && song.lyrics.length >= 4, song.id + " has built-in timed lyrics");
+  song.notes.forEach((n) => {
+    if (n.rest) return;
+    assert.ok(n.string >= 0 && n.string <= 3, song.id + " string");
+    assert.ok(n.fret >= 0 && n.fret <= 16, song.id + " fret " + n.fret);
+  });
+});
+
+console.log("library riffs + lyrics ok");
