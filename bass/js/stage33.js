@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.0.3", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.0.4", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -668,12 +668,33 @@
     const botY = topH + gap;
     const botH = h - botY;
     let bw = Math.min(W, Math.max(520, TH * (w / Math.max(1, topH))));
-    const bx = clamp(860 - bw / 2, 0, W - bw);
+    /* 5.0.4: keep the larger right plucking hand and pickup inside the portrait body panel. */
+    const bx = clamp(820 - bw / 2, 0, W - bw);
     fitTop = panelFit(w, topH, 0, bx, 0, bw, TH);
     let nw = Math.min(W, Math.max(400, BH * (w / Math.max(1, botH))));
-    const hx = zoomHX || 980;
-    const nx = clamp(hx - nw / 2, 0, W - nw);
+    /* 5.0.4: frame the portrait neck around the four fretting fingertips so frets 1–2
+       never push the arched claw off the 390px right edge. */
+    const pose = dbg.fretPose;
+    const xs = pose && pose.xs && pose.xs.length ? pose.xs : null;
+    const pad = 38;
+    let target = zoomHX || 980;
+    if (xs) target = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
+    const hx = sp("portCamX").to(target, 9, 1 / 60, 1);
+    let nx = clamp(hx - nw / 2, 0, W - nw);
     fitBot = panelFit(w, botH, botY, nx, BOT, nw, BH);
+    if (xs) {
+      const visLeft = -fitBot.ox / fitBot.s;
+      const visRight = (w * dpr - fitBot.ox) / fitBot.s;
+      const lo = Math.min.apply(null, xs) - pad;
+      const hi = Math.max.apply(null, xs) + pad;
+      let shift = 0;
+      if (hi > visRight) shift = hi - visRight;
+      if (lo < visLeft + shift) shift += lo - (visLeft + shift);
+      if (shift) {
+        nx = clamp(nx + shift, 0, W - nw);
+        fitBot = panelFit(w, botH, botY, nx, BOT, nw, BH);
+      }
+    }
     fit = fitTop;
     portraitSplit = true;
   }
@@ -1019,12 +1040,15 @@
           ctx.stroke();
           ctx.restore();
           if (fret > 0) {
+            const ringAge = Math.max(0, t - (active.t || t));
+            const fade = Math.max(0, 1 - ringAge / 1.35);
+            const fade2 = fade * fade;
             ctx.save();
-            ctx.strokeStyle = "rgba(255,59,74,.95)";
-            ctx.lineWidth = 2.8;
-            ctx.shadowColor = "rgba(225,6,28,.95)";
-            ctx.shadowBlur = 12;
-            ctx.beginPath(); ctx.arc(pressX(fret), y0, 11, 0, 7); ctx.stroke();
+            ctx.strokeStyle = "rgba(255,59,74," + (0.28 + 0.67 * fade2).toFixed(3) + ")";
+            ctx.lineWidth = 2.2 + 1.4 * fade2;
+            ctx.shadowColor = "rgba(225,6,28," + (0.35 + 0.6 * fade2).toFixed(3) + ")";
+            ctx.shadowBlur = 8 + 10 * fade2;
+            ctx.beginPath(); ctx.arc(pressX(fret), y0, 10 + 5 * (1 - fade2), 0, 7); ctx.stroke();
             ctx.restore();
           }
         }

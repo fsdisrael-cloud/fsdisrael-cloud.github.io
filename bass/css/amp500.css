@@ -304,7 +304,28 @@ html:not(.portrait) #song-list.recents { grid-template-columns: repeat(4, minmax
 .home-chrome .nav-btn { background: var(--amp-face); }
 .ver { color: #f4f7fb; }
 
-#view-play .media-slot { box-shadow: 0 0 0 1px rgba(197,206,216,.45), 0 8px 22px rgba(0,0,0,.5); }
+#view-play .media-slot {
+  display: block;
+  position: absolute;
+  top: max(4px, env(safe-area-inset-top, 0px));
+  right: 36px;
+  width: 108px;
+  height: 60px;
+  z-index: 14;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0a0c10;
+  box-shadow: 0 0 0 1px rgba(197,206,216,.55), 0 8px 22px rgba(0,0,0,.5);
+  pointer-events: auto;
+}
+#view-play .media-slot:empty { display: none; }
+html.portrait #view-play .media-slot {
+  top: max(4px, env(safe-area-inset-top, 0px));
+  right: 34px;
+  width: 86px;
+  height: 48px;
+}
+html.portrait #view-play .live-pill { max-width: calc(100% - 148px); }
 
 html.portrait .learn-bar { flex-wrap: wrap; }
 html.portrait #song-list.recents { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -438,6 +459,7 @@ html.portrait #view-play .lyric-word, html.portrait #view-play .lyric-ph { font-
 #view-play .live-pill {
   flex: 1 1 auto;
   min-width: 0;
+  max-width: calc(100% - 168px);
   height: 26px;
   padding: 0 10px;
   border-radius: 999px;
