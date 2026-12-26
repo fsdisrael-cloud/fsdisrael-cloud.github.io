@@ -1,7 +1,7 @@
 // Build 78: cinematic Gerstner ocean, sculpted islands with surf, lit fleet wakes and searchlights.
 import * as THREE from "three";
 import { FX } from "./tex.js?v=85a";
-import { islandTextures } from "./glworld.js?v=85b";
+import { islandTextures } from "./glworld.js?v=86a";
 
 const OCEAN_NOISE = `
 vec2 h22(vec2 p){
@@ -41,10 +41,12 @@ export function createWorldFx(scene) {
       uAmp: { value: 1 },
       uFogC: { value: new THREE.Color(0xa8cce4) },
       uFogD: { value: 0.000034 },
-      uShallow: { value: new THREE.Vector3(0.015, 0.16, 0.34) },
-      uDeep: { value: new THREE.Vector3(0.004, 0.016, 0.11) },
-      uFoamC: { value: new THREE.Vector3(0.78, 0.88, 0.94) },
+      uShallow: { value: new THREE.Vector3(0.024, 0.102, 0.220) },
+      uDeep: { value: new THREE.Vector3(0.012, 0.055, 0.145) },
+      uFoamC: { value: new THREE.Vector3(0.86, 0.93, 0.98) },
       uNeon: { value: 0 },
+      uSky: { value: (() => { const t = new THREE.DataTexture(new Uint8Array([18, 48, 92, 255]), 1, 1); t.needsUpdate = true; return t; })() },
+      uHasSky: { value: 0 },
     },
     vertexShader: `
       uniform float uTime, uAmp;
@@ -62,10 +64,11 @@ export function createWorldFx(scene) {
       void main(){
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vec3 n = vec3(0.0, 1.0, 0.0);
-        vec3 d1 = swell(wp.xz, vec2(0.86, 0.51), 0.42 * uAmp, 38.0, 7.4, n);
-        vec3 d2 = swell(wp.xz, vec2(-0.42, 0.91), 0.26 * uAmp, 21.0, 5.1, n);
-        vec3 d3 = swell(wp.xz, vec2(0.18, -0.98), 0.14 * uAmp, 11.5, 3.6, n);
-        wp.xyz += d1 + d2 + d3;
+        vec3 d1 = swell(wp.xz, vec2(0.86, 0.51), 0.48 * uAmp, 42.0, 7.6, n);
+        vec3 d2 = swell(wp.xz, vec2(-0.42, 0.91), 0.28 * uAmp, 23.0, 5.4, n);
+        vec3 d3 = swell(wp.xz, vec2(0.18, -0.98), 0.16 * uAmp, 12.2, 3.8, n);
+        vec3 d4 = swell(wp.xz, vec2(-0.78, -0.42), 0.09 * uAmp, 7.4, 2.6, n);
+        wp.xyz += d1 + d2 + d3 + d4;
         vWP = wp.xyz;
         vN = normalize(n);
         vCrest = clamp((d1.y + d2.y) * 0.8, 0.0, 1.0);
@@ -73,67 +76,73 @@ export function createWorldFx(scene) {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform float uTime, uStorm, uFogD, uNeon; uniform vec3 uSunD, uSunC, uCam, uFogC, uShallow, uDeep, uFoamC;
+      uniform float uTime, uStorm, uFogD, uNeon, uHasSky; uniform vec3 uSunD, uSunC, uCam, uFogC, uShallow, uDeep, uFoamC;
+      uniform sampler2D uSky;
       varying vec3 vWP; varying vec3 vN; varying float vFoam; varying float vCrest;
       ${OCEAN_NOISE}
       vec3 waveNormal(vec2 xz, float t, float close){
         vec2 n = vec2(0.0);
-        float amp = 1.0, freq = 0.0117, ang = 0.37;
-        for (int i = 0; i < 6; i++) {
-          vec2 dir = vec2(cos(ang), sin(ang));
-          vec2 p = rot2(ang) * xz * freq + dir * t * (0.27 + float(i) * 0.083);
-          float e = 0.42;
+        float amp = 1.0;
+        vec2 dirs[4];
+        dirs[0] = vec2(0.86, 0.51); dirs[1] = vec2(-0.42, 0.91); dirs[2] = vec2(0.18, -0.98); dirs[3] = vec2(-0.78, -0.42);
+        float freq = 0.014;
+        for (int i = 0; i < 4; i++) {
+          vec2 dir = normalize(dirs[i]);
+          vec2 p = xz * freq + dir * t * (0.31 + float(i) * 0.11);
+          float e = 0.38;
           float h = gnoise(p);
           float hx = gnoise(p + vec2(e, 0.0));
           float hz = gnoise(p + vec2(0.0, e));
-          n += vec2(h - hx, h - hz) * amp * mix(0.28, 0.82, close);
-          amp *= 0.51;
-          freq *= 1.917;
-          ang += 2.39996323;
+          n += vec2(h - hx, h - hz) * amp * mix(0.42, 1.05, close);
+          amp *= 0.52;
+          freq *= 2.05;
         }
-        return normalize(vec3(n.x * 1.15, 1.0, n.y * 1.15));
+        return normalize(vec3(n.x * 1.35, 1.0, n.y * 1.35));
+      }
+      vec3 sampleSky(vec3 dir){
+        float uu = atan(dir.z, dir.x) * 0.15915494 + 0.5;
+        float vv = asin(clamp(dir.y, -1.0, 1.0)) * 0.31830989 + 0.5;
+        return texture2D(uSky, vec2(uu, vv)).rgb;
       }
       void main(){
         vec3 V = normalize(uCam - vWP);
         vec3 L = normalize(uSunD);
         float dist = length(vWP.xz - uCam.xz);
-        float close = 1.0 - smoothstep(40.0, 780.0, dist);
+        float close = 1.0 - smoothstep(40.0, 820.0, dist);
         float t = uTime;
         vec3 N = waveNormal(vWP.xz, t, close);
-        N = normalize(mix(vec3(0.0, 1.0, 0.0), N, mix(0.22, 0.78, close)));
+        N = normalize(mix(vec3(0.0, 1.0, 0.0), N, mix(0.28, 0.86, close)));
         vec3 H = normalize(L + V);
         float ndv = max(dot(N, V), 0.0);
-        float fres = pow(1.0 - ndv, 4.2);
-        float spec = pow(max(dot(N, H), 0.0), mix(420.0, 160.0, uStorm));
-        float spark = pow(max(dot(N, H), 0.0), 980.0);
-        float glitterN = gnoise(rot2(1.17) * vWP.xz * 0.21 + vec2(t * 0.19, -t * 0.13));
-        float glitter = spark * smoothstep(0.62, 0.92, glitterN);
-        float depth = clamp(dist / 11000.0, 0.0, 1.0);
-        vec3 shallow = mix(uShallow, vec3(0.02, 0.07, 0.11), uStorm);
-        vec3 mid = mix(mix(uShallow, uDeep, 0.52), vec3(0.012, 0.035, 0.07), uStorm);
-        vec3 deep = mix(uDeep, vec3(0.004, 0.012, 0.032), uStorm);
-        vec3 col = mix(shallow, mid, 0.38 + depth * 0.30);
-        col = mix(col, deep, depth * 0.82);
-        vec3 sunC = mix(uSunC, vec3(1.0, 0.62, 0.28), 0.55 + uStorm * 0.35);
-        float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 22.0);
-        col += sunC * (spec * mix(8.4, 2.6, uStorm) + glitter * 10.2 + sunPath * 4.6);
-        float coastK = 1.0 - smoothstep(220.0, 1600.0, dist);
-        col = mix(col, mix(uShallow, vec3(0.03, 0.38, 0.46), 0.42), coastK * 0.20 * (1.0 - uStorm));
-        vec3 skyR = mix(vec3(0.22, 0.48, 0.78), vec3(0.55, 0.32, 0.16), uStorm);
-        vec3 horR = mix(uFogC, vec3(0.95, 0.58, 0.28), uStorm * 0.55);
-        col = mix(col, mix(skyR, horR, pow(1.0 - ndv, 1.6)), fres * mix(0.42, 0.34, uStorm));
-        float foamN = fbm(rot2(0.73) * vWP.xz * 0.019 + vec2(t * 0.07, -t * 0.05));
-        float foam = smoothstep(0.78, 0.94, foamN) * (0.06 + close * 0.16);
-        col = mix(col, uFoamC, foam * mix(0.38, 0.20, uStorm));
+        float fres = pow(1.0 - ndv, 3.4);
+        float spec = pow(max(dot(N, H), 0.0), mix(520.0, 180.0, uStorm));
+        float spark = pow(max(dot(N, H), 0.0), 1100.0);
+        float glitterN = gnoise(rot2(1.17) * vWP.xz * 0.24 + vec2(t * 0.21, -t * 0.15));
+        float glitter = spark * smoothstep(0.58, 0.9, glitterN);
+        vec3 body = mix(uDeep, uShallow, 0.22 + close * 0.18);
+        body = mix(body, vec3(0.0196, 0.047, 0.094), uStorm);
+        vec3 col = body;
+        vec3 R = reflect(-V, N);
+        R.y = abs(R.y);
+        vec3 skyR = uHasSky > 0.5 ? sampleSky(R) : mix(uFogC, vec3(0.18, 0.38, 0.68), 0.55);
+        col = mix(col, skyR, clamp(fres * mix(0.52, 0.44, uStorm), 0.0, 0.72));
+        vec3 sunC = mix(uSunC, vec3(1.0, 0.62, 0.28), 0.42 + uStorm * 0.4);
+        float sunAlign = pow(max(dot(normalize(V.xz + 1e-4), normalize(L.xz + 1e-4)), 0.0), 6.0);
+        float sunPath = pow(max(dot(reflect(-L, N), V), 0.0), 28.0) * (0.35 + 0.65 * sunAlign);
+        col += sunC * (spec * mix(9.6, 3.2, uStorm) + glitter * 12.4 + sunPath * 6.8);
+        float crest = smoothstep(0.42, 0.92, vCrest + gnoise(vWP.xz * 0.08 + t * 0.2) * 0.25);
+        float foamN = fbm(rot2(0.73) * vWP.xz * 0.022 + vec2(t * 0.08, -t * 0.05));
+        float foam = max(crest * 0.55, smoothstep(0.76, 0.94, foamN) * (0.08 + close * 0.2));
+        col = mix(col, uFoamC, foam * mix(0.48, 0.26, uStorm));
         if (uNeon > 0.5) {
           float glow = gnoise(rot2(0.9) * vWP.xz * 0.012 + vec2(t * 0.05, -t * 0.04));
           col += vec3(1.0, 0.42, 0.16) * smoothstep(0.62, 0.88, glow) * 0.16;
         }
-        float fogF = 1.0 - exp(-dist * uFogD * 0.92);
-        float graze = pow(1.0 - max(V.y, 0.0), 1.55);
-        vec3 hazeC = mix(uFogC, vec3(0.92, 0.62, 0.32), 0.55);
-        col = mix(col, hazeC, clamp(fogF * 0.62 + graze * 0.58, 0.0, 0.9));
+        float fogF = 1.0 - exp(-dist * uFogD * 0.72);
+        col = mix(col, mix(uFogC, skyR, 0.35), clamp(fogF * 0.42, 0.0, 0.55));
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
   const oceanSeg = window.__touchDev ? 128 : 192;
@@ -152,9 +161,9 @@ export function createWorldFx(scene) {
   const beams = [];
   const foams = [];
   const tex = islandTextures();
-  const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0x242628, roughness: 0.92, metalness: 0.08 });
-  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x1a4a18, roughness: 0.9, metalness: 0.02 });
-  const sandMat = new THREE.MeshStandardMaterial({ color: 0xc8b07a, roughness: 0.94, metalness: 0.02 });
+  const rockMat = new THREE.MeshStandardMaterial({ map: tex.rock, color: 0x4a4038, roughness: 0.88, metalness: 0.06, vertexColors: true, emissive: 0x1a1410, emissiveIntensity: 0.18 });
+  const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, color: 0x2f8a32, roughness: 0.86, metalness: 0.02, emissive: 0x0c220c, emissiveIntensity: 0.16 });
+  const sandMat = new THREE.MeshStandardMaterial({ map: tex.sand, color: 0xe0c890, roughness: 0.94, metalness: 0.02 });
 
   const foamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -211,19 +220,25 @@ export function createWorldFx(scene) {
   }
 
   function cliffMesh(radius, height, seed) {
-    const geo = new THREE.ConeGeometry(radius, height, 11, 7, false);
+    const geo = new THREE.ConeGeometry(radius, height, 18, 12, false);
     const pos = geo.attributes.position;
+    const col = [];
     let s = seed;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       const ang = Math.atan2(z, x);
-      const ridge = Math.abs(Math.sin(ang * 3.0 + seed * 0.01)) * 0.22 + hash(x * 0.08, z * 0.08) * 0.18;
-      const k = 0.62 + ridge + rnd() * 0.16;
-      const yy = y + (hash(x * 0.2, z * 0.2) - 0.45) * height * 0.12;
+      const ridge = Math.abs(Math.sin(ang * 4.0 + seed * 0.01)) * 0.28 + hash(x * 0.07, z * 0.07) * 0.22;
+      const k = 0.58 + ridge + rnd() * 0.14;
+      const yy = y + (hash(x * 0.18, z * 0.18) - 0.42) * height * 0.16;
       pos.setXYZ(i, x * k, yy, z * k);
+      const hN = THREE.MathUtils.clamp((yy + height * 0.5) / height, 0, 1);
+      if (hN < 0.16) col.push(0.86, 0.76, 0.52);
+      else if (hN < 0.62) col.push(0.28, 0.25, 0.22);
+      else col.push(0.18, 0.46, 0.2);
     }
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     return geo;
   }
@@ -374,7 +389,7 @@ export function createWorldFx(scene) {
           float far = 1.0 - smoothstep(220.0, 280.0, d);
           float a = uOp * near * far;
           if (a < 0.01) discard;
-          gl_FragColor = vec4(1.0, 0.94, 0.78, a);
+          gl_FragColor = vec4(0.72, 0.88, 1.0, a);
         }`,
     }));
     mesh.renderOrder = 3;
@@ -388,6 +403,13 @@ export function createWorldFx(scene) {
     oceanMat.uniforms.uStorm.value = storm ? 1 : 0;
     oceanMat.uniforms.uAmp.value = storm ? 1.72 : 1.08;
     oceanMat.uniforms.uFogC.value.setHex(storm ? 0x1a2230 : 0xa8cce4);
+    if (storm) {
+      oceanMat.uniforms.uDeep.value.set(0.0196, 0.047, 0.094);
+      oceanMat.uniforms.uShallow.value.set(0.03, 0.07, 0.12);
+    } else {
+      oceanMat.uniforms.uDeep.value.set(0.012, 0.055, 0.145);
+      oceanMat.uniforms.uShallow.value.set(0.02, 0.09, 0.20);
+    }
   }
 
   function setFog(color, density) {
@@ -397,18 +419,29 @@ export function createWorldFx(scene) {
 
   function setBiome(b) {
     if (!b) return;
-    oceanMat.uniforms.uShallow.value.set(b.waterShallow[0], b.waterShallow[1], b.waterShallow[2]);
-    oceanMat.uniforms.uDeep.value.set(b.waterDeep[0], b.waterDeep[1], b.waterDeep[2]);
     oceanMat.uniforms.uFoamC.value.set(b.foam[0], b.foam[1], b.foam[2]);
     oceanMat.uniforms.uNeon.value = b.neon || 0;
     oceanMat.uniforms.uFogC.value.setHex(b.fog);
+    if (b.night || b.id === "night" || b.id === "volcanic") {
+      oceanMat.uniforms.uDeep.value.set(0.0196, 0.047, 0.094);
+      oceanMat.uniforms.uShallow.value.set(0.03, 0.07, 0.12);
+    } else {
+      oceanMat.uniforms.uDeep.value.set(0.012, 0.055, 0.145);
+      oceanMat.uniforms.uShallow.value.set(0.02, 0.09, 0.20);
+    }
     if (b.id === "desert") {
       rockMat.color.setHex(0x8a3e22); grassMat.color.setHex(0x6a4a28); sandMat.color.setHex(0xc45a28);
     } else if (b.id === "tropical") {
-      rockMat.color.setHex(0x2a2c30); grassMat.color.setHex(0x1e3414); sandMat.color.setHex(0xd2bc86);
+      rockMat.color.setHex(0x3a342e); grassMat.color.setHex(0x2f8a32); sandMat.color.setHex(0xe0c890);
     } else {
-      rockMat.color.setHex(0x3a3c40); grassMat.color.setHex(0x243818); sandMat.color.setHex(0xc8b07a);
+      rockMat.color.setHex(0x3a3c40); grassMat.color.setHex(0x2a6a28); sandMat.color.setHex(0xd8c090);
     }
+  }
+
+  function setSkyTex(tex) {
+    if (!tex) { oceanMat.uniforms.uHasSky.value = 0; return; }
+    oceanMat.uniforms.uSky.value = tex;
+    oceanMat.uniforms.uHasSky.value = 1;
   }
 
   function update(dt, cam, ships, strip, elapsed, storm) {
@@ -488,5 +521,5 @@ export function createWorldFx(scene) {
     }
   }
 
-  return { ocean, addIslandLife, addShowcaseIslands, update, clearLife, setMood, setFog, setBiome };
+  return { ocean, addIslandLife, addShowcaseIslands, update, clearLife, setMood, setFog, setBiome, setSkyTex };
 }

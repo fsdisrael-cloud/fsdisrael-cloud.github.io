@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { PartBuilder, toonModel, G, toonMaterial, outlineMaterial, smoothNormals } from "./toon.js?v=68";
 import { patchDetail, missileTex } from "./tex.js?v=85b";
-import { runwayMaps } from "./glworld.js?v=85a";
+import { runwayMaps } from "./glworld.js?v=86a";
 
 const PI = Math.PI;
 
@@ -165,9 +165,48 @@ const flameGeo = (() => {
   return g;
 })();
 const addMat = (color, op) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+function volFlameMat(kind) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uT: { value: 0 }, uK: { value: 0.7 }, uKind: { value: kind } },
+    vertexShader: `varying vec2 vUv; varying vec3 vP; void main(){ vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; varying vec3 vP; uniform float uT, uK, uKind;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      void main(){
+        float z = clamp(vUv.y, 0.0, 1.0);
+        float rad = 1.0 - abs(vUv.x - 0.5) * 2.0;
+        float flick = 0.82 + 0.18 * sin(uT * 28.0 + z * 18.0 + hash(vUv * 12.0) * 6.0);
+        float core = pow(max(rad, 0.0), 2.4);
+        float sheath = pow(max(rad, 0.0), 0.85);
+        vec3 blue = vec3(0.18, 0.48, 1.55);
+        vec3 gold = vec3(1.55, 0.48, 0.08);
+        vec3 hot = vec3(1.35, 0.78, 0.22);
+        float diamond = 0.0;
+        float cells = 5.0;
+        float cz = fract(z * cells);
+        float dmd = abs(vUv.x - 0.5) * 4.2 + abs(cz - 0.5) * 2.1;
+        diamond = smoothstep(0.62, 0.12, dmd) * (1.0 - z);
+        vec3 col;
+        float alpha;
+        if (uKind < 0.5) {
+          col = mix(gold, hot, core * 0.65) * flick;
+          alpha = sheath * (1.0 - z) * (0.16 + 0.38 * uK);
+        } else if (uKind < 1.5) {
+          col = mix(blue, vec3(0.55, 0.82, 1.6), diamond) * flick;
+          alpha = core * (1.0 - z * 0.9) * (0.42 + 0.55 * uK);
+        } else {
+          col = mix(gold * 0.85, blue, 0.18 + diamond * 0.35) * flick;
+          alpha = sheath * (1.0 - smoothstep(0.45, 1.0, z)) * 0.12 * uK;
+        }
+        gl_FragColor = vec4(col, alpha);
+      }`,
+  });
+}
 
 const PAL = {
-  player: { lo: 0x1c232e, hi: 0x283242, wing: 0x222a36, dark: 0x141a22, glass: 0x2c2416, glow: 0x3a4654, burn: [0x3d6dff, 0xff8a28, 0x6a8cff] },
+  player: { lo: 0x12161c, hi: 0x1c232c, wing: 0x161c24, dark: 0x0c1014, glass: 0x1a2830, glow: 0x2a333c, burn: [0x3d8cff, 0xff9a28, 0x7ec8ff] },
   ally: { lo: 0x22302b, hi: 0x93a89c, wing: 0x56695f, dark: 0x0e1613, glass: 0x7acfa0, glow: 0x3dd98b, burn: [0x3dffb0, 0xb8ffe0, 0xeafff6] },
   enemy: { lo: 0x1c1f23, hi: 0x5a5148, wing: 0x3a3836, dark: 0x0d0f11, glass: 0xd8503c, glow: 0xff4030, burn: [0xff3a1a, 0xff9a40, 0xffe0b0] },
 };
@@ -267,8 +306,10 @@ function buildJet(kind, vk = "", variant = null) {
   const wingM = (hero || kind === "enemy") ? heroSkin({ color: pal.wing, metalness: hero ? 0.58 : 0.8, roughness: hero ? 0.42 : 0.26, emissive: hero ? 0x1c232e : 0x161c24, emissiveIntensity: hero ? 0.05 : 0.3, envMapIntensity: hero ? 0.7 : eK * 1.48 }, { kind: "panel", s: 0.2, k: hero ? 0.26 : 0.9 }, 0xc8b48a, hero ? 0.12 : 0.5)
     : pbr({ color: pal.wing, metalness: 0.72, roughness: 0.36, emissive: 0x10151c, emissiveIntensity: 0.42, envMapIntensity: eK }, { kind: "panel", s: 0.26, k: 0.5 });
   const darkM = pbr({ color: pal.dark, metalness: 0.7, roughness: 0.5 });
-  const metalM = pbr({ color: 0x3b4047, metalness: 0.95, roughness: 0.36, flatShading: true, envMapIntensity: 1.1 });
-  const glassM = hero ? heroSkin({ color: 0x2c2416, metalness: 0.22, roughness: 0.08, envMapIntensity: 1.05, transparent: true, opacity: 0.9, clearcoat: 1, clearcoatRoughness: 0.04 }, null, 0xffe0a0, 0.78) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
+  const metalM = pbr({ color: 0x2a2e34, metalness: 0.96, roughness: 0.28, flatShading: true, envMapIntensity: 1.45 });
+  metalM.userData.skipSkin = true;
+  const glassM = hero ? heroSkin({ color: 0x163044, metalness: 0.18, roughness: 0.06, envMapIntensity: 1.55, transparent: true, opacity: 0.82, clearcoat: 1, clearcoatRoughness: 0.03 }, null, 0xb8d8ff, 0.62) : pbr({ color: pal.glass, metalness: 1, roughness: 0.05, envMapIntensity: 1.25, transparent: true, opacity: 0.96 });
+  glassM.userData.skipSkin = true;
   const accentM = new THREE.MeshStandardMaterial({ color: pal.glow, emissive: pal.glow, emissiveIntensity: 0.3, metalness: 0.2, roughness: 0.5 });
   const glowM = new THREE.MeshBasicMaterial({ color: kind === "player" ? 0x6a5cff : new THREE.Color(pal.glow).multiplyScalar(kind === "enemy" ? 0.5 : 1), toneMapped: false, fog: false });   // b66: enemy glow strips no longer bloom over the paint
   const add = (geo, mat, o = {}) => {
@@ -309,8 +350,8 @@ function buildJet(kind, vk = "", variant = null) {
     // nozzles
     add(g.shroud, metalM, { pos: [s * 0.9, -0.02, 5.7] });
     const pet = add(g.petals, metalM, { pos: [s * 0.9, -0.02, 6.45] }); petalsL.push(pet);
-    add(new THREE.CircleGeometry(0.46, 14), new THREE.MeshBasicMaterial({ color: kind === "player" ? 0x14082e : 0x2a1006, fog: false }), { pos: [s * 0.9, -0.02, 6.78] });
-    add(new THREE.TorusGeometry(0.47, 0.035, 5, 18), glowM, { pos: [s * 0.9, -0.02, 6.8] });
+    add(new THREE.CircleGeometry(0.46, 18), new THREE.MeshStandardMaterial({ color: kind === "player" ? 0x1a1d22 : 0x2a1006, metalness: 0.92, roughness: 0.34, envMapIntensity: 1.2, fog: false }), { pos: [s * 0.9, -0.02, 6.78] });
+    add(new THREE.TorusGeometry(0.47, 0.028, 6, 20), kind === "player" ? metalM : glowM, { pos: [s * 0.9, -0.02, 6.8] });
     // pylons + wing-tip rails
     add(G.box, darkM, { pos: [s * 5.7, -0.12, 2.2], scale: [0.16, 0.12, 1.3] });
     add(G.sphere, new THREE.MeshBasicMaterial({ color: s < 0 ? 0xff3030 : 0x30ff60, fog: false }), { pos: [s * 5.85, -0.2, 1.6], scale: [0.1, 0.1, 0.1] });
@@ -353,22 +394,27 @@ function buildJet(kind, vk = "", variant = null) {
   const burners = [];
   const bc = pal.burn;
   const flame = new THREE.Group(), core = new THREE.Group(), plasma = [];
+  const volMats = [];
   for (const s of [-1, 1]) {
-    const o = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff8a22 : bc[0], kind === "player" ? 0.88 : 0.34)); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.46, 0.46, 4.8);
-    const m = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xffb040 : bc[1], kind === "player" ? 0.72 : 0.4)); m.position.copy(o.position); m.scale.set(0.24, 0.24, 3.5);
-    const c = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x4a6cff : bc[2], kind === "player" ? 0.78 : 0.55)); c.position.copy(o.position); c.scale.set(0.12, 0.12, 2.2);
-    // b64: mach diamonds - 4 shock cells, blue-white, shrinking and fading down the plume
-    for (const [z, op] of (kind === "player" ? [[0.12, 0.62], [0.3, 0.5], [0.48, 0.38], [0.66, 0.26], [0.84, 0.16]] : [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]])) { const dmd = new THREE.Mesh(G.sphere, addMat(kind === "player" ? 0xdff2ff : 0xdff0ff, op)); dmd.scale.set(0.86 * (1 - z * 0.7), 0.86 * (1 - z * 0.7), 0.05); dmd.position.set(0, 0, z); c.add(dmd); }   // b80: brighter shock-diamond beads
-    // b64: outer orange-violet plasma sheath (faint, longer) for a layered plume
-    const v = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0xff7a18 : bc[0], kind === "player" ? 0.46 : 0.08)); v.position.copy(o.position); v.scale.set(kind === "player" ? 0.38 : 0.82, kind === "player" ? 0.38 : 0.82, 4.2); plasma.push(v);
-    const vr = new THREE.Mesh(flameGeo, addMat(kind === "player" ? 0x3d78ff : bc[0], kind === "player" ? 0.42 : 0.5)); vr.position.copy(o.position); vr.scale.set(kind === "player" ? 0.22 : 0.68, kind === "player" ? 0.22 : 0.68, 2.6); vr.userData.rim = 1; plasma.push(vr);
-    if (kind === "player") { o.material.opacity = 0.72; m.material.opacity = 0.55; }
+    const outerM = kind === "player" ? volFlameMat(0) : addMat(bc[0], 0.34);
+    const midM = kind === "player" ? volFlameMat(2) : addMat(bc[1], 0.4);
+    const coreM = kind === "player" ? volFlameMat(1) : addMat(bc[2], 0.55);
+    if (kind === "player") volMats.push(outerM, midM, coreM);
+    const o = new THREE.Mesh(flameGeo, outerM); o.position.set(s * 0.9, -0.02, 6.8); o.scale.set(0.58, 0.58, 7.2);
+    const m = new THREE.Mesh(flameGeo, midM); m.position.copy(o.position); m.scale.set(0.30, 0.30, 5.0);
+    const c = new THREE.Mesh(flameGeo, coreM); c.position.copy(o.position); c.scale.set(0.16, 0.16, 3.4);
+    if (kind !== "player") {
+      for (const [z, op] of [[0.14, 0.55], [0.34, 0.45], [0.54, 0.32], [0.74, 0.2]]) { const dmd = new THREE.Mesh(G.sphere, addMat(0xdff0ff, op)); dmd.scale.set(0.86 * (1 - z * 0.7), 0.86 * (1 - z * 0.7), 0.05); dmd.position.set(0, 0, z); c.add(dmd); }
+    }
+    const v = new THREE.Mesh(flameGeo, kind === "player" ? volFlameMat(0) : addMat(bc[0], 0.08)); v.position.copy(o.position); v.scale.set(kind === "player" ? 0.62 : 0.82, kind === "player" ? 0.62 : 0.82, 5.6); plasma.push(v);
+    const vr = new THREE.Mesh(flameGeo, kind === "player" ? volFlameMat(1) : addMat(bc[0], 0.5)); vr.position.copy(o.position); vr.scale.set(kind === "player" ? 0.2 : 0.68, kind === "player" ? 0.2 : 0.68, 2.8); vr.userData.rim = 1; plasma.push(vr);
+    if (kind === "player") volMats.push(v.material, vr.material);
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
   root.add(flame, core);
-  const glow = kind === "player" ? glowSprite(0x5a32ff, 0.72, 0.16) : glowSprite(bc[0], 1.5, 0.22);
+  const glow = kind === "player" ? glowSprite(0xff8a28, 1.15, 0.22) : glowSprite(bc[0], 1.5, 0.22);
   glow.position.set(0, -0.05, 9.6); glow.visible = true; root.add(glow);
-  const glowB = kind === "player" ? glowSprite(0x3d78ff, 0.48, 0.12) : glowSprite(bc[2] || bc[0], 0.9, 0.12);
+  const glowB = kind === "player" ? glowSprite(0x4aa0ff, 0.62, 0.16) : glowSprite(bc[2] || bc[0], 0.9, 0.12);
   glowB.position.set(0, -0.02, 8.3); glowB.visible = true; root.add(glowB);
   const navL = new THREE.Object3D(), navR = new THREE.Object3D();
   // b21: wingtip anchors = the real outer tip of the wing mesh (same offset/mirroring as the wing meshes), used by the vapour trails
@@ -539,13 +585,22 @@ function buildJet(kind, vk = "", variant = null) {
       const dim = 1 - 0.62 * ax;
       for (let i = 0; i < burners.length; i += 3) {
         const pk = kind === "player" ? 1.28 : 1;
-        burners[i].scale.set(0.34 + 0.08 * k, 0.34 + 0.08 * k, (0.55 + 1.55 * k) * pk); burners[i + 1].scale.set(0.18 + 0.05 * k, 0.18 + 0.05 * k, (0.38 + 1.15 * k) * pk); burners[i + 2].scale.set(0.1 + 0.03 * k, 0.1 + 0.03 * k, (0.28 + 0.95 * k) * pk);
+        burners[i].scale.set(0.38 + 0.1 * k, 0.38 + 0.1 * k, (0.85 + 2.15 * k) * pk); burners[i + 1].scale.set(0.2 + 0.06 * k, 0.2 + 0.06 * k, (0.55 + 1.55 * k) * pk); burners[i + 2].scale.set(0.11 + 0.04 * k, 0.11 + 0.04 * k, (0.4 + 1.25 * k) * pk);
         for (const dm of burners[i + 2].children) { const mt = dm.material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * (1 - 0.7 * ax); }
-        for (let j = 0; j < 3; j++) { const mt = burners[i + j].material; if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = Math.min(0.95, mt.userData.op0 * (0.45 + 0.7 * Math.min(1.2, k)) * (j === 2 ? 1 - 0.28 * ax : dim)); }
+        for (let j = 0; j < 3; j++) {
+          const mt = burners[i + j].material;
+          if (mt.uniforms && mt.uniforms.uK) { mt.uniforms.uK.value = k * dim; mt.uniforms.uT.value = performance.now() * 0.001; }
+          else { if (mt.userData.op0 == null) mt.userData.op0 = mt.opacity; mt.opacity = Math.min(0.95, mt.userData.op0 * (0.45 + 0.7 * Math.min(1.2, k)) * (j === 2 ? 1 - 0.28 * ax : dim)); }
+        }
       }
-      for (const v of plasma) { const r = v.userData.rim ? 0.78 : 0.9; const len = kind === "player" ? (0.95 + 2.15 * k) : (0.5 + 1.35 * k); v.scale.set((0.32 + 0.12 * k) * r, (0.32 + 0.12 * k) * r, len * (v.userData.rim ? 0.86 : 1)); const op = kind === "player" ? (v.userData.rim ? 0.3 + 0.22 * k : 0.24 + 0.2 * k) : (v.userData.rim ? 0.08 + 0.08 * k : 0.05 + 0.06 * k); v.material.opacity = op * dim; }
-      glow.scale.setScalar(kind === "player" ? 0.55 + 0.42 * k : 0.18 + 0.16 * k); glow.material.opacity = kind === "player" ? (0.18 + 0.16 * Math.min(1.2, k)) * (1 - 0.35 * ax) : (0.04 + 0.08 * Math.min(1.2, k)) * (1 - 0.5 * ax);
-      if (glowB) { glowB.scale.setScalar(kind === "player" ? 0.38 + 0.28 * k : 0.12 + 0.1 * k); glowB.material.opacity = kind === "player" ? (0.14 + 0.12 * Math.min(1.2, k)) * (1 - 0.3 * ax) : (0.03 + 0.06 * Math.min(1.2, k)) * (1 - 0.45 * ax); }
+      for (const v of plasma) {
+        const r = v.userData.rim ? 0.78 : 0.9; const len = kind === "player" ? (1.15 + 2.45 * k) : (0.5 + 1.35 * k);
+        v.scale.set((0.32 + 0.12 * k) * r, (0.32 + 0.12 * k) * r, len * (v.userData.rim ? 0.86 : 1));
+        if (v.material.uniforms && v.material.uniforms.uK) { v.material.uniforms.uK.value = k * dim; v.material.uniforms.uT.value = performance.now() * 0.001; }
+        else { const op = kind === "player" ? (v.userData.rim ? 0.3 + 0.22 * k : 0.24 + 0.2 * k) : (v.userData.rim ? 0.08 + 0.08 * k : 0.05 + 0.06 * k); v.material.opacity = op * dim; }
+      }
+      glow.scale.setScalar(kind === "player" ? 0.85 + 0.7 * k : 0.18 + 0.16 * k); glow.material.opacity = kind === "player" ? (0.16 + 0.18 * Math.min(1.2, k)) * (1 - 0.35 * ax) : (0.04 + 0.08 * Math.min(1.2, k)) * (1 - 0.5 * ax);
+      if (glowB) { glowB.scale.setScalar(kind === "player" ? 0.42 + 0.32 * k : 0.12 + 0.1 * k); glowB.material.opacity = kind === "player" ? (0.12 + 0.14 * Math.min(1.2, k)) * (1 - 0.3 * ax) : (0.03 + 0.06 * Math.min(1.2, k)) * (1 - 0.45 * ax); }
       if (light) light.intensity = 0.45 + k * 0.9;
     },
     bodyMeshes: body0, setGear, gearK: () => gearK, gearLen: 2.15,
@@ -626,14 +681,14 @@ export function createCarrier() {
   const pb = new PartBuilder();
   pb.add(hg, 0x2a3038);
   pb.add(G.box, 0xc3412f, { pos: [0, -5, 0], scale: [1, 0, 1] }); // placeholder (zero-size) keeps builder happy
-  const hull = toonModel(new PartBuilder().add(hg, 0x2a3038).build(), { outlineScale: 1.6, detail: { kind: "panel", s: 0.05, k: 0.85 } });
+  const hull = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ color: 0x1a222c, metalness: 0.72, roughness: 0.38, envMapIntensity: 1.15 }));
   root.add(hull);
   const ib = new PartBuilder();
   const deckY = CARRIER.deckY;
   // b85: island plinth embeds into the starboard deck — zero air gap under the tower
-  ib.add(G.box, 0x1a1e24, { pos: [25.2, deckY + 0.15, -10], scale: [11.2, 2.4, 30] });
-  ib.add(G.box, 0x3a424c, { pos: [25.2, deckY + 8.4, -10], scale: [9.2, 15.2, 28] });
-  ib.add(G.box, 0x4a5560, { pos: [25.2, deckY + 17.2, -9], scale: [12.2, 3.2, 16.4] });
+  ib.add(G.box, 0x12161c, { pos: [25.2, deckY + 0.15, -10], scale: [11.2, 2.4, 30] });
+  ib.add(G.box, 0x242c36, { pos: [25.2, deckY + 8.4, -10], scale: [9.2, 15.2, 28] });
+  ib.add(G.box, 0x2e3844, { pos: [25.2, deckY + 17.2, -9], scale: [12.2, 3.2, 16.4] });
   ib.add(G.box, 0x1c2228, { pos: [20.4, deckY + 16.4, -9], scale: [0.7, 1.5, 14] });
   ib.add(G.cyl, 0x3a424c, { pos: [25.2, deckY + 25.4, -9], scale: [0.5, 12, 0.5] });
   ib.add(G.sphere, 0x8a949e, { pos: [25.2, deckY + 31.8, -9], scale: [4.2, 1.2, 4.2] });
@@ -789,7 +844,7 @@ export function createJeep() {
 
 export function createShip(ally = false) {
   const geo = cached(ally ? "ship-ally" : "ship", () => {
-    const hull = ally ? 0xdfe9e6 : 0x7d8a99, deck = ally ? 0x4f8f80 : 0x5d6876, light = 0xd2d9e2, dark = 0x2b3038, red = ally ? 0x2fbf6f : 0xd9443a;
+    const hull = ally ? 0x8aa0a4 : 0x2a333c, deck = ally ? 0x3d5a56 : 0x1e262e, light = 0x8a949e, dark = 0x161a20, red = ally ? 0x2fbf6f : 0x6a2420;
     const b = new PartBuilder();
     b.add(G.sphere, hull, { pos: [0, 0, 0], scale: [2.7, 1.5, 12] });
     b.add(G.sphere, red, { pos: [0, -0.35, 0], scale: [2.75, 0.5, 11.6] });
@@ -897,7 +952,7 @@ export { toonMaterial };
 /** b23: enemy warship (destroyer / frigate): long grey hull, bow gun, mast + radar, CIWS, missile cells, bow wake. */
 export function createWarship() {
   const geo = cached("warship", () => {
-    const hull = 0x6f7b88, deck = 0x59636f, light = 0xc9d0d8, dark = 0x23272e, red = 0x8f3a34;
+    const hull = 0x2a333c, deck = 0x1c242c, light = 0x6a7682, dark = 0x14181e, red = 0x5a2420;
     const b = new PartBuilder();
     b.add(G.sphere, hull, { pos: [0, 0.5, 0], scale: [2.5, 1.7, 13.5] });                       // hull
     b.add(G.sphere, hull, { pos: [0, 1.1, -10.6], scale: [0.95, 1.5, 4.2] });                   // raked bow

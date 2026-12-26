@@ -9,9 +9,9 @@ const THR_HTML = `
 
 const STK_HTML = `
 <div class="hotas-stk-rig" aria-hidden="true">
-  <img class="hotas-layer hotas-base stk-base" src="assets/hotas_right_base.png?v=85a" alt="" draggable="false" />
-  <img class="hotas-layer hotas-sleeve stk-sleeve" src="assets/hotas_right_sleeve.png?v=85a" alt="" draggable="false" />
-  <img class="hotas-layer hotas-full stk-mover" src="assets/hotas_right_mover.png?v=85a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-base stk-base" src="assets/hotas_right_base.png?v=86a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-sleeve stk-sleeve" src="assets/hotas_right_sleeve.png?v=86a" alt="" draggable="false" />
+  <img class="hotas-layer hotas-full stk-mover" src="assets/hotas_right_mover.png?v=86a" alt="" draggable="false" />
 </div>`;
 
 const LOCKED_HOTAS = [
@@ -23,10 +23,10 @@ const LOCKED_HOTAS = [
 ];
 
 const RIGHT_SRC = {
-  rest: "assets/hotas_right_mover.png?v=85a",
-  gun: "assets/hotas_right_gun_mover.png?v=85a",
-  missile: "assets/hotas_right_missile_mover.png?v=85a",
-  bomb: "assets/hotas_right_bomb_mover.png?v=85a",
+  rest: "assets/hotas_right_mover.png?v=86a",
+  gun: "assets/hotas_right_gun_mover.png?v=86a",
+  missile: "assets/hotas_right_missile_mover.png?v=86a",
+  bomb: "assets/hotas_right_bomb_mover.png?v=86a",
 };
 
 for (const src of LOCKED_HOTAS) { const im = new Image(); im.src = src; }

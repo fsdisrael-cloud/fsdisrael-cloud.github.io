@@ -313,7 +313,7 @@ export function createVolumetricClouds(scene) {
         vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vec3 world = center + camR * p.x * sx + camU * p.y * sy;
         float dist = length(world - uCam);
-        vFade = aFade * smoothstep(20.0, 60.0, dist);
+        vFade = aFade * smoothstep(48.0, 140.0, dist);
         vec4 mvPosition = viewMatrix * vec4(world, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -330,7 +330,7 @@ export function createVolumetricClouds(scene) {
         vec3 lit = mix(vec3(0.32, 0.40, 0.54), vec3(1.0, 0.88, 0.58), vUv.y);
         vec3 stormC = mix(vec3(0.22, 0.24, 0.30), vec3(0.78, 0.52, 0.32), vUv.y);
         vec3 col = mix(t.rgb * lit, t.rgb * stormC, uStorm);
-        gl_FragColor = vec4(col * 1.12, min(1.0, t.a * uOpacity * vFade * 1.18));
+        gl_FragColor = vec4(col * 1.08, min(1.0, t.a * uOpacity * vFade * 0.92));
         #include <fog_fragment>
       }`,
   });
@@ -398,7 +398,7 @@ export function createVolumetricClouds(scene) {
       addBank({
         cx: center.x + (rnd() * 2 - 1) * half * 1.05,
         cz: center.z + (rnd() * 2 - 1) * half * 1.05,
-        cy: 168 + rnd() * 150,
+        cy: 210 + rnd() * 160,
         sx: 240 + rnd() * 220, sy: 140 + rnd() * 120, sz: 210 + rnd() * 200,
         ph: rnd() * 6.28,
       });
@@ -408,7 +408,7 @@ export function createVolumetricClouds(scene) {
       addBank({
         cx: center.x + (rnd() * 2 - 1) * half * 0.8,
         cz: center.z + (rnd() * 2 - 1) * half * 0.8,
-        cy: 120 + rnd() * 140,
+        cy: 188 + rnd() * 90,
         sx: 220 + rnd() * 140, sy: 90 + rnd() * 50, sz: 180 + rnd() * 120,
         ph: rnd() * 6.28,
       });
@@ -419,7 +419,7 @@ export function createVolumetricClouds(scene) {
       addBank({
         cx: center.x + Math.cos(a) * (720 + (i % 3) * 280),
         cz: center.z + Math.sin(a) * (720 + (i % 3) * 280),
-        cy: 175 + (i % 4) * 28,
+        cy: 228 + (i % 4) * 22,
         sx: 280 + (i % 3) * 40, sy: 150, sz: 250,
         ph: a,
       });
@@ -481,7 +481,7 @@ export function createVolumetricClouds(scene) {
       mesh.setMatrixAt(i, dummy.matrix);
       rot.setX(i, puff.rot);
       const dist = Math.hypot(px - cam.x, py - cam.y, pz - cam.z);
-      let k = dist <= 20 ? 0 : dist >= 60 ? 1 : (dist - 20) / 40;
+      let k = dist <= 48 ? 0 : dist >= 140 ? 1 : (dist - 48) / 92;
       if (landClear) {
         const dx = px - landClear.x, dz = pz - landClear.z;
         const along = dx * landClear.fx + dz * landClear.fz;
@@ -494,7 +494,7 @@ export function createVolumetricClouds(scene) {
     rot.needsUpdate = true;
     fade.needsUpdate = true;
     mesh.computeBoundingSphere();
-    mat.uniforms.uOpacity.value = stormOn ? 0.88 : 0.78;
+    mat.uniforms.uOpacity.value = stormOn ? 0.46 : 0.38;
     mat.uniforms.uCam.value.copy(cam);
   }
 
@@ -564,19 +564,32 @@ export function islandTextures() {
     return t;
   };
   const rock = mk((g, S) => {
-    g.fillStyle = "#242628"; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 2800; i++) {
-      const v = 48 + Math.random() * 62;
-      g.fillStyle = `rgba(${v},${v * 0.98},${v * 0.94},${0.2 + Math.random() * 0.32})`;
-      g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 10, 2 + Math.random() * 8);
+    g.fillStyle = "#2a2724"; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 4200; i++) {
+      const v = 38 + Math.random() * 78;
+      g.fillStyle = `rgba(${v},${v * 0.92},${v * 0.82},${0.22 + Math.random() * 0.38})`;
+      g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 14, 3 + Math.random() * 18);
+    }
+    g.strokeStyle = "rgba(18,16,14,0.45)"; g.lineWidth = 1.4;
+    for (let i = 0; i < 48; i++) {
+      g.beginPath(); g.moveTo(Math.random() * S, Math.random() * S);
+      g.lineTo(Math.random() * S, Math.random() * S); g.stroke();
     }
   });
   const grass = mk((g, S) => {
-    g.fillStyle = "#1a2e14"; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 2800; i++) {
-      g.fillStyle = `rgba(${22 + Math.random() * 36},${58 + Math.random() * 52},${18 + Math.random() * 22},${0.28})`;
-      g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 6, 3 + Math.random() * 10);
+    g.fillStyle = "#1c4a1c"; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 4200; i++) {
+      g.fillStyle = `rgba(${18 + Math.random() * 42},${72 + Math.random() * 78},${16 + Math.random() * 28},${0.32})`;
+      g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 7, 3 + Math.random() * 12);
     }
   });
-  return { rock, grass };
+  const sand = mk((g, S) => {
+    g.fillStyle = "#d2bc86"; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2600; i++) {
+      const v = 168 + Math.random() * 52;
+      g.fillStyle = `rgba(${v},${v * 0.9},${v * 0.62},${0.22})`;
+      g.fillRect(Math.random() * S, Math.random() * S, 2 + Math.random() * 8, 1 + Math.random() * 4);
+    }
+  });
+  return { rock, grass, sand };
 }

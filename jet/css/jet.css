@@ -2798,20 +2798,14 @@ body.in-game .stick::after {
 }
 body.in-game #thr.hotas-thr::after,
 body.in-game .thr.hotas-thr::after { left: 0; background: #302f2b; }
-.hotas-seal { display: none; }
-body.in-game .hotas-seal {
-  display: block;
-  position: fixed;
-  bottom: 0;
-  width: 8px;
-  height: 8px;
-  z-index: 60;
-  pointer-events: none;
-}
-body.in-game .hotas-seal-l { left: 0; background: #3a3934; }
-body.in-game .hotas-seal-r { right: 0; background: #141414; }
+.hotas-seal { display: none !important; }
+body.in-game .hotas-seal,
+body.in-game .hotas-seal-l,
+body.in-game .hotas-seal-r { display: none !important; background: transparent !important; }
 body.in-game #stick.stick::after,
-body.in-game .stick::after { right: 0; background: #121212; }
+body.in-game .stick::after,
+body.in-game #thr.hotas-thr::after,
+body.in-game .thr.hotas-thr::after { display: none !important; background: transparent !important; content: none !important; }
 @media (orientation: landscape) {
   body.in-game #thr.hotas-thr,
   body.in-game .thr.hotas-thr { width: 186px !important; height: 236px !important; left: 0 !important; bottom: 0 !important; }

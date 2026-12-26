@@ -1,12 +1,12 @@
-// Build 75: photoreal PBR pipeline. Loads the golden-hour sky, Kauai terrain,
-// titanium jet skin and dreadnought armour, then auto-generates Sobel normal
-// and roughness maps. The sky also feeds PMREM so metal reflects real clouds.
+// Build 86: photoreal sky domes + PMREM. Loads the three biome equirects and
+// the titanium / terrain / armour skins, then builds environment reflections.
 import * as THREE from "three";
-import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=85g";
+import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=86a";
 
 const TEX = {
-  sky: new URL("../assets/textures/sky_golden_equirect.webp?v=75", import.meta.url).href,
-  skyJpg: new URL("../assets/textures/sky_golden_equirect.jpg?v=75", import.meta.url).href,
+  skyGolden: new URL("../assets/sky_golden.jpg?v=86", import.meta.url).href,
+  skyStorm: new URL("../assets/sky_storm.jpg?v=86", import.meta.url).href,
+  skyDay: new URL("../assets/sky_day.jpg?v=86", import.meta.url).href,
   terrain: new URL("../assets/textures/terrain_kauai_albedo.webp?v=75", import.meta.url).href,
   terrainJpg: new URL("../assets/textures/terrain_kauai_albedo.jpg?v=75", import.meta.url).href,
   jet: new URL("../assets/textures/jet_titanium_albedo.webp?v=75", import.meta.url).href,
@@ -15,7 +15,7 @@ const TEX = {
   bossJpg: new URL("../assets/textures/boss_armor_albedo.jpg?v=75", import.meta.url).href,
 };
 
-const cache = { ready: null, maps: {}, env: null, skyTex: null };
+const cache = { ready: null, maps: {}, env: null, skyTex: null, skies: {}, envByKey: {}, skyKey: "golden" };
 
 function loadImage(url, fallback) {
   return new Promise((resolve, reject) => {
@@ -100,23 +100,88 @@ function albedoTex(img, repeat = false) {
   return finishTex(t, { srgb: true, repeat });
 }
 
+function skyTextureFrom(img) {
+  const t = new THREE.Texture(img);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+export function skyKeyForMood({ title = false, time = "day", weather = "clear", biomeId = "", carrier = false } = {}) {
+  if (title) return "golden";
+  const stormy = weather === "storm" || time === "night" || time === "dusk" || biomeId === "night" || biomeId === "volcanic";
+  if (stormy || (carrier && (time === "night" || time === "dusk" || weather === "storm"))) return "storm";
+  if (time === "dawn") return "golden";
+  if (biomeId === "tropical" || time === "day") return "day";
+  return "golden";
+}
+
 export async function loadPhotoreal() {
   if (cache.ready) return cache.ready;
   cache.ready = (async () => {
-    cache.skyTex = null;
-    cache.maps.terrain = null;
-    cache.maps.jet = null;
-    cache.maps.boss = null;
+    const jobs = [
+      ["golden", TEX.skyGolden],
+      ["storm", TEX.skyStorm],
+      ["day", TEX.skyDay],
+    ];
+    await Promise.all(jobs.map(async ([key, url]) => {
+      try {
+        const img = await loadImage(url);
+        cache.skies[key] = skyTextureFrom(img);
+      } catch (e) { console.warn("sky load", key, e); }
+    }));
+    cache.skyTex = cache.skies.golden || cache.skies.day || cache.skies.storm || null;
+    try {
+      const jetImg = await loadImage(TEX.jet, TEX.jetJpg);
+      cache.maps.jet = { map: albedoTex(jetImg, true), normalMap: sobelNormalFrom(jetImg, 2.1), roughnessMap: roughnessFrom(jetImg, 0.36, 0.48) };
+    } catch (e) { console.warn("jet skin", e); cache.maps.jet = null; }
+    try {
+      const terrImg = await loadImage(TEX.terrain, TEX.terrainJpg);
+      cache.maps.terrain = { map: albedoTex(terrImg, true), normalMap: sobelNormalFrom(terrImg, 1.8), roughnessMap: roughnessFrom(terrImg, 0.82, 0.22) };
+    } catch (e) { cache.maps.terrain = null; }
+    try {
+      const bossImg = await loadImage(TEX.boss, TEX.bossJpg);
+      cache.maps.boss = { map: albedoTex(bossImg, true), normalMap: sobelNormalFrom(bossImg, 2.4), roughnessMap: roughnessFrom(bossImg, 0.34, 0.4) };
+    } catch (e) { cache.maps.boss = null; }
     return cache;
   })();
   return cache.ready;
 }
 
 export function photorealMaps() { return cache.maps; }
-export function photorealSky() { return cache.skyTex; }
+export function photorealSky(key) { return (key && cache.skies[key]) || cache.skyTex; }
 export function photorealEnv() { return cache.env; }
+export function photorealSkyKey() { return cache.skyKey; }
 
 export function buildEnvFromSky(renderer, opts = {}) {
+  const key = opts.key || cache.skyKey || "golden";
+  if (cache.envByKey[key] && !opts.force) {
+    cache.env = cache.envByKey[key];
+    cache.skyTex = cache.skies[key] || cache.skyTex;
+    cache.skyKey = key;
+    return cache.env;
+  }
+  const photo = cache.skies[key] || cache.skies.golden || cache.skies.day || cache.skies.storm;
+  if (photo && renderer) {
+    try {
+      const pm = new THREE.PMREMGenerator(renderer);
+      pm.compileEquirectangularShader();
+      const env = pm.fromEquirectangular(photo).texture;
+      pm.dispose();
+      cache.envByKey[key] = env;
+      cache.env = env;
+      cache.skyTex = photo;
+      cache.skyKey = key;
+      return env;
+    } catch (e) { console.warn("photo sky env", e); }
+  }
   if (cache.env && !opts.force) return cache.env;
   try {
     cache.skyTex = bakeSkyEquirect(opts);
@@ -191,17 +256,21 @@ export function patchTriplanar(mat, maps, opts = {}) {
 
 export function applyJetSkin(root, env) {
   if (!root) return;
+  const maps = cache.maps.jet;
   root.traverse((o) => {
     if (!o.isMesh || !o.material || o.material.transparent) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) continue;
       if (m.userData.skipSkin) continue;
-      m.metalness = 0.58;
-      m.roughness = 0.42;
-      m.envMapIntensity = 0.82;
-      if (m.clearcoat != null) m.clearcoat = 0.16;
+      m.metalness = 0.78;
+      m.roughness = 0.34;
+      m.envMapIntensity = 1.05;
+      if (m.color && !m.userData.stealthTint) { m.color.multiplyScalar(0.62); m.userData.stealthTint = 1; }
+      if (m.clearcoat != null) { m.clearcoat = 0.28; m.clearcoatRoughness = 0.22; }
       if (env) m.envMap = env;
+      if (maps) patchTriplanar(m, maps, { scale: 0.22, mix: 0.55, normalScale: 1.35 });
+      m.needsUpdate = true;
     }
   });
 }
