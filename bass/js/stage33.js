@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.1.1", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.1.2", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -251,19 +251,60 @@
         }
       }
     });
-    // theme colour: re-colour the dark navy studio backdrop (neutral black pickups / strings stay untouched)
+    // theme colour: rebuild the studio backdrop from a blurred silhouette so yellow/light BGs stay smooth
     const thC = hex(look.theme);
     if (thC) {
-      for (let i = 0; i < d.length; i += 4) {
-        const r = d[i], g = d[i + 1], b = d[i + 2], L = 0.3 * r + 0.59 * g + 0.11 * b;
-        if (L > 80 || b - r < 5 || Mk[i] + Mk[i + 1] + Mk[i + 2] > 60) continue;
-        const w = clamp((80 - L) / 30, 0, 1) * clamp((b - r - 4) / 6, 0, 1), k = clamp(L / 18, 0.3, 2.4) * 0.85;
-        for (let j = 0; j < 3; j++) d[i + j] = d[i + j] * (1 - w) + clamp(thC[j] * k, 0, 255) * w;
+      const wdt = P.c.width, hgt = P.c.height;
+      const cover = new Float32Array(wdt * hgt);
+      for (let y = 0; y < hgt; y++) {
+        for (let x0 = 0; x0 < wdt; x0++) {
+          const i = (y * wdt + x0) * 4;
+          cover[y * wdt + x0] = Math.max(Mk[i], Mk[i + 1], Mk[i + 2], Hd ? Hd[i] : 0) / 255;
+        }
+      }
+      const blur = new Float32Array(wdt * hgt);
+      const R = 3;
+      for (let y = 0; y < hgt; y++) {
+        for (let x0 = 0; x0 < wdt; x0++) {
+          let sum = 0, n = 0;
+          for (let oy = -R; oy <= R; oy++) {
+            const yy = y + oy; if (yy < 0 || yy >= hgt) continue;
+            for (let ox = -R; ox <= R; ox++) {
+              const xx = x0 + ox; if (xx < 0 || xx >= wdt) continue;
+              sum += cover[yy * wdt + xx]; n++;
+            }
+          }
+          blur[y * wdt + x0] = n ? sum / n : 0;
+        }
+      }
+      for (let y = 0; y < hgt; y++) {
+        for (let x0 = 0; x0 < wdt; x0++) {
+          const i = (y * wdt + x0) * 4;
+          const r = d[i], g = d[i + 1], b = d[i + 2], L = 0.3 * r + 0.59 * g + 0.11 * b;
+          const c = blur[y * wdt + x0];
+          if (c >= 0.97) continue;
+          const brightString = L > 118 && Math.abs(r - g) < 28 && Math.abs(g - b) < 28;
+          if (brightString && c < 0.18) continue;
+          const w = clamp(1 - c, 0, 1);
+          const k = clamp(0.72 + L / 90, 0.78, 1.18);
+          for (let j = 0; j < 3; j++) d[i + j] = d[i + j] * (1 - w) + clamp(thC[j] * k, 0, 255) * w;
+        }
       }
     }
     P.x.putImageData(P.d, 0, 0);
     paintBassFinish(P, Mk);
-    return P.c;
+    return upscaleSmooth(P.c);
+  }
+  function upscaleSmooth(src) {
+    if (!src) return src;
+    const c = document.createElement("canvas");
+    c.width = src.width * 2;
+    c.height = src.height * 2;
+    const x = c.getContext("2d");
+    x.imageSmoothingEnabled = true;
+    x.imageSmoothingQuality = "high";
+    x.drawImage(src, 0, 0, c.width, c.height);
+    return c;
   }
   const FINISH_BODY = { shell: "", sunburst: "", jet: "#121418", olympic: "#f3f1ea" };
   function paintBassFinish(P, Mk) {
@@ -736,31 +777,34 @@
     const botH = h - botY;
     let bw = Math.min(W, Math.max(520, TH * (w / Math.max(1, topH))));
     /* 5.0.6: keep the larger right plucking hand and pickup inside the portrait body panel. */
-    const bx = clamp(820 - bw / 2, 0, W - bw);
+    const bx = clamp(980 - bw / 2, 0, W - bw);
     fitTop = panelFit(w, topH, 0, bx, 0, bw, TH);
     let nw = Math.min(W, Math.max(400, BH * (w / Math.max(1, botH))));
     /* 5.0.6: frame the portrait neck around the four fretting fingertips so frets 1–2
        never push the arched claw off the 390px right edge. */
     const pose = dbg.fretPose;
     const xs = pose && pose.xs && pose.xs.length ? pose.xs : null;
-    const pad = 38;
-    let target = zoomHX || 980;
-    if (xs) target = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
-    const hx = sp("portCamX").to(target, 9, 1 / 60, 1);
+    const press = pose && pose.press >= 0 ? pose.press : -1;
+    let target = zoomHX || 1088;
+    if (xs && press >= 0) target = xs[press] + 28;
+    else if (xs) target = Math.max.apply(null, xs) + 18;
+    /* Snap the portrait neck camera onto the active fret so the 3D hand stays on the 390px screen. */
+    const cam = sp("portCamX");
+    cam.x = target; cam.v = 0; cam.init = true;
+    const hx = target;
     let nx = clamp(hx - nw / 2, 0, W - nw);
     fitBot = panelFit(w, botH, botY, nx, BOT, nw, BH);
-    if (xs) {
-      const visLeft = -fitBot.ox / fitBot.s;
-      const visRight = (w * dpr - fitBot.ox) / fitBot.s;
-      const lo = Math.min.apply(null, xs) - pad;
-      const hi = Math.max.apply(null, xs) + pad;
-      let shift = 0;
-      if (hi > visRight) shift = hi - visRight;
-      if (lo < visLeft + shift) shift += lo - (visLeft + shift);
-      if (shift) {
-        nx = clamp(nx + shift, 0, W - nw);
-        fitBot = panelFit(w, botH, botY, nx, BOT, nw, BH);
-      }
+    const visLeft = -fitBot.ox / fitBot.s;
+    const visRight = (w * dpr - fitBot.ox) / fitBot.s;
+    const focus = press >= 0 && xs ? xs[press] : target;
+    const lo = focus - 36;
+    const hi = focus + 128;
+    let shift = 0;
+    if (hi > visRight) shift = hi - visRight;
+    if (lo < visLeft + shift) shift += lo - (visLeft + shift);
+    if (shift) {
+      nx = clamp(nx + shift, 0, W - nw);
+      fitBot = panelFit(w, botH, botY, nx, BOT, nw, BH);
     }
     fit = fitTop;
     portraitSplit = true;
@@ -779,6 +823,8 @@
     cv.setAttribute("aria-label", "Bass hands animation");
     host.appendChild(cv);
     ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     resize();
     window.addEventListener("resize", resize);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", resize);
@@ -796,6 +842,8 @@
     const w = host.clientWidth, h = host.clientHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     cv.style.width = w + "px"; cv.style.height = h + "px";
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     /* 4.9.6: fit the whole stage in the host so plucking wrists are never cropped on short iPhone play views */
     /* 4.9.9: upright portrait splits body + neck into two filled panels so the middle never goes empty black */
     const portraitView = document.documentElement.classList.contains("portrait") || h > w + 8;
@@ -2298,7 +2346,22 @@
     }
     if (o.note) lastKey = o.note.key;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#070a12"; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    const themeHex = look && look.theme;
+    if (themeHex) {
+      const g = ctx.createRadialGradient(cv.width * 0.55, cv.height * 0.42, 8, cv.width * 0.5, cv.height * 0.5, Math.max(cv.width, cv.height) * 0.72);
+      g.addColorStop(0, themeHex);
+      g.addColorStop(1, themeHex);
+      ctx.fillStyle = g;
+    } else {
+      const g = ctx.createRadialGradient(cv.width * 0.5, cv.height * 0.38, 10, cv.width * 0.5, cv.height * 0.55, Math.max(cv.width, cv.height) * 0.7);
+      g.addColorStop(0, "#1a2230");
+      g.addColorStop(0.55, "#0c1018");
+      g.addColorStop(1, "#070a12");
+      ctx.fillStyle = g;
+    }
+    ctx.fillRect(0, 0, cv.width, cv.height);
     const pick40 = window.XBassPick40 && bgTopB && XBassPick40.wants(NS);
     const botImg = pick40 && bgBotB ? bgBotB : (bgBot || imgs["stage_bot.webp"]);
     const shapeF = o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, aheadF = o.shapeAhead || o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 };
