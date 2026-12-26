@@ -38,7 +38,7 @@ export function createAudio() {
     try { sessionStorage.setItem("jet-last-track", n); } catch { /* ignore */ }
     return n;
   };
-  const MAX_VOICES = 40;
+  const MAX_VOICES = 12;
 
   function ensure() {
     if (ctx && ctx.state !== "closed") return ctx;
@@ -792,7 +792,14 @@ export function createAudio() {
       });
     },
     preloadVoice() { if (ensure()) load("pullup").catch(() => {}); },
-    click() { if (!gate("click", 90)) return; tone({ f0: 640, f1: 800, dur: 0.07, peak: 0.05, a: 0.015 }); },
+    click() {
+      try {
+        if (!gate("click", 70)) return;
+        noise({ dur: 0.028, peak: 0.34, type: "highpass", f0: 2400, f1: 1400, a: 0.001, prio: 2 });
+        tone({ f0: 1860, f1: 420, dur: 0.045, peak: 0.16, type: "square", a: 0.001, prio: 2 });
+        tone({ f0: 240, f1: 90, dur: 0.055, peak: 0.12, type: "triangle", a: 0.001, delay: 0.008, prio: 2 });
+      } catch { /* iOS Safari may reject a click transient */ }
+    },
     win() { [0, 4, 7, 12, 16].forEach((s, i) => tone({ f0: 523.25 * 2 ** (s / 12), dur: 0.35, peak: 0.13, type: "sine", delay: i * 0.11 })); this.chime?.(); },
     lose() { [7, 4, 0].forEach((s, i) => tone({ f0: 392 * 2 ** (s / 12), dur: 0.4, peak: 0.12, type: "sine", delay: i * 0.16 })); },
   };

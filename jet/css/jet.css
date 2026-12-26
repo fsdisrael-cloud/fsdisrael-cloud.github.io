@@ -4109,3 +4109,152 @@ body.in-game #wcam.wcam.live {
   }
 }
 
+/* ===== Build 94: 3D brushed brown-bronze metal + gold UI ===== */
+:root {
+  --bz0: #1a110b; --bz1: #2c1e14; --bz2: #4a3423;
+  --gold: #e5c16c; --goldd: #b68831;
+}
+#nav-black {
+  position: fixed; inset: 0; z-index: 12000; background: #000;
+  opacity: 0; pointer-events: none; transition: none;
+}
+#nav-black.snap { opacity: 1; transition: none; }
+#nav-black.fade { opacity: 0; transition: opacity .38s ease; }
+.menu-nav {
+  position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: calc(env(safe-area-inset-left) + 8px);
+  z-index: 1100; display: flex; gap: 8px; pointer-events: auto;
+}
+.menu-nav.hidden { display: none !important; }
+.menu-nav-btn, .era-back {
+  min-width: 84px; height: 36px; padding: 0 10px;
+  border-radius: 6px; cursor: pointer;
+}
+
+body.on-title #btn-reroll.reroll,
+body.on-title .t35-row #btn-reroll,
+body.on-title .slink,
+body.on-title #sec-links .slink,
+body.on-title #tap-fly.t26-tap,
+body.on-title .t26-cont,
+body.on-title .t26-langbtn,
+body.on-title #btn-settings.gear,
+body.in-game #btn-settings.gear,
+body.in-game #btn-cam,
+body.in-game .wbtn,
+body.in-game .abtn,
+body.in-game .view-btn,
+.metal-btn, .era-back, .era-tod button, .era-terrain, .era-card, .era-jet,
+.era-scene button, .menu-nav-btn, .panel-card, .res-card, .hs-card,
+#panel-close, .craft-pick button, .lv-jump button, .tgl {
+  background-color: #2c1e14 !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 226, 160, 0.16), rgba(255,255,255,0) 22%, rgba(0,0,0,.38) 100%),
+    repeating-linear-gradient(180deg, rgba(255,220,160,.045) 0 1px, rgba(0,0,0,.10) 1px 2px),
+    var(--bronze, none),
+    linear-gradient(180deg, #4a3423 0%, #2c1e14 48%, #1a110b 100%) !important;
+  border: 1.6px solid #e5c16c !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 170, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 0 0 1px #b68831,
+    0 6px 14px rgba(0, 0, 0, 0.55) !important;
+  color: #f3ddb0 !important;
+  text-shadow: 0 1px 0 rgba(255, 230, 180, 0.45), 0 -1px 0 rgba(0, 0, 0, 0.85), 0 2px 3px rgba(0,0,0,.65) !important;
+}
+body.on-title #tap-fly .t26-tapt,
+body.on-title #btn-reroll span,
+.menu-nav-btn, .era-back, .slink, .metal-btn span {
+  color: #f6e2b4 !important;
+  text-shadow: 0 1px 0 rgba(255, 230, 180, 0.5), 0 -1px 0 #1a110b, 0 2px 2px rgba(0,0,0,.7) !important;
+}
+.panel-card, .res-card, .hs-card, .era-head {
+  background-color: #2c1e14 !important;
+  background-image:
+    linear-gradient(180deg, rgba(255,226,160,.10), rgba(0,0,0,.28)),
+    repeating-linear-gradient(180deg, rgba(255,220,160,.04) 0 1px, rgba(0,0,0,.08) 1px 2px),
+    var(--bronze, none),
+    linear-gradient(180deg, #4a3423, #2c1e14 50%, #1a110b) !important;
+  border: 2px solid #e5c16c !important;
+  box-shadow: inset 0 1px 0 rgba(255,226,170,.4), inset 0 0 0 1px #b68831, 0 16px 36px rgba(0,0,0,.65) !important;
+}
+body.on-title #sec-links.sec-links {
+  right: calc(env(safe-area-inset-right) + 96px) !important;
+  left: calc(env(safe-area-inset-left) + 10px) !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+}
+body.on-title #btn-settings.gear {
+  width: 68px !important;
+  min-width: 68px !important;
+}
+body.cockpit.in-game #canopy-glass .cp-post,
+body.cockpit.in-game #canopy-glass .cp-bow {
+  opacity: 1 !important;
+}
+body.cockpit.in-game #canopy-glass .cp-hud path {
+  stroke: #7dffb4 !important;
+}
+
+/* Build 94: iOS Safari-safe HOTAS — 2D transforms only, no clip/filter/3D on the live stick */
+body.in-game #stick,
+body.in-game #stick.stick,
+body.in-game #thr,
+body.in-game #thr.hotas-thr,
+body.in-game .hotas-stk-rig,
+body.in-game .hotas-thr-rig,
+body.in-game .stick-persp,
+body.in-game .stk-pivot {
+  overflow: visible !important;
+  clip-path: none !important;
+  -webkit-clip-path: none !important;
+  filter: none !important;
+  -webkit-filter: none !important;
+  perspective: none !important;
+  transform-style: flat !important;
+  -webkit-transform-style: flat !important;
+}
+body.in-game #stick,
+body.in-game #stick.stick {
+  width: 112px !important;
+  height: 168px !important;
+  right: 0 !important;
+  bottom: 0 !important;
+}
+body.in-game #stick .hotas-layer,
+body.in-game #stick .stk-mover,
+body.in-game #stick .stk-mover-fallback,
+body.in-game #stick .stk-sleeve,
+body.in-game #stick .stk-base,
+body.in-game #thr .hotas-layer,
+body.in-game #thr .thr-mover {
+  filter: none !important;
+  -webkit-filter: none !important;
+  clip-path: none !important;
+  -webkit-clip-path: none !important;
+  -webkit-backface-visibility: hidden !important;
+  backface-visibility: hidden !important;
+  will-change: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  display: block !important;
+}
+body.in-game #stick .stk-mover,
+body.in-game #stick .stk-mover-fallback,
+body.in-game #thr .thr-mover {
+  -webkit-transform-origin: 50% 82% !important;
+  transform-origin: 50% 82% !important;
+}
+body.in-game .stick-svg,
+body.in-game .stick-persp,
+body.in-game .stick-3d {
+  perspective: none !important;
+  filter: none !important;
+  -webkit-filter: none !important;
+}
+body.in-game #wcam.wcam canvas {
+  filter: none !important;
+  -webkit-filter: none !important;
+}
+

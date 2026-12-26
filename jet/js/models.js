@@ -645,25 +645,19 @@ export function setEnvTexture(tex) { if (tex) ENV = tex; return ENV; }
 export function setCockpitMode(plane, on) {
   const u = plane?.userData;
   if (!plane || !u) return;
-  if (u.canopy) u.canopy.visible = !on;
-  if (u.pilot) u.pilot.visible = !on;
-  if (u.cockpit) u.cockpit.visible = !!on;
-  if (u.hardMissiles) for (const m of u.hardMissiles) if (m.parent) m.parent.visible = !on;
-  if (u.flame) u.flame.visible = !on;
-  if (u.core) u.core.visible = !on;
-  plane.traverse((o) => {
-    if (!o.isMesh) return;
-    let keep = false;
-    for (let q = o; q; q = q.parent) if (q === u.cockpit) { keep = true; break; }
-    o.visible = on ? keep : true;
-  });
-  if (u.cockpit) u.cockpit.visible = !!on;
-  if (!on) {
-    if (u.canopy) u.canopy.visible = true;
-    if (u.pilot) u.pilot.visible = true;
-    if (u.flame) u.flame.visible = true;
-    if (u.core) u.core.visible = true;
+  const playerMesh = plane;
+  if (on) {
+    playerMesh.visible = false;
+    return;
   }
+  playerMesh.visible = true;
+  if (u.canopy) u.canopy.visible = true;
+  if (u.pilot) u.pilot.visible = true;
+  if (u.cockpit) u.cockpit.visible = false;
+  if (u.hardMissiles) for (const m of u.hardMissiles) if (m.parent) m.parent.visible = true;
+  if (u.flame) u.flame.visible = true;
+  if (u.core) u.core.visible = true;
+  plane.traverse((o) => { if (o.isMesh) o.visible = true; });
 }
 export function createEnemyJet(vk = "red", variant = null) {
   const g = buildJet("enemy", vk, variant);
@@ -1157,7 +1151,7 @@ export function createChute() {
   const pts = [];
   const lineM = new THREE.LineBasicMaterial({ color: 0xeeeae0, transparent: true, opacity: 0.9 });
   const base = R * Math.sin(PI * 0.46), by = R * Math.cos(PI * 0.46) * (H / R);
-  for (let i = 0; i < N; i++) { const a = (i / N) * PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.16 : -0.16), -8.0, 0)); }
+  for (let i = 0; i < N; i++) { const a = (i / N) * PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * base, by, Math.sin(a) * base), new THREE.Vector3((i % 2 ? 0.18 : -0.18), -7.22, 0)); }
   const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineM); lines.frustumCulled = false; g.add(lines);
   g.userData = { lines };
   return g;

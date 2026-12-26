@@ -180,6 +180,11 @@ async function main() {
         settingsLabel: document.querySelector("#btn-settings span")?.textContent || "",
         gear: !!document.querySelector("#btn-settings .gear-ico"),
         tap: box("#tap-fly"),
+        levels: box("#sec-links .slink:last-child") || box("#sec-links button:last-child"),
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth,
+        bronze: getComputedStyle(document.querySelector("#btn-reroll")).borderColor,
+        ver: document.getElementById("t32-ver")?.textContent || "",
       };
     });
     assert.ok(opening.plate && opening.reroll, "opening logo or SCENE & JET missing");
@@ -187,6 +192,10 @@ async function main() {
     assert.ok(opening.plate.top < 90, "X-JET logo is not raised under the top bar");
     assert.ok(/SETTINGS/.test(opening.settingsLabel), "SETTINGS label missing");
     assert.ok(opening.gear, "mechanical gear icon missing");
+    assert.ok(opening.levels && opening.settings, "LEVELS or SETTINGS missing");
+    assert.ok(opening.settings.left - opening.levels.right >= 8, "LEVELS overlaps SETTINGS");
+    assert.ok(opening.scrollW <= opening.innerW + 0.5, "opening screen overflows right edge");
+    assert.ok(/94/.test(opening.ver), "version badge is not V 1.94");
     await shot(page, "b93_opening_screen.png");
     report.opening = opening;
     await page.close();
@@ -200,11 +209,22 @@ async function main() {
     await page.waitForSelector("#era-back", { timeout: 10000 });
     const back = await page.evaluate(() => {
       const b = document.getElementById("era-back");
+      const home = document.getElementById("menu-home");
+      const navBack = document.getElementById("menu-back");
       const r = b.getBoundingClientRect();
-      return { text: b.textContent, top: r.top, left: r.left, visible: r.width > 20 && r.height > 16 };
+      const hr = home?.getBoundingClientRect();
+      const nr = navBack?.getBoundingClientRect();
+      return {
+        text: b.textContent, top: r.top, left: r.left, visible: r.width > 20 && r.height > 16,
+        home: home ? { text: home.textContent, visible: hr.width > 20 && hr.height > 16, left: hr.left } : null,
+        navBack: navBack ? { text: navBack.textContent, visible: nr.width > 20 && nr.height > 16, left: nr.left } : null,
+      };
     });
     assert.ok(back.visible, "BACK button missing");
     assert.ok(/BACK/.test(back.text), "BACK label missing");
+    assert.ok(back.navBack?.visible, "top-left BACK missing");
+    assert.ok(back.home?.visible, "top-left HOME missing");
+    assert.ok(/HOME/.test(back.home.text), "HOME label missing");
     await page.click("#era-back");
     const closed = await page.evaluate(() => document.getElementById("panel").classList.contains("hidden"));
     assert.ok(closed, "BACK did not close SCENE & JET");

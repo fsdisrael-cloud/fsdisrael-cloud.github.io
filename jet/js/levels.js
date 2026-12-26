@@ -146,7 +146,7 @@ export function buildLevel(n, run0) {
   const missionName = sceneMission ? sceneMission.title : mission81.title;
   const missionObj = sceneMission ? sceneMission.obj : mission81.obj;
   return {
-    run, n, title: n >= 999 ? "999. FINAL SORTIE" : `${n}. ${missionName}`, nightOps, biome: biome80.id, biome80, casMission, missionKind: preset ? preset.id : mission81.kind, missionName, missionObj, place: run.place, time: preset ? preset.time : run.time, weather: preset ? preset.weather : run.weather, scenePreset: preset?.id || null,
+    run, n, title: n >= 999 ? "999. FINAL SORTIE" : `${n}. ${missionName}`, nightOps, biome: biome80.id, biome80, casMission, missionKind: preset ? preset.id : mission81.kind, missionName, missionObj, place: run.place, time: run.time, weather: run.weather, scenePreset: preset?.id || null,
     seconds: 180, difficulty: diff, hostile, calm: false,
     seed: run.seed || ((n * 2654435761) >>> 0), objectives,
     ground: { tank, flak, sam, base, ship: 0 }, jets: air, sea,
