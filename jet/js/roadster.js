@@ -281,8 +281,8 @@ export function createRoadster() {
   for (const s of [-1, 1]) {
     const st = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.22, 0.065), dark);
     st.position.set(s * 0.90, -0.10, 0.02); spoiler.add(st);
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.34), carbon);
-    plate.position.set(s * 1.16, 0.02, 0.10); spoiler.add(plate);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.10, 0.22), carbon);
+    plate.position.set(s * 1.12, 0.01, 0.10); spoiler.add(plate);
   }
 
   const rearNoz = [], diamonds = [], plumes = [], steam = [];

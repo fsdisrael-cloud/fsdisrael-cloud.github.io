@@ -108,7 +108,7 @@ function healSkyHorizon(img) {
   const W = c.width, H = c.height;
   const data = g.getImageData(0, 0, W, H);
   const px = data.data;
-  const y0 = Math.floor(H * (0.5 - 0.16)), y1 = Math.ceil(H * (0.5 + 0.16));
+  const y0 = Math.floor(H * (0.5 - 0.08)), y1 = Math.ceil(H * (0.5 + 0.08));
   const rowAvg = (y) => {
     let r = 0, gc = 0, b = 0, n = 0;
     const yy = Math.max(0, Math.min(H - 1, y));
@@ -117,28 +117,28 @@ function healSkyHorizon(img) {
     }
     return [r / n, gc / n, b / n];
   };
-  const topC = rowAvg(Math.floor(H * 0.34));
-  const botC = rowAvg(Math.floor(H * 0.66));
-  const src = new Uint8ClampedArray(px);
+  const topC = rowAvg(Math.floor(H * 0.40));
+  const botC = rowAvg(Math.floor(H * 0.62));
+  const haze = [
+    Math.min(210, topC[0] * 0.42 + 118),
+    Math.min(226, topC[1] * 0.48 + 132),
+    Math.min(242, Math.max(topC[2], botC[2]) * 0.55 + 150),
+  ];
   for (let y = y0; y <= y1; y++) {
     const t = (y - y0) / Math.max(1, y1 - y0);
     const fade = Math.sin(Math.PI * t);
-    const k = 0.28 + 0.10 * fade;
     for (let x = 0; x < W; x++) {
-      let r = 0, gc = 0, b = 0, n = 0;
-      for (let dx = -18; dx <= 18; dx++) {
-        const xx = (x + dx + W) % W;
-        const i = (y * W + xx) * 4;
-        r += src[i]; gc += src[i + 1]; b += src[i + 2]; n++;
-      }
-      r /= n; gc /= n; b /= n;
-      const ar = topC[0] * (1 - t) + botC[0] * t;
-      const ag = topC[1] * (1 - t) + botC[1] * t;
-      const ab = topC[2] * (1 - t) + botC[2] * t;
       const i = (y * W + x) * 4;
-      px[i] = src[i] * (1 - k) + (r * 0.72 + ar * 0.28) * k;
-      px[i + 1] = src[i + 1] * (1 - k) + (gc * 0.72 + ag * 0.28) * k;
-      px[i + 2] = src[i + 2] * (1 - k) + (b * 0.72 + ab * 0.28) * k;
+      const r = px[i], gc = px[i + 1], b = px[i + 2];
+      const beige = r > 150 && gc > 132 && r > b + 16 && gc > b + 6;
+      const warm = r > b + 10 && gc > b + 4;
+      const k = beige ? (0.82 + 0.16 * fade) : warm ? (0.46 + 0.28 * fade) : (0.18 + 0.16 * fade);
+      const hr = haze[0] * (1 - t) + botC[0] * t * 0.35 + topC[0] * (1 - t) * 0.25;
+      const hg = haze[1] * (1 - t) + botC[1] * t * 0.35 + topC[1] * (1 - t) * 0.25;
+      const hb = haze[2] * (1 - t) + Math.max(botC[2], haze[2]) * t * 0.45 + topC[2] * (1 - t) * 0.25;
+      px[i] = r * (1 - k) + hr * k;
+      px[i + 1] = gc * (1 - k) + hg * k;
+      px[i + 2] = b * (1 - k) + hb * k;
     }
   }
   g.putImageData(data, 0, 0);
@@ -183,7 +183,7 @@ export async function loadPhotoreal() {
     await Promise.all(jobs.map(async ([key, url]) => {
       try {
         const img = await loadImage(url);
-        cache.skies[key] = skyTextureFrom(img, key !== "storm");
+        cache.skies[key] = skyTextureFrom(img, key === "day");
       } catch (e) { console.warn("sky load", key, e); }
     }));
     cache.skyTex = cache.skies.golden || cache.skies.day || cache.skies.storm || null;
@@ -400,13 +400,13 @@ export function applyTerrainSkin(materials, env) {
           #ifdef USE_FOG
             float dist = length(vWPos - cameraPosition);
             float aerial = 1.0 - exp(-dist * 0.000055);
-            vec3 haze = vec3(0.78, 0.70, 0.58);
+            vec3 haze = vec3(0.72, 0.83, 0.93);
             gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, clamp(aerial, 0.0, 0.62));
           #endif
           #include <fog_fragment>
         `);
     };
-    m.customProgramCacheKey = () => "terrain-kauai-75";
+    m.customProgramCacheKey = () => "terrain-kauai-95";
     m.needsUpdate = true;
   }
 }

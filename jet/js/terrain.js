@@ -173,13 +173,13 @@ function stylizedFromHeight(grid, rawGrid, SEG, seed, biome = "tropical") {
         else { r = 196 + nse * 8; gg = 148 + nse * 5; b = 72 + nse * 4; }
       }
     } else if (raw < 0.2 || h < 0.4) { r = 18; gg = 92 + nse * 6; b = 118 + nse * 8; }
-    else if (h < 4.6) { r = 214 + nse * 6; gg = 188 + nse * 5; b = 122 + nse * 4; }
-    else if (h < 8) { r = 196 + nse * 5; gg = 168 + nse * 4; b = 108 + nse * 3; }
+    else if (h < 4.6) { r = 118 + nse * 4; gg = 132 + nse * 4; b = 138 + nse * 5; }
+    else if (h < 8) { r = 142 + nse * 4; gg = 146 + nse * 4; b = 142 + nse * 4; }
     else {
       const strata = Math.sin(h * 0.42 + nse * 2.4);
       const fissure = Math.sin(x * 0.11 + y * 0.03) * 0.5 + Math.sin(x * 0.027 - y * 0.09) * 0.5;
       const lime = 168 + nse * 8 + strata * 16;
-      r = lime + 10; gg = lime + 2; b = lime - 18;
+      r = lime - 2; gg = lime + 1; b = lime + 6;
       if (slope > 9 || fissure > 0.35) { r *= 0.78; gg *= 0.76; b *= 0.72; }
       if (h > 96 && fissure < -0.2) { r = 46 + nse * 4; gg = 92 + nse * 4; b = 38; }
     }
@@ -426,7 +426,7 @@ export async function buildTerrain(lat, lon, { quality = "high", biome = "tropic
     if (elevF) { const m = toMerc(x, z); h = Math.max(0, elevF(m.mx, m.my)); } else h = Math.max(0, procH(x, z));
     const inside = Math.abs(x - cx) < halfD + 200 && Math.abs(z - cz) < halfD + 200;
     // Build 95: sink far-ring water so the infinite ocean meets the sky with no beige seam.
-    fpos.setY(i, inside ? -400 : (h < 1.6 ? -22 : h - 4));
+    fpos.setY(i, inside ? -400 : (h < 14 ? -28 : h - 4));
   }
   fgeo.computeVertexNormals();
   const fCanvas = proceduralCanvas(512, 3);

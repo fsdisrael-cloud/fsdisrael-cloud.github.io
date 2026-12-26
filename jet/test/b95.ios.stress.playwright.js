@@ -78,7 +78,8 @@ async function main() {
     const g = window.__jet.game;
     g.dbg.setLives?.(99);
     for (let i = 0; i < 320; i++) {
-      if (i % 8 === 0) g.dbg.holdFly?.();
+      g.dbg.holdFly?.();
+      g.dbg.setLives?.(99);
       g.advance?.(0.033);
     }
     g.setView?.("cockpit");
@@ -89,7 +90,14 @@ async function main() {
     g.render?.();
   });
 
-  await page.evaluate(() => { window.__jet.game.dbg.holdFly?.(); window.__jet.game.pause?.(); });
+  await page.evaluate(() => {
+    const g = window.__jet.game;
+    g.dbg.skipOps?.();
+    g.dbg.holdFly?.();
+    g.dbg.setLives?.(99);
+    document.body.classList.remove("eject-cine");
+    g.pause?.();
+  });
   const stick = await page.locator("#stick").boundingBox();
   assert.ok(stick, "stick missing");
   for (let i = 0; i < 18; i++) {

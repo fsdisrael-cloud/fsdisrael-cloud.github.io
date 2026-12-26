@@ -14,11 +14,10 @@ const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
 export function expoAxis(v) {
-  const dz = 0.045, a = Math.min(1, Math.abs(v));
+  const dz = 0.028, a = Math.min(1, Math.abs(v));
   if (a <= dz) return 0;
-  // Progressive cubic curve: light stick nudges give silky fine left/right aim corrections; full throw gives sharp 0-360 breaks.
   const n = (a - dz) / (1 - dz);
-  const out = 0.34 * n + 0.66 * n * n * n;   // b73: snappier mid-stick turn response
+  const out = 0.80 * n + 0.20 * n * n;   // b95: silky Ace Combat stick, immediate without twitch
   return Math.sign(v) * Math.min(1, out);
 }
 
@@ -370,7 +369,7 @@ export function createControls() {
     const p = Math.max(-1, Math.min(1, expoAxis(tp) + expoAxis(jp) + kp));
     const r = Math.max(-1, Math.min(1, expoAxis(tr) + expoAxis(jr) + kr));
     const drive = Math.max(Math.abs(p), Math.abs(r));
-    const k = 1 - Math.exp(-dt * (26 + drive * drive * 70));
+    const k = 1 - Math.exp(-dt * (42 + drive * drive * 78));
     stick.pitch = finite(stick.pitch) + (finite(p) - finite(stick.pitch)) * k;
     stick.roll = finite(stick.roll) + (finite(r) - finite(stick.roll)) * k;
     stick.pitch = Math.max(-1, Math.min(1, finite(stick.pitch)));
@@ -441,6 +440,7 @@ export function createControls() {
     set lookBack(v) { LB = !!v; }, get lookBack() { return LB; },
     stick, look, update, mountStick, bindWeapons, bindAux, bindLookSurface, bindLoops() {},
     setEnabled(v) { enabled = v; if (!v) { gunHeld = false; stickGun = false; clearTimeout(holdTO); clearTimeout(tapTO); tapN = 0; brakeHeld = false; joy.active = false; lk.active = false; joy.x = joy.y = 0; stick.pitch = 0; stick.roll = 0; } },
+    debugStick(pitch, roll) { joy.active = pitch || roll ? true : false; joy.id = "debug"; joy.x = roll || 0; joy.y = pitch || 0; if (!joy.active) { joy.x = 0; joy.y = 0; } },
     setLookMode(m) { lookMode = m; }, resetLook() { look.yaw = 0; look.pitch = 0; },
     gunHeld: () => gunHeld || stickGun,   // b71: stick long-press = machine gun
     consumeRocket() { const v = rocketEdge || mslHeld; rocketEdge = false; return v; },

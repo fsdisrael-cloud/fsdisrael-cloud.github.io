@@ -121,9 +121,13 @@ export function createWorldFx(scene) {
         float lum = dot(photo, vec3(0.30, 0.59, 0.11));
         photo *= mix(1.22, 1.02, smoothstep(0.08, 0.42, lum));
         vec3 horSample = texture2D(uSky, vec2(uu, 0.50)).rgb;
-        vec3 atmos = mix(uFogC, horSample, 0.78);
-        float band = 1.0 - smoothstep(0.0, 0.18, abs(vv - 0.5));
-        photo = mix(photo, atmos, band * 0.55);
+        float horBeige = smoothstep(0.04, 0.16, horSample.r - horSample.b);
+        horSample = mix(horSample, uFogC, horBeige);
+        vec3 atmos = mix(uFogC, horSample, 0.28);
+        float band = 1.0 - smoothstep(0.0, 0.16, abs(vv - 0.5));
+        photo = mix(photo, atmos, band * 0.82);
+        float photoBeige = smoothstep(0.05, 0.18, photo.r - photo.b) * band;
+        photo = mix(photo, atmos, photoBeige);
         return photo;
       }
       void main(){
@@ -342,9 +346,9 @@ export function createWorldFx(scene) {
           uv.push(u * 2.4, v * 3.8);
           const crevice = Math.max(0, -flute) * 2.6;
           const band = 0.5 + 0.5 * Math.sin(v * 26 + seed + t);
-          const gray = 0.62 + v * 0.10 - crevice * 0.28;
-          const moss = Math.max(0, Math.sin(ang * 5.0 + v * 9.0 + seed) * 0.5 + 0.15) * (v > 0.18 && v < 0.82 ? 0.22 : 0.04);
-          col.push(gray + band * 0.08 - moss * 0.18, gray + band * 0.07 + moss * 0.16, gray + 0.02 - moss * 0.12);
+          const gray = 0.70 + v * 0.10 - crevice * 0.30;
+          const moss = Math.max(0, Math.sin(ang * 5.0 + v * 9.0 + seed) * 0.5 + 0.15) * (v > 0.18 && v < 0.82 ? 0.18 : 0.03);
+          col.push(gray + band * 0.06 - moss * 0.16, gray + band * 0.06 + moss * 0.14, gray + 0.06 - moss * 0.10);
         }
       }
       for (let iy = 0; iy < rings; iy++) {
@@ -370,7 +374,7 @@ export function createWorldFx(scene) {
     const maps = limestoneMaps(seed);
     return new THREE.MeshStandardMaterial({
       map: maps.map, bumpMap: maps.bump, bumpScale: 2.4,
-      color: 0xc8c4bc, roughness: 0.90, metalness: 0.03,
+      color: 0xdedad2, roughness: 0.86, metalness: 0.04,
       vertexColors: true, envMapIntensity: 0.42,
     });
   }
@@ -391,7 +395,7 @@ export function createWorldFx(scene) {
       cluster.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
       const lobes = 3 + (i % 3);
       for (let k = 0; k < lobes; k++) {
-        const s = 4.8 + hash(i + k * 3, seed) * 7.4;
+        const s = 7.2 + hash(i + k * 3, seed) * 10.5;
         const m = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6), mats[(i + k) % 3]);
         m.scale.set(1.28 + hash(i + k, seed) * 0.42, 0.46 + hash(i + k + 2, seed) * 0.22, 1.16 + hash(i + k + 4, seed) * 0.30);
         m.position.set((hash(k + 1, i) - 0.5) * s * 0.9, hash(k + 2, i) * s * 0.22, (hash(k + 3, i) - 0.5) * s * 0.9);
@@ -406,7 +410,7 @@ export function createWorldFx(scene) {
       const y = height * (0.78 + hash(i + 25, seed) * 0.16);
       if (y < 16) continue;
       const palm = makePalm(seed + i * 7);
-      palm.scale.setScalar(3.4 + hash(i + 27, seed) * 1.8);
+      palm.scale.setScalar(4.6 + hash(i + 27, seed) * 2.2);
       palm.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
       palm.rotation.y = a;
       parent.add(palm);

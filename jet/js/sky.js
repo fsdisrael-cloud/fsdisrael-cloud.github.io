@@ -76,11 +76,15 @@ export function createSky(scene, renderer) {
           vec3 horSample = texture2D(uSky, vec2(uu, 0.50)).rgb;
           float horLum = dot(horSample, vec3(0.30, 0.59, 0.11));
           horSample *= mix(1.18, 1.02, smoothstep(0.08, 0.42, horLum));
-          vec3 atmos = mix(uFogC, horSample, 0.78);
-          float band = 1.0 - smoothstep(0.0, 0.08, abs(vv - 0.5));
-          photo = mix(photo, atmos, band * 0.10);
-          float horizonBand = 1.0 - smoothstep(-0.02, 0.10, d.y);
-          photo = mix(photo, atmos, horizonBand * 0.06);
+          float horBeige = smoothstep(0.04, 0.16, horSample.r - horSample.b);
+          horSample = mix(horSample, uFogC, horBeige);
+          vec3 atmos = mix(uFogC, horSample, 0.28);
+          float band = 1.0 - smoothstep(0.0, 0.12, abs(vv - 0.5));
+          photo = mix(photo, atmos, band * 0.88);
+          float photoBeige = smoothstep(0.05, 0.18, photo.r - photo.b) * band;
+          photo = mix(photo, atmos, photoBeige);
+          float horizonBand = 1.0 - smoothstep(-0.02, 0.14, d.y);
+          photo = mix(photo, atmos, horizonBand * 0.72);
           photo += vec3(0.85, 0.9, 1.0) * flash;
           gl_FragColor = vec4(photo, 1.0);
           #include <tonemapping_fragment>
