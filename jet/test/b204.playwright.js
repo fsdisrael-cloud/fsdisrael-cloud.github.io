@@ -149,7 +149,19 @@ async function main() {
     const hudSrc = await page.evaluate(async () => (await fetch("js/hud.js?v=204a")).text());
     assert.ok(!/ctx\.rect\(pr\.x - R/.test(hudSrc), "yellow target boxes still drawn");
     await saveShot(page, "b204_portrait_clean_roll.png");
-    report.portrait = { before, afterTap, rolled };
+    const hitShake = await page.evaluate(() => {
+      const g = window.__jet.game;
+      const live = (g.dbg.liveTargets?.() || []).filter((x) => x.alive);
+      if (!live.length) return { missing: true };
+      g.dbg.hitTarget(live[0], 0.15, "gun");
+      g.dbg.hitTarget(live[1] || live[0], 9999, "rocket");
+      g.dbg.hitTarget(live[2] || live[0], 9999, "bomb");
+      return g.dbg.b204State();
+    });
+    assert.ok(!hitShake.missing, "no live target to hit");
+    assert.strictEqual(hitShake.shake, 0, "hit/kill shook the camera: " + JSON.stringify(hitShake));
+    assert.strictEqual(hitShake.camShakeT, 0, "hit/kill set camShakeT: " + JSON.stringify(hitShake));
+    report.portrait = { before, afterTap, rolled, hitShake };
 
     await page.evaluate(() => {
       window.__ubu.controls._joy(null);

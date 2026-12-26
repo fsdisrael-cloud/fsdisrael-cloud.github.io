@@ -69,22 +69,29 @@ export function createSky(scene, renderer) {
         if (uPhoto > 0.5) {
           float uu = atan(d.z, d.x) * 0.15915494 + 0.5;
           float vv = asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5;
+          float nearHor = 1.0 - smoothstep(0.0, 0.16, abs(d.y));
           vec3 photo = texture2D(uSky, vec2(uu, vv)).rgb;
+          vec3 blur = photo;
+          blur += texture2D(uSky, vec2(uu + 0.012, vv)).rgb;
+          blur += texture2D(uSky, vec2(uu - 0.012, vv)).rgb;
+          blur += texture2D(uSky, vec2(uu + 0.026, vv)).rgb;
+          blur += texture2D(uSky, vec2(uu - 0.026, vv)).rgb;
+          photo = mix(photo, blur * 0.2, min(1.0, nearHor * 1.2));
           float lum = dot(photo, vec3(0.30, 0.59, 0.11));
           photo *= mix(1.28, 1.04, smoothstep(0.08, 0.42, lum));
           photo += vec3(0.02, 0.022, 0.028) * (1.0 - smoothstep(0.05, 0.28, lum));
-          vec3 horSample = texture2D(uSky, vec2(uu, 0.50)).rgb;
+          vec3 horSample = texture2D(uSky, vec2(uu, 0.48)).rgb;
+          horSample += texture2D(uSky, vec2(uu + 0.03, 0.48)).rgb;
+          horSample += texture2D(uSky, vec2(uu - 0.03, 0.48)).rgb;
+          horSample *= 0.3333;
           float horLum = dot(horSample, vec3(0.30, 0.59, 0.11));
           horSample *= mix(1.18, 1.02, smoothstep(0.08, 0.42, horLum));
           float horBeige = smoothstep(0.04, 0.16, horSample.r - horSample.b);
           horSample = mix(horSample, uFogC, horBeige);
-          vec3 atmos = mix(uFogC, horSample, 0.28);
-          float band = 1.0 - smoothstep(0.0, 0.12, abs(vv - 0.5));
-          photo = mix(photo, atmos, band * 0.88);
-          float photoBeige = smoothstep(0.05, 0.18, photo.r - photo.b) * band;
-          photo = mix(photo, atmos, photoBeige);
-          float horizonBand = 1.0 - smoothstep(-0.02, 0.14, d.y);
-          photo = mix(photo, atmos, horizonBand * 0.72);
+          vec3 atmos = mix(uFogC, horSample, 0.34);
+          float horizonBand = 1.0 - smoothstep(-0.04, 0.042, d.y);
+          photo = mix(photo, atmos, horizonBand * 0.48);
+          if (d.y < 0.0) photo = mix(atmos, mix(uFogC, atmos, 0.70), smoothstep(0.0, -0.16, d.y));
           float stormSky = 1.0 - smoothstep(0.10, 0.28, dot(uFogC, vec3(0.30, 0.59, 0.11)));
           float warmPx = smoothstep(0.03, 0.16, photo.r - photo.b);
           vec3 slatePx = vec3(0.06 + photo.b * 0.22, 0.09 + photo.g * 0.28, 0.14 + max(photo.b, photo.g) * 0.42);
@@ -475,7 +482,7 @@ export function createSky(scene, renderer) {
         tex.colorSpace = THREE.SRGBColorSpace;
         skyMat.uniforms.uSky.value = tex;
         skyMat.uniforms.uPhoto.value = 1;
-        scene.background = tex;
+        scene.background = null;
         sky.visible = true;
       } else {
         skyMat.uniforms.uPhoto.value = 0;
