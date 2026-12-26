@@ -1,13 +1,22 @@
-/* X-BASS 5.1.0 studio bass + drum kit.
+/* X-BASS 5.1.1 studio bass + drum kit.
    Distinct FINGER / PICK / SLAP amp profiles, fret-slide noise, tube warmth, cabinet + glue.
    Kit: punchy kick, snare with body + wires, closed hat with metallic partials.
-   iPhone: playback audio session + silent media unlock so the Ring/Silent switch cannot mute Web Audio. */
+   iPhone: playback audio session + silent media unlock so the Ring/Silent switch cannot mute Web Audio.
+   Settings amp tone presets + bass master gain. */
 (function () {
   "use strict";
   let ac = null, out = null, bassBus = null, drumBus = null;
   let waveFinger = null, wavePick = null, waveSlap = null;
-  let noiseBuf = null, tube = null;
+  let noiseBuf = null, tube = null, tubeGain = null;
+  let eqHp = null, eqLow = null, eqPunch = null, eqBody = null, eqWarm = null, eqMid = null, eqPres = null, eqCab = null;
   let silentEl = null, silentArmed = false;
+  let bassVol = 1, toneName = "vintage";
+  const MASTER = 1.18;
+  const TONES = {
+    vintage: { hp: 72, lowF: 140, lowG: 3.4, punchF: 185, punchG: 6.4, bodyF: 280, bodyG: 5.1, warmF: 420, warmG: 3.2, midF: 720, midG: -1.2, presF: 1650, presG: 2.4, cab: 4600, drive: 1.55, mix: 0.92, tube: 0.86 },
+    slap: { hp: 78, lowF: 118, lowG: 1.5, punchF: 158, punchG: 2.8, bodyF: 310, bodyG: -2.8, warmF: 490, warmG: -3.8, midF: 790, midG: -5.4, presF: 2280, presG: 7.1, cab: 7400, drive: 1.22, mix: 0.76, tube: 0.94 },
+    rock: { hp: 70, lowF: 128, lowG: 2.3, punchF: 188, punchG: 5.0, bodyF: 340, bodyG: 2.4, warmF: 540, warmG: 1.6, midF: 980, midG: 4.8, presF: 1760, presG: 3.6, cab: 5300, drive: 2.38, mix: 0.96, tube: 0.80 }
+  };
   const voices = {};
 
   /* 1-sample silent WAV. Playing it from a user gesture flips iOS onto the media playback channel. */
@@ -73,17 +82,54 @@
     } catch (e) {}
   }
 
-  function makeTube(ctx) {
-    const shaper = ctx.createWaveShaper();
+  function fillTube(shaper, drive, mix) {
     const n = 2048, curve = new Float32Array(n);
+    const d = drive == null ? 1.55 : drive;
+    const m = mix == null ? 0.92 : mix;
     for (let i = 0; i < n; i++) {
       const x = (i / (n - 1)) * 2 - 1;
-      const warm = Math.tanh(x * 1.55);
-      curve[i] = warm * 0.92 + x * 0.08;
+      const warm = Math.tanh(x * d);
+      curve[i] = warm * m + x * (1 - m);
     }
     shaper.curve = curve;
     shaper.oversample = "2x";
+  }
+
+  function makeTube(ctx) {
+    const shaper = ctx.createWaveShaper();
+    fillTube(shaper, 1.55, 0.92);
     return shaper;
+  }
+
+  function applyTone() {
+    const t = TONES[toneName] || TONES.vintage;
+    if (eqHp) { eqHp.frequency.value = t.hp; }
+    if (eqLow) { eqLow.frequency.value = t.lowF; eqLow.gain.value = t.lowG; }
+    if (eqPunch) { eqPunch.frequency.value = t.punchF; eqPunch.gain.value = t.punchG; }
+    if (eqBody) { eqBody.frequency.value = t.bodyF; eqBody.gain.value = t.bodyG; }
+    if (eqWarm) { eqWarm.frequency.value = t.warmF; eqWarm.gain.value = t.warmG; }
+    if (eqMid) { eqMid.frequency.value = t.midF; eqMid.gain.value = t.midG; }
+    if (eqPres) { eqPres.frequency.value = t.presF; eqPres.gain.value = t.presG; }
+    if (eqCab) { eqCab.frequency.value = t.cab; }
+    if (tube) fillTube(tube, t.drive, t.mix);
+    if (tubeGain) tubeGain.gain.value = t.tube;
+  }
+
+  function applyBassVol() {
+    if (out) out.gain.value = MASTER * Math.max(0, Math.min(1, bassVol));
+  }
+
+  function setTone(name) {
+    toneName = TONES[name] ? name : "vintage";
+    if (!ac) return toneName;
+    applyTone();
+    return toneName;
+  }
+
+  function setBassVolume(v) {
+    bassVol = Math.max(0, Math.min(1, +v || 0));
+    applyBassVol();
+    return bassVol;
   }
 
   function harmonicWave(ctx, H) {
@@ -96,28 +142,30 @@
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
     try { try { ac = new AC({ latencyHint: "interactive" }); } catch (e) { ac = new AC(); } } catch (e) { ac = null; return null; }
 
-    out = ac.createGain(); out.gain.value = 1.18;
+    out = ac.createGain(); out.gain.value = MASTER;
     bassBus = ac.createGain(); bassBus.gain.value = 1.12;
     drumBus = ac.createGain(); drumBus.gain.value = 1.05;
 
     /* Phone speakers cannot reproduce sub-50 Hz rumble. Keep the punch in the 110–450 Hz low-mids. */
-    const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 72; hp.Q.value = 0.7;
-    const low = ac.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 140; low.gain.value = 3.4;
-    const punch = ac.createBiquadFilter(); punch.type = "peaking"; punch.frequency.value = 185; punch.Q.value = 0.78; punch.gain.value = 6.4;
-    const body = ac.createBiquadFilter(); body.type = "peaking"; body.frequency.value = 280; body.Q.value = 0.82; body.gain.value = 5.1;
-    const warm = ac.createBiquadFilter(); warm.type = "peaking"; warm.frequency.value = 420; warm.Q.value = 0.9; warm.gain.value = 3.2;
-    const mid = ac.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 720; mid.Q.value = 0.9; mid.gain.value = -1.2;
-    const pres = ac.createBiquadFilter(); pres.type = "peaking"; pres.frequency.value = 1650; pres.Q.value = 1.05; pres.gain.value = 2.4;
-    const cab = ac.createBiquadFilter(); cab.type = "lowpass"; cab.frequency.value = 4600; cab.Q.value = 0.62;
+    eqHp = ac.createBiquadFilter(); eqHp.type = "highpass"; eqHp.frequency.value = 72; eqHp.Q.value = 0.7;
+    eqLow = ac.createBiquadFilter(); eqLow.type = "lowshelf"; eqLow.frequency.value = 140; eqLow.gain.value = 3.4;
+    eqPunch = ac.createBiquadFilter(); eqPunch.type = "peaking"; eqPunch.frequency.value = 185; eqPunch.Q.value = 0.78; eqPunch.gain.value = 6.4;
+    eqBody = ac.createBiquadFilter(); eqBody.type = "peaking"; eqBody.frequency.value = 280; eqBody.Q.value = 0.82; eqBody.gain.value = 5.1;
+    eqWarm = ac.createBiquadFilter(); eqWarm.type = "peaking"; eqWarm.frequency.value = 420; eqWarm.Q.value = 0.9; eqWarm.gain.value = 3.2;
+    eqMid = ac.createBiquadFilter(); eqMid.type = "peaking"; eqMid.frequency.value = 720; eqMid.Q.value = 0.9; eqMid.gain.value = -1.2;
+    eqPres = ac.createBiquadFilter(); eqPres.type = "peaking"; eqPres.frequency.value = 1650; eqPres.Q.value = 1.05; eqPres.gain.value = 2.4;
+    eqCab = ac.createBiquadFilter(); eqCab.type = "lowpass"; eqCab.frequency.value = 4600; eqCab.Q.value = 0.62;
     tube = makeTube(ac);
-    const tubeGain = ac.createGain(); tubeGain.gain.value = 0.86;
+    tubeGain = ac.createGain(); tubeGain.gain.value = 0.86;
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 3.2; comp.attack.value = 0.003; comp.release.value = 0.16;
 
-    bassBus.connect(hp); hp.connect(low); low.connect(punch); punch.connect(body); body.connect(warm); warm.connect(mid); mid.connect(pres); pres.connect(tube);
-    tube.connect(tubeGain); tubeGain.connect(cab); cab.connect(comp);
+    bassBus.connect(eqHp); eqHp.connect(eqLow); eqLow.connect(eqPunch); eqPunch.connect(eqBody); eqBody.connect(eqWarm); eqWarm.connect(eqMid); eqMid.connect(eqPres); eqPres.connect(tube);
+    tube.connect(tubeGain); tubeGain.connect(eqCab); eqCab.connect(comp);
     drumBus.connect(comp);
     comp.connect(out); out.connect(ac.destination);
+    applyTone();
+    applyBassVol();
 
     waveFinger = harmonicWave(ac, [0, 1, 0.62, 0.22, 0.08, 0.035, 0.016, 0.008, 0.004, 0.002, 0.001]);
     wavePick = harmonicWave(ac, [0, 1, 0.92, 0.78, 0.64, 0.52, 0.42, 0.33, 0.26, 0.20, 0.15, 0.11, 0.08, 0.05]);
@@ -393,7 +441,11 @@
     ctx: function () { return ac; },
     session: function () { try { return navigator.audioSession ? navigator.audioSession.type : null; } catch (e) { return null; } },
     silentArmed: function () { return !!silentArmed; },
-    master: function () { return out; }
+    master: function () { return out; },
+    setTone: setTone,
+    tone: function () { return toneName; },
+    setBassVolume: setBassVolume,
+    bassVolume: function () { return bassVol; }
   };
   window.XBassAudioUnlock = {
     session: setPlaybackSession,

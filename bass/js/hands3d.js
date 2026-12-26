@@ -1,4 +1,4 @@
-/* X-BASS 5.1.0: sleek PICK forearm, natural fretting thumb, Jam scale dots, panel scissor clipping. */
+/* X-BASS 5.1.1: seamless studio wristbands, sleek PICK forearm, natural fretting thumb, Jam scale dots. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -21,7 +21,7 @@
 
   let renderer, scene, camera, canvas, host;
   let left = null, right = null, ready = false, loading = false;
-  let skinMat = null, nailMat = null, knuckleMat = null, cuffMat = null, keyLight = null;
+  let skinMat = null, nailMat = null, knuckleMat = null, cuffMat = null, claspMat = null, keyLight = null;
   let shadowBody = null, shadowNeck = null;
   let pluckRing = null, pluckGlow = null, fretHalo = null, fretCore = null, pickMesh = null;
   let stringGroup = null, stringMeshes = [];
@@ -325,10 +325,11 @@
   }
 
   function addForearm(side) {
-    /* Anatomically tapered forearm: narrow at the wrist, fuller toward the elbow, no puffy cuff bulge. */
+    /* Anatomically tapered forearm: narrow at the wrist, fuller toward the elbow, no puffy cuff bulge.
+       +Y maps toward the elbow, so radiusTop is the elbow and radiusBottom is the wrist. */
     const geo = THREE.CylinderGeometry
-      ? new THREE.CylinderGeometry(0.0192, 0.0332, 0.268, 36, 12, false)
-      : new THREE.CylinderGeometry(0.022, 0.032, 0.24, 28, 8, false);
+      ? new THREE.CylinderGeometry(0.0356, 0.0248, 0.268, 36, 12, false)
+      : new THREE.CylinderGeometry(0.033, 0.024, 0.24, 28, 8, false);
     const mesh = new THREE.Mesh(geo, skinMat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -351,13 +352,23 @@
 
   function makeCuffMat() {
     return new THREE.MeshPhysicalMaterial({
-      color: 0x14161a,
-      roughness: 0.82,
-      metalness: 0.06,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.7,
-      sheen: 0.12,
-      sheenColor: new THREE.Color(0x2a2e34)
+      color: 0x0c0d10,
+      roughness: 0.78,
+      metalness: 0.04,
+      clearcoat: 0.05,
+      clearcoatRoughness: 0.74,
+      sheen: 0.16,
+      sheenColor: new THREE.Color(0x2c3036)
+    });
+  }
+
+  function makeClaspMat() {
+    return new THREE.MeshPhysicalMaterial({
+      color: 0xc5ced8,
+      roughness: 0.28,
+      metalness: 0.84,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.22
     });
   }
 
@@ -372,14 +383,24 @@
   }
 
   function addWristCuff(side) {
-    /* Thin matte-black studio wristband — a short cylinder, never a puffy torus ring. */
-    const geo = new THREE.CylinderGeometry(1.0, 1.0, 0.26, 32, 1, true);
+    /* Snug closed leather/fabric studio wristband wrapping the wrist-to-forearm join. */
+    const geo = new THREE.CylinderGeometry(1.04, 1.08, 1.0, 40, 1, false);
     const mesh = new THREE.Mesh(geo, cuffMat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = side + "-cuff";
     mesh.userData.side = side;
     mesh.userData.torus = false;
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.12, 36, 1, false), cuffMat);
+    lip.position.y = 0.42;
+    lip.name = side + "-cuff-lip";
+    mesh.add(lip);
+    const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.10), claspMat);
+    clasp.position.set(0, 0.02, 1.08);
+    clasp.name = side + "-clasp";
+    clasp.castShadow = true;
+    mesh.add(clasp);
+    mesh.userData.clasp = clasp;
     scene.add(mesh);
     return mesh;
   }
@@ -407,8 +428,8 @@
     if (mesh.userData.tapered) {
       mesh.scale.set(thick, len / 0.24, thick);
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
-      /* Seat the narrow wrist end just inside the joint so SLAP rotation never opens a cylindrical gap. */
-      mesh.position.copy(aim.wrist).addScaledVector(aim.dir, len * 0.48);
+      /* Overlap the wrist end under the studio wristband so the join has no rim, gap, or hole. */
+      mesh.position.copy(aim.wrist).addScaledVector(aim.dir, len * 0.455);
     } else {
       mesh.scale.set(thick, len / 0.212, thick);
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
@@ -424,32 +445,32 @@
     const intoPalm = aim.knuckle.clone().sub(aim.wrist);
     if (intoPalm.lengthSq() < 1e-8) intoPalm.set(0, mesh.userData.side === "left" ? 1 : -1, 0);
     intoPalm.normalize();
-    const r = Math.max(10.4, 0.0216 * scale);
+    const r = Math.max(10.8, 0.0222 * scale);
     mesh.visible = true;
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
-    mesh.position.copy(aim.wrist).addScaledVector(intoPalm, r * 0.06);
-    mesh.scale.set(r * 1.04, r * 1.02, r * 0.98);
+    mesh.position.copy(aim.wrist).addScaledVector(intoPalm, r * 0.04);
+    mesh.scale.set(r * 1.08, r * 1.06, r * 1.02);
   }
 
   function aimWristPlug(mesh, bones, scale) {
     if (!mesh || !bones || !bones.wrist) return;
     const aim = wristDir(mesh, bones);
-    const r = Math.max(11.6, 0.0238 * scale);
+    const r = Math.max(12.4, 0.0254 * scale);
     mesh.visible = true;
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
-    mesh.position.copy(aim.wrist).addScaledVector(aim.dir, r * 0.04);
-    mesh.position.z += r * 0.10;
-    mesh.scale.set(r * 1.12, r * 1.02, r * 1.08);
+    mesh.position.copy(aim.wrist).addScaledVector(aim.dir, r * 0.06);
+    mesh.position.z += r * 0.06;
+    mesh.scale.set(r * 1.18, r * 1.12, r * 1.14);
   }
 
   function aimWristCuff(mesh, bones, scale) {
     if (!mesh || !bones || !bones.wrist) return;
     const aim = wristDir(mesh, bones);
-    const r = Math.max(11.0, 0.0224 * scale);
+    const r = Math.max(12.8, 0.0260 * scale);
     mesh.visible = true;
-    mesh.position.copy(aim.wrist).addScaledVector(aim.dir, r * 0.34);
+    mesh.position.copy(aim.wrist).addScaledVector(aim.dir, r * 0.10);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim.dir);
-    mesh.scale.set(r * 1.01, r * 0.26, r * 1.01);
+    mesh.scale.set(r * 1.14, r * 0.78, r * 1.14);
   }
 
   function makeNoteFx() {
@@ -913,6 +934,7 @@
       nailMat = makeNail();
       knuckleMat = makeKnuckle();
       cuffMat = makeCuffMat();
+      claspMat = makeClaspMat();
       shadowBody = makeCatcher();
       shadowNeck = makeCatcher();
       makeNoteFx();
@@ -936,8 +958,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.1.0"),
-      loader.loadAsync("assets/hands/right.glb?v=5.1.0")
+      loader.loadAsync("assets/hands/left.glb?v=5.1.1"),
+      loader.loadAsync("assets/hands/right.glb?v=5.1.1")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1186,7 +1208,7 @@
     const pluck = stageToWorld(fit, dpr, pluckX, strY, hostW, hostH);
     pluck.x -= shiftX;
     const bodyPx = 90 * thumb.px;
-    /* 5.1.0: +38% over 5.0.8 so the plucking hand fills the top close-up over the P-bass pickup. */
+    /* 5.1.1: +38% over 5.0.8 so the plucking hand fills the top close-up over the P-bass pickup. */
     const scale = Math.max(1280 * thumb.px, bodyPx * 11.8) * 1.35 * 1.38 * (pickMode ? 0.90 : 1);
     const t = (o && o.t) || 0;
     const playing = !!(o && o.playing && note && !note.rest);

@@ -919,3 +919,56 @@ html.portrait #view-play.jam-mode #btn-jam { min-width: 32px; }
   #view-play.jam-mode #btn-tuner-bot { display: none; }
 }
 
+/* 5.1.1 Settings-only amp tone pills + crimson mix sliders */
+.s3-amptone { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 6px; border-bottom: 1px solid rgba(150,180,230,.08); }
+.s3-amptone b { font-size: 11px; font-weight: 800; }
+.s3-amppills { display: flex; flex-wrap: wrap; gap: 4px; }
+.s3-amppills button {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  border: 1px solid #c5ced8;
+  border-radius: 12px;
+  padding: 0 6px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .03em;
+  color: #d7dee8;
+  background: linear-gradient(180deg, #3c424a, #14171b);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 1px 4px rgba(0,0,0,.45);
+}
+.s3-amppills button.on {
+  color: #fff;
+  border-color: #ff4d5c;
+  box-shadow: 0 0 0 1px #e1061c, 0 0 10px rgba(225,6,28,.45), inset 0 1px 0 rgba(255,255,255,.22);
+}
+.s3-mixrow { min-height: 28px; }
+.s3-mixctl { display: flex; align-items: center; gap: 6px; }
+.s3-mixctl input[type=range] { width: 108px; accent-color: #e1061c; }
+.s3-mixctl em { font-style: normal; font-size: 10px; font-weight: 800; min-width: 34px; color: #ffd0d4; font-variant-numeric: tabular-nums; }
+#view-play .strip-box { cursor: pointer; }
+#view-play .staff-pulse {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  pointer-events: none;
+  background: #ff2438;
+  opacity: 0;
+  box-shadow: 0 0 0 rgba(255,36,56,0);
+  z-index: 4;
+}
+#view-play .staff-pulse.on { animation: staffPulse511 .32s ease-out; }
+#view-play .staff-scrub .playhead { filter: drop-shadow(0 0 5px #ff2438); }
+@keyframes staffPulse511 {
+  0% { opacity: .2; transform: scaleX(1); box-shadow: 0 0 0 rgba(255,36,56,0); }
+  35% { opacity: 1; transform: scaleX(2.4); box-shadow: 0 0 12px #ff2438; }
+  100% { opacity: 0; transform: scaleX(1); box-shadow: 0 0 0 rgba(255,36,56,0); }
+}
+@media (max-height: 430px) {
+  .s3-prev canvas { max-height: 13vh; }
+  .s3-amppills button { height: 20px; font-size: 7px; padding: 0 4px; }
+  .s3-mixctl input[type=range] { width: 86px; }
+}
+

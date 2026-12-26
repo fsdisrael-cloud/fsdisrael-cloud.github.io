@@ -1162,6 +1162,13 @@
       if (ytPlayer.unMute) ytPlayer.unMute();
       if (ytPlayer.setVolume) ytPlayer.setVolume(100);
       if (ytPlayer.playVideo) ytPlayer.playVideo();
+      try {
+        const p = window.XBassPrefs33;
+        const v = p && p.songVol != null ? +p.songVol : (p && p.mix != null ? +p.mix : 1);
+        if (isFinite(v) && v < 0.999 && ytPlayer.setVolume) {
+          setTimeout(function () { try { ytPlayer.setVolume(Math.round(Math.max(0, Math.min(1, v)) * 100)); } catch (err) {} }, 180);
+        }
+      } catch (e2) {}
     } catch (e) {}
     hardenYtIframe();
     armTapAudio();
@@ -1541,7 +1548,7 @@
   function synthPref() { const p = window.XBassPrefs33; return !p || p.bassAudio !== false; }
   function songAudible() {
     if (!state.source) return false;
-    const p = window.XBassPrefs33; if (p && +p.mix === 0) return false;
+    const p = window.XBassPrefs33; if (p && +(p.songVol != null ? p.songVol : p.mix) === 0) return false;
     if (chartFallback) return false;
     try {
       if (state.source.type === "yt" && ytPlayer) {
@@ -2301,6 +2308,8 @@
     },
     noteScore: function () { return noteScore(); },
     lyricScore: function () { return lyricScore(); },
+    mediaTime: function () { return mediaTime(); },
+    seekTo: function (t) { seekTo(+t || 0, false); },
     syncNotes: function () { syncNotes(); },
     syncLyrics: function () { syncLyrics(); },
     open: function (name) { go(name); },
@@ -3411,26 +3420,62 @@
     window.addEventListener("pointerup", () => endDrag(true));
     window.addEventListener("pointercancel", () => endDrag(false));
   }
+  function pulsePlayhead() {
+    const box = $("strip-box");
+    if (!box) return;
+    let pulse = box.querySelector(".staff-pulse");
+    if (!pulse) {
+      pulse = document.createElement("i");
+      pulse.className = "staff-pulse";
+      pulse.setAttribute("aria-hidden", "true");
+      box.appendChild(pulse);
+    }
+    pulse.style.left = PLAYHEAD + "px";
+    pulse.classList.remove("on");
+    void pulse.offsetWidth;
+    pulse.classList.add("on");
+    box.classList.remove("staff-scrub");
+    void box.offsetWidth;
+    box.classList.add("staff-scrub");
+    clearTimeout(pulsePlayhead.t);
+    pulsePlayhead.t = setTimeout(function () { box.classList.remove("staff-scrub"); pulse.classList.remove("on"); }, 340);
+  }
+  function mediaFromStaffEvent(e) {
+    const strip = $("note-strip");
+    if (!strip) return mediaTime();
+    const rect = strip.getBoundingClientRect();
+    const lx = e.clientX - rect.left;
+    const scoreT = noteScore() + (lx - PLAYHEAD) / PPS;
+    return Math.max(0, scoreT + (state.noteOffset || 0) + latency());
+  }
   function bindStrip() {
     const strip = $("note-strip");
-    if (!strip) return;
+    const box = $("strip-box") || strip;
+    if (!strip || !box) return;
     let drag = null;
-    strip.addEventListener("pointerdown", (e) => {
-      pauseMedia();
-      drag = { x: axisPos(e), t: mediaTime() };
-      try { strip.setPointerCapture(e.pointerId); } catch (err) {}
+    const seekFrom = (e, soft) => {
+      seekTo(mediaFromStaffEvent(e), soft);
+      pulsePlayhead();
+    };
+    box.addEventListener("pointerdown", (e) => {
+      if (e.button != null && e.button !== 0) return;
+      if (e.target.closest && e.target.closest(".loop-mark, .focus-mark")) return;
+      e.preventDefault();
+      drag = { id: e.pointerId };
+      try { box.setPointerCapture(e.pointerId); } catch (err) {}
+      seekFrom(e, true);
     });
-    strip.addEventListener("pointermove", (e) => {
+    box.addEventListener("pointermove", (e) => {
       if (!drag) return;
-      seekTo(drag.t - (axisPos(e) - drag.x) / PPS, true);
+      seekFrom(e, true);
     });
     const end = (e) => {
       if (!drag) return;
-      seekTo(drag.t - (axisPos(e) - drag.x) / PPS, false);
+      seekFrom(e, false);
       drag = null;
     };
-    strip.addEventListener("pointerup", end);
-    strip.addEventListener("pointercancel", end);
+    box.addEventListener("pointerup", end);
+    box.addEventListener("pointercancel", end);
   }
 
   function clickSound() {
