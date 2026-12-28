@@ -1501,8 +1501,8 @@
   let poreC = null, poreKey = "";
   function boardPores() {
     if (G.boardTopB == null || G.boardBotB == null || !G.nut) return;
-    // the board runs from just past the last fret wire to the nut (the body / guard lies left of it)
-    let xs = 0; for (let n = 22; n >= 12; n--) { const v = wireB(n); if (isFinite(v) && v > 0) { xs = Math.max(0, v - 4); break; } }
+    // Landscape framing can show the heel past the photo board. Keep rosewood from the left edge through the nut.
+    const xs = 0;
     const y0 = BOT + G.boardTopB, h = G.boardBotB - G.boardTopB, w = G.nut - xs;
     const key = [Math.round(w), Math.round(h)].join("|");
     if (!poreC || poreKey !== key) {
@@ -1574,12 +1574,38 @@
       });
     }
   }
+  function paintJazzBoard() {
+    if (G.boardTopB == null || G.boardBotB == null || !G.nut) return;
+    const y0 = BOT + G.boardTopB, h = G.boardBotB - G.boardTopB, x1 = G.nut + 2;
+    ctx.save();
+    const g = ctx.createLinearGradient(0, y0, 0, y0 + h);
+    g.addColorStop(0, "#4a2a1c");
+    g.addColorStop(0.42, "#6a3c2a");
+    g.addColorStop(1, "#3e2418");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y0, x1, h);
+    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = "#2a140c";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 16; i++) {
+      const yy = y0 + 2.5 + (h - 5) * (i / 15);
+      ctx.beginPath();
+      ctx.moveTo(0, yy);
+      for (let x = 0; x <= x1; x += 26) ctx.lineTo(x, yy + Math.sin(x * 0.018 + i * 0.7) * 1.15);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = "#24140e";
+    ctx.fillRect(0, y0, x1, 1.5);
+    ctx.fillRect(0, y0 + h - 1.5, x1, 1.5);
+    ctx.restore();
+  }
   function fretWireSheen() {
     if (!G.nut) return;
     setStage();
-    for (let n = 1; n <= 12; n++) {
+    for (let n = 1; n <= 24; n++) {
       const wx = wireB(n);
-      if (!isFinite(wx)) continue;
+      if (!isFinite(wx) || wx < -2) continue;
       ctx.save();
       ctx.globalAlpha = 0.72;
       ctx.strokeStyle = "rgba(244,248,255,.98)";
@@ -2892,6 +2918,7 @@
       ctx.fillRect(0, BOT, G.nut + 1, Math.max(0, G.boardTopB));
       ctx.fillRect(0, BOT + G.boardBotB, G.nut + 1, Math.max(0, BH - G.boardBotB));
       ctx.restore();
+      paintJazzBoard();
       boardPores();
       fretWireSheen();
       if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
