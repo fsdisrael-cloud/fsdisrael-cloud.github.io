@@ -23,7 +23,7 @@
 html.portrait #view-play .top-band.slim-top { padding-right:max(6px,env(safe-area-inset-right,0px)); }
 html.portrait #view-play .score-rails { padding-right:max(6px,env(safe-area-inset-right,0px)); }
 html.portrait #view-play .media-slot:not(.pip-collapsed) {
- top:calc(36px + env(safe-area-inset-top,0px)); right:6px; width:112px; height:63px;
+ top:calc(118px + env(safe-area-inset-top,0px)); right:6px; width:86px; height:48px;
 }
 html.portrait #view-play .score-rails > #btn-gear33 { flex-basis:32px; width:32px !important; height:44px !important; }
 
