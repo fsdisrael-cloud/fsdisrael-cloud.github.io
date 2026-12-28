@@ -176,8 +176,10 @@
     const m = o.model, C = hwOf(m), kind = LAY[m].key, pegs = layout(m, o.n), path = new Path2D(PATHS[m]);
     const hc = o.color;
     pegs.forEach((p) => drawKey(x, p, kind, C, o.hot === p.s));
-    x.save(); x.filter = "blur(9px)"; x.globalAlpha = 0.6; x.translate(7, 11); x.fillStyle = "#000"; x.fill(path); x.restore();
-    x.save(); x.translate(1.4, 2.6); x.fillStyle = rgb(hc, 0.3); x.fill(path); x.restore();
+    if (!o.flat) {
+      x.save(); x.filter = "blur(9px)"; x.globalAlpha = 0.6; x.translate(7, 11); x.fillStyle = "#000"; x.fill(path); x.restore();
+      x.save(); x.translate(1.4, 2.6); x.fillStyle = rgb(hc, 0.3); x.fill(path); x.restore();
+    }
     x.save(); x.clip(path);
     let g = x.createLinearGradient(0, -100, 0, 104);
     g.addColorStop(0, rgb(hc, 0.78)); g.addColorStop(0.22, rgb(hc, 1.06)); g.addColorStop(0.55, rgb(hc, 1.0)); g.addColorStop(1, rgb(hc, 0.7));
@@ -253,7 +255,7 @@
     // string retainer (Fender round tree on the D/G strings, Music Man bar) - chrome, sitting on the strings
     if ((m === "fender" || m === "musicman") && pegs.length >= 4 && !o.skipStrings) {
       const nn = pegs.length, a = pegs[nn - 2], b = pegs[nn - 1];
-      const tx = m === "fender" ? 150 : 128;
+      const tx = m === "fender" ? 118 : 128;
       const yAt = (p) => { const y0 = ys[p.s], ey = p.y - p.side * 7.4; return y0 + (ey - y0) * clamp(tx / p.x, 0, 1); };
       if (a.side < 0 && b.side < 0 && b.x > tx && a.x > tx) {
         const ya = yAt(a), yb = yAt(b), cy = (ya + yb) / 2;
@@ -293,7 +295,7 @@
     // 4.9: the whole headstock + tuning keys drawn at 0.74 about the nut so the keys never clip on the panel edges;
     // string positions are pre-scaled so the strings still meet the nut exactly
     const HK = 0.78; x.scale(HK, HK);
-    paintHead(x, { model: m, n: n, color: hc, ys: ys.map((v) => v / HK), gauge: gauge.map((v) => v / HK) });
+    paintHead(x, { model: m, n: n, color: hc, ys: ys.map((v) => v / HK), gauge: gauge.map((v) => v / HK), flat: true });
     x.restore(); x.restore();
     cache.bot = { c: c, x0: X0, w: w }; cache.botKey = key;
     return cache.bot;

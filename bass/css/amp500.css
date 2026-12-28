@@ -793,6 +793,34 @@ html.portrait #btn-tuner-play {
 @media (orientation: landscape) {
   #btn-rewind-top { bottom: calc(40% + 6px); }
 }
+@media (orientation: landscape) and (max-height: 430px) {
+  #view-play.on { padding-bottom: 6px; box-sizing: border-box; }
+  #view-play .stage-row { min-height: 0 !important; }
+  #view-play .slim-rail { height: 28px; min-height: 28px; max-height: 28px; }
+  #view-play .transport.slim-bot {
+    height: 34px;
+    min-height: 34px;
+    max-height: 34px;
+    padding-bottom: 0;
+  }
+  #view-play .slim-bot .pill,
+  #view-play .slim-bot .learn-tog,
+  #view-play .slim-bot .round { height: 26px; }
+  #view-play .slim-bot .round { width: 28px; height: 28px; }
+  #view-play .mode-pill .learn-tog { height: 22px; }
+  #view-play .learn-bar.slim-learn {
+    height: 24px;
+    min-height: 24px;
+    max-height: 24px;
+    padding-top: 1px;
+    padding-bottom: max(3px, env(safe-area-inset-bottom));
+  }
+  #view-play .learn-bar.slim-learn .learn-tog {
+    height: 18px;
+    min-width: 46px;
+    font-size: 9px;
+  }
+}
 .rewind-hold.on {
   color: #fff;
   border-color: #ff3b4a;

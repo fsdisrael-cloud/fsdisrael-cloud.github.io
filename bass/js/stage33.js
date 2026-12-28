@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.3.0", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.3.1", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -387,7 +387,8 @@
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4;
-        if (Math.max(Mk[i], Mk[i + 1], Mk[i + 2], Hd ? Hd[i] : 0) > 36) solid[y * w + x] = 1;
+        /* Photo headstock is replaced by the painted maple head. Keep it out of the solid mask so its dark rim cannot peek past the new silhouette. */
+        if (Math.max(Mk[i], Mk[i + 1], Mk[i + 2]) > 36) solid[y * w + x] = 1;
       }
     }
     /* Close only short mask gaps, such as pickup holes. Wide backdrop gaps stay open.
@@ -433,7 +434,9 @@
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const p = y * w + x, i = p * 4;
-        const cover = Math.max(Mk[i], Mk[i + 1], Mk[i + 2], Hd ? Hd[i] : 0) / 255;
+        const cover = Math.max(Mk[i], Mk[i + 1], Mk[i + 2]) / 255;
+        const photoHead = Hd && Hd[i] > 36 && cover <= 0.14;
+        if (photoHead) { d[i + 3] = 0; continue; }
         if (!outside[p]) {
           if (cover <= 0.14 && orig) { d[i] = orig[i]; d[i + 1] = orig[i + 1]; d[i + 2] = orig[i + 2]; }
           continue;
@@ -1579,7 +1582,9 @@
     for (let p = 0; p < 2; p++) {
       const panel = p ? "bot" : "top";
       for (let i = 0; i < NS; i++) {
-        if (only === -1) { if (!p) continue; } else if (only != null && (p || i !== only)) continue;
+        if (only === -1) { if (!p) continue; }
+        else if (only === -2) { if (p) continue; }
+        else if (only != null && (p || i !== only)) continue;
         const y0 = p ? BOT + G.syB[i] : G.syT[i];
         const x0 = p ? 0 : G.bridgeT, x1 = p ? G.nut + 2 : W;
         const th = (p ? G.thB[i] : G.thT[i]);
@@ -2835,7 +2840,12 @@
       if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
       ctx.restore();
       setStage();
-      drawStrings(t, mot.rest ? null : o.note, null);
+      /* Body strip draws only the body strings. Neck-panel strings use a different Y
+         and, under the body camera, land on the brick below the bass. */
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-40, -8, W + 80, TH + 8); ctx.clip();
+      drawStrings(t, mot.rest ? null : o.note, -2);
+      ctx.restore();
       ctx.save(); setStage();
       ctx.beginPath(); ctx.rect(-40, -140, W + 80, TH + 160); ctx.clip();
       if (mix < 0.98) { ctx.globalAlpha = 1; drawPluckAlpha(t, dt, notes, o.beat || 0.5, 1 - mix); }

@@ -1,4 +1,4 @@
-/* X-BASS 5.3.0: anatomical GL hands, natural nails, unclipped fretting fingers, true pick grip. */
+/* X-BASS 5.3.1: anatomical GL hands, natural nails, unclipped fretting fingers, true pick grip. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -997,8 +997,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.3.0"),
-      loader.loadAsync("assets/hands/right.glb?v=5.3.0")
+      loader.loadAsync("assets/hands/left.glb?v=5.3.1"),
+      loader.loadAsync("assets/hands/right.glb?v=5.3.1")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
