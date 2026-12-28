@@ -770,6 +770,38 @@ html.portrait #btn-tuner-play {
   z-index: 1;
 }
 .stage-host { position: absolute; inset: 0; overflow: hidden; }
+.rewind-hold {
+  position: absolute;
+  left: 6px;
+  right: auto;
+  z-index: 8;
+  min-width: 52px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #c5ced8;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #2a3038, #12151a);
+  color: #e8eef6;
+  font: 800 11px/28px "Avenir Next", "Segoe UI", sans-serif;
+  letter-spacing: .04em;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 1px rgba(225,6,28,.28);
+  pointer-events: auto;
+  touch-action: none;
+}
+#btn-rewind-top { top: auto; bottom: calc(47% + 8px); }
+#btn-rewind-bot { top: auto; bottom: 8px; }
+@media (orientation: landscape) {
+  #btn-rewind-top { bottom: calc(40% + 6px); }
+}
+.rewind-hold.on {
+  color: #fff;
+  border-color: #ff3b4a;
+  box-shadow: 0 0 10px rgba(225,6,28,.55), inset 0 0 0 1px #ff3b4a;
+}
+#btn-slow47.on {
+  color: #fff !important;
+  box-shadow: 0 0 10px rgba(225,6,28,.55), inset 0 0 0 1px #ff3b4a;
+}
 html.portrait #view-play .top-band.slim-top,
 #view-play .top-band.slim-top {
   flex-wrap: nowrap !important;

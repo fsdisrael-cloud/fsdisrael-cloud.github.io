@@ -43,8 +43,10 @@
     look = look || {};
     // 4.1: with no neck colour picked the headstock is the model's real natural wood (maple / dark satin / walnut-maple)
     const NAT = { fender: "#d8a45e", musicman: "#d39c58", ibanez: "#4a3426", rick: "#c98c4e" };
-    const body = look.body || "#8f1828", neck = look.neck || "#343840";
-    return hex(look.matchHead ? (look.body || look.neck || body) : neck) || [162, 168, 176];
+    const m = model();
+    if (m === "fender" && !look.neck && !look.matchHead) return hex(NAT.fender);
+    const body = look.body || "#8f1828", neck = look.neck || NAT[m] || "#d8a45e";
+    return hex(look.matchHead ? (look.body || look.neck || body) : neck) || hex(NAT.fender);
   }
   const HW = { chrome: ["#f7f9fc", "#c9cfd8", "#7d858f", "#3a4048"], black: ["#8a8f98", "#3b3f46", "#1d2026", "#08090b"] };
   function hwOf(m) { return m === "ibanez" ? HW.black : HW.chrome; }
@@ -209,6 +211,16 @@
     x.lineWidth = 3.5; x.strokeStyle = "rgba(0,0,0,.22)"; x.save(); x.translate(1.5, 2); x.stroke(path); x.restore();
     x.translate(-1.2, -1.6); x.lineWidth = 2.4; x.strokeStyle = m === "ibanez" ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.42)"; x.stroke(path);
     x.restore();
+    if (m === "fender") {
+      x.save();
+      x.fillStyle = "rgba(42, 24, 12, .82)";
+      x.font = "700 15px Georgia, 'Times New Roman', serif";
+      x.textAlign = "center";
+      x.fillText("Fender", 168, -18);
+      x.font = "600 9px Georgia, 'Times New Roman', serif";
+      x.fillText("JAZZ BASS", 168, -6);
+      x.restore();
+    }
     // outer edge thickness (the headstock's side wall catches a thin dark line below / right)
     if (m === "rick") {
       // classic white triangular truss-rod cover with two screws
@@ -280,7 +292,7 @@
     if (m === "rick") x.scale((1600 - G.nut - 30) / 300, 1);
     // 4.9: the whole headstock + tuning keys drawn at 0.74 about the nut so the keys never clip on the panel edges;
     // string positions are pre-scaled so the strings still meet the nut exactly
-    const HK = 0.74; x.scale(HK, HK);
+    const HK = 0.78; x.scale(HK, HK);
     paintHead(x, { model: m, n: n, color: hc, ys: ys.map((v) => v / HK), gauge: gauge.map((v) => v / HK) });
     x.restore(); x.restore();
     cache.bot = { c: c, x0: X0, w: w }; cache.botKey = key;

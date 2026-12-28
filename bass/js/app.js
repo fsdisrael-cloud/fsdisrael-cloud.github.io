@@ -1203,7 +1203,7 @@
     armClockWatch();
   }
   function armClockWatch() {
-    clearTimeout(armClockWatch.t);
+    if (armClockWatch.t) return;
     const started = mediaTimeRaw();
     armClockWatch.t = setTimeout(function () {
       if (!state.source || state.source.type !== "yt" || chartFallback) return;
@@ -1211,10 +1211,15 @@
       let st = -1, nowT = 0;
       try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1; } catch (e) {}
       try { nowT = mediaTimeRaw(); } catch (e) {}
-      if (st === 1 && nowT > started + 0.35) { hideTapAudio(); lockSongClock(); return; }
+      armClockWatch.t = 0;
+      if (st === 1 && nowT > started + 0.2) { hideTapAudio(); lockSongClock(); armClockWatch.tries = 0; return; }
       if (chartFallback) return;
+      /* Keep a starting YouTube clock, but do not let later play retries cancel this watch. */
+      armClockWatch.tries = (armClockWatch.tries || 0) + 1;
+      if ((st === 1 || st === 3) && armClockWatch.tries < 3) { armClockWatch(); return; }
+      if (armClockWatch.tries < 2) { armClockWatch(); return; }
       startChartFallback();
-    }, 420);
+    }, 1600);
   }
   function hideTapAudio() {
     const el = $("tap-audio-badge");
@@ -1480,7 +1485,7 @@
   function latency() { const p = window.XBassPrefs33; return p && isFinite(+p.latency) ? (+p.latency) / 1000 : 0; }
   function noteScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }
   function firstBeatT() { return state.track && state.track.length ? state.track[0].t : 0; }
-  function lyricScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.lyricOffset); }
+  function lyricScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }
   function seekTo(sec, soft) {
     const dest = Math.max(0, sec);
     seekHold = { t: dest, at: performance.now() };
@@ -1709,7 +1714,7 @@
           XBassSynth40.slide(open + prevFret, midi, { string: str, dur: Math.min(0.18, Math.abs(fret - prevFret) * 0.028), vel: n.tq && n.tq.lg === "slide" ? 0.55 : 0.34 });
         }
         synthLastFret[str] = fret;
-        XBassSynth40.pluck(midi, { string: str, dur: dur / (state.speed || 1), vel: (n.accent ? 1 : 0.85) * (songAudible() ? 0.42 : 1), tech: tech });
+        XBassSynth40.pluck(midi, { string: str, dur: dur / (state.speed || 1), vel: (n.accent ? 1 : 0.92) * (songAudible() ? 0.96 : 1), tech: tech });
       }
     }
     synthPrevT = noteT;
@@ -1846,6 +1851,7 @@
     }
   }
   function tick(dt, now) {
+    tickRewindReplay();
     holdLoop();
     if (!state.source && freeRun) freeTime += dt * (state.speed || 1);
     const noteT = noteScore();
@@ -3373,14 +3379,81 @@
   }
   function toggleSlow() {
     const cur = state.speed || 1;
-    let next = 0.75;
-    if (Math.abs(cur - 1) < 0.02) next = 0.75;
-    else if (Math.abs(cur - 0.75) < 0.02) next = 0.5;
-    else next = 1;
+    const next = cur < 0.99 ? 1 : 0.5;
     state.slow47 = next < 0.99;
-    if (next < 0.99 && (!state.speedBefore47 || state.speedBefore47 < 0.99)) state.speedBefore47 = 1;
+    state.speedBefore47 = 1;
     setSpeedUI(next);
     paintToggles();
+  }
+  const rewindHold = { top: null, bot: null, origin: null, until: 0, rate: 1 };
+  function rewindButton(which) {
+    return $(which === "top" ? "btn-rewind-top" : "btn-rewind-bot");
+  }
+  function paintRewind(which, text) {
+    const b = rewindButton(which);
+    if (!b) return;
+    const lab = b.querySelector("span") || b;
+    lab.textContent = text || "HOLD";
+    b.classList.toggle("on", !!text);
+  }
+  function beginRewind(which, ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    const now = mediaTime();
+    rewindHold[which] = { at: performance.now(), origin: now };
+    if (rewindHold.origin == null) rewindHold.origin = now;
+    paintRewind(which, "-0.0s");
+    clearInterval(beginRewind.t);
+    beginRewind.t = setInterval(function () {
+      const hold = rewindHold[which];
+      if (!hold) return;
+      const back = Math.max(0, (performance.now() - hold.at) / 1000);
+      const dest = Math.max(0, hold.origin - back);
+      paintRewind(which, "-" + back.toFixed(1) + "s");
+      seekTo(dest, true);
+    }, 80);
+  }
+  function endRewind(which) {
+    const hold = rewindHold[which];
+    if (!hold) return;
+    clearInterval(beginRewind.t);
+    rewindHold[which] = null;
+    paintRewind(which, "");
+    const back = Math.max(0.15, (performance.now() - hold.at) / 1000);
+    const dest = Math.max(0, hold.origin - back);
+    rewindHold.origin = hold.origin;
+    rewindHold.rate = state.speed || 1;
+    rewindHold.until = hold.origin;
+    seekTo(dest, false);
+    state.speedBefore47 = rewindHold.rate;
+    setSpeedUI(0.5);
+    state.slow47 = true;
+    paintToggles();
+    if (!mediaPlaying) togglePlayRaw();
+  }
+  function tickRewindReplay() {
+    if (rewindHold.until == null || rewindHold.origin == null) return;
+    if (rewindHold.top || rewindHold.bot) return;
+    if (mediaTime() + 0.02 < rewindHold.until) return;
+    const rate = rewindHold.rate || 1;
+    rewindHold.until = 0;
+    rewindHold.origin = null;
+    setSpeedUI(rate);
+    state.slow47 = rate < 0.99;
+    paintToggles();
+  }
+  function bindRewind(id, which) {
+    const b = $(id);
+    if (!b || b.dataset.bound) return;
+    b.dataset.bound = "1";
+    const down = function (e) {
+      try { b.setPointerCapture(e.pointerId); } catch (err) {}
+      beginRewind(which, e);
+    };
+    const up = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } endRewind(which); };
+    b.addEventListener("pointerdown", down);
+    b.addEventListener("pointerup", up);
+    b.addEventListener("pointercancel", up);
+    b.addEventListener("lostpointercapture", up);
   }
   function toggleZoom() { state.zoom47 = !state.zoom47; paintToggles(); }
   function persistHands() {
@@ -3849,6 +3922,8 @@
     bindSyncTap("btn-focus-b", () => setFocusEdge("b"));
     bindSyncTap("btn-zoom47", toggleZoom);
     bindSyncTap("btn-slow47", toggleSlow);
+    bindRewind("btn-rewind-top", "top");
+    bindRewind("btn-rewind-bot", "bot");
     bindSyncTap("btn-pick47", togglePick);
     bindSyncTap("btn-finger47", function () { setPlayMode("finger"); });
     bindSyncTap("btn-slap47", toggleSlap);
