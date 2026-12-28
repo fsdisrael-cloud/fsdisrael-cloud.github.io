@@ -1,4 +1,4 @@
-/* X-BASS 5.3.3: anatomical GL hands, natural nails, unclipped fretting fingers, true pick grip. */
+/* X-BASS 5.3.4: anatomical GL hands, natural nails, unclipped fretting fingers, true pick grip. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -249,6 +249,8 @@
   function resetPose(side, bones) {
     Object.keys(bones).forEach((name) => {
       if (restQ[side][name]) bones[name].quaternion.copy(restQ[side][name]);
+      /* Thicker adult fingers: widen across the bone, keep length unchanged. */
+      if (/finger|thumb/.test(name) && bones[name]) bones[name].scale.set(1.14, 1, 1.14);
     });
   }
 
@@ -997,8 +999,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.3.3"),
-      loader.loadAsync("assets/hands/right.glb?v=5.3.3")
+      loader.loadAsync("assets/hands/left.glb?v=5.3.4"),
+      loader.loadAsync("assets/hands/right.glb?v=5.3.4")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -2276,6 +2278,12 @@
     curlIdlePluckFingers(hand, fit, dpr, other);
     seatThumbBones(hand, thumb);
     if (tipBone) aimFingerTo(hand, work, strike);
+    if (tipBone) {
+      const tip = worldOf(tipBone);
+      hand.root.position.y += strike.y - tip.y;
+      hand.root.updateMatrixWorld(true);
+      aimFingerTo(hand, work, strike);
+    }
     window.__handDbg = window.__handDbg || {};
     const tip = tipBone ? worldOf(tipBone) : null;
     window.__handDbg.pluck = {
@@ -2698,7 +2706,7 @@
     const palmZ = worldOf(hand.bones.wrist).z;
     /* Comfortable grips let the tip peek over the top edge. Stretches tuck it behind the neck. */
     const peek = showPeek
-      ? vec(peekX, top.y + Math.max(36, scale * 0.028), Math.max(46, palmZ + 14))
+      ? vec(peekX, top.y + Math.max(10, scale * 0.012), Math.max(46, palmZ + 14))
       : vec(peekX, top.y - Math.max(10, scale * 0.008), Math.max(28, palmZ + 4));
     for (let i = 0; i < 20; i++) {
       const tip = worldOf(hand.bones["thumb-tip"]);
@@ -2794,7 +2802,7 @@
     hand.compactFret=compact;
     const wide=compact ? false : (grip.wide || multi);
     /* Comfortable lower-fret grips let the thumb peek over the neck; stretches and G-string reaches tuck it. */
-    const peek=pressing&&!wide&&fret>0&&fret<=7&&string<=2;
+    const peek=pressing&&!wide&&fret>0&&fret<=7;
     const toWorld=(x,y,z)=>{
       const q=stageToWorld(fit,dpr,x,y,host.clientWidth,host.clientHeight);
       return vec(q.x,q.y,z||0);
@@ -2922,7 +2930,7 @@
       const mid=rel("middle-finger-phalanx-proximal");
       /* Wrist stays below the neck so arched fingers remain visible on the strings. */
       /* Drop the wrist so the fingers have to arch over the fret instead of lying flat. */
-      wristY=toWorld(0,neckBot+(portrait?(pressing ? 48 : 18):(view.landscapeSplit?16:14)),0).y-mid.y;
+      wristY=toWorld(0,neckBot+(portrait?(pressing ? 48 : 18):(view.landscapeSplit?2:14)),0).y-mid.y;
     }else{
       // Drop the wrist so a stretch still arches onto the string instead of lying flat across the frets.
       const mid=rel("middle-finger-phalanx-proximal");
@@ -3095,25 +3103,32 @@
 
     if (view.landscapeSplit) {
       const clip = fit.clip;
-      const knuckle = hand.bones[CHAINS[FINGERS[0]][1]];
-      if (knuckle) {
-        const knuckleCss = host.clientHeight / 2 - worldOf(knuckle).y;
-        const limit = clip[1] + clip[3] - 8;
-        if (knuckleCss > limit) {
-          hand.root.position.y += knuckleCss - limit;
-          hand.root.updateMatrixWorld(true);
-          if (targets) {
+      let lowest = -Infinity;
+      FINGERS.forEach((f) => {
+        const tipBone = hand.bones[CHAINS[f][4]];
+        if (!tipBone) return;
+        lowest = Math.max(lowest, host.clientHeight / 2 - worldOf(tipBone).y);
+      });
+      /* Tip bones sit above the rendered fingertip mesh, so keep extra room above the strip edge. */
+      const limit = clip[1] + clip[3] - 64;
+      if (lowest > limit) {
+        hand.root.position.y += lowest - limit;
+        hand.root.updateMatrixWorld(true);
+        if (targets) {
+          settleFretFingers(hand, targets, wide);
+          if (pressing && targets[idx]) {
+            const tipBone = hand.bones[CHAINS[FINGERS[idx]][4]];
+            const got = worldOf(tipBone);
+            hand.root.position.x += targets[idx].x - got.x;
+            hand.root.position.y += Math.min(0, targets[idx].y - got.y);
+            hand.root.updateMatrixWorld(true);
             settleFretFingers(hand, targets, wide);
-            if (pressing && targets[idx]) {
-              const tipBone = hand.bones[CHAINS[FINGERS[idx]][4]];
-              const got = worldOf(tipBone);
-              hand.root.position.x += targets[idx].x - got.x;
-              hand.root.position.y += targets[idx].y - got.y;
-              hand.root.updateMatrixWorld(true);
-              settleFretFingers(hand, targets, wide);
-            }
           }
         }
+        const topEdge = stageToWorld(fit, dpr, 0, view.BOT + G.boardTopB, host.clientWidth, host.clientHeight);
+        const botEdge = stageToWorld(fit, dpr, 0, view.BOT + G.boardBotB, host.clientWidth, host.clientHeight);
+        const nutEdge = stageToWorld(fit, dpr, G.nut, view.BOT, host.clientWidth, host.clientHeight);
+        cradleFrettingThumb(hand, topEdge, botEdge, nutEdge, scale, peek);
       }
     }
     window.__xbassFretTips=FINGERS.map(f=>{
@@ -3559,7 +3574,7 @@
 
     const metal = P.metal === "gold" ? 0xd4af62 : P.metal === "black" ? 0x30343b : 0xdce3ec;
     hand.metalMat.color.setHex(metal);
-    hand.ringMeshes.forEach(r => { r.visible = !!P.rings && r.userData.female === female; });
+    hand.ringMeshes.forEach(r => { r.visible = false; });
     hand.bracelet.visible = !!P.bracelet;
 
     const TT = window.XBassTat37, tat = P.tat || (TT && TT.DEF) || {};
@@ -3692,11 +3707,9 @@
     const nails = hand.polished ? hand.femaleNails : hand.naturalNails;
     if (!nails) return;
     /* Fitted plates are already parented to the distal bones. Keep those, and never swap in spheres. */
-    nails.forEach((nail, fi) => {
+    nails.forEach((nail) => {
       if (!nail) return;
-      if (fi === 0 && hand.side === "left" && hand.hideThumbNail) { nail.visible = false; return; }
-      nail.visible = true;
-      nail.renderOrder = 8;
+      nail.visible = false;
     });
     return;
     if (!hand.tipNailGeo) {
@@ -3860,9 +3873,7 @@
         m.updateMatrixWorld(true);
       });
     }
-    hand.femaleNails.forEach((n, i) => {
-      n.visible = !!hand.polished && !(i === 0 && hand.side === "left" && hand.hideThumbNail);
-    });
+    hand.femaleNails.forEach((n) => { n.visible = false; });
     if (hand.side === "left" && hand.femaleNails && hand.femaleNails[0] && hand.bones && hand.bones["thumb-tip"]) {
       const tip = worldOf(hand.bones["thumb-tip"]);
       if (tip.z < 8) hand.femaleNails[0].visible = false;
@@ -3870,8 +3881,8 @@
     hand.nails.forEach(n => { n.visible = false; });
     hand.hidePolish = !!hand.polished;
     hand.naturalNails.forEach((n,i)=>{
-      n.visible=!hand.polished && !(i===0 && hand.side==="left" && hand.hideThumbNail);
-      if (n.visible && n.material) {
+      n.visible = false;
+      if (n.material) {
         n.material.depthTest = true;
         n.material.depthWrite = true;
         n.material.color.set(0xc99680);

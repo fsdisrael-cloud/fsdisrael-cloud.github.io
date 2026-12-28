@@ -458,7 +458,7 @@
     const y = GEO.boardY, h = GEO.boardH, left = GEO.boardL;
     board.appendChild(svg("rect", { x: left, y: y, width: GEO.nut - left + 6, height: h, rx: 16, fill: "url(#wood)" }));
     board.appendChild(svg("rect", { x: left + 7, y: y + 8, width: GEO.nut - left - 10, height: h - 16, rx: 10, fill: "none", stroke: "#f8efdf", "stroke-width": 4 }));
-    for (let n = 0; n <= 24; n++) {
+    for (let n = 0; n <= 20; n++) {
       const x = fretX(n);
       if (x < left + 8) break;
       board.appendChild(svg("line", {
@@ -472,7 +472,7 @@
         }));
       }
     }
-    [3, 5, 7, 9, 15, 17, 19, 21].forEach((n) => {
+    [3, 5, 7, 9, 15, 17, 19].forEach((n) => {
       const x = (fretX(n) + fretX(n - 1)) / 2;
       if (x < left) return;
       board.appendChild(svg("circle", { cx: x, cy: y + h / 2, r: 8, fill: "#fffdf8" }));
@@ -2921,7 +2921,7 @@
     while (root.firstChild) root.removeChild(root.firstChild);
     const P = window.XBassPrefs33 || {};
     const mode = P.notation || "std";
-    const INK = "#eef2f8", LINE = "rgba(196,206,224,.55)", NOW = "#ff3448";
+    const INK = "#eef2f8", LINE = "rgba(226,234,246,.94)", NOW = "#ff3448";
     const beat = 60 / (state.bpm || 96);
     const t0 = score - (PLAYHEAD + 28) / PPS;
     const t1 = score + (w - PLAYHEAD) / PPS + 0.45;
@@ -2945,7 +2945,7 @@
       return;
     }
     const rawFrame = state.staffFrame || grooveFrame();
-    const shortRail = h < 48;
+    const shortRail = h < 36;
     const frame = shortRail ? { lo: -4, hi: 12, shift: rawFrame.shift || 0 } : rawFrame;
     const top = shortRail ? 10 : (mode === "both" ? 10 : 12);
     const bottom = shortRail ? h - 6 : (mode === "both" ? h - 22 : h - 12);
@@ -2954,7 +2954,7 @@
     const sp = shortRail ? 3.4 : step * 2;
     XBassScore.LINES.forEach((line) => {
       const y = yFor(line);
-      root.appendChild(svg("line", { class: "staff-line", "data-line": String(line), x1: 4, y1: y.toFixed(2), x2: w, y2: y.toFixed(2), stroke: LINE, "stroke-width": 1.1 }));
+      root.appendChild(svg("line", { class: "staff-line", "data-line": String(line), x1: 2, y1: y.toFixed(2), x2: w - 2, y2: y.toFixed(2), stroke: LINE, "stroke-width": 1.7 }));
     });
     if (!renderStaff.key || renderStaff.keyFor !== state.track) {
       renderStaff.key = keyOf(state.track && state.track.length ? state.track : notes);
