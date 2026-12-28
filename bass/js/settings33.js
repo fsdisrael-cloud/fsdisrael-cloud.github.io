@@ -6,7 +6,7 @@
     sex: "female", tats: true, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "none", gloss: true, finish: "", skin: 1, hand: "right",
     strings: 4, strAuto: true, hs: "fender", rings: false, bracelet: false, metal: "silver", tat: null, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
-    mix: 1, overlay: true, latency: 0, bassAudio: true, bassFinish: "shell",
+    mix: 1, overlay: true, latency: 0, bassAudio: true, synthOverSong: false, bassFinish: "shell",
     ampTone: "vintage", songVol: 1, bassVol: 1
   };
   const AMP_TONES = {
@@ -117,7 +117,7 @@
     body: [["", "#f4a7bf"], ["#17171b", 0], ["#f1f1f1", 0], ["#1d3f8f", 0], ["#b3121b", 0], ["#1f6b4a", 0]],
     guard: [["", "#f2f0ec"], ["#121318", 0], ["#f3efe4", 0], ["#c8a24a", 0], ["#3a6fd8", 0], ["#b3121b", 0]],
     neck: [["", "#949aa4"], ["#2c1f18", 0], ["#c89a5b", 0], ["#3a2c25", 0], ["#8d939c", 0], ["#e7d3a8", 0]],
-    theme: [["", "#d6a41c"], ["#1d4ed8", 0], ["#0a0a0d", 0], ["#2a1740", 0], ["#10301f", 0], ["#3a1018", 0], ["#14343f", 0]]
+    theme: [["", "#181c22"], ["#1d4ed8", 0], ["#0a0a0d", 0], ["#2a1740", 0], ["#10301f", 0], ["#3a1018", 0], ["#14343f", 0]]
   };
   function swRow(name, label) {
     const cur = P[name] || "";
@@ -241,7 +241,7 @@
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
       '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.3.1 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.3.2 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="play-go" data-tuner="1">TUNER</button>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +
@@ -286,7 +286,7 @@
       row("Bass strings", seg("strings", [["auto", autoLbl()], [4, "4"], [5, "5"], [6, "6"]], P.strAuto !== false ? "auto" : P.strings), '<span id="s3-strsub">' + strSub() + "</span>") +
       row("Notation", seg("notation", [["std", "Std"], ["tab", "Tab"], ["both", "Both"]], P.notation)) +
       '<div class="s3-tri">' + mini("Lyrics", "lyrics") + mini("Fingers", "numbers") + mini("Glow", "glow") + "</div>" +
-      '<div class="s3-tri">' + mini("Metronome", "metronome") + mini("Video", "overlay") + mini("Bass synth", "bassAudio") + "</div>" +
+      '<div class="s3-tri">' + mini("Metronome", "metronome") + mini("Video", "overlay") + mini("Synth Bass", "synthOverSong") + "</div>" +
       row("4-Beat Count-In", seg("countIn", [[0, "OFF"], [1, "ON"]], (P.countIn | 0) > 0 ? 1 : 0), "Hi-hat count before bar 1 in Learn") +
       '<div class="s3-lbl">Mix Balance</div>' +
       mixRow("Song Volume", "songVol", P.songVol) +

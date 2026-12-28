@@ -12,8 +12,8 @@
   function hex(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; }
   function rgb(c, k, a) { return "rgba(" + c.map((v) => Math.max(0, Math.min(255, Math.round(v * k)))).join(",") + "," + (a == null ? 1 : a) + ")"; }
   function model() { return window.XBassHead38 ? XBassHead38.model() : "fender"; }
-  // the photo already carries a perfect 4-string Fender P/J: repaint only when the maker or string count differs
-  function wants(n) { return model() !== "fender" || n !== 4; }
+  // Default Fender body is a Jazz Bass: always repaint the photo P/J as two straight single-coils.
+  function wants(n) { return true; }
   let noise = null;
   function noisePat(x) {
     if (!noise) {
@@ -89,24 +89,18 @@
   }
   function span(ys, g, a, b) { return [ys[0] - g * a, ys[ys.length - 1] + g * b]; }
   /* ---------- per-maker layouts ---------- */
+  function jazzCoil(x, ys, g, cx) {
+    const y0 = ys[0] - g * 0.70, y1 = ys[ys.length - 1] + g * 0.70, w = 52;
+    screw(x, cx, y0 - 8, 3.3, true);
+    screw(x, cx, y1 + 8, 3.3, true);
+    blackBody(x, cx - w / 2, y0, w, y1 - y0, 7);
+    ys.forEach((sy) => { pole(x, cx - 11, sy, 4.5); pole(x, cx + 11, sy, 4.5); });
+  }
   function fender(x, ys, g, col) {
     guard(x, new Path2D(FENDER_GUARD), col, [[786, 122], [1040, 60], [1352, 66], [792, 262]], true);
-    const n = ys.length, h = Math.ceil(n / 2);
-    const up = ys.slice(0, h), lo = ys.slice(h);
-    [[up, 873, 62], [lo, 812, 62]].forEach((q, k) => {
-      const yy = q[0]; if (!yy.length) return;
-      const y0 = yy[0] - g * 0.62, y1 = yy[yy.length - 1] + g * 0.62;
-      // mounting ears
-      [[q[1] - 9, y0 + 16], [q[1] + q[2] + 9, k ? y1 - 16 : y1 - 16]].forEach((e) => { x.fillStyle = "#131316"; x.beginPath(); x.arc(e[0], e[1], 7, 0, 7); x.fill(); screw(x, e[0], e[1], 3.4, true); });
-      blackBody(x, q[1], y0, q[2], y1 - y0, 9);
-      yy.forEach((sy) => { pole(x, q[1] + q[2] / 2, sy - g * 0.2, 5.2); pole(x, q[1] + q[2] / 2, sy + g * 0.2, 5.2); });
-    });
-    // 4.6: the J is the BRIDGE pickup on a real P/J (~1.9" before the P's D/G coil, on the body just off the guard edge)
-    const JX = 718, y0 = Math.min(107, ys[0] - g * 0.95), y1 = ys[n - 1] + g * 0.8;
-    blackBody(x, JX - 32, y0, 64, y1 - y0, 9);
-    [[JX, y0 - 7]].forEach((e) => screw(x, e[0], e[1], 3.6, true));
-    [[JX - 37, (y0 + y1) / 2 - g * 0.6], [JX + 37, (y0 + y1) / 2 + g * 0.6]].forEach((e) => screw(x, e[0], e[1], 3.4, true));
-    ys.forEach((sy) => { pole(x, JX - 13, sy, 5); pole(x, JX + 13, sy, 5); });
+    /* Straight Jazz Bass pair: bridge coil just off the bridge, neck coil toward the heel. */
+    jazzCoil(x, ys, g, 704);
+    jazzCoil(x, ys, g, 1112);
   }
   function musicman(x, ys, g, col) {
     const p = new Path2D("M640,330 C600,262 590,150 626,84 C652,38 712,20 790,18 C880,16 990,26 1090,22 C1170,20 1236,24 1282,46 C1322,66 1336,104 1326,150 C1318,190 1302,250 1296,330 Z");
@@ -151,8 +145,9 @@
   function draw(ctx, o) {
     const m = model(), n = o.n, G = o.G;
     if (!wants(n)) return false;
-    const col = hex(o.look.guard) || ((!o.look.body && (!o.look.bassFinish || o.look.bassFinish === "shell")) ? [43,46,53] : hex(DEFG[m]));
-    const key = [m, n, col.join(","), G.syT.map((v) => v.toFixed(1)).join(","), !!neckMask].join("|");
+    const shell = !o.look.body && (!o.look.bassFinish || o.look.bassFinish === "shell");
+    const col = hex(o.look.guard) || (m === "fender" && shell ? [242, 241, 236] : (shell ? [43,46,53] : hex(DEFG[m])));
+    const key = [m, n, col.join(","), G.syT.map((v) => v.toFixed(1)).join(","), !!neckMask, "jazz"].join("|");
     if (!cache.c || cache.key !== key) {
       const c = cache.c || document.createElement("canvas"); c.width = (X1 - X0) * SS; c.height = o.TH * SS;
       const x = c.getContext("2d"); x.setTransform(SS, 0, 0, SS, -X0 * SS, 0); x.clearRect(X0, 0, X1 - X0, o.TH);
