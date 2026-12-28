@@ -249,8 +249,6 @@
   function resetPose(side, bones) {
     Object.keys(bones).forEach((name) => {
       if (restQ[side][name]) bones[name].quaternion.copy(restQ[side][name]);
-      /* Thicker adult fingers: widen across the bone, keep length unchanged. */
-      if (/finger|thumb/.test(name) && bones[name]) bones[name].scale.set(1.14, 1, 1.14);
     });
   }
 
@@ -2220,21 +2218,18 @@
     const low = stageToWorld(fit, dpr, 980, G.syT[Math.min(3, G.syT.length - 1)], host.clientWidth, host.clientHeight);
     const names = ["ring", "pinky"];
     if (idleFinger && names.indexOf(idleFinger) < 0) names.unshift(idleFinger);
-    const palm = hand.bones.wrist ? worldOf(hand.bones.wrist) : null;
     names.forEach((finger, n) => {
       const knuckleBone = hand.bones[CHAINS[finger][1]];
       const tipBone = hand.bones[CHAINS[finger][4]];
       if (!knuckleBone || !tipBone) return;
       const knuckle = worldOf(knuckleBone);
       const tip = worldOf(tipBone);
-      /* Ring and pinky curl inward and down toward the palm, never sideways off the left of the hand. */
-      const palmX = palm ? palm.x : knuckle.x + 16;
-      const goal = vec(palmX + (finger === "pinky" ? 6 : 2), knuckle.y - 14, 50);
-      for (let k = 0; k < 4; k++) {
-        aimFingerTo(hand, finger, goal);
-        const curled = worldOf(tipBone);
-        if (curled.x >= knuckle.x - 1 && curled.y < knuckle.y - 2) break;
-      }
+      /* Idle fingers stay curled by the palm and never hang past the lowest string. */
+      const tucked = tip.y > knuckle.y - 6 && tip.y > low.y + 8;
+      if (finger !== idleFinger && tucked) return;
+      if (finger === idleFinger && tip.y > low.y + 10 && tip.distanceTo(knuckle) < 36) return;
+      const goal = vec(knuckle.x - 4 - n * 3, Math.max(low.y + 12, knuckle.y - 14), 48);
+      aimFingerTo(hand, finger, goal);
     });
   }
 
@@ -2243,14 +2238,18 @@
     const s = clamp(string | 0, 0, G.syT.length - 1);
     const contact = stageToWorld(fit, dpr, pluckX, G.syT[s], host.clientWidth, host.clientHeight);
     const goal = vec(contact.x, contact.y, 42);
+    /* Chart walking chooses the finger. Geometry and joint signs stay on the v5.3.3 rest stroke. */
     const work = pluckFinger === "middle" ? "middle" : "index";
     const other = work === "index" ? "middle" : "index";
     /* Rest stroke follows through a little toward the next thicker string, then returns to the struck string. */
     const stroke = playing ? (work === "index" ? iMove : mMove) : 0;
     const followS = s > 0 ? s - 1 : s;
     const follow = stageToWorld(fit, dpr, pluckX, G.syT[followS], host.clientWidth, host.clientHeight);
-    /* Land on the active string. The stroke stays on that string instead of drifting toward the next one. */
-    const strike = vec(goal.x, goal.y, 42);
+    const strike = vec(
+      goal.x,
+      goal.y + (follow.y - goal.y) * (playing ? (1 - stroke) * 0.18 : 0),
+      42
+    );
     const knuckle = hand.bones[CHAINS[work][1]];
     if (knuckle) {
       const kp = worldOf(knuckle);
@@ -2261,12 +2260,9 @@
         hand.root.updateMatrixWorld(true);
       }
     }
-    /* Reach the string by curling down. Keep the fingertip under its knuckle so the finger does not melt sideways. */
-    const knuckleNow = knuckle ? worldOf(knuckle) : goal;
-    aimFingerTo(hand, work, vec(knuckleNow.x + (strike.x - knuckleNow.x) * 0.35, strike.y, 42));
+    aimFingerTo(hand, work, strike);
     const idle = stageToWorld(fit, dpr, pluckX - 16, G.syT[clamp(s + (s < 3 ? 1 : 0), 0, G.syT.length - 1)], host.clientWidth, host.clientHeight);
-    const otherKnuckle = hand.bones[CHAINS[other][1]] ? worldOf(hand.bones[CHAINS[other][1]]) : idle;
-    aimFingerTo(hand, other, vec(otherKnuckle.x, Math.min(idle.y + 6, otherKnuckle.y - 10), 40));
+    aimFingerTo(hand, other, vec(idle.x, idle.y, 40));
     curlIdlePluckFingers(hand, fit, dpr, other);
     const tipBone = hand.bones[CHAINS[work][4]];
     if (tipBone) {
@@ -2281,12 +2277,6 @@
     curlIdlePluckFingers(hand, fit, dpr, other);
     seatThumbBones(hand, thumb);
     if (tipBone) aimFingerTo(hand, work, strike);
-    if (tipBone) {
-      const tip = worldOf(tipBone);
-      hand.root.position.y += strike.y - tip.y;
-      hand.root.updateMatrixWorld(true);
-      aimFingerTo(hand, work, strike);
-    }
     window.__handDbg = window.__handDbg || {};
     const tip = tipBone ? worldOf(tipBone) : null;
     window.__handDbg.pluck = {
@@ -2326,8 +2316,8 @@
       return;
     }
     /* True bass fingerstyle: the hand hangs down from above, perpendicular to the strings. */
-    const a = view.landscapeSplit ? (tune.fingerAngle != null ? tune.fingerAngle : .18) : tune.rightAngle;
-    const Fw = vec(Math.sin(a), -Math.cos(a), view.landscapeSplit ? -.36 : -.10).normalize();
+    const a = view.landscapeSplit ? (tune.fingerAngle != null ? tune.fingerAngle : .22) : tune.rightAngle;
+    const Fw = vec(Math.sin(a), -Math.cos(a), view.landscapeSplit ? -.42 : -.10).normalize();
     let Tw = vec(Math.cos(a), Math.sin(a), 0).normalize();
     Tw.applyAxisAngle(Fw, tune.rightRoll);
     orientNatural(hand, Fw, Tw);
@@ -2343,13 +2333,13 @@
     if(view.landscapeSplit && !pickMode){
       /* Rest stroke: working fingers stay long; ring and pinky stay gently curled instead of hanging past the strings. */
       curls=[
-        [.22+.16*iMove,.54+.14*iMove,.34+.10*iMove],
-        [.22+.16*mMove,.54+.14*mMove,.34+.10*mMove],
-        [.78,1.12,.72],
-        [.86,1.18,.76]
+        [.20+.22*iMove,.50+.18*iMove,.32+.12*iMove],
+        [.20+.22*mMove,.50+.18*mMove,.32+.12*mMove],
+        [.62,1.02,.64],
+        [.70,1.08,.70]
       ];
     }
-    poseNaturalFingers(hand, curls, pickMode ? [.22, .04, -.02, -.05] : [-.04, .00, .03, .05]);
+    poseNaturalFingers(hand, curls, pickMode ? [.22, .04, -.02, -.05] : [-.08, .00, -.02, -.05]);
     if (pickMode) {
       poseNaturalThumb(hand, [[.42,.62,-.18],[.28,.70,-.22],[.16,.74,-.26]]);
     } else if (slapMode) {
@@ -2978,7 +2968,9 @@
       }
       if(!pressing)ty=sy+[2,4,6,8][i];
       /* The pressing tip bone lands on the sounding string, just behind its fret wire. */
-      if(view.landscapeSplit && pressing && active) ty=sy;
+      if(view.landscapeSplit && pressing && active) ty=sy+12;
+      /* Idle fingertips sit a little lower on the board so the pad stays under the top edge. */
+      if(view.landscapeSplit && !(pressing && active)) ty += 14;
       ty=clamp(ty, neckTop+8, neckBot-4);
       return toWorld(targetsX[i],ty,active?46:52);
     });
@@ -3197,10 +3189,13 @@
         hand.root.updateMatrixWorld(true);
         if (targets) settleFretFingers(hand, targets, wide);
       }
-      /* Final lock: the pressing fingertip stays just behind its fret wire on the sounding string. */
+      /* Shift the fretting hand down onto the board. Fret X stays locked; Y sits a little lower so the pad stays on the wood. */
+      hand.root.position.y -= 10;
+      hand.root.updateMatrixWorld(true);
+      if (targets) settleFretFingers(hand, targets, wide);
       if (pressing && hand.bones[CHAINS[FINGERS[idx]][4]]) {
         const tipBone = hand.bones[CHAINS[FINGERS[idx]][4]];
-        const lock = toWorld(XBassStage33.pressX(fret), sy, 46);
+        const lock = toWorld(XBassStage33.pressX(fret), sy + 10, 46);
         if (targets && targets[idx]) targets[idx].copy(lock);
         for (let n = 0; n < 6; n++) {
           const got = worldOf(tipBone);
@@ -3210,6 +3205,27 @@
           hand.root.updateMatrixWorld(true);
           solveFretFinger(hand, FINGERS[idx], lock, [.02, .78, 1.84], wide);
         }
+      }
+      /* Visible pads extend past the tip bone. Drop the hand until every fingertip stays under the top edge. */
+      const boardTop = stageToWorld(fit, dpr, 0, view.BOT + G.boardTopB, host.clientWidth, host.clientHeight);
+      let drop = 0;
+      FINGERS.forEach((f) => {
+        const tipBone = hand.bones[CHAINS[f][4]];
+        if (!tipBone) return;
+        const tipNow = worldOf(tipBone);
+        const over = tipNow.y - (boardTop.y - 28);
+        if (over > drop) drop = over;
+      });
+      if (drop > 0) {
+        hand.root.position.y -= drop;
+        hand.root.updateMatrixWorld(true);
+      }
+      if (pressing && hand.bones[CHAINS[FINGERS[idx]][4]]) {
+        const tipBone = hand.bones[CHAINS[FINGERS[idx]][4]];
+        const got = worldOf(tipBone);
+        const fretX = toWorld(XBassStage33.pressX(fret), sy, 46).x;
+        hand.root.position.x += fretX - got.x;
+        hand.root.updateMatrixWorld(true);
       }
     }
     window.__xbassFretTips=FINGERS.map(f=>{
