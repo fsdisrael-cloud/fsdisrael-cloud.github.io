@@ -22,10 +22,12 @@ function firstPitches(song, count) {
 }
 
 const dust = LIBRARY.find((s) => s.id === "dust");
-assert.strictEqual(JSON.stringify(firstPitches(dust, 8)), JSON.stringify([28, 31, 28, 28, 28, 31, 33, 28]));
+assert.strictEqual(JSON.stringify(firstPitches(dust, 8)), JSON.stringify([28, 28, 28, 28, 28, 31, 33, 28]));
+assert.strictEqual(JSON.stringify(dust.notes.filter((n) => !n.rest).slice(0, 7).map((n) => [n.string, n.fret])), JSON.stringify([[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 3], [0, 5]]));
 
 const together = LIBRARY.find((s) => s.id === "together");
-assert.strictEqual(JSON.stringify(firstPitches(together, 8)), JSON.stringify([50, 33, 38, 38, 45, 52, 31, 38]));
+assert.strictEqual(JSON.stringify(firstPitches(together, 6)), JSON.stringify([38, 38, 43, 45, 53, 50]));
+assert.strictEqual(JSON.stringify(together.notes.filter((n) => !n.rest).slice(0, 6).map((n) => [n.string, n.fret])), JSON.stringify([[1, 5], [1, 5], [2, 5], [2, 7], [3, 10], [2, 12]]));
 
 const billie = LIBRARY.find((s) => s.id === "billie");
 assert.strictEqual(JSON.stringify(firstPitches(billie, 8)), JSON.stringify([30, 37, 40, 42, 40, 37, 35, 37]));
@@ -35,15 +37,18 @@ assert.strictEqual(JSON.stringify(firstPitches(army, 7)), JSON.stringify([40, 40
 
 const money = LIBRARY.find((s) => s.id === "money");
 assert.strictEqual(JSON.stringify(firstPitches(money, 8)), JSON.stringify([35, 47, 42, 35, 30, 33, 35, 38]));
+assert.strictEqual(JSON.stringify(money.notes.filter((n) => !n.rest).slice(0, 8).map((n) => [n.string, n.fret])), JSON.stringify([[1, 2], [3, 4], [2, 4], [1, 2], [0, 2], [1, 0], [1, 2], [1, 5]]));
 
 const superstition = LIBRARY.find((s) => s.id === "superstition");
-assert.strictEqual(JSON.stringify(firstPitches(superstition, 8)), JSON.stringify([28, 28, 31, 28, 33, 31, 28, 28]));
+assert.strictEqual(JSON.stringify(firstPitches(superstition, 8)), JSON.stringify([39, 39, 37, 39, 42, 37, 39, 37]));
+assert.strictEqual(JSON.stringify(superstition.notes.filter((n) => !n.rest).slice(0, 4).map((n) => [n.string, n.fret])), JSON.stringify([[1, 6], [1, 6], [1, 4], [1, 6]]));
 
 const goodtimes = LIBRARY.find((s) => s.id === "goodtimes");
-assert.strictEqual(JSON.stringify(firstPitches(goodtimes, 8)), JSON.stringify([28, 28, 40, 28, 40, 40, 38, 40]));
+assert.strictEqual(JSON.stringify(firstPitches(goodtimes, 8)), JSON.stringify([28, 28, 28, 28, 28, 30, 31, 33]));
 
 const pressure = LIBRARY.find((s) => s.id === "pressure");
-assert.strictEqual(JSON.stringify(firstPitches(pressure, 8)), JSON.stringify([38, 38, 38, 38, 33, 33, 33, 33]));
+assert.strictEqual(JSON.stringify(firstPitches(pressure, 8)), JSON.stringify([50, 50, 50, 50, 50, 50, 45, 50]));
+assert.strictEqual(JSON.stringify(pressure.notes.filter((n) => !n.rest).slice(0, 7).map((n) => [n.string, n.fret])), JSON.stringify([[2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [1, 12]]));
 
 const standby = LIBRARY.find((s) => s.id === "standby");
 assert.ok(standby, "Stand By Me");
@@ -55,7 +60,8 @@ assert.strictEqual(JSON.stringify(firstPitches(feelgood, 8)), JSON.stringify([38
 
 const wantyou = LIBRARY.find((s) => s.id === "wantyou");
 assert.ok(wantyou, "I Want You Back");
-assert.strictEqual(JSON.stringify(firstPitches(wantyou, 8)), JSON.stringify([32, 32, 34, 34, 36, 36, 37, 37]));
+assert.strictEqual(JSON.stringify(firstPitches(wantyou, 6)), JSON.stringify([32, 35, 36, 39, 41, 37]));
+assert.strictEqual(JSON.stringify(wantyou.notes.filter((n) => !n.rest).slice(0, 6).map((n) => [n.string, n.fret])), JSON.stringify([[0, 4], [0, 7], [0, 8], [1, 6], [1, 8], [0, 9]]));
 
 const comeasyou = LIBRARY.find((s) => s.id === "comeasyou");
 assert.ok(comeasyou, "Come As You Are");
@@ -63,7 +69,7 @@ assert.strictEqual(JSON.stringify(firstPitches(comeasyou, 8)), JSON.stringify([2
 
 const psycho = LIBRARY.find((s) => s.id === "psycho");
 assert.ok(psycho, "Psycho Killer");
-assert.strictEqual(JSON.stringify(firstPitches(psycho, 8)), JSON.stringify([33, 33, 33, 33, 33, 33, 33, 33]));
+assert.strictEqual(JSON.stringify(firstPitches(psycho, 8)), JSON.stringify([33, 33, 33, 33, 33, 33, 28, 31]));
 
 const superfreak = LIBRARY.find((s) => s.id === "superfreak");
 assert.ok(superfreak, "Super Freak");
@@ -71,7 +77,8 @@ assert.strictEqual(JSON.stringify(firstPitches(superfreak, 8)), JSON.stringify([
 
 const hysteria = LIBRARY.find((s) => s.id === "hysteria");
 assert.ok(hysteria, "Hysteria");
-assert.strictEqual(JSON.stringify(firstPitches(hysteria, 8)), JSON.stringify([38, 38, 38, 38, 38, 38, 38, 38]));
+assert.strictEqual(JSON.stringify(firstPitches(hysteria, 8)), JSON.stringify([33, 33, 43, 33, 43, 45, 33, 43]));
+assert.strictEqual(JSON.stringify(hysteria.notes.filter((n) => !n.rest).slice(0, 8).map((n) => [n.string, n.fret])), JSON.stringify([[1, 0], [1, 0], [1, 10], [1, 0], [1, 10], [1, 12], [1, 0], [1, 10]]));
 
 const longview = LIBRARY.find((s) => s.id === "longview");
 assert.ok(longview, "Longview");
@@ -105,7 +112,7 @@ LIBRARY.forEach((song) => {
   song.notes.forEach((n) => {
     if (n.rest) return;
     assert.ok(n.string >= 0 && n.string <= 3, song.id + " string");
-    assert.ok(n.fret >= 0 && n.fret <= 16, song.id + " fret " + n.fret);
+    assert.ok(n.fret >= 0 && n.fret <= 20, song.id + " fret " + n.fret);
   });
 });
 

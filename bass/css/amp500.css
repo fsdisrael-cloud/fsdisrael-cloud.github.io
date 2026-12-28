@@ -791,7 +791,7 @@ html.portrait #btn-tuner-play {
 #btn-rewind-top {
   top: 6px;
   bottom: auto;
-  left: max(10px, env(safe-area-inset-left, 0px));
+  left: max(52px, calc(env(safe-area-inset-left, 0px) + 12px));
 }
 #btn-rewind-bot {
   position: fixed;
@@ -804,7 +804,7 @@ html.portrait #btn-tuner-play {
   #btn-rewind-top {
     top: 6px;
     bottom: auto;
-    left: max(10px, env(safe-area-inset-left, 0px));
+    left: max(52px, calc(env(safe-area-inset-left, 0px) + 12px));
   }
 }
 @media (orientation: landscape) and (max-height: 430px) {

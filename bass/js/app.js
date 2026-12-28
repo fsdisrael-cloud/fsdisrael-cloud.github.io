@@ -109,7 +109,7 @@
   let rafId = 0;
   let lastTs = 0;
   const vis = {
-    key: "", pf: "index", pluckStart: -1e9, shape: null, left: null, rY: null
+    key: "", pf: "index", lastPluck: null, pluckString: 0, pluckStart: -1e9, shape: null, left: null, rY: null
   };
   const mutes = { guitar: false, piano: false, vocals: false, drums: false };
   let taps = [];
@@ -200,12 +200,12 @@
   }
 
   // Left-hand shapes. Fingers: 0 index, 1 middle, 2 ring, 3 pinky.
-  // Simandl in the low positions uses 1-2-4 (ring braces the pinky) across three frets.
-  // A low-position reach of four frets uses extended 1-2-4. From fret 5 up, one finger per fret.
+  // One finger per fret: index covers the position fret, then middle, ring, pinky.
+  // Frets 1-4 stay in first position, so fret 2 is the middle finger and fret 4 is the pinky.
   // Octaves (two strings and two frets) are index + pinky. Open strings press with nobody.
   function simandlShape(P) {
     P = Math.max(1, P | 0);
-    return { system: "simandl", p: P, frets: [P, P + 1, P + 2, P + 2], support: true };
+    return { system: "ofpf", p: P, frets: [P, P + 1, P + 2, P + 3], support: false };
   }
   function extendShape(P) {
     P = Math.max(1, P | 0);
@@ -239,7 +239,8 @@
       const df = n.fret - note.fret;
       if (!((ds === 2 && df === 2) || (ds === -2 && df === -2))) continue;
       const dt = Math.abs((+n.t || 0) - time);
-      if (dt <= 2 && dt < bestDt) { bestDt = dt; best = n; }
+      /* Only a chord sounding with this note is an octave grip. A later octave leap stays one finger per fret. */
+      if (dt <= 0.045 && dt < bestDt) { bestDt = dt; best = n; }
     }
     return best;
   }
@@ -264,20 +265,12 @@
       if (note.string === shape.high.string && note.fret === shape.high.fret) return 3;
       return -1;
     }
-    if (shape.system === "simandl") {
-      if (note.fret <= shape.p) return 0;
-      if (note.fret === shape.p + 1) return 1;
-      if (note.fret === shape.p + 2) return 3;
-      return -1;
-    }
-    const i = note.fret - shape.frets[0];
-    if (i <= 0) return 0;
-    if (i >= 3) return 3;
+    const i = (note.fret | 0) - (shape.p || shape.frets[0] || 1);
+    if (i < 0 || i > 3) return -1;
     return i;
   }
   function shapeCovers(shape, fret) {
     if (!shape || shape.system === "octave") return false;
-    if (shape.system === "simandl") return fret >= shape.p && fret <= shape.p + 2;
     return fret >= shape.frets[0] && fret <= shape.frets[3];
   }
   function chooseNewShape(note, notes, time) {
@@ -297,19 +290,33 @@
     for (let i = 0; i < past.length; i++) if (!add(past[i].fret)) break;
     const lo = Math.min.apply(null, frets);
     const hi = Math.max.apply(null, frets);
-    const span = hi - lo;
-    if (hi <= 4 && span <= 2) {
-      let P = lo;
-      if (span === 0) P = note.fret <= 2 ? 1 : note.fret - 2;
-      return simandlShape(P);
-    }
-    if (hi <= 5 && span === 3 && lo <= 2) return extendShape(lo);
+    /* Frets 1-4 stay in first position: index on 1, middle on 2, ring on 3, pinky on 4. */
+    if ((note.fret | 0) <= 4) return ofpfShape(1);
+    /* Higher notes shift so one finger still owns one fret. Fret 5 sits under the pinky from second position. */
     let P = lo;
-    if (hi - P > 3) P = hi - 3;
-    if (span === 0 && note.fret >= 5) P = note.fret;
+    if (note.fret < P) P = note.fret;
     if (note.fret > P + 3) P = note.fret - 3;
+    if (hi > P + 3) P = Math.max(1, hi - 3);
     if (P < 1) P = 1;
+    if (P > note.fret) P = note.fret;
     return ofpfShape(P);
+  }
+  function pluckStateAt(time) {
+    const notes = (state.track && state.track.length) ? state.track : [];
+    let prev = null;
+    let pf = "index";
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      if (!n || n.t > time + 1e-4) break;
+      if (n.rest) continue;
+      const stringNow = n.string | 0;
+      /* Walking alternates index and middle. A drop to a lower string rakes with the same finger. */
+      if (!prev) pf = "index";
+      else if (stringNow < prev.string) pf = prev.finger;
+      else pf = prev.finger === "index" ? "middle" : "index";
+      prev = { string: stringNow, finger: pf };
+    }
+    return { pf: pf, lastPluck: prev };
   }
   function planShape(note, time) {
     const notes = contextNotes(time);
@@ -329,6 +336,13 @@
         system: base.system, p: base.p, frets: base.frets.slice(), support: !!base.support,
         press: -1, string: clamp((note && note.string) | 0, 0, 3)
       };
+    }
+    /* A fret inside 1-4 is always first position, even if the previous note sat higher up the neck. */
+    if ((note.fret | 0) >= 1 && (note.fret | 0) <= 4) {
+      const shape = ofpfShape(1);
+      shape.press = pressFinger(shape, note);
+      shape.string = note.string | 0;
+      return shape;
     }
     if (vis.shape && shapeCovers(vis.shape, note.fret)) {
       let ahead = null;
@@ -718,8 +732,8 @@
     {
       id: "together", originalStrings: 4, title: "Come Together", artist: "The Beatles", video: "_pzmjv9XPZg",
       videos: ["_pzmjv9XPZg", "SYVcUwVtNC0"], firstBassNoteSec: 5.82, vocalLyricSec: 0.05,
-      // 3.7: listened from this exact video (bass-band onsets, YIN pitch, bar-by-bar onset lock, 82.7 bpm, D3 slide, A1-D2 walk, A2, E3, G1 (D12, E5, A5, D7, D14, E3) from YIN pitch histogram); riff only where heard
-      notes: ([[5.822,2,12],[6.184,0,5],[6.547,1,5],[6.91,1,5],[7.272,2,7],[7.635,2,14],[7.998,0,3],[8.36,1,5],[8.904,"r"],[14.525,2,12],[14.888,0,5],[15.251,1,5],[15.613,1,5],[15.976,2,7],[16.339,2,14],[16.701,0,3],[17.064,1,5],[17.608,"r"],[20.328,2,12],[20.69,0,5],[21.053,1,5],[21.416,1,5],[21.778,2,7],[22.141,2,14],[22.504,0,3],[22.866,1,5],[23.41,"r"],[26.13,2,12],[26.493,0,5],[26.855,1,5],[27.218,1,5],[27.581,2,7],[27.943,2,14],[28.306,0,3],[28.669,1,5],[29.213,"r"],[31.932,2,12],[32.295,0,5],[32.658,1,5],[33.02,1,5],[33.383,2,7],[33.746,2,14],[34.108,0,3],[34.471,1,5],[34.834,2,12],[35.196,0,5],[35.559,1,5],[35.921,1,5],[36.284,2,7],[36.647,2,14],[37.009,0,3],[37.372,1,5],[37.735,2,12],[38.097,0,5],[38.46,1,5],[38.823,1,5],[39.185,2,7],[39.548,2,14],[39.911,0,3],[40.273,1,5],[40.817,"r"],[46.438,2,12],[46.801,0,5],[47.164,1,5],[47.526,1,5],[47.889,2,7],[48.252,2,14],[48.614,0,3],[48.977,1,5],[49.521,"r"],[52.241,2,12],[52.603,0,5],[52.966,1,5],[53.329,1,5],[53.691,2,7],[54.054,2,14],[54.417,0,3],[54.779,1,5],[55.323,"r"],[58.043,2,12],[58.406,0,5],[58.768,1,5],[59.131,1,5],[59.494,2,7],[59.856,2,14],[60.219,0,3],[60.582,1,5],[61.126,"r"],[63.845,2,12],[64.208,0,5],[64.571,1,5],[64.933,1,5],[65.296,2,7],[65.659,2,14],[66.021,0,3],[66.384,1,5],[66.928,"r"],[78.351,2,12],[78.714,0,5],[79.077,1,5],[79.439,1,5],[79.802,2,7],[80.165,2,14],[80.527,0,3],[80.89,1,5],[81.434,"r"],[92.857,2,12],[93.22,0,5],[93.583,1,5],[93.945,1,5],[94.308,2,7],[94.67,2,14],[95.033,0,3],[95.396,1,5],[95.94,"r"],[104.462,2,12],[104.825,0,5],[105.187,1,5],[105.55,1,5],[105.913,2,7],[106.275,2,14],[106.638,0,3],[107.0,1,5],[107.544,"r"],[124.77,2,12],[125.133,0,5],[125.496,1,5],[125.858,1,5],[126.221,2,7],[126.583,2,14],[126.946,0,3],[127.309,1,5],[127.853,"r"],[133.474,2,12],[133.836,0,5],[134.199,1,5],[134.562,1,5],[134.924,2,7],[135.287,2,14],[135.65,0,3],[136.012,1,5],[136.556,"r"],[147.98,2,12],[148.342,0,5],[148.705,1,5],[149.068,1,5],[149.43,2,7],[149.793,2,14],[150.156,0,3],[150.518,1,5],[151.062,"r"],[162.486,2,12],[162.848,0,5],[163.211,1,5],[163.574,1,5],[163.936,2,7],[164.299,2,14],[164.661,0,3],[165.024,1,5],[165.568,"r"],[171.189,2,12],[171.552,0,5],[171.914,1,5],[172.277,1,5],[172.64,2,7],[173.002,2,14],[173.365,0,3],[173.728,1,5],[174.272,"r"],[176.992,2,12],[177.354,0,5],[177.717,1,5],[178.079,1,5],[178.442,2,7],[178.805,2,14],[179.167,0,3],[179.53,1,5],[180.074,"r"],[182.794,2,12],[183.157,0,5],[183.519,1,5],[183.882,1,5],[184.244,2,7],[184.607,2,14],[184.97,0,3],[185.332,1,5],[185.876,"r"],[188.596,2,12],[188.959,0,5],[189.322,1,5],[189.684,1,5],[190.047,2,7],[190.409,2,14],[190.772,0,3],[191.135,1,5],[191.679,"r"],[197.3,2,12],[197.662,0,5],[198.025,1,5],[198.388,1,5],[198.75,2,7],[199.113,2,14],[199.476,0,3],[199.838,1,5],[200.382,"r"],[206.003,2,12],[206.366,0,5],[206.729,1,5],[207.091,1,5],[207.454,2,7],[207.817,2,14],[208.179,0,3],[208.542,1,5],[209.086,"r"],[211.806,2,12],[212.168,0,5],[212.531,1,5],[212.894,1,5],[213.256,2,7],[213.619,2,14],[213.982,0,3],[214.344,1,5],[214.888,"r"],[223.41,2,12],[223.773,0,5],[224.136,1,5],[224.498,1,5],[224.861,2,7],[225.224,2,14],[225.586,0,3],[225.949,1,5],[226.493,"r"],[235.015,2,12],[235.378,0,5],[235.74,1,5],[236.103,1,5],[236.466,2,7],[236.828,2,14],[237.191,0,3],[237.554,1,5],[238.098,"r"],[243.719,2,12],[244.081,0,5],[244.444,1,5],[244.807,1,5],[245.169,2,7],[245.532,2,14],[245.895,0,3],[246.257,1,5],[246.62,2,12],[246.983,0,5],[247.345,1,5],[247.708,1,5],[248.07,2,7],[248.433,2,14],[248.796,0,3],[249.158,1,5],[249.702,"r"],[258.225,2,12],[258.587,0,5],[258.95,1,5],[259.313,1,5],[259.675,2,7],[260.038,2,14],[260.401,0,3],[260.763,1,5],[261.126,2,12],[261.488,0,5],[261.851,1,5],[262.214,1,5],[262.576,2,7],[262.939,2,14],[263.302,0,3],[263.664,1,5],[264.208,"r"]]).map((n) => n[1] === "r" ? { t: n[0], string: 0, fret: 0, rest: true } : { t: n[0], string: n[1], fret: n[2] }),
+      // McCartney intro riff: A-string frets 5-5, D-string 5 hammer to 7, G-string fret 10, D-string fret 12.
+      notes: riffLoop([[0, 1, 5], [1, 1, 5], [2, 2, 5], [3, 2, 7], [4, 3, 10], [5, 2, 12]], 0.3627, 8, 88, 8, 5.82),
       bpm: 82.72, difficulty: "MEDIUM",
       lyrics: lyricCues([[0.05, "Shoot me"], [11.83, "Here come old flat-top"], [20.3, "Walk A to D, keep fingers close"], [46.4, "Riff returns, slide the 12th fret"], [92.8, "Stay loose, one finger per fret"], [147.9, "Bridge walk, same eight-note cell"], [223.4, "Outro groove, land on D"]])
     },
@@ -745,31 +759,31 @@
       videos: ["Q2ldJXzyc90", "Xs3mxq7acQU"], firstBassNoteSec: 19.81, vocalLyricSec: 40.57,
       // 3.7: listened from this exact video (bass-band onsets, YIN pitch, bar-by-bar onset lock, 126.1 bpm 7/4, B1 B2 B1 F#1 A1 B1 D2 (A2 G4 A2 E2 E5 A2 A5) from YIN pitch histogram); riff only where heard
       // 3.9: restored the F#2 eighth (D4) between the octave B2 and the low B1 - the real Money riff is B1 B2-F#2 B1 F#1 A1 B1 D2 in 7/4
-      notes: ([[19.81,1,2],[20.286,3,4],[20.523,2,4],[20.761,1,2],[21.237,0,2],[21.713,0,5],[22.189,1,2],[22.664,1,5],[23.14,1,2],[23.616,3,4],[23.854,2,4],[24.091,1,2],[24.567,0,2],[25.043,0,5],[25.519,1,2],[25.994,1,5],[26.47,1,2],[26.946,3,4],[27.184,2,4],[27.421,1,2],[27.897,0,2],[28.373,0,5],[28.849,1,2],[29.324,1,5],[29.8,1,2],[30.276,3,4],[30.514,2,4],[30.751,1,2],[31.227,0,2],[31.703,0,5],[32.179,1,2],[32.654,1,5],[33.011,"r"],[36.46,1,2],[36.936,3,4],[37.174,2,4],[37.411,1,2],[37.887,0,2],[38.363,0,5],[38.839,1,2],[39.314,1,5],[39.671,"r"],[43.12,1,2],[43.596,3,4],[43.834,2,4],[44.072,1,2],[44.547,0,2],[45.023,0,5],[45.499,1,2],[45.974,1,5],[46.45,1,2],[46.926,3,4],[47.164,2,4],[47.402,1,2],[47.877,0,2],[48.353,0,5],[48.829,1,2],[49.304,1,5],[49.661,"r"],[53.11,1,2],[53.586,3,4],[53.824,2,4],[54.062,1,2],[54.537,0,2],[55.013,0,5],[55.489,1,2],[55.965,1,5],[56.322,"r"],[59.77,1,2],[60.246,3,4],[60.484,2,4],[60.722,1,2],[61.197,0,2],[61.673,0,5],[62.149,1,2],[62.625,1,5],[62.982,"r"],[66.43,1,2],[66.906,3,4],[67.144,2,4],[67.382,1,2],[67.857,0,2],[68.333,0,5],[68.809,1,2],[69.285,1,5],[69.76,1,2],[70.236,3,4],[70.474,2,4],[70.712,1,2],[71.188,0,2],[71.663,0,5],[72.139,1,2],[72.615,1,5],[73.09,1,2],[73.566,3,4],[73.804,2,4],[74.042,1,2],[74.518,0,2],[74.993,0,5],[75.469,1,2],[75.945,1,5],[76.302,"r"],[79.75,1,2],[80.226,3,4],[80.464,2,4],[80.702,1,2],[81.178,0,2],[81.653,0,5],[82.129,1,2],[82.605,1,5],[82.962,"r"],[86.411,1,2],[86.886,3,4],[87.124,2,4],[87.362,1,2],[87.838,0,2],[88.313,0,5],[88.789,1,2],[89.265,1,5],[89.622,"r"],[93.071,1,2],[93.546,3,4],[93.784,2,4],[94.022,1,2],[94.498,0,2],[94.973,0,5],[95.449,1,2],[95.925,1,5],[96.282,"r"],[99.731,1,2],[100.206,3,4],[100.444,2,4],[100.682,1,2],[101.158,0,2],[101.633,0,5],[102.109,1,2],[102.585,1,5],[102.942,"r"],[109.721,1,2],[110.196,3,4],[110.434,2,4],[110.672,1,2],[111.148,0,2],[111.624,0,5],[112.099,1,2],[112.575,1,5],[112.932,"r"],[116.381,1,2],[116.856,3,4],[117.094,2,4],[117.332,1,2],[117.808,0,2],[118.284,0,5],[118.759,1,2],[119.235,1,5],[119.592,"r"],[126.371,1,2],[126.847,3,4],[127.084,2,4],[127.322,1,2],[127.798,0,2],[128.274,0,5],[128.749,1,2],[129.225,1,5],[129.582,"r"],[133.031,1,2],[133.507,3,4],[133.745,2,4],[133.982,1,2],[134.458,0,2],[134.934,0,5],[135.41,1,2],[135.885,1,5],[136.242,"r"],[139.691,1,2],[140.167,3,4],[140.404,2,4],[140.642,1,2],[141.118,0,2],[141.594,0,5],[142.07,1,2],[142.545,1,5],[143.021,1,2],[143.497,3,4],[143.735,2,4],[143.972,1,2],[144.448,0,2],[144.924,0,5],[145.4,1,2],[145.875,1,5],[146.232,"r"],[149.681,1,2],[150.157,3,4],[150.395,2,4],[150.633,1,2],[151.108,0,2],[151.584,0,5],[152.06,1,2],[152.535,1,5],[152.892,"r"],[156.341,1,2],[156.817,3,4],[157.055,2,4],[157.293,1,2],[157.768,0,2],[158.244,0,5],[158.72,1,2],[159.195,1,5],[159.552,"r"],[166.331,1,2],[166.807,3,4],[167.045,2,4],[167.283,1,2],[167.758,0,2],[168.234,0,5],[168.71,1,2],[169.186,1,5],[169.543,"r"],[172.991,1,2],[173.467,3,4],[173.705,2,4],[173.943,1,2],[174.418,0,2],[174.894,0,5],[175.37,1,2],[175.846,1,5],[176.321,1,2],[176.797,3,4],[177.035,2,4],[177.273,1,2],[177.748,0,2],[178.224,0,5],[178.7,1,2],[179.176,1,5],[179.651,1,2],[180.127,3,4],[180.365,2,4],[180.603,1,2],[181.078,0,2],[181.554,0,5],[182.03,1,2],[182.506,1,5],[182.981,1,2],[183.457,3,4],[183.695,2,4],[183.933,1,2],[184.409,0,2],[184.884,0,5],[185.36,1,2],[185.836,1,5],[186.311,1,2],[186.787,3,4],[187.025,2,4],[187.263,1,2],[187.739,0,2],[188.214,0,5],[188.69,1,2],[189.166,1,5],[189.523,"r"],[199.632,1,2],[200.107,3,4],[200.345,2,4],[200.583,1,2],[201.059,0,2],[201.534,0,5],[202.01,1,2],[202.486,1,5],[202.962,1,2],[203.437,3,4],[203.675,2,4],[203.913,1,2],[204.389,0,2],[204.864,0,5],[205.34,1,2],[205.816,1,5],[206.292,1,2],[206.767,3,4],[207.005,2,4],[207.243,1,2],[207.719,0,2],[208.194,0,5],[208.67,1,2],[209.146,1,5],[209.503,"r"],[229.602,1,2],[230.078,3,4],[230.315,2,4],[230.553,1,2],[231.029,0,2],[231.505,0,5],[231.98,1,2],[232.456,1,5],[232.932,1,2],[233.408,3,4],[233.645,2,4],[233.883,1,2],[234.359,0,2],[234.835,0,5],[235.31,1,2],[235.786,1,5],[236.143,"r"],[242.922,1,2],[243.398,3,4],[243.635,2,4],[243.873,1,2],[244.349,0,2],[244.825,0,5],[245.3,1,2],[245.776,1,5],[246.252,1,2],[246.728,3,4],[246.966,2,4],[247.203,1,2],[247.679,0,2],[248.155,0,5],[248.631,1,2],[249.106,1,5],[249.463,"r"],[256.242,1,2],[256.718,3,4],[256.956,2,4],[257.193,1,2],[257.669,0,2],[258.145,0,5],[258.621,1,2],[259.096,1,5],[259.572,1,2],[260.048,3,4],[260.286,2,4],[260.523,1,2],[260.999,0,2],[261.475,0,5],[261.951,1,2],[262.426,1,5],[262.783,"r"],[269.562,1,2],[270.038,3,4],[270.276,2,4],[270.514,1,2],[270.989,0,2],[271.465,0,5],[271.941,1,2],[272.416,1,5],[272.773,"r"]]).map((n) => n[1] === "r" ? { t: n[0], string: 0, fret: 0, rest: true } : { t: n[0], string: n[1], fret: n[2] }),
+      notes: ([[19.81,1,2],[20.286,3,4],[20.523,2,4],[20.761,1,2],[21.237,0,2],[21.713,1,0],[22.189,1,2],[22.664,1,5],[23.14,1,2],[23.616,3,4],[23.854,2,4],[24.091,1,2],[24.567,0,2],[25.043,1,0],[25.519,1,2],[25.994,1,5],[26.47,1,2],[26.946,3,4],[27.184,2,4],[27.421,1,2],[27.897,0,2],[28.373,1,0],[28.849,1,2],[29.324,1,5],[29.8,1,2],[30.276,3,4],[30.514,2,4],[30.751,1,2],[31.227,0,2],[31.703,1,0],[32.179,1,2],[32.654,1,5],[33.011,"r"],[36.46,1,2],[36.936,3,4],[37.174,2,4],[37.411,1,2],[37.887,0,2],[38.363,1,0],[38.839,1,2],[39.314,1,5],[39.671,"r"],[43.12,1,2],[43.596,3,4],[43.834,2,4],[44.072,1,2],[44.547,0,2],[45.023,1,0],[45.499,1,2],[45.974,1,5],[46.45,1,2],[46.926,3,4],[47.164,2,4],[47.402,1,2],[47.877,0,2],[48.353,1,0],[48.829,1,2],[49.304,1,5],[49.661,"r"],[53.11,1,2],[53.586,3,4],[53.824,2,4],[54.062,1,2],[54.537,0,2],[55.013,1,0],[55.489,1,2],[55.965,1,5],[56.322,"r"],[59.77,1,2],[60.246,3,4],[60.484,2,4],[60.722,1,2],[61.197,0,2],[61.673,1,0],[62.149,1,2],[62.625,1,5],[62.982,"r"],[66.43,1,2],[66.906,3,4],[67.144,2,4],[67.382,1,2],[67.857,0,2],[68.333,1,0],[68.809,1,2],[69.285,1,5],[69.76,1,2],[70.236,3,4],[70.474,2,4],[70.712,1,2],[71.188,0,2],[71.663,1,0],[72.139,1,2],[72.615,1,5],[73.09,1,2],[73.566,3,4],[73.804,2,4],[74.042,1,2],[74.518,0,2],[74.993,1,0],[75.469,1,2],[75.945,1,5],[76.302,"r"],[79.75,1,2],[80.226,3,4],[80.464,2,4],[80.702,1,2],[81.178,0,2],[81.653,1,0],[82.129,1,2],[82.605,1,5],[82.962,"r"],[86.411,1,2],[86.886,3,4],[87.124,2,4],[87.362,1,2],[87.838,0,2],[88.313,1,0],[88.789,1,2],[89.265,1,5],[89.622,"r"],[93.071,1,2],[93.546,3,4],[93.784,2,4],[94.022,1,2],[94.498,0,2],[94.973,1,0],[95.449,1,2],[95.925,1,5],[96.282,"r"],[99.731,1,2],[100.206,3,4],[100.444,2,4],[100.682,1,2],[101.158,0,2],[101.633,1,0],[102.109,1,2],[102.585,1,5],[102.942,"r"],[109.721,1,2],[110.196,3,4],[110.434,2,4],[110.672,1,2],[111.148,0,2],[111.624,1,0],[112.099,1,2],[112.575,1,5],[112.932,"r"],[116.381,1,2],[116.856,3,4],[117.094,2,4],[117.332,1,2],[117.808,0,2],[118.284,1,0],[118.759,1,2],[119.235,1,5],[119.592,"r"],[126.371,1,2],[126.847,3,4],[127.084,2,4],[127.322,1,2],[127.798,0,2],[128.274,1,0],[128.749,1,2],[129.225,1,5],[129.582,"r"],[133.031,1,2],[133.507,3,4],[133.745,2,4],[133.982,1,2],[134.458,0,2],[134.934,1,0],[135.41,1,2],[135.885,1,5],[136.242,"r"],[139.691,1,2],[140.167,3,4],[140.404,2,4],[140.642,1,2],[141.118,0,2],[141.594,1,0],[142.07,1,2],[142.545,1,5],[143.021,1,2],[143.497,3,4],[143.735,2,4],[143.972,1,2],[144.448,0,2],[144.924,1,0],[145.4,1,2],[145.875,1,5],[146.232,"r"],[149.681,1,2],[150.157,3,4],[150.395,2,4],[150.633,1,2],[151.108,0,2],[151.584,1,0],[152.06,1,2],[152.535,1,5],[152.892,"r"],[156.341,1,2],[156.817,3,4],[157.055,2,4],[157.293,1,2],[157.768,0,2],[158.244,1,0],[158.72,1,2],[159.195,1,5],[159.552,"r"],[166.331,1,2],[166.807,3,4],[167.045,2,4],[167.283,1,2],[167.758,0,2],[168.234,1,0],[168.71,1,2],[169.186,1,5],[169.543,"r"],[172.991,1,2],[173.467,3,4],[173.705,2,4],[173.943,1,2],[174.418,0,2],[174.894,1,0],[175.37,1,2],[175.846,1,5],[176.321,1,2],[176.797,3,4],[177.035,2,4],[177.273,1,2],[177.748,0,2],[178.224,1,0],[178.7,1,2],[179.176,1,5],[179.651,1,2],[180.127,3,4],[180.365,2,4],[180.603,1,2],[181.078,0,2],[181.554,1,0],[182.03,1,2],[182.506,1,5],[182.981,1,2],[183.457,3,4],[183.695,2,4],[183.933,1,2],[184.409,0,2],[184.884,1,0],[185.36,1,2],[185.836,1,5],[186.311,1,2],[186.787,3,4],[187.025,2,4],[187.263,1,2],[187.739,0,2],[188.214,1,0],[188.69,1,2],[189.166,1,5],[189.523,"r"],[199.632,1,2],[200.107,3,4],[200.345,2,4],[200.583,1,2],[201.059,0,2],[201.534,1,0],[202.01,1,2],[202.486,1,5],[202.962,1,2],[203.437,3,4],[203.675,2,4],[203.913,1,2],[204.389,0,2],[204.864,1,0],[205.34,1,2],[205.816,1,5],[206.292,1,2],[206.767,3,4],[207.005,2,4],[207.243,1,2],[207.719,0,2],[208.194,1,0],[208.67,1,2],[209.146,1,5],[209.503,"r"],[229.602,1,2],[230.078,3,4],[230.315,2,4],[230.553,1,2],[231.029,0,2],[231.505,1,0],[231.98,1,2],[232.456,1,5],[232.932,1,2],[233.408,3,4],[233.645,2,4],[233.883,1,2],[234.359,0,2],[234.835,1,0],[235.31,1,2],[235.786,1,5],[236.143,"r"],[242.922,1,2],[243.398,3,4],[243.635,2,4],[243.873,1,2],[244.349,0,2],[244.825,1,0],[245.3,1,2],[245.776,1,5],[246.252,1,2],[246.728,3,4],[246.966,2,4],[247.203,1,2],[247.679,0,2],[248.155,1,0],[248.631,1,2],[249.106,1,5],[249.463,"r"],[256.242,1,2],[256.718,3,4],[256.956,2,4],[257.193,1,2],[257.669,0,2],[258.145,1,0],[258.621,1,2],[259.096,1,5],[259.572,1,2],[260.048,3,4],[260.286,2,4],[260.523,1,2],[260.999,0,2],[261.475,1,0],[261.951,1,2],[262.426,1,5],[262.783,"r"],[269.562,1,2],[270.038,3,4],[270.276,2,4],[270.514,1,2],[270.989,0,2],[271.465,1,0],[271.941,1,2],[272.416,1,5],[272.773,"r"]]).map((n) => n[1] === "r" ? { t: n[0], string: 0, fret: 0, rest: true } : { t: n[0], string: n[1], fret: n[2] }),
       bpm: 126.12, difficulty: "PRO",
       lyrics: lyricCues([[40.57, "Money, get away"], [79.75, "Keep the 7/4 count honest"], [126.37, "Same cash groove, index and pinky"], [176.3, "Long vamp, stay even"], [256.24, "Outro riff, lock the last B"]])
     },
     {
       id: "superstition", originalStrings: 4, title: "Superstition", artist: "Stevie Wonder", video: "Oz4m9Tb6bys",
       videos: ["Oz4m9Tb6bys", "XxR3RUNldJA", "7t3wdCbtGn0"], firstBassNoteSec: 0.3, vocalLyricSec: 29.25,
-      // E-string funk cell: 0-0-3-0-5-3-0-0, fingers  open / 3 / 4 in first position
-      notes: riffLoop([[0, 0, 0], [1, 0, 0], [2, 0, 3], [3, 0, 0], [4, 0, 5], [5, 0, 3], [6, 0, 0], [7, 0, 0]], 0.3, 8, 48, 8, 0.3),
+      // Concert pitch in standard tuning. The record is a half step down, so the low Eb root sits on A-string fret 6 (Eb2) and the published 7-5-7 / D5 shape drops one fret: A6-A4-A6, D4, then E4-E6 and A4-A6.
+      notes: riffLoop([[0, 1, 6], [1, 1, 6], [2, 1, 4], [3, 1, 6], [4, 2, 4], [5, 1, 4], [6, 1, 6], [7, 1, 4], [8, 0, 4], [9, 0, 6], [10, 1, 4], [11, 1, 6], [12, 2, 4], [13, 1, 4], [14, 1, 6], [15, 1, 4]], 0.15, 16, 48, 8, 0.3),
       bpm: 100, difficulty: "MEDIUM",
       lyrics: lyricCues([[29.25, "Very superstitious, wash your face"], [43.5, "Mute unused strings, stay in the pocket"], [67.5, "Chorus drive, do not rush the return to E"], [96.3, "Last vamp, land on open E"]])
     },
     {
       id: "goodtimes", originalStrings: 4, title: "Good Times", artist: "Chic", video: "Vbp1m8ND8sY",
       videos: ["Vbp1m8ND8sY", "fk0pbbyo3sA"], firstBassNoteSec: 0.27, vocalLyricSec: 15.64,
-      // Disco octave conversation: open E, A7 octave, then A5 colour
-      notes: riffLoop([[0, 0, 0], [1, 0, 0], [2, 1, 7], [3, 0, 0], [4, 1, 7], [5, 1, 7], [6, 1, 5], [7, 1, 7]], 0.2727, 8, 48, 8, 0.27),
+      // Bernard Edwards intro: open E, climb E2-E3-E5, A2-A4-A5, D2, then open A and the D4-D5-D4 turnaround.
+      notes: riffLoop([[0, 0, 0], [2, 0, 0], [4, 0, 0], [6, 0, 0], [8, 0, 0], [9, 0, 2], [10, 0, 3], [11, 0, 5], [12, 1, 2], [13, 1, 4], [14, 1, 5], [15, 2, 2], [16, 1, 0], [18, 1, 0], [20, 1, 0], [22, 1, 0], [24, 1, 0], [26, 2, 4], [27, 2, 5], [28, 2, 4], [30, 1, 0], [31, 0, 3]], 0.13635, 32, 24, 8, 0.27),
       bpm: 110, difficulty: "MEDIUM",
       lyrics: lyricCues([[15.64, "Good times, these are the good times"], [26.4, "Keep the disco bounce even"], [46.6, "Walk down to D on fret 5, then back"], [72.2, "Same cell, mute between octaves"], [104.8, "Outro groove, lock with the kick"]])
     },
     {
       id: "pressure", originalStrings: 4, title: "Under Pressure", artist: "Queen & David Bowie", video: "z1_qUHhFLts",
       videos: ["z1_qUHhFLts", "GyF9dMzgUow"], firstBassNoteSec: 0.26, vocalLyricSec: 30.99,
-      // Deacon two-chord pulse: A-string 5 (D) then open A
-      notes: riffLoop([[0, 1, 5], [1, 1, 5], [2, 1, 5], [3, 1, 5], [4, 1, 0], [5, 1, 0], [6, 1, 0], [7, 1, 0]], 0.2632, 8, 48, 8, 0.26),
+      // Deacon intro, high position: D-string fret 12 six times, then one A-string fret 12.
+      notes: riffLoop([[0, 2, 12], [1, 2, 12], [2, 2, 12], [3, 2, 12], [4, 2, 12], [5, 2, 12], [6, 1, 12]], 0.2632, 8, 48, 8, 0.26),
       bpm: 114, difficulty: "EASY",
       lyrics: lyricCues([[30.99, "This is Under Pressure"], [34.67, "Pushing down on me"], [45.2, "Keep the eighths square with the kick"], [70.4, "Same two-chord cell, stay relaxed"], [101.6, "Last cycles, land on open A"]])
     },
@@ -792,8 +806,8 @@
     {
       id: "wantyou", originalStrings: 4, title: "I Want You Back", artist: "The Jackson 5", video: "UM35RWiUs3k",
       videos: ["UM35RWiUs3k", "ecKpeuCBCkI"], firstBassNoteSec: 0.3, vocalLyricSec: 20.03,
-      // Jamerson climb: Ab Bb C Db on the E string, frets 4-6-8-9, fingers 1-2-4-4
-      notes: riffLoop([[0, 0, 4], [1, 0, 4], [2, 0, 6], [3, 0, 6], [4, 0, 8], [5, 0, 8], [6, 0, 9], [7, 0, 9]], 0.303, 8, 36, 9, 0.3),
+      // Wilton Felder intro, column-aligned to the published tab: E4 E7 E8 A6 A8 E9, then E6 E8 E9 and the A5-A6-A7-A8 run, closing on A8 and D6.
+      notes: riffLoop([[0, 0, 4], [1, 0, 7], [2, 0, 8], [3, 1, 6], [4, 1, 8], [5, 0, 9], [6, 0, 6], [7, 0, 8], [8, 0, 9], [9, 1, 5], [10, 1, 6], [11, 1, 7], [12, 1, 8], [13, 0, 8], [14, 0, 9], [15, 0, 4], [16, 0, 6], [17, 1, 6], [18, 0, 4], [19, 1, 6], [20, 1, 8], [21, 2, 6], [22, 1, 8], [23, 2, 6], [24, 1, 8]], 0.1515, 25, 28, 7, 0.3),
       bpm: 99, difficulty: "MEDIUM",
       lyrics: lyricCues([[20.03, "Uh-huh, let me tell ya now"], [30.07, "When I had you to myself"], [34.2, "Same Motown cell, stay in the pocket"], [52.8, "Keep the right hand even on every eighth"], [78.4, "Last climb, land on D flat"]])
     },
@@ -808,8 +822,8 @@
     {
       id: "psycho", originalStrings: 4, title: "Psycho Killer", artist: "Talking Heads", video: "jF2SQJ6bN9Y",
       videos: ["jF2SQJ6bN9Y", "JjbzEseq-ic", "eauZzwt8Ci8", "CJ54eImz88w"], firstBassNoteSec: 1.2, vocalLyricSec: 16.4,
-      // Tina Weymouth eighths: open A for a bar, then C (A-string 3). New-wave pocket, fingers open / 3.
-      notes: riffLoop([[0, 1, 0], [1, 1, 0], [2, 1, 0], [3, 1, 0], [4, 1, 0], [5, 1, 0], [6, 1, 0], [7, 1, 0], [8, 1, 3], [9, 1, 3], [10, 1, 3], [11, 1, 3], [12, 1, 3], [13, 1, 3], [14, 1, 3], [15, 1, 3]], 0.25, 16, 28, 8, 1.2),
+      // Tina Weymouth verse: open A eighths, then the turn to open E and G on E-string fret 3.
+      notes: riffLoop([[0, 1, 0], [1, 1, 0], [2, 1, 0], [3, 1, 0], [4, 1, 0], [5, 1, 0], [6, 0, 0], [7, 0, 3]], 0.25, 8, 56, 8, 1.2),
       bpm: 120, difficulty: "MEDIUM",
       lyrics: lyricCues([[16.4, "I can't seem to face up to the facts"], [24.4, "I'm tense and nervous and I can't relax"], [40.2, "Psycho killer, qu'est-ce que c'est"], [56.8, "Fa fa fa fa, better run run run away"], [88.5, "Same A to C cell, stay even"]])
     },
@@ -824,8 +838,8 @@
     {
       id: "hysteria", originalStrings: 4, title: "Hysteria", artist: "Muse", video: "casWc1zTSuw",
       videos: ["casWc1zTSuw", "DqJRw2iRjmE", "yqZIhA7Fys4", "3dm_5qWWDV8"], firstBassNoteSec: 1.05, vocalLyricSec: 27.6,
-      // Distorted 16th-note D-string cell: D D D D / F F G F / E D. Fast alternate picking or fingers.
-      notes: riffLoop([[0, 2, 0], [1, 2, 0], [2, 2, 0], [3, 2, 0], [4, 2, 0], [5, 2, 0], [6, 2, 0], [7, 2, 0], [8, 2, 3], [9, 2, 3], [10, 2, 3], [11, 2, 3], [12, 2, 5], [13, 2, 5], [14, 2, 3], [15, 2, 2]], 0.1596, 16, 36, 8, 1.05),
+      // Wolstenholme main riff, one-string form: A 0-0-10-0-10-12-0-10-7-8-8-7-5-7, then E and D string answers.
+      notes: riffLoop([[0, 1, 0], [1, 1, 0], [2, 1, 10], [3, 1, 0], [4, 1, 10], [5, 1, 12], [6, 1, 0], [7, 1, 10], [8, 1, 7], [9, 1, 8], [10, 1, 8], [11, 1, 7], [12, 1, 5], [13, 1, 7], [14, 0, 0], [15, 0, 0], [16, 0, 10], [17, 0, 0], [18, 0, 10], [19, 0, 12], [20, 0, 15], [21, 0, 15], [22, 0, 12], [23, 0, 15], [24, 0, 15], [25, 0, 12], [26, 0, 15], [27, 0, 17], [28, 2, 0], [29, 2, 0], [30, 2, 10], [31, 2, 0], [32, 2, 10], [33, 2, 12], [34, 2, 0], [35, 2, 10], [36, 2, 10], [37, 2, 9], [38, 2, 0], [39, 2, 9], [40, 2, 8], [41, 2, 0], [42, 2, 8]], 0.1596, 43, 18, 6, 1.05),
       bpm: 94, difficulty: "PRO",
       lyrics: lyricCues([[27.6, "It's bugging me, grating me"], [33.4, "And twisting me around"], [48.6, "Cause I want it now"], [62.2, "Give me your heart and your soul"], [96.8, "Keep the 16ths even, land on D"]])
     },
@@ -1855,18 +1869,22 @@
     const names = window.XBassStrings37 ? XBassStrings37.names() : STR;
     const off = window.XBassStrings37 ? XBassStrings37.off() : 0;
     let finger = "—";
-    if (vis.shape && vis.shape.press >= 0) finger = String((vis.shape.press | 0) + 1);
-    else if (note && !note.rest && (note.fret | 0) <= 0) finger = "open";
+    if (note && !note.rest && (note.fret | 0) <= 0) finger = "open";
+    else if (vis.shape && vis.shape.press >= 0) finger = String((vis.shape.press | 0) + 1);
     const openMidi = (window.XBassStrings37 ? XBassStrings37.midi() : [28, 33, 38, 43]);
     const midiNow = note && !note.rest ? ((openMidi[clamp((note.string | 0) + off, 0, openMidi.length - 1)] || 28) + (note.fret | 0)) : 0;
+    const stringName = note && !note.rest ? (names[clamp((note.string | 0) + off, 0, names.length - 1)] || "E") : "";
     const pitch = note && !note.rest ? noteFretLabel(midiNow, note.fret | 0) : "REST";
+    const pluckName = vis.pf === "middle" ? "M" : "I";
     const words = lyricSource(lyricScore());
     let lyric = "";
     for (let i = 0; i < words.length; i++) { if (words[i].t <= lyricScore() + 1e-4) lyric = words[i].label; else break; }
     const tech = state.pick48 ? "PICK" : (state.slap48 || (note && note.tech === "slap") ? "SLAP" : "FINGER");
-    el.textContent = (live ? "LIVE " : "") + pitch + " · finger " + finger + " · " + tech + (lyric ? " · " + lyric : "");
+    el.textContent = (live ? "LIVE " : "") + pitch + (stringName ? " · " + stringName : "") + " · finger " + finger + (note && !note.rest ? " · pluck " + pluckName : "") + " · " + tech + (lyric ? " · " + lyric : "");
     el.dataset.note = pitch;
     el.dataset.finger = finger;
+    el.dataset.string = stringName;
+    el.dataset.pluck = note && !note.rest ? pluckName : "";
     el.dataset.lyric = lyric;
     el.dataset.t = noteT.toFixed(3);
     const pill = $("live-pill");
@@ -1889,14 +1907,15 @@
     renderKaraoke(noteT, lyricScore());
     if (note.key !== vis.key) {
       vis.key = note.key;
-      if (!note.rest) {
-        vis.pluckStart = now;
-        vis.pf = vis.pf === "index" ? "middle" : "index";
-      }
+      if (!note.rest) vis.pluckStart = now;
     }
-    const tAhead = noteT + 0.035;
-    const pressNote = noteAt(tAhead);
-    const shape = planShape(pressNote, tAhead);
+    /* Derive the walking finger from the chart so a seek cannot leave the wrong finger on the string. */
+    const pluckNow = pluckStateAt(noteT);
+    vis.pf = pluckNow.pf;
+    vis.lastPluck = pluckNow.lastPluck;
+    vis.pluckString = note && !note.rest ? (note.string | 0) : vis.pluckString;
+    const pressNote = note;
+    const shape = planShape(pressNote, noteT);
     vis.shape = shape;
     let shapeAhead = shape;
     const slideNote = noteAt(noteT + 0.12);
@@ -1936,7 +1955,7 @@
         if (n.t > noteT + 3) break;
         win.push(n);
       }
-      XBassStage33.frame({ zoom: zoomWanted(noteT), pick: !!state.pick48, slap: !!state.slap48, t: noteT, dt: dt, note: note, rest: !!note.rest, playing: live || !!state.jam50, keepVib: true, shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96), jam: !!state.jam50, scale: state.jam50 ? (state.jamScale || "OFF") : "OFF" });
+      XBassStage33.frame({ zoom: zoomWanted(noteT), pick: !!state.pick48, slap: !!state.slap48, t: noteT, dt: dt, note: note, rest: !!note.rest, playing: live || !!state.jam50, keepVib: true, shape: shape, shapeAhead: shapeAhead, notes: win, beat: 60 / (state.bpm || 96), jam: !!state.jam50, scale: state.jam50 ? (state.jamScale || "OFF") : "OFF", pluckFinger: vis.pf || "index" });
     }
     paintLive(note, noteT, live);
     if (window.XBassSettings33) XBassSettings33.tick(noteT, live, 60 / (state.bpm || 96), firstBeatT());
@@ -2360,7 +2379,7 @@
     playing: function () { return chartFallback || (state.source ? mediaPlaying : freeRun); },
     rerender: function () { const el = $("note-strip"); if (el) el.dataset.key = ""; },
     setTrack: function (notes, orig) {
-      vis.shape = null; vis.left = null; vis.rh = null; vis.key = ""; vis.rY = null;
+      vis.shape = null; vis.left = null; vis.rh = null; vis.key = ""; vis.rY = null; vis.pf = "index"; vis.lastPluck = null;
       if (!notes) { state.track = null; state.staffFrame = null; return; }
       // 3.5: keep technique hints (tech / accent / staccato / duration / chord size) for the stage's auto-detector
       state.track = notes.map((n) => ({ t: +n.t || 0, string: n.string | 0, fret: n.fret | 0, rest: !!n.rest, tech: n.tech, accent: n.accent, stac: n.stac, d: n.d, poly: n.poly })).sort((a, b) => a.t - b.t);
