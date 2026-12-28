@@ -1,4 +1,4 @@
-/* X-BASS 5.2.0: anatomical GL hands, natural nails, unclipped fretting fingers, true pick grip. */
+/* X-BASS 5.3.1: anatomical GL hands, natural nails, unclipped fretting fingers, true pick grip. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -997,8 +997,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.2.0"),
-      loader.loadAsync("assets/hands/right.glb?v=5.2.0")
+      loader.loadAsync("assets/hands/left.glb?v=5.3.1"),
+      loader.loadAsync("assets/hands/right.glb?v=5.3.1")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1110,7 +1110,7 @@
     const g = ys.length > 1 ? ys[1] - ys[0] : 40;
     /* Rest the thumb pad on the drawn TOP edge of the active maker's pickup. */
     const top = (G.pickTop != null ? G.pickTop : 107);
-    if (model === "fender") return { x: 902, y: top };
+    if (model === "fender") return { x: 898, y: 130 };
     if (model === "rick") return { x: 1158, y: Math.min(top, ys[0] - g * 0.95) };
     if (model === "ibanez") return { x: 1158, y: Math.min(top, ys[0] - g * 0.95) };
     if (model === "musicman") return { x: 712, y: ys[0] - g * 0.95 };
@@ -2080,7 +2080,8 @@
       if (hand.side === "left") m.position.z = wrist.z - 1.5;
       m.quaternion.copy(q);
       m.scale.setScalar(scale);
-      m.visible = true;
+      /* The fretting hand ends at the anatomical wrist. A cylinder past that reads as a tube arm. */
+      m.visible = hand.side !== "left";
       m.renderOrder = 1;
       m.updateMatrixWorld(true);
     });
@@ -2191,7 +2192,8 @@
     const portrait = !view.detailSplit && !view.landscapeSplit && !!(view.portraitSplit || host.clientHeight > host.clientWidth + 8);
     const pickMode = !!(o && o.pick), slapMode = !!(o && o.slap) && !pickMode;
     let scale = 1040 * thumb.px * (portrait ? .96 : 1.08) * tune.rightScale * (o && o.zoom ? 1.04 : 1);
-    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*6.00;
+    if (portrait) scale = Math.min(Math.max(scale, (fit.clip[3] || 320) * 3.05), (fit.clip[3] || 320) * 3.35);
+    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*4.55;
     const t = (o && o.t) || 0;
     const playing = !!(o && o.playing && o.note && !o.note.rest);
     const wave = playing ? Math.sin(t * 10) : 0;
@@ -2233,10 +2235,10 @@
     } else if (slapMode) {
       poseNaturalThumb(hand, [[.72,.62,-.25],[.88,.40,-.22],[.94,.25,-.18]]);
     } else {
-      /* Straight thumb resting down onto the upper end of the pickup. */
-      poseNaturalThumb(hand, tune.rightThumb || [[.84,.40,-.36],[.93,.20,-.30],[.94,.12,-.32]]);
+      /* Thumb stays in front of the bass and reaches the pickup, pad down. */
+      poseNaturalThumb(hand, tune.rightThumb || [[.62,.42,.28],[.74,.28,.22],[.80,.16,.18]]);
     }
-    moveBoneTo(hand, "thumb-tip", { x: thumb.x, y: thumb.y, z: 30 });
+    moveBoneTo(hand, "thumb-phalanx-distal", { x: thumb.x, y: thumb.y, z: 36 });
 
     const note = o && o.note;
     const string = note && !note.rest ? (note.string | 0) : 0;
@@ -2312,8 +2314,16 @@
     }
     liftAboveStrings(hand);
     if (!pickMode && !slapMode && hand.bones["thumb-tip"]) {
-      /* Fingerstyle anchor: the thumb stays on the pickup after the pluck shift. */
-      moveBoneTo(hand, "thumb-tip", { x: thumb.x, y: thumb.y, z: 32 });
+      /* Fingerstyle anchor: seat the thumb pad on the pickup after every later shift. */
+      poseNaturalThumb(hand, tune.rightThumb || [[.62,.42,.28],[.74,.28,.22],[.80,.16,.18]]);
+      for (let i = 0; i < 6; i++) {
+        const tip = worldOf(hand.bones["thumb-tip"]);
+        if (Math.hypot(tip.x - thumb.x, tip.y - thumb.y) < 3) break;
+        aimBoneToward(hand, "thumb-metacarpal", "thumb-tip", vec(thumb.x, thumb.y, 40));
+        aimBoneToward(hand, "thumb-phalanx-proximal", "thumb-tip", vec(thumb.x, thumb.y, 40));
+        aimBoneToward(hand, "thumb-phalanx-distal", "thumb-tip", vec(thumb.x, thumb.y, 40));
+      }
+      moveBoneTo(hand, "thumb-tip", { x: thumb.x, y: thumb.y, z: 40 });
       hand.root.updateMatrixWorld(true);
     }
 
@@ -2330,7 +2340,11 @@
       window.__handDbg.pickPos = pickMesh ? { x: +pickMesh.position.x.toFixed(1), y: +pickMesh.position.y.toFixed(1), z: +pickMesh.position.z.toFixed(1), vis: pickMesh.visible, s: +pickMesh.scale.y.toFixed(1) } : null;
     }
     window.__handDbg = window.__handDbg || {};
-    window.__handDbg.right = { scale: scale, anchor: anchor, thumb: thumb, portrait: portrait };
+    const tipBone = hand.bones["thumb-tip"] ? worldOf(hand.bones["thumb-tip"]) : null;
+    window.__handDbg.right = {
+      scale: scale, anchor: anchor, thumb: thumb, portrait: portrait,
+      tip: tipBone ? { cssX: +(tipBone.x + host.clientWidth / 2).toFixed(1), cssY: +(host.clientHeight / 2 - tipBone.y).toFixed(1), z: +tipBone.z.toFixed(1) } : null
+    };
   }
 
   function fretGrip(o, pressing, fret) {
@@ -2641,6 +2655,7 @@
     const tip = stageToWorld(fit, dpr, px, sy, host.clientWidth, host.clientHeight);
     const portrait = !view.detailSplit && !view.landscapeSplit && !!(view.portraitSplit || host.clientHeight > host.clientWidth + 8);
     let scale = tune.leftScale * tip.px * (portrait ? .90 : 1) * (view.landscapeSplit ? .96 : 1);
+    if (portrait) scale = Math.max(scale, (fit.clip[3] || 300) * 3.35);
     const grip=fretGrip(o,pressing,fret);
     const multi=!!(o && o.slap && !o.pick && pressing && G.syB.length>=4);
     const wide=grip.wide || multi;
@@ -3207,8 +3222,9 @@
     for (let i = 0; i < hand.rootVerts.length; i++) {
       const d = hand.rootVerts[i].clone().sub(center);
       const n = vec(no.getX(i), no.getY(i), no.getZ(i)).transformDirection(hand.meshToRoot);
-      coords[i * 4] = .5 + d.dot(hand.T) / .061;
-      coords[i * 4 + 1] = .5 + d.dot(hand.F) / .066;
+      const tatSpan = hand.side === "left" ? 1.72 : 1;
+      coords[i * 4] = .5 + d.dot(hand.T) / (.061 * tatSpan);
+      coords[i * 4 + 1] = .5 + d.dot(hand.F) / (.066 * tatSpan);
       coords[i * 4 + 2] = n.dot(hand.D);
       coords[i * 4 + 3] = 0;
     }
@@ -3356,7 +3372,19 @@
         x.beginPath(); x.rect(i * 512, 0, 512, 512); x.clip();
         x.translate(i * 512 + 256, 256);
         x.fillStyle = "#17202c"; x.strokeStyle = "#17202c";
-        TT.motif(x, style, 205);
+        TT.motif(x, style, hand.side === "left" ? 168 : 205);
+        if (hand.side === "left" && i === 0) {
+          const word = ((tat.text || "BASS") + "").slice(0, 8) || "BASS";
+          x.font = "900 96px Georgia, serif";
+          x.textAlign = "center";
+          x.textBaseline = "middle";
+          x.lineJoin = "round";
+          x.lineWidth = 12;
+          x.strokeStyle = "rgba(255, 244, 228, .95)";
+          x.strokeText(word, 0, 16);
+          x.fillStyle = "#1a100c";
+          x.fillText(word, 0, 16);
+        }
         x.restore();
       });
       hand.tatTexture.needsUpdate = true;

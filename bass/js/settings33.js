@@ -3,7 +3,7 @@
   "use strict";
   const KEY = "xbass.prefs33";
   const DEF = {
-    sex: "female", tats: false, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "none", gloss: true, finish: "", skin: 1, hand: "right",
+    sex: "female", tats: true, body: "", guard: "", neck: "", theme: "", matchHead: false, nail: "none", gloss: true, finish: "", skin: 1, hand: "right",
     strings: 4, strAuto: true, hs: "fender", rings: false, bracelet: false, metal: "silver", tat: null, autoSlap: true, slap: false, maker: "fender", pickup: "pj",
     notation: "std", lyrics: true, numbers: true, glow: true, metronome: false, countIn: 0,
     mix: 1, overlay: true, latency: 0, bassAudio: true, bassFinish: "shell",
@@ -241,7 +241,7 @@
     el.innerHTML =
       '<div class="s3-head"><button type="button" class="s3-back nav-btn nav-chip" data-x="1" aria-label="Back"><span>← BACK</span></button>' +
       '<button type="button" class="nav-btn nav-chip" data-nav="home" data-s3home="1" aria-label="Home"><span>⌂ HOME</span></button>' +
-      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.2.0 · Player &amp; rig profile</small></div>' +
+      '<div class="s3-title"><span class="s3-gear" aria-hidden="true">⚙</span><h2>Settings</h2><small>X-BASS 5.3.1 · Player &amp; rig profile</small></div>' +
       '<button type="button" class="play-go" data-tuner="1">TUNER</button>' +
       '<button type="button" class="s3-done" data-x="1">Done</button></div>' +
       '<div class="s3-grid">' +

@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.2.0", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.3.1", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -387,11 +387,15 @@
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4;
-        if (Math.max(Mk[i], Mk[i + 1], Mk[i + 2], Hd ? Hd[i] : 0) > 36) solid[y * w + x] = 1;
+        /* Photo headstock is replaced by the painted maple head. Keep it out of the solid mask so its dark rim cannot peek past the new silhouette. */
+        if (Math.max(Mk[i], Mk[i + 1], Mk[i + 2]) > 36) solid[y * w + x] = 1;
       }
     }
-    /* Close only short mask gaps, such as pickup holes. Wide backdrop gaps stay open. */
+    /* Close only short mask gaps, such as pickup holes. Wide backdrop gaps stay open.
+       The neck sits below the body horn with a tall open backdrop beside it; closing that
+       vertical gap painted the studio black back over the brick. */
     const MAX_GAP = 180;
+    const MAX_GAP_Y = 28;
     for (let y = 0; y < h; y++) {
       let x = 0;
       while (x < w) {
@@ -408,7 +412,7 @@
         if (solid[y * w + x]) { y++; continue; }
         let y2 = y;
         while (y2 < h && !solid[y2 * w + x]) y2++;
-        if (y > 0 && y2 < h && y2 - y <= MAX_GAP) for (let k = y; k < y2; k++) solid[k * w + x] = 1;
+        if (y > 0 && y2 < h && y2 - y <= MAX_GAP_Y) for (let k = y; k < y2; k++) solid[k * w + x] = 1;
         y = y2;
       }
     }
@@ -430,7 +434,9 @@
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const p = y * w + x, i = p * 4;
-        const cover = Math.max(Mk[i], Mk[i + 1], Mk[i + 2], Hd ? Hd[i] : 0) / 255;
+        const cover = Math.max(Mk[i], Mk[i + 1], Mk[i + 2]) / 255;
+        const photoHead = Hd && Hd[i] > 36 && cover <= 0.14;
+        if (photoHead) { d[i + 3] = 0; continue; }
         if (!outside[p]) {
           if (cover <= 0.14 && orig) { d[i] = orig[i]; d[i + 1] = orig[i + 1]; d[i + 2] = orig[i + 2]; }
           continue;
@@ -493,15 +499,16 @@
           mix(c,body);
         }
         if(defaultGuard && guard>0){
-          const light=.35+.65*fall;
-          const base=24+24*light+34*band+12*band2+(L-232)*.20+noise*3;
-          mix([base*.94,base*.98,base*1.08],guard);
+          /* Shell-pink Jazz basses keep the photo's white guard, with a soft studio falloff. */
+          const light=.72+.28*fall;
+          const base=214+28*light+16*band+8*band2+(L-232)*.18+noise*2;
+          mix([base*.99,base*.985,base*.96],guard);
         }
         if(defaultNeck && neck>0){
           const edge=Math.sin(Math.PI*clamp(top?(y-128)/169:(y-28)/114,0,1));
           const grain=Math.sin(y*.31+Math.sin(x*.006)*1.8)*.8;
-          const base=30+24*edge+17*band+12*fall+(L-140)*.20+noise*4+grain;
-          mix([base*.96,base,base*1.08],neck);
+          const base=148+36*edge+18*band+14*fall+(L-140)*.16+noise*3+grain;
+          mix([base*1.08,base*.86,base*.58],neck);
         }
         if(defaultNeck && head>0){
           const base=35+35*fall+25*band+(L-150)*.25+noise*3;
@@ -1035,7 +1042,7 @@
     const body=color(610,276), guard=color(1080,276), neck=color(1450,288);
     const c=document.createElement("canvas");c.width=W;c.height=overlap+extension;
     const x=c.getContext("2d");
-    x.fillStyle="#0d1018";x.fillRect(0,0,W,c.height);
+    x.clearRect(0,0,W,c.height);
 
     // Rounded lower bout continuing the existing bass body.
     x.beginPath();
@@ -1188,10 +1195,19 @@
         // Keep the lower strings visible while leaving room above the playing hand.
         fitTop.oy=Math.min(fitTop.oy,90*ts*dpr);
       }
-      const zoomN = lastFrame && lastFrame.zoom ? 1.26 : 1;
-      const ns=Math.max(botH/350,w/520) * zoomN;
-      const fx=fretCenter(lastFrame);
-      fitBot={s:ns*dpr,ox:(w*.55-fx*ns)*dpr,oy:(botY+30*ns-(BOT+G.boardTopB)*ns)*dpr,clip:[0,botY,w,botH]};
+      const zoomN = lastFrame && lastFrame.zoom ? 1.12 : 1;
+      /* Body strip: close on the pickups, strings on the midline, pickup and thumb still inside the strip. */
+      const strTop = (G.syT[0] + G.syT[G.syT.length - 1]) / 2;
+      const pickTop = G.pickTop != null ? G.pickTop : 107;
+      const topNeed = Math.max(36, strTop - pickTop + 42);
+      const tsClose = Math.min(Math.max(topH / 310, w / 820), (topH * 0.50 - 8) / topNeed) * (lastFrame && lastFrame.zoom ? 1.04 : 1);
+      fitTop = { s: tsClose * dpr, ox: (w * 0.56 - anchor * tsClose) * dpr, oy: (topH * 0.50 - strTop * tsClose) * dpr, clip: [0, 0, w, topH] };
+      /* Neck strip: a long neck fills the width, headstock meets the right edge, strings stay centered. */
+      const strBot = BOT + (G.syB[0] + G.syB[G.syB.length - 1]) / 2;
+      const headRight = G.nut + 252;
+      const neckLeft = Math.max(60, G.nut - 360);
+      const ns = Math.min((botH * 0.36) / Math.max(80, (G.boardBotB - G.boardTopB) || 114), (w - 8) / Math.max(1, headRight - neckLeft)) * zoomN;
+      fitBot = { s: ns * dpr, ox: (w - 6) * dpr - headRight * ns * dpr, oy: (botY + botH * 0.50 - strBot * ns) * dpr, clip: [0, botY, w, botH] };
     }
     fit = fitTop;
     portraitSplit = true;
@@ -1214,22 +1230,23 @@
     // Default landscape layout: bass body above, fretboard below.
     const gap=3;
     const slap=!!(o&&o.slap&&!o.pick);
-    const topH=Math.round((h-gap)*.61);
+    const topH=Math.round((h-gap)*.60);
     const botY=topH+gap,botH=h-botY;
-    const zoom=o&&o.zoom?1.08:1;
+    const zoom=o&&o.zoom?1.06:1;
     const model=window.XBassHead38?XBassHead38.model():"fender";
     const anchor=model==="fender"?902:model==="musicman"?712:1158;
-    const ts=topH/(TH+112+76)*zoom;
-    const low=Math.max(0,G.syT.length-4);
-    {
-      const leftPad=Math.max(0,(w-W*ts)*.62);
-      fitTop={s:ts*dpr,ox:leftPad*dpr,
-        oy:(84*ts)*dpr,clip:[0,0,w,topH]};
-    }
-    const bs=botH/245*zoom;
-    const fx=fretCenter(o);
-    fitBot={s:bs*dpr,ox:(w*.55-fx*bs)*dpr,
-      oy:(botY+8*bs-(BOT+G.boardTopB)*bs)*dpr,clip:[0,botY,w,botH]};
+    const strTop=(G.syT[0]+G.syT[G.syT.length-1])/2;
+    const pickTop=G.pickTop!=null?G.pickTop:107;
+    const topNeed=Math.max(36,strTop-pickTop+16);
+    const ts=Math.min(Math.max(topH/300,w/900),(topH*0.50-6)/topNeed)*zoom;
+    fitTop={s:ts*dpr,ox:(w*0.62-anchor*ts)*dpr,oy:(topH*0.50-strTop*ts)*dpr,clip:[0,0,w,topH]};
+    const strBot=BOT+(G.syB[0]+G.syB[G.syB.length-1])/2;
+    const headRight=G.nut+252;
+    const neckLeft=Math.max(40,G.nut-620);
+    const neckH=Math.max(80,(G.boardBotB-G.boardTopB)||114);
+    /* Fill the short landscape neck strip, while still showing a long run of frets up to the headstock. */
+    const bs=Math.min((botH*0.78)/neckH,(w-8)/Math.max(1,headRight-neckLeft))*zoom;
+    fitBot={s:bs*dpr,ox:(w-8)*dpr-headRight*bs*dpr,oy:(botY+botH*0.50-strBot*bs)*dpr,clip:[0,botY,w,botH]};
     fit=fitTop;
     portraitSplit=true;
     detailSplit=false;
@@ -1565,7 +1582,9 @@
     for (let p = 0; p < 2; p++) {
       const panel = p ? "bot" : "top";
       for (let i = 0; i < NS; i++) {
-        if (only === -1) { if (!p) continue; } else if (only != null && (p || i !== only)) continue;
+        if (only === -1) { if (!p) continue; }
+        else if (only === -2) { if (p) continue; }
+        else if (only != null && (p || i !== only)) continue;
         const y0 = p ? BOT + G.syB[i] : G.syT[i];
         const x0 = p ? 0 : G.bridgeT, x1 = p ? G.nut + 2 : W;
         const th = (p ? G.thB[i] : G.thT[i]);
@@ -2711,37 +2730,6 @@
         return tip ? Object.assign({}, q, { tip: tip.slice() }) : q;
       });
     }
-    // finger badges
-    if (look.numbers) {
-      // bunched fingertips (adjacent tight frets): nudge badges apart so numbers never overlap
-      const bx = info.map((q) => q.tip[0]), order = [0, 1, 2, 3].sort((a, b) => bx[a] - bx[b]);
-      for (let pass = 0; pass < 3; pass++) for (let k = 1; k < 4; k++) {
-        const a = order[k - 1], b = order[k], gap = bx[b] - bx[a];
-        if (gap < 23) { const m = (23 - gap) / 2; bx[a] -= m; bx[b] += m; }
-      }
-      info.forEach(function (q, qi) {
-        const x = bx[qi], y = q.tip[1] - 17 - (Math.abs(bx[qi] - q.tip[0]) > 2 ? 3 : 0);
-        setStage();
-        if (q.lift < 0.5 && !still) {
-          const age = Math.max(0, t - onsetT);
-          const pulse = 1 + 0.4 * Math.exp(-age / 0.12);
-          const g = ctx.createRadialGradient(x, y, 2, x, y, 22 * pulse);
-          g.addColorStop(0, "rgba(255,60,60,.55)"); g.addColorStop(1, "rgba(255,60,60,0)");
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 22 * pulse, 0, 7); ctx.fill();
-          ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, 11.5 * pulse, 0, 7); ctx.fill();
-          ctx.fillStyle = "#e01426"; ctx.beginPath(); ctx.arc(x, y, 9.5 * pulse, 0, 7); ctx.fill();
-          ctx.fillStyle = "#fff";
-        } else {
-          ctx.globalAlpha = 0.75;
-          ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill();
-          ctx.fillStyle = "#2b3140"; ctx.beginPath(); ctx.arc(x, y, 7.5, 0, 7); ctx.fill();
-          ctx.fillStyle = "#fff";
-        }
-        ctx.font = "800 12px -apple-system, 'Segoe UI', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(String(q.f), x, y + 0.5);
-        ctx.globalAlpha = 1;
-      });
-    }
   }
   /* ---------------- silence / rest detection ---------------- */
   // stillF / stillP: the fretting / plucking hand should be lifted and dead still right now.
@@ -2852,7 +2840,12 @@
       if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
       ctx.restore();
       setStage();
-      drawStrings(t, mot.rest ? null : o.note, null);
+      /* Body strip draws only the body strings. Neck-panel strings use a different Y
+         and, under the body camera, land on the brick below the bass. */
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-40, -8, W + 80, TH + 8); ctx.clip();
+      drawStrings(t, mot.rest ? null : o.note, -2);
+      ctx.restore();
       ctx.save(); setStage();
       ctx.beginPath(); ctx.rect(-40, -140, W + 80, TH + 160); ctx.clip();
       if (mix < 0.98) { ctx.globalAlpha = 1; drawPluckAlpha(t, dt, notes, o.beat || 0.5, 1 - mix); }
@@ -2884,7 +2877,7 @@
       if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
       ctx.restore();
       setStage();
-      drawStrings(t, mot.rest ? null : o.note, zoomed ? -1 : null);
+      drawStrings(t, mot.rest ? null : o.note, -1);
       ctx.save(); setStage(); ctx.beginPath(); ctx.rect(0, BOT, W, BH + 80); ctx.clip();
       drawFret(t, dt, shapeF, aheadF, lastOnset, notes);
       ctx.restore();
@@ -2983,13 +2976,9 @@
           if(top>y){
             ctx.drawImage(ext,leftX,y,ww,top-y+1);
           }
-          if(landscapeSplit){
-            // Continue the dark stage background beyond the sides of the instrument.
-            const side=ctx.createLinearGradient(0,y,0,y+h);
-            side.addColorStop(0,"#10131c");side.addColorStop(1,"#090b12");
-            ctx.fillStyle=side;
-            if(leftX>x)ctx.fillRect(x,y,leftX-x+1,h);
-            if(leftX+ww<x+w)ctx.fillRect(leftX+ww-1,y,x+w-(leftX+ww)+1,h);
+          if(landscapeSplit || portraitSplit){
+            if(leftX>x)fillBrick(ctx,x,y,leftX-x+1,h);
+            if(leftX+ww<x+w)fillBrick(ctx,leftX+ww-1,y,x+w-(leftX+ww)+1,h);
           }
           if(bottom<y+h){
             fillBrick(ctx, x, bottom - 1, w, y + h - bottom + 2);
