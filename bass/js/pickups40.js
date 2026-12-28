@@ -61,7 +61,7 @@
     x.fillStyle = g; x.fillRect(X0, -10, X1 - X0, 320);
     // bevel: dark ply line just inside the edge + bright chamfer
     if (ply) { x.lineWidth = 7; x.strokeStyle = "rgba(12,12,14,.55)"; x.stroke(path); x.lineWidth = 4; x.strokeStyle = rgb(col, L > 150 ? 0.97 : 1.25); x.stroke(path); }
-    x.lineWidth = 2; x.strokeStyle = "rgba(255,255,255,.55)"; x.save(); x.translate(-1, -1.2); x.stroke(path); x.restore();
+    x.lineWidth = 1.2; x.strokeStyle = "rgba(18,16,16,.55)"; x.stroke(path);
     x.restore();
     x.lineWidth = 1; x.strokeStyle = "rgba(0,0,0,.45)"; x.stroke(path);
     (screws || []).forEach((s) => screw(x, s[0], s[1], 4.6, true));

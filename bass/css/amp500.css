@@ -534,8 +534,9 @@ html.portrait #view-play .sync-stack .tap-sync { height: 28px !important; }
 #view-play .lyric-word { color: #e8eef6 !important; }
 #view-play .lyric-word.now { color: #ff3b4a !important; }
 #view-play .lyric-ph { color: #9aa6b5 !important; }
-#view-play .lyric-word, #view-play .lyric-ph { font-size: 11px; top: 4px; }
-html.portrait #view-play .lyric-word, html.portrait #view-play .lyric-ph { font-size: 12px; top: 3px; }
+#view-play .lyric-word, #view-play .lyric-ph { font-size: 11px; top: 50%; transform: translateY(-50%); }
+html.portrait #view-play .lyric-word, html.portrait #view-play .lyric-ph { font-size: 12px; top: 50%; transform: translateY(-50%); }
+#view-play .strip-box, #view-play .staff-svg { overflow: hidden; }
 #view-play .play-title {
   flex: none;
   max-width: 22vw;

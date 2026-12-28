@@ -296,6 +296,7 @@
     paintBassFinish(P, Mk);
     studioBass(P, Mk, Hd, bgName);
     paintBrickBackdrop(P, Mk, Hd, orig);
+    cleanHardwareFringe(P, Mk);
     return upscaleSmooth(P.c);
   }
   function brickRGB(x, y, base) {
@@ -307,6 +308,70 @@
     const n = ((x * 17 + y * 9) % 11) - 5;
     const k = mortar ? 0.58 : 0.94 + n * 0.012;
     return [clamp(base[0] * k, 0, 255), clamp(base[1] * k, 0, 255), clamp(base[2] * k, 0, 255)];
+  }
+  function fillBrick(target, x, y, w, h) {
+    if (!target || w <= 0 || h <= 0) return;
+    const base = hex(look.theme) || [214, 164, 28];
+    const bh = Math.max(10, Math.round(18 * (dpr || 1)));
+    const bw = Math.round(bh * 2.35);
+    const mortar = Math.max(2, Math.round(2.2 * (dpr || 1)));
+    target.save();
+    target.beginPath();
+    target.rect(x, y, w, h);
+    target.clip();
+    const mortarC = brickRGB(0, 0, base);
+    target.fillStyle = "rgb(" + mortarC.map((v) => Math.round(v)).join(",") + ")";
+    target.fillRect(x, y, w, h);
+    const y0 = Math.floor(y / bh) * bh;
+    const x0 = Math.floor(x / bw) * bw - bw;
+    for (let yy = y0; yy < y + h; yy += bh) {
+      const row = Math.floor(yy / bh);
+      const shift = (row % 2) * (bw / 2);
+      for (let xx = x0; xx < x + w; xx += bw) {
+        const c = brickRGB(xx + shift + mortar + 3, yy + mortar + 3, base);
+        target.fillStyle = "rgb(" + c.map((v) => Math.round(v)).join(",") + ")";
+        target.fillRect(xx + shift + mortar, yy + mortar, bw - mortar, bh - mortar);
+      }
+    }
+    target.restore();
+  }
+  function cleanHardwareFringe(P, Mk) {
+    /* Pickup and pickguard masks leave a bright photo fringe. Replace those rim pixels
+       with the neighboring hardware or body color, then seat a soft contact shadow. */
+    if (!P || !Mk) return;
+    const d = P.d.data, w = P.c.width, h = P.c.height;
+    const src = new Uint8ClampedArray(d);
+    const lum = (i) => 0.3 * src[i] + 0.59 * src[i + 1] + 0.11 * src[i + 2];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = (y * w + x) * 4;
+        const body = Mk[i] / 255, guard = Mk[i + 1] / 255;
+        const L = lum(i);
+        let bodyN = 0, guardN = 0, darkN = 0, dark = null, bodyC = null;
+        for (let oy = -3; oy <= 3; oy++) for (let ox = -3; ox <= 3; ox++) {
+          if (!ox && !oy) continue;
+          const xx = x + ox, yy = y + oy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const j = (yy * w + xx) * 4;
+          if (Mk[j] > 140) { bodyN++; bodyC = j; }
+          if (Mk[j + 1] > 140) guardN++;
+          if (lum(j) < 78) { darkN++; dark = j; }
+        }
+        const fringe = L > 108 && (bodyN > 0 || guardN > 0) && darkN > 0 && body < 0.96 && guard < 0.96;
+        if (fringe && dark != null) {
+          const srcI = darkN >= bodyN || bodyC == null ? dark : bodyC;
+          d[i] = src[srcI]; d[i + 1] = src[srcI + 1]; d[i + 2] = src[srcI + 2];
+        } else if (L > 150 && (bodyN > 0 || guardN > 0) && body < 0.5 && guard < 0.5) {
+          if (dark != null) { d[i] = src[dark]; d[i + 1] = src[dark + 1]; d[i + 2] = src[dark + 2]; }
+          else if (bodyC != null) { d[i] = src[bodyC]; d[i + 1] = src[bodyC + 1]; d[i + 2] = src[bodyC + 2]; }
+        }
+        if (body > 0.55 && darkN > 0 && L > 40) {
+          const shade = 1 - Math.min(0.28, darkN * 0.035);
+          d[i] = d[i] * shade; d[i + 1] = d[i + 1] * shade; d[i + 2] = d[i + 2] * shade;
+        }
+      }
+    }
+    P.x.putImageData(P.d, 0, 0);
   }
   function paintBrickBackdrop(P, Mk, Hd, orig) {
     /* Theme paint runs before studioBass. The pink wall sits beside the body mask, so the
@@ -370,11 +435,9 @@
           if (cover <= 0.14 && orig) { d[i] = orig[i]; d[i + 1] = orig[i + 1]; d[i + 2] = orig[i + 2]; }
           continue;
         }
-        const c = brickRGB(x, y, base);
         const edge = cover > 0.02 ? Math.min(1, cover / 0.14) : 0;
-        d[i] = d[i] * edge + c[0] * (1 - edge);
-        d[i + 1] = d[i + 1] * edge + c[1] * (1 - edge);
-        d[i + 2] = d[i + 2] * edge + c[2] * (1 - edge);
+        if (edge <= 0) d[i + 3] = 0;
+        else d[i + 3] = Math.round(255 * edge);
       }
     }
     P.x.putImageData(P.d, 0, 0);
@@ -471,7 +534,7 @@
           if(defaultGuard){
             const gx=(Mk[bb+1]-Mk[a+1])/255, gy=(Mk[dn+1]-Mk[up+1])/255;
             const ge=Math.abs(gx)+Math.abs(gy);
-            if(ge>.1) mix([130,137,148],Math.min(.30,ge*.30));
+            if(ge>.1) mix([42,44,50],Math.min(.22,ge*.18));
           }
         }
 
@@ -2709,6 +2772,7 @@
   let lastHost = "";
   function frame(o) {
     if (!cv || !ctx) return;
+    lastFrame = o || lastFrame;
     const host = cv.parentNode;
     const hk = host ? host.clientWidth + "x" + host.clientHeight : "";
     if (hk !== lastHost || cv.width < 40) resize();
@@ -2767,18 +2831,7 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     const themeHex = look && look.theme;
-    const brickBase = hex(themeHex) || [214, 164, 28];
-    ctx.fillStyle = "rgb(" + brickBase.map((v) => Math.round(v)).join(",") + ")";
-    ctx.fillRect(0, 0, cv.width, cv.height);
-    const brickStep = Math.max(8, Math.round(11 * dpr));
-    for (let y = 0; y < cv.height; y += brickStep) {
-      const row = Math.floor(y / brickStep);
-      for (let x = -brickStep; x < cv.width; x += brickStep * 2) {
-        const c = brickRGB(x + (row % 2) * brickStep, y, brickBase);
-        ctx.fillStyle = "rgb(" + c.map((v) => Math.round(v)).join(",") + ")";
-        ctx.fillRect(x, y, brickStep * 2 - 1, brickStep - 1);
-      }
-    }
+    fillBrick(ctx, 0, 0, cv.width, cv.height);
     const pick40 = window.XBassPick40 && bgTopB && XBassPick40.wants(NS);
     const botImg = pick40 && bgBotB ? bgBotB : (bgBot || imgs["stage_bot.webp"]);
     const shapeF = o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, aheadF = o.shapeAhead || o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 };
@@ -2819,7 +2872,11 @@
       setStage();
       ctx.save();
       ctx.beginPath();ctx.rect(0,BOT,W,BH);ctx.clip();
-      ctx.fillStyle = look.theme || "#d6a41c"; ctx.fillRect(0, BOT, W, BH);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      fillBrick(ctx, 0, 0, cv.width, cv.height);
+      ctx.restore();
+      setStage();
       ctx.drawImage(botImg, 0, BOT, W, BH);
       if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
       boardPores();
@@ -2840,7 +2897,7 @@
         ctx.save();
         ctx.setTransform(1,0,0,1,0,0);
         const x=c[0]*dpr,y=c[1]*dpr,w=c[2]*dpr,h=c[3]*dpr;
-        ctx.fillStyle=look.theme || "#d6a41c";ctx.fillRect(x,y,w,h);
+        fillBrick(ctx, x, y, w, h);
         const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
         if(iw&&ih&&sourceY0===0){
           // Continue the body above and below with a softly blurred extension.
@@ -2935,10 +2992,7 @@
             if(leftX+ww<x+w)ctx.fillRect(leftX+ww-1,y,x+w-(leftX+ww)+1,h);
           }
           if(bottom<y+h){
-            if(landscapeSplit){
-              ctx.fillStyle=look.theme || "#d6a41c";
-              ctx.fillRect(leftX,bottom-1,ww,y+h-bottom+1);
-            }else ctx.drawImage(ext.bottomRow,leftX,bottom-1,ww,y+h-bottom+1);
+            fillBrick(ctx, x, bottom - 1, w, y + h - bottom + 2);
           }
         }
         ctx.restore();
@@ -3098,8 +3152,11 @@
           upper.closedCap513=cap;
         }
         setStage();
-        ctx.fillStyle=look.theme || "#d6a41c";
-        ctx.fillRect(0,-120,W,120);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        fillBrick(ctx, 0, 0, cv.width, cv.height);
+        ctx.restore();
+        setStage();
         ctx.drawImage(cap,0,-160,W,192);
       }
       ctx.restore();
@@ -3113,7 +3170,11 @@
     setStage();
     ctx.drawImage(pick40 ? bgTopB : (bgTop || imgs["stage_top.webp"]), 0, 0, W, TH);
     if (pick40) { XBassPick40.draw(ctx, { G: G, n: NS, look: look, TH: TH }); setStage(); }
-    ctx.fillStyle = look.theme || "#d6a41c"; ctx.fillRect(0, TH, W, GAP);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    fillBrick(ctx, 0, 0, cv.width, cv.height);
+    ctx.restore();
+    setStage();
     ctx.drawImage(botImg, 0, BOT, W, BH);
     if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
     boardPores(); fretWireSheen(); bodyGloss(t);

@@ -2908,12 +2908,14 @@
       root.appendChild(svg("line", { class: "playhead", x1: PLAYHEAD, y1: 1, x2: PLAYHEAD, y2: h - 1, stroke: NOW, "stroke-width": 2 }));
       return;
     }
-    const frame = state.staffFrame || grooveFrame();
-    const top = mode === "both" ? 10 : 12;
-    const bottom = mode === "both" ? h - 22 : h - 12;
+    const rawFrame = state.staffFrame || grooveFrame();
+    const shortRail = h < 48;
+    const frame = shortRail ? { lo: -4, hi: 12, shift: rawFrame.shift || 0 } : rawFrame;
+    const top = shortRail ? 10 : (mode === "both" ? 10 : 12);
+    const bottom = shortRail ? h - 6 : (mode === "both" ? h - 22 : h - 12);
     const yFor = (pos) => XBassScore.yOnStaff(pos, frame, top, bottom);
-    const step = Math.max(3, yFor(0) - yFor(1));
-    const sp = step * 2;
+    const step = Math.max(2.2, yFor(0) - yFor(1));
+    const sp = shortRail ? 3.4 : step * 2;
     XBassScore.LINES.forEach((line) => {
       const y = yFor(line);
       root.appendChild(svg("line", { class: "staff-line", "data-line": String(line), x1: 4, y1: y.toFixed(2), x2: w, y2: y.toFixed(2), stroke: LINE, "stroke-width": 1.1 }));
@@ -2954,7 +2956,7 @@
       if (beamable && cur && cur.grp === v.grp && cur.items.length < 4) cur.items.push(v);
       else { cur = beamable ? { grp: v.grp, items: [v] } : null; if (cur) groups.push(cur); }
     });
-    const stemLen = sp * 3.4;
+    const stemLen = shortRail ? 4.2 : sp * 3.4;
     const headW = sp * 1.18;
     vis2.forEach((v) => {
       const y = yFor(v.pos);
@@ -3083,12 +3085,12 @@
       el.appendChild(s);
     }
     if (!shown) {
-      const current = cur >= 0 ? words[cur] : null;
+      const current = cur >= 0 ? words[cur] : words[0];
       const s = document.createElement("span");
-      s.className = "lyric-word" + (current ? " now" : "");
-      s.textContent = current ? current.label : "· · ·";
+      s.className = "lyric-word" + (cur >= 0 ? " now" : "");
+      s.textContent = current ? current.label : "";
       s.style.left = Math.max(8, PLAYHEAD - 8).toFixed(1) + "px";
-      el.appendChild(s);
+      if (s.textContent) el.appendChild(s);
     }
   }
   function renderKaraoke(noteT, lyricT) {

@@ -1128,11 +1128,11 @@
       : indexTip;
     const pinch = thumb.clone().lerp(indexPad, 0.50);
     const pickScale = Math.max(scale * 0.58, 780);
-    /* Keep the wide end in the pinch and the tip toward the string. Offset it so the thumb pad stays visible beside the pick. */
-    const tipDrop = pickScale * 0.012;
+    /* Seat the pick in the pinch. The tip points down toward the active string. */
+    const tipDrop = pickScale * 0.010;
     const side = thumb.x >= indexPad.x ? 1 : -1;
-    pickMesh.position.set(pinch.x + side * 4.2, pinch.y - tipDrop, Math.max(thumb.z, indexPad.z, 48) + 8);
-    pickMesh.rotation.set(0.02, 0.0, (stroke || 0) * side);
+    pickMesh.position.set(thumb.x - side * 5.5, Math.min(thumb.y, indexPad.y) - tipDrop - 4, Math.max(thumb.z, indexPad.z, 48) + 6);
+    pickMesh.rotation.set(0.08, 0.0, (stroke || 0) * 0.85);
     pickMesh.scale.set(pickScale * 0.92, pickScale * 1.16, pickScale);
     pickMesh.renderOrder = 20;
     pickMesh.material.depthTest = false;
@@ -1883,15 +1883,15 @@
     const ws = hand.wristSize;
     const rings = 18, sides = 40;
     const positions = [], cols = [], indices = [];
-    const armColor = new THREE.Color(0xe0b090);
+    const armColor = new THREE.Color(0xd49b79);
     for (let r = 0; r <= rings; r++) {
       const u = r / rings;
       /* Left fretting hand: a short wrist taper only. A long cylinder reads as a stiff tube arm. */
       const reach = hand.side === "left" ? 0.078 : 0.48;
-      const along = -.022 + u * reach;
+      const along = -.070 + u * reach;
       const grow = Math.min(hand.side === "left" ? .028 : .16, Math.max(0, along));
       const endTaper = hand.side === "left" ? (1 - 0.46 * Math.pow(Math.max(0, (u - 0.42) / 0.58), 1.15)) : 1;
-      const bury = along < .02 ? 1.04 : 1.00;
+      const bury = along < .03 ? 1.14 : 1.00;
       const rt = (ws.t * bury * (1.00 + .02 * Math.min(1, grow / .03)) + grow * .048) * endTaper;
       const rd = (ws.d * bury * (1.00 + .02 * Math.min(1, grow / .03)) + grow * .032) * endTaper;
       for (let s = 0; s <= sides; s++) {
@@ -2148,6 +2148,23 @@
     bone.updateMatrixWorld(true);
   }
 
+  function curlPickIndex(hand) {
+    const tip = hand.bones["index-finger-tip"];
+    const thumb = hand.bones["thumb-tip"];
+    if (!tip || !thumb) return;
+    /* Curl the index back into the pinch so it does not point straight past the strings. */
+    const knuckle = worldOf(hand.bones["index-finger-phalanx-proximal"] || tip);
+    const target = worldOf(thumb).clone().lerp(knuckle, 0.35);
+    target.y += 10;
+    target.z += 8;
+    for (let i = 0; i < 14; i++) {
+      if (worldOf(tip).distanceTo(target) < 6) break;
+      aimBoneToward(hand, "index-finger-phalanx-proximal", "index-finger-tip", target);
+      aimBoneToward(hand, "index-finger-phalanx-intermediate", "index-finger-tip", target);
+      aimBoneToward(hand, "index-finger-phalanx-distal", "index-finger-tip", target);
+    }
+  }
+
   function closePickGrip(hand) {
     const thumbTip = hand.bones["thumb-tip"];
     const indexTip = hand.bones["index-finger-tip"];
@@ -2200,7 +2217,7 @@
       [.34, .70, .40],
       [.40, .76, .44]
     ];
-    if (pickMode) curls = [[.68, 1.00, .56], [.46, .78, .42], [.52, .84, .46], [.58, .90, .50]];
+    if (pickMode) curls = [[1.35, 1.55, 1.15], [.82, 1.12, .70], [.88, 1.16, .74], [.92, 1.20, .78]];
     if (slapMode) curls = [[.25,.55,.30],[.65,.95,.48],[.72,1.0,.50],[.78,1.0,.50]];
     if(view.landscapeSplit && !pickMode){
       curls=[
@@ -2212,7 +2229,7 @@
     }
     poseNaturalFingers(hand, curls, pickMode ? [.22, .04, -.02, -.05] : [-.08, .00, -.02, -.05]);
     if (pickMode) {
-      poseNaturalThumb(hand, [[.70,.46,-.22],[.48,.40,-.30],[.22,.28,-.34]]);
+      poseNaturalThumb(hand, [[.42,.62,-.18],[.28,.70,-.22],[.16,.74,-.26]]);
     } else if (slapMode) {
       poseNaturalThumb(hand, [[.72,.62,-.25],[.88,.40,-.22],[.94,.25,-.18]]);
     } else {
@@ -2241,6 +2258,8 @@
         hand.root.position.x += (pluck.x - 18) - pinch.x;
         hand.root.position.y += (pluck.y + 34) - pinch.y + strokeY;
         hand.root.updateMatrixWorld(true);
+        closePickGrip(hand);
+        curlPickIndex(hand);
         closePickGrip(hand);
       }
     } else if (!slapMode && playing) {
@@ -2283,7 +2302,7 @@
       if (tTip && iPad) {
         const pad = worldOf(iPad);
         /* Thumb pad stays on the thumb side of the index so the pick has a visible pinch. */
-        const seat = pad.clone().add(vec(11, 2, 8));
+        const seat = pad.clone().add(vec(thumb.x >= pad.x ? 8 : -8, 3, 5));
         for (let i = 0; i < 10; i++) {
           if (worldOf(tTip).distanceTo(seat) < 5) break;
           aimBoneToward(hand, "thumb-phalanx-proximal", "thumb-tip", seat);
@@ -2299,7 +2318,11 @@
     }
 
     finishNaturalHand(hand, scale);
-    if (pickMode) closePickGrip(hand);
+    if (pickMode) {
+      curlPickIndex(hand);
+      closePickGrip(hand);
+    }
+    if (hand.wristBlend) hand.wristBlend.visible = false;
     placePick(scale, pickMode, hand.pickStroke || 0);
     if (pickMode && hand.bones["thumb-tip"] && hand.bones["index-finger-phalanx-distal"]) {
       window.__handDbg = window.__handDbg || {};
@@ -2734,7 +2757,7 @@
       const mid=rel("middle-finger-phalanx-proximal");
       /* Wrist stays below the neck so arched fingers remain visible on the strings. */
       /* Drop the wrist so the fingers have to arch over the fret instead of lying flat. */
-      wristY=toWorld(0,neckBot+(portrait?(pressing ? 36 : 16):12),0).y-mid.y;
+      wristY=toWorld(0,neckBot+(portrait?(pressing ? 48 : 18):14),0).y-mid.y;
     }else{
       // Keep the knuckles just below the lower edge during a stretch.
       const mid=rel("middle-finger-phalanx-proximal");
@@ -2787,7 +2810,7 @@
     FINGERS.forEach((f,i)=>{
       const initial=wide
         ? [[.38,.05,1.45],[.10,.05,1.50],[-.18,.08,1.50],[-.45,.10,1.40]][i]
-        : [[.08,.55,1.62],[.00,.58,1.66],[-.05,.60,1.64],[-.09,.18,1.20]][i];
+        : [[.10,.72,1.78],[.02,.76,1.82],[-.04,.74,1.80],[-.08,.42,1.46]][i];
       if(refined)smoothMultiFinger(hand,f,targets[i]);
       else solveFretFinger(hand,f,targets[i],initial,wide);
     });
@@ -2801,7 +2824,7 @@
         FINGERS.forEach((f,i)=>{
           const initial=wide
             ? [[.38,.05,1.45],[.10,.05,1.50],[-.18,.08,1.50],[-.45,.10,1.40]][i]
-            : [[.08,.55,1.62],[.00,.58,1.66],[-.05,.60,1.64],[-.09,.18,1.20]][i];
+            : [[.10,.72,1.78],[.02,.76,1.82],[-.04,.74,1.80],[-.08,.42,1.46]][i];
           solveFretFinger(hand,f,targets[i],initial,wide);
         });
       }
@@ -2835,7 +2858,25 @@
         }
       }
     }
+    if (pressing && targets && targets[idx] && hand.bones[CHAINS[FINGERS[idx]][4]]) {
+      const tipBone = hand.bones[CHAINS[FINGERS[idx]][4]];
+      const got = worldOf(tipBone);
+      hand.root.position.x += targets[idx].x - got.x;
+      hand.root.position.y += targets[idx].y - got.y;
+      hand.root.updateMatrixWorld(true);
+      FINGERS.forEach((f, i) => {
+        const initial = wide
+          ? [[.38, .05, 1.45], [.10, .05, 1.50], [-.18, .08, 1.50], [-.45, .10, 1.40]][i]
+          : [[.10, .72, 1.78], [.02, .76, 1.82], [-.04, .74, 1.80], [-.08, .42, 1.46]][i];
+        solveFretFinger(hand, f, targets[i], initial, wide);
+      });
+      const again = worldOf(tipBone);
+      hand.root.position.x += targets[idx].x - again.x;
+      hand.root.position.y += targets[idx].y - again.y;
+      hand.root.updateMatrixWorld(true);
+    }
     finishNaturalHand(hand,scale);
+    if (hand.wristBlend) hand.wristBlend.visible = false;
     hand.cuff.visible=false;
     hand.hideCuff=true;
     const tn=hand.nails[0];
