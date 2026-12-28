@@ -23,6 +23,8 @@ input { -webkit-user-select: text; user-select: text; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
 #app, .view { height: 100%; }
+html.land-lock, html.land-lock body { overflow: hidden; background: #07070a; }
+html.land-lock #app { position: fixed; left: 0; top: 0; max-width: none; max-height: none; }
 .view { display: none; flex-direction: column; min-height: 0; }
 .view.on { display: flex; }
 

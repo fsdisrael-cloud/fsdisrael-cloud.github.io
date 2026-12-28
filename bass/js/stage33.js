@@ -19,6 +19,17 @@
   let gT = G.syT[1] - G.syT[0], gB = G.syB[1] - G.syB[0];
   /* 3.7 dynamic strings: 4 / 5 / 6 strings spread over the same neck (centre kept, spacing tightened) */
   const BASE = { syT: G.syT.slice(), syB: G.syB.slice(), thT: G.thT.slice(), thB: G.thB.slice() };
+  /* Standard Fender Jazz Bass: 20 frets, 34" scale, 12-TET spacing. Drop the extra 21–24 wires. */
+  const LAST_FRET = 20;
+  (function fitTwentyFrets() {
+    if (!G.wiresT || !G.LT) return;
+    const nutT = G.wiresT["20"] + G.LT * (1 - Math.pow(2, -20 / 12));
+    const next = {};
+    for (let n = 13; n <= LAST_FRET; n++) next[n] = nutT - G.LT * (1 - Math.pow(2, -n / 12));
+    G.wiresT = next;
+    G.lastFret = LAST_FRET;
+  })();
+  function boardHeelX() { return Math.max(0, wireB(LAST_FRET) - 16); }
   /* Jazz Bass nut is narrow. Keep the fretboard inside the headstock heel and sit E/G close to the edges. */
   (function fitJazzBoard() {
     const c = (G.boardTopB + G.boardBotB) / 2;
@@ -221,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.3.3", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.3.4", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -534,7 +545,8 @@
         }
         if(defaultNeck && head>0){
           const base=35+35*fall+25*band+(L-150)*.25+noise*3;
-          mix([base*.95,base,base*1.08],head);
+          /* Warm maple headstock so the neck join stays the same timber, with no yellow cast. */
+          mix([base*1.06,base*0.90,base*0.62],head);
         }
 
         // Darken the original backdrop and add a subtle crimson stage light.
@@ -573,6 +585,19 @@
           out=[c*.98,c,Math.min(255,c*1.03)];
         }
         d[i]=clamp(out[0],0,255);d[i+1]=clamp(out[1],0,255);d[i+2]=clamp(out[2],0,255);
+      }
+    }
+    if (defaultBody) {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const r = d[i], gch = d[i + 1], b = d[i + 2];
+          const yellow = r > 150 && gch > 120 && b < 110 && r > b + 40 && gch > b + 30;
+          if (!yellow) continue;
+          const body = Mk[i] / 255, neck = Mk[i + 2] / 255;
+          if (body > 0.2) { d[i] = 168; d[i + 1] = 28; d[i + 2] = 36; }
+          else if (neck > 0.2 || (Hd && Hd[i] > 40)) { d[i] = 92; d[i + 1] = 58; d[i + 2] = 36; }
+        }
       }
     }
     P.x.putImageData(P.d,0,0);
@@ -1261,9 +1286,11 @@
     const pickTop=G.pickTop!=null?G.pickTop:107;
     const topNeed=Math.max(36,strTop-pickTop+16);
     const ts=Math.min(Math.max(topH/300,w/900),(topH*0.50-6)/topNeed)*zoom*1.08;
-    /* Shift the body left so the bridge sits near the left edge and the dead wall gap closes. */
-    const bodyLeft=368;
-    fitTop={s:ts*dpr,ox:(4-bodyLeft*ts)*dpr,oy:(topH*0.50-strTop*ts)*dpr,clip:[0,0,w,topH]};
+    /* Shift the body and neck right so the bridge and left bout stay fully inside the strip. */
+    const bodyLeft=168;
+    /* Crop the body about 5 mm lower at the strip split so the lower bout is not sliced short. */
+    const cropLower=6;
+    fitTop={s:ts*dpr,ox:(8-bodyLeft*ts)*dpr,oy:(topH*0.50-strTop*ts-cropLower)*dpr,clip:[0,0,w,topH]};
     const strBot=BOT+(G.syB[0]+G.syB[G.syB.length-1])/2;
     const headRight=G.nut+252;
     const neckLeft=Math.max(40,G.nut-620);
@@ -1345,7 +1372,8 @@
     ctx.imageSmoothingQuality = "high";
     /* 4.9.6: fit the whole stage in the host so plucking wrists are never cropped on short iPhone play views */
     /* 4.9.9: upright portrait splits body + neck into two filled panels so the middle never goes empty black */
-    const portraitView = document.documentElement.classList.contains("portrait") || h > w + 8;
+    /* 5.3.4: the play stage stays landscape even if a host is briefly taller than wide. */
+    const portraitView = false && (document.documentElement.classList.contains("portrait") || h > w + 8);
     if (portraitView) {
       layoutPortrait(w, h);
       return;
@@ -1513,7 +1541,7 @@
   function boardPores() {
     if (G.boardTopB == null || G.boardBotB == null || !G.nut) return;
     // Landscape framing can show the heel past the photo board. Keep rosewood from the left edge through the nut.
-    const xs = 0;
+    const xs = boardHeelX();
     const y0 = BOT + G.boardTopB, h = G.boardBotB - G.boardTopB, w = G.nut - xs;
     const key = [Math.round(w), Math.round(h)].join("|");
     if (!poreC || poreKey !== key) {
@@ -1576,54 +1604,68 @@
   function chromeHardware(t) {
     setStage();
     if (G.wiresT) {
+      const y0 = Math.min.apply(null, G.syT) - 26;
+      const y1 = Math.max.apply(null, G.syT) + 26;
       Object.keys(G.wiresT).forEach((n) => {
+        if ((+n) < 13 || (+n) > LAST_FRET) return;
         const wx = G.wiresT[n];
-        ctx.save(); ctx.globalAlpha = 0.28;
-        ctx.strokeStyle = "rgba(244,247,251,.9)"; ctx.lineWidth = 1.1;
-        ctx.beginPath(); ctx.moveTo(wx, 28); ctx.lineTo(wx, TH - 18); ctx.stroke();
+        if (!isFinite(wx) || wx < 8 || wx > W - 4) return;
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.strokeStyle = "rgba(18,14,12,.9)";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(wx + 1.5, y0); ctx.lineTo(wx + 1.5, y1); ctx.stroke();
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = "rgba(244,248,255,.98)";
+        ctx.lineWidth = 1.55;
+        ctx.beginPath(); ctx.moveTo(wx, y0); ctx.lineTo(wx, y1); ctx.stroke();
+        ctx.globalAlpha = 0.7;
+        ctx.strokeStyle = "rgba(255,255,255,.96)";
+        ctx.lineWidth = 0.6;
+        ctx.beginPath(); ctx.moveTo(wx - 0.45, y0); ctx.lineTo(wx - 0.45, y1); ctx.stroke();
         ctx.restore();
       });
     }
   }
   function paintJazzBoard() {
     if (G.boardTopB == null || G.boardBotB == null || !G.nut) return;
-    const y0 = BOT + G.boardTopB, h = G.boardBotB - G.boardTopB, x1 = G.nut + 2;
+    const y0 = BOT + G.boardTopB, h = G.boardBotB - G.boardTopB, x0 = boardHeelX(), x1 = G.nut + 2;
     ctx.save();
     const g = ctx.createLinearGradient(0, y0, 0, y0 + h);
     g.addColorStop(0, "#4a2a1c");
     g.addColorStop(0.42, "#6a3c2a");
     g.addColorStop(1, "#3e2418");
     ctx.fillStyle = g;
-    ctx.fillRect(0, y0, x1, h);
+    ctx.fillRect(x0, y0, x1 - x0, h);
     ctx.globalAlpha = 0.28;
     ctx.strokeStyle = "#2a140c";
     ctx.lineWidth = 1;
     for (let i = 0; i < 22; i++) {
       const yy = y0 + 2.2 + (h - 4.4) * (i / 21);
       ctx.beginPath();
-      ctx.moveTo(0, yy);
-      for (let x = 0; x <= x1; x += 18) ctx.lineTo(x, yy + Math.sin(x * 0.021 + i * 0.7) * 1.35 + Math.sin(x * 0.006 + i) * 0.6);
+      ctx.moveTo(x0, yy);
+      for (let x = x0; x <= x1; x += 18) ctx.lineTo(x, yy + Math.sin(x * 0.021 + i * 0.7) * 1.35 + Math.sin(x * 0.006 + i) * 0.6);
       ctx.stroke();
     }
     ctx.globalAlpha = 0.10;
     for (let i = 0; i < 70; i++) {
-      const px = (i * 47) % Math.max(1, x1);
+      const px = x0 + ((i * 47) % Math.max(1, x1 - x0));
       const py = y0 + 3 + ((i * 19) % Math.max(1, h - 6));
       ctx.fillStyle = i % 3 ? "rgba(20,8,4,.55)" : "rgba(255,220,190,.28)";
       ctx.fillRect(px, py, 2.2, 0.8);
     }
     ctx.globalAlpha = 0.5;
     ctx.fillStyle = "#24140e";
-    ctx.fillRect(0, y0, x1, 1.5);
-    ctx.fillRect(0, y0 + h - 1.5, x1, 1.5);
+    ctx.fillRect(x0, y0, x1 - x0, 1.5);
+    ctx.fillRect(x0, y0 + h - 1.5, x1 - x0, 1.5);
     ctx.restore();
   }
   function fretWireSheen() {
     if (!G.nut) return;
     setStage();
-    for (let n = 1; n <= 24; n++) {
+    for (let n = 1; n <= LAST_FRET; n++) {
       const wx = wireB(n);
-      if (!isFinite(wx) || wx < -2) continue;
+      if (!isFinite(wx) || wx < boardHeelX() - 2) continue;
       ctx.save();
       ctx.globalAlpha = 0.34;
       ctx.strokeStyle = "rgba(18,14,12,.85)";
@@ -2829,7 +2871,7 @@
     const host = cv.parentNode;
     const hk = host ? host.clientWidth + "x" + host.clientHeight : "";
     if (hk !== lastHost || cv.width < 40) resize();
-    const landscape = !!(host && host.clientWidth >= host.clientHeight && !document.documentElement.classList.contains("portrait"));
+    const landscape = !!(host && host.clientWidth >= 40);
     const wantDetail = !!(o && o.zoom && landscape);
     if (wantDetail) layoutLandscape(host.clientWidth, host.clientHeight, o);
     else if (landscape && window.XBassHandsGL) layoutLandscape(host.clientWidth, host.clientHeight, o);
@@ -2947,6 +2989,19 @@
       boardPores();
       fretWireSheen();
       if (window.XBassHead38) { XBassHead38.drawStage(ctx, { G: G, n: NS, TH: TH, BH: BH, BOT: BOT, look: look, bgBot: botImg }); setStage(); }
+      if (boardHeelX() > 0) {
+        /* Neck heel continues past the 20th fret with no extra wires. */
+        setStage();
+        const heel = ctx.createLinearGradient(0, BOT + G.boardTopB, 0, BOT + G.boardBotB);
+        heel.addColorStop(0, "#4a2a1c");
+        heel.addColorStop(0.42, "#6a3c2a");
+        heel.addColorStop(1, "#3e2418");
+        ctx.fillStyle = heel;
+        ctx.fillRect(0, BOT + G.boardTopB, boardHeelX() + 2, G.boardBotB - G.boardTopB);
+        ctx.fillStyle = "#24140e";
+        ctx.fillRect(0, BOT + G.boardTopB, boardHeelX() + 2, 1.5);
+        ctx.fillRect(0, BOT + G.boardBotB - 1.5, boardHeelX() + 2, 1.5);
+      }
       ctx.restore();
       setStage();
       drawStrings(t, mot.rest ? null : o.note, -1);
@@ -3327,7 +3382,7 @@
     if (sy >= BOT && sy <= BOT + BH) {
       const s = near(G.syB, sy - BOT, gB); if (s < 0) return null;
       if (sx >= G.nut - 2) return { panel: "bot", string: s, fret: 0 };
-      for (let n = 1; n <= 24; n++) if (sx >= wireB(n) && sx < wireB(n - 1)) return { panel: "bot", string: s, fret: n };
+      for (let n = 1; n <= LAST_FRET; n++) if (sx >= wireB(n) && sx < wireB(n - 1)) return { panel: "bot", string: s, fret: n };
       return null;
     }
     if (sy >= 0 && sy <= TH) { const s = near(G.syT, sy, gT); return s < 0 ? null : { panel: "top", string: s, fret: 0 }; }

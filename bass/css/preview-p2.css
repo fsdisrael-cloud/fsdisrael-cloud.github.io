@@ -8,12 +8,12 @@
  position:relative; z-index:16; visibility:visible; opacity:1;
 }
 #view-play .score-rails > #btn-gear33 svg { width:23px; height:23px; }
-#view-play .top-band.slim-top { padding-right:calc(150px + env(safe-area-inset-right,0px)); }
-#view-play .score-rails { padding-right:calc(150px + env(safe-area-inset-right,0px)); }
+#view-play .top-band.slim-top { padding-right:calc(118px + env(safe-area-inset-right,0px)); }
+#view-play .score-rails { padding-right:calc(118px + env(safe-area-inset-right,0px)); }
 #view-play .media-slot:not(.pip-collapsed) {
  top:max(2px,env(safe-area-inset-top,0px));
  right:max(7px,env(safe-area-inset-right,0px));
- width:136px; height:74px; aspect-ratio:auto;
+ width:108px; height:60px; aspect-ratio:auto;
  border-radius:11px; overflow:hidden;
  box-shadow:0 0 0 1px #cbd3dd,0 5px 14px rgba(0,0,0,.55);
 }

@@ -772,7 +772,7 @@ html.portrait #btn-tuner-play {
 .stage-host { position: absolute; inset: 0; overflow: hidden; }
 .rewind-hold {
   position: absolute;
-  left: 6px;
+  left: max(12px, env(safe-area-inset-left, 0px));
   right: auto;
   z-index: 8;
   min-width: 52px;
@@ -788,15 +788,29 @@ html.portrait #btn-tuner-play {
   pointer-events: auto;
   touch-action: none;
 }
-#btn-rewind-top { top: auto; bottom: calc(47% + 8px); }
-#btn-rewind-bot { top: auto; bottom: 8px; }
+#btn-rewind-top {
+  top: 6px;
+  bottom: auto;
+  left: max(52px, calc(env(safe-area-inset-left, 0px) + 12px));
+}
+#btn-rewind-bot {
+  position: fixed;
+  top: auto;
+  left: max(8px, env(safe-area-inset-left, 0px));
+  bottom: max(3px, env(safe-area-inset-bottom, 0px));
+  z-index: 22;
+}
 @media (orientation: landscape) {
-  #btn-rewind-top { bottom: calc(40% + 6px); }
+  #btn-rewind-top {
+    top: 6px;
+    bottom: auto;
+    left: max(52px, calc(env(safe-area-inset-left, 0px) + 12px));
+  }
 }
 @media (orientation: landscape) and (max-height: 430px) {
   #view-play.on { padding-bottom: 6px; box-sizing: border-box; }
   #view-play .stage-row { min-height: 0 !important; }
-  #view-play .slim-rail { height: 28px; min-height: 28px; max-height: 28px; }
+  #view-play .slim-rail { height: 42px; min-height: 42px; max-height: 42px; }
   #view-play .transport.slim-bot {
     height: 34px;
     min-height: 34px;
@@ -813,6 +827,7 @@ html.portrait #btn-tuner-play {
     min-height: 24px;
     max-height: 24px;
     padding-top: 1px;
+    padding-left: max(78px, calc(70px + env(safe-area-inset-left, 0px)));
     padding-bottom: max(3px, env(safe-area-inset-bottom));
   }
   #view-play .learn-bar.slim-learn .learn-tog {
