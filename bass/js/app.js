@@ -1471,12 +1471,32 @@
   const ck = { t: 0, at: 0, last: -1 };
   function lockClock(real) {
     const now = performance.now() / 1000, playing = mediaPlaying;
-    if (!ck.at || !playing) { ck.t = real; ck.at = now; ck.last = real; return real; }
-    let est = ck.t + (now - ck.at) * (playbackRate() || 1);
+    const rate = playbackRate() || state.speed || 1;
+    if (!ck.at || !playing) { ck.t = real; ck.at = now; ck.last = real; ck.rate = rate; publishClock(real, real, rate); return real; }
+    if (ck.rate !== rate) { ck.t = real; ck.at = now; ck.last = real; ck.rate = rate; publishClock(real, real, rate); return real; }
+    /* YouTube reports currentTime in coarse steps. Advance on the animation clock and only slew when a fresh sample arrives. */
+    let est = ck.t + (now - ck.at) * rate;
     const err = real - est;
-    if (Math.abs(err) > 0.25) est = real; else if (real !== ck.last) est += err * 0.18;
-    ck.t = est; ck.at = now; ck.last = real;
+    if (real !== ck.last) {
+      /* Ignore a stale YouTube sample that jumps backward while the song is still playing. */
+      if (err < -0.08 && err > -0.55) {
+        ck.last = real;
+      } else if (Math.abs(err) > 0.18) {
+        est = real;
+        ck.last = real;
+      } else {
+        est += err * 0.10;
+        ck.last = real;
+      }
+    } else if (Math.abs(err) > 0.40) {
+      est = real;
+    }
+    ck.t = est; ck.at = now;
+    publishClock(real, est, rate);
     return est;
+  }
+  function publishClock(real, est, rate) {
+    window.__xbassClock = { real: real, est: est, rate: rate, at: performance.now() };
   }
   function playbackRate() {
     try { if (state.source && state.source.type === "yt" && ytPlayer && ytPlayer.getPlaybackRate) return ytPlayer.getPlaybackRate(); if (mediaEl) return mediaEl.playbackRate; } catch (e) {}
@@ -1485,7 +1505,10 @@
   function latency() { const p = window.XBassPrefs33; return p && isFinite(+p.latency) ? (+p.latency) / 1000 : 0; }
   function noteScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }
   function firstBeatT() { return state.track && state.track.length ? state.track[0].t : 0; }
-  function lyricScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }
+  function lyricScore() {
+    const off = state.lyricSynced ? state.lyricOffset : state.noteOffset;
+    return XBassScore.scoreTime(mediaTime() - latency(), off);
+  }
   function seekTo(sec, soft) {
     const dest = Math.max(0, sec);
     seekHold = { t: dest, at: performance.now() };
@@ -2367,6 +2390,7 @@
     noteScore: function () { return noteScore(); },
     lyricScore: function () { return lyricScore(); },
     mediaTime: function () { return mediaTime(); },
+    clock: function () { return window.__xbassClock || null; },
     seekTo: function (t) { seekTo(+t || 0, false); },
     syncNotes: function () { syncNotes(); },
     syncLyrics: function () { syncLyrics(); },
