@@ -210,7 +210,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.1.4", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.2.0", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -224,6 +224,7 @@
     const Mk = pixels(imgs[maskName]).d.data;
     const Hd = headName && imgs[headName] ? pixels(imgs[headName]).d.data : null;
     const d = P.d.data;
+    const orig = new Uint8ClampedArray(d);
     const finishBody = FINISH_BODY[look.bassFinish || "shell"];
     const bodyC = hex(look.body || (finishBody != null ? finishBody : "")), guardC = hex(look.guard), neckC = hex(look.neck);
     const headC = look.matchHead ? (bodyC || neckC) : neckC;
@@ -294,7 +295,152 @@
     P.x.putImageData(P.d, 0, 0);
     paintBassFinish(P, Mk);
     studioBass(P, Mk, Hd, bgName);
+    paintBrickBackdrop(P, Mk, Hd, orig);
+    cleanHardwareFringe(P, Mk);
     return upscaleSmooth(P.c);
+  }
+  function brickRGB(x, y, base) {
+    const bw = 26, bh = 11;
+    const row = Math.floor(y / bh);
+    const lx = (x + (row % 2) * (bw / 2)) % bw;
+    const ly = y % bh;
+    const mortar = lx < 1.6 || ly < 1.5;
+    const n = ((x * 17 + y * 9) % 11) - 5;
+    const k = mortar ? 0.58 : 0.94 + n * 0.012;
+    return [clamp(base[0] * k, 0, 255), clamp(base[1] * k, 0, 255), clamp(base[2] * k, 0, 255)];
+  }
+  function fillBrick(target, x, y, w, h) {
+    if (!target || w <= 0 || h <= 0) return;
+    const base = hex(look.theme) || [214, 164, 28];
+    const bh = Math.max(10, Math.round(18 * (dpr || 1)));
+    const bw = Math.round(bh * 2.35);
+    const mortar = Math.max(2, Math.round(2.2 * (dpr || 1)));
+    target.save();
+    target.beginPath();
+    target.rect(x, y, w, h);
+    target.clip();
+    const mortarC = brickRGB(0, 0, base);
+    target.fillStyle = "rgb(" + mortarC.map((v) => Math.round(v)).join(",") + ")";
+    target.fillRect(x, y, w, h);
+    const y0 = Math.floor(y / bh) * bh;
+    const x0 = Math.floor(x / bw) * bw - bw;
+    for (let yy = y0; yy < y + h; yy += bh) {
+      const row = Math.floor(yy / bh);
+      const shift = (row % 2) * (bw / 2);
+      for (let xx = x0; xx < x + w; xx += bw) {
+        const c = brickRGB(xx + shift + mortar + 3, yy + mortar + 3, base);
+        target.fillStyle = "rgb(" + c.map((v) => Math.round(v)).join(",") + ")";
+        target.fillRect(xx + shift + mortar, yy + mortar, bw - mortar, bh - mortar);
+      }
+    }
+    target.restore();
+  }
+  function cleanHardwareFringe(P, Mk) {
+    /* Pickup and pickguard masks leave a bright photo fringe. Replace those rim pixels
+       with the neighboring hardware or body color, then seat a soft contact shadow. */
+    if (!P || !Mk) return;
+    const d = P.d.data, w = P.c.width, h = P.c.height;
+    const src = new Uint8ClampedArray(d);
+    const lum = (i) => 0.3 * src[i] + 0.59 * src[i + 1] + 0.11 * src[i + 2];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = (y * w + x) * 4;
+        const body = Mk[i] / 255, guard = Mk[i + 1] / 255;
+        const L = lum(i);
+        let bodyN = 0, guardN = 0, darkN = 0, dark = null, bodyC = null;
+        for (let oy = -3; oy <= 3; oy++) for (let ox = -3; ox <= 3; ox++) {
+          if (!ox && !oy) continue;
+          const xx = x + ox, yy = y + oy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const j = (yy * w + xx) * 4;
+          if (Mk[j] > 140) { bodyN++; bodyC = j; }
+          if (Mk[j + 1] > 140) guardN++;
+          if (lum(j) < 78) { darkN++; dark = j; }
+        }
+        const fringe = L > 108 && (bodyN > 0 || guardN > 0) && darkN > 0 && body < 0.96 && guard < 0.96;
+        if (fringe && dark != null) {
+          const srcI = darkN >= bodyN || bodyC == null ? dark : bodyC;
+          d[i] = src[srcI]; d[i + 1] = src[srcI + 1]; d[i + 2] = src[srcI + 2];
+        } else if (L > 150 && (bodyN > 0 || guardN > 0) && body < 0.5 && guard < 0.5) {
+          if (dark != null) { d[i] = src[dark]; d[i + 1] = src[dark + 1]; d[i + 2] = src[dark + 2]; }
+          else if (bodyC != null) { d[i] = src[bodyC]; d[i + 1] = src[bodyC + 1]; d[i + 2] = src[bodyC + 2]; }
+        }
+        if (body > 0.55 && darkN > 0 && L > 40) {
+          const shade = 1 - Math.min(0.28, darkN * 0.035);
+          d[i] = d[i] * shade; d[i + 1] = d[i + 1] * shade; d[i + 2] = d[i + 2] * shade;
+        }
+      }
+    }
+    P.x.putImageData(P.d, 0, 0);
+  }
+  function paintBrickBackdrop(P, Mk, Hd, orig) {
+    /* Theme paint runs before studioBass. The pink wall sits beside the body mask, so the
+       fringe pass marks it as body and repaints it red. Yellow then loses the lower neck to
+       the dark blend. Repaint backdrop pixels after the studio pass so the brick fills the
+       whole panel. Unmasked hardware beside the instrument keeps its original pixels. */
+    const base = hex(look.theme) || [214, 164, 28];
+    const d = P.d.data, w = P.c.width, h = P.c.height;
+    /* Backdrop is the unmasked region connected to the image border. Pickup, bridge,
+       and knob holes sit inside the mask, so they stay hardware instead of turning into brick. */
+    const outside = new Uint8Array(w * h);
+    const solid = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (Math.max(Mk[i], Mk[i + 1], Mk[i + 2], Hd ? Hd[i] : 0) > 36) solid[y * w + x] = 1;
+      }
+    }
+    /* Close only short mask gaps, such as pickup holes. Wide backdrop gaps stay open. */
+    const MAX_GAP = 180;
+    for (let y = 0; y < h; y++) {
+      let x = 0;
+      while (x < w) {
+        if (solid[y * w + x]) { x++; continue; }
+        let x2 = x;
+        while (x2 < w && !solid[y * w + x2]) x2++;
+        if (x > 0 && x2 < w && x2 - x <= MAX_GAP) for (let k = x; k < x2; k++) solid[y * w + k] = 1;
+        x = x2;
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let y = 0;
+      while (y < h) {
+        if (solid[y * w + x]) { y++; continue; }
+        let y2 = y;
+        while (y2 < h && !solid[y2 * w + x]) y2++;
+        if (y > 0 && y2 < h && y2 - y <= MAX_GAP) for (let k = y; k < y2; k++) solid[k * w + x] = 1;
+        y = y2;
+      }
+    }
+    const stack = [];
+    function offer(x, y) {
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
+      const p = y * w + x;
+      if (outside[p] || solid[p]) return;
+      outside[p] = 1;
+      stack.push(p);
+    }
+    for (let x = 0; x < w; x++) { offer(x, 0); offer(x, h - 1); }
+    for (let y = 0; y < h; y++) { offer(0, y); offer(w - 1, y); }
+    while (stack.length) {
+      const p = stack.pop();
+      const x = p % w, y = (p - x) / w;
+      offer(x + 1, y); offer(x - 1, y); offer(x, y + 1); offer(x, y - 1);
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x, i = p * 4;
+        const cover = Math.max(Mk[i], Mk[i + 1], Mk[i + 2], Hd ? Hd[i] : 0) / 255;
+        if (!outside[p]) {
+          if (cover <= 0.14 && orig) { d[i] = orig[i]; d[i + 1] = orig[i + 1]; d[i + 2] = orig[i + 2]; }
+          continue;
+        }
+        const edge = cover > 0.02 ? Math.min(1, cover / 0.14) : 0;
+        if (edge <= 0) d[i + 3] = 0;
+        else d[i + 3] = Math.round(255 * edge);
+      }
+    }
+    P.x.putImageData(P.d, 0, 0);
   }
   function studioBass(P, Mk, Hd, bgName) {
     const d=P.d.data, w=P.c.width, h=P.c.height;
@@ -340,9 +486,9 @@
           const detail=(L-190)*.16;
           const light= .30 + .70*fall;
           const c=[
-            48+112*light+66*band+24*band2+detail+noise*5,
-            12+25*light+35*band+12*band2+detail*.35+noise*3,
-            20+32*light+40*band+14*band2+detail*.4+noise*3
+            58+128*light+78*band+30*band2+detail+noise*5,
+            16+32*light+42*band+16*band2+detail*.35+noise*3,
+            24+38*light+48*band+18*band2+detail*.4+noise*3
           ];
           mix(c,body);
         }
@@ -388,7 +534,7 @@
           if(defaultGuard){
             const gx=(Mk[bb+1]-Mk[a+1])/255, gy=(Mk[dn+1]-Mk[up+1])/255;
             const ge=Math.abs(gx)+Math.abs(gy);
-            if(ge>.1) mix([130,137,148],Math.min(.30,ge*.30));
+            if(ge>.1) mix([42,44,50],Math.min(.22,ge*.18));
           }
         }
 
@@ -1042,7 +1188,8 @@
         // Keep the lower strings visible while leaving room above the playing hand.
         fitTop.oy=Math.min(fitTop.oy,90*ts*dpr);
       }
-      const ns=Math.max(botH/350,w/520);
+      const zoomN = lastFrame && lastFrame.zoom ? 1.26 : 1;
+      const ns=Math.max(botH/350,w/520) * zoomN;
       const fx=fretCenter(lastFrame);
       fitBot={s:ns*dpr,ox:(w*.55-fx*ns)*dpr,oy:(botY+30*ns-(BOT+G.boardTopB)*ns)*dpr,clip:[0,botY,w,botH]};
     }
@@ -1403,9 +1550,9 @@
       const wx = wireB(n);
       if (!isFinite(wx)) continue;
       ctx.save();
-      ctx.globalAlpha = 0.42;
-      ctx.strokeStyle = "rgba(236,242,250,.95)";
-      ctx.lineWidth = 1.15;
+      ctx.globalAlpha = 0.72;
+      ctx.strokeStyle = "rgba(244,248,255,.98)";
+      ctx.lineWidth = 1.45;
       ctx.beginPath(); ctx.moveTo(wx, BOT + G.boardTopB + 2); ctx.lineTo(wx, BOT + G.boardBotB - 2); ctx.stroke();
       ctx.globalAlpha = 0.18;
       ctx.strokeStyle = "rgba(40,46,56,.9)";
@@ -2625,6 +2772,7 @@
   let lastHost = "";
   function frame(o) {
     if (!cv || !ctx) return;
+    lastFrame = o || lastFrame;
     const host = cv.parentNode;
     const hk = host ? host.clientWidth + "x" + host.clientHeight : "";
     if (hk !== lastHost || cv.width < 40) resize();
@@ -2683,19 +2831,7 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     const themeHex = look && look.theme;
-    if (themeHex) {
-      const g = ctx.createRadialGradient(cv.width * 0.55, cv.height * 0.42, 8, cv.width * 0.5, cv.height * 0.5, Math.max(cv.width, cv.height) * 0.72);
-      g.addColorStop(0, themeHex);
-      g.addColorStop(1, themeHex);
-      ctx.fillStyle = g;
-    } else {
-      const g = ctx.createRadialGradient(cv.width * 0.5, cv.height * 0.38, 10, cv.width * 0.5, cv.height * 0.55, Math.max(cv.width, cv.height) * 0.7);
-      g.addColorStop(0, "#1a2230");
-      g.addColorStop(0.55, "#0c1018");
-      g.addColorStop(1, "#070a12");
-      ctx.fillStyle = g;
-    }
-    ctx.fillRect(0, 0, cv.width, cv.height);
+    fillBrick(ctx, 0, 0, cv.width, cv.height);
     const pick40 = window.XBassPick40 && bgTopB && XBassPick40.wants(NS);
     const botImg = pick40 && bgBotB ? bgBotB : (bgBot || imgs["stage_bot.webp"]);
     const shapeF = o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 }, aheadF = o.shapeAhead || o.shape || { frets: [1, 2, 3, 3], press: -1, string: 1 };
@@ -2736,7 +2872,11 @@
       setStage();
       ctx.save();
       ctx.beginPath();ctx.rect(0,BOT,W,BH);ctx.clip();
-      ctx.fillStyle = "#05070d"; ctx.fillRect(0, BOT, W, BH);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      fillBrick(ctx, 0, 0, cv.width, cv.height);
+      ctx.restore();
+      setStage();
       ctx.drawImage(botImg, 0, BOT, W, BH);
       if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
       boardPores();
@@ -2757,7 +2897,7 @@
         ctx.save();
         ctx.setTransform(1,0,0,1,0,0);
         const x=c[0]*dpr,y=c[1]*dpr,w=c[2]*dpr,h=c[3]*dpr;
-        ctx.fillStyle="#0d1018";ctx.fillRect(x,y,w,h);
+        fillBrick(ctx, x, y, w, h);
         const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
         if(iw&&ih&&sourceY0===0){
           // Continue the body above and below with a softly blurred extension.
@@ -2783,7 +2923,7 @@
               if(md ? md[xx*4]>180 : row[xx*4]>row[xx*4+1]+25)bodyCols.push(xx);
             }
             for(let xx=0;xx<sw;xx++){
-              let col=[13,16,24];
+              let col=hex(look.theme) || [214,164,28];
               const isBody=md ? md[xx*4]>100 : row[xx*4]>row[xx*4+1]+25;
               if(isBody){
                 // Average nearby body pixels to avoid vertical streaks.
@@ -2825,7 +2965,7 @@
                 const hornHalf=235*(1-hornT*hornT);
                 const inMain=X>=leftEdge && X<=rightEdge;
                 const inHorn=up<.72 && Math.abs(X-hornCenter)<=hornHalf;
-                let col=[13,16,24];
+                let col=hex(look.theme) || [214,164,28];
                 if(inMain)col=mainColor;
                 else if(inHorn)col=hornColor;
                 const j=(yy*sw+xx)*4;
@@ -2852,10 +2992,7 @@
             if(leftX+ww<x+w)ctx.fillRect(leftX+ww-1,y,x+w-(leftX+ww)+1,h);
           }
           if(bottom<y+h){
-            if(landscapeSplit){
-              ctx.fillStyle="#0d1018";
-              ctx.fillRect(leftX,bottom-1,ww,y+h-bottom+1);
-            }else ctx.drawImage(ext.bottomRow,leftX,bottom-1,ww,y+h-bottom+1);
+            fillBrick(ctx, x, bottom - 1, w, y + h - bottom + 2);
           }
         }
         ctx.restore();
@@ -2964,7 +3101,8 @@
                   const r=right-sw*.09*up*up;
                   const inside=clamp(Math.min(x-l+.5,r-x+.5),0,1);
                   shade=1-.30*ss(up*1.35);
-                  for(let j=0;j<3;j++)out.data[i+j]=[13,16,24][j]*(1-inside)+c[j]*shade*inside;
+                  const brick = hex(look.theme) || [214,164,28];
+                  for(let j=0;j<3;j++)out.data[i+j]=brick[j]*(1-inside)+c[j]*shade*inside;
                   alpha=255;
                 }else{
                   const my=clamp(Math.round(Y/TH*sh),0,sh-1);
@@ -3014,24 +3152,17 @@
           upper.closedCap513=cap;
         }
         setStage();
-        ctx.fillStyle="#0d1018";
-        ctx.fillRect(0,-120,W,120);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        fillBrick(ctx, 0, 0, cv.width, cv.height);
+        ctx.restore();
+        setStage();
         ctx.drawImage(cap,0,-160,W,192);
       }
       ctx.restore();
       ctx.save(); clipPanel(fitBot); fit = fitBot;
       extendBackdrop(fitBot,botImg,BOT,BH);
       drawNeckPanel(false);
-      // Blend the lower backdrop into a continuous dark area beneath the forearm.
-      setStage();
-      const blendStart=BOT+G.boardBotB+5;
-      const blendEnd=BOT+BH;
-      const blend=ctx.createLinearGradient(0,blendStart,0,blendEnd);
-      blend.addColorStop(0,"rgba(13,16,24,0)");
-      blend.addColorStop(.65,"rgba(13,16,24,.88)");
-      blend.addColorStop(1,"rgba(13,16,24,1)");
-      ctx.fillStyle=blend;
-      ctx.fillRect(0,blendStart,W,blendEnd-blendStart+2);
       ctx.restore();
       return;
     }
@@ -3039,7 +3170,11 @@
     setStage();
     ctx.drawImage(pick40 ? bgTopB : (bgTop || imgs["stage_top.webp"]), 0, 0, W, TH);
     if (pick40) { XBassPick40.draw(ctx, { G: G, n: NS, look: look, TH: TH }); setStage(); }
-    ctx.fillStyle = "#05070d"; ctx.fillRect(0, TH, W, GAP);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    fillBrick(ctx, 0, 0, cv.width, cv.height);
+    ctx.restore();
+    setStage();
     ctx.drawImage(botImg, 0, BOT, W, BH);
     if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
     boardPores(); fretWireSheen(); bodyGloss(t);

@@ -117,6 +117,7 @@
   let chartFallback = false;
   let chartFallbackAt = 0;
   let chartFallbackBase = 0;
+  let chartHold = null;
   let markDrag = null;
   let clockOverride = null;
   let freeTime = 0;
@@ -921,7 +922,6 @@
       b.dataset.diff = level;
       b.dataset.bpm = String(Math.round(song.bpm || 0));
       b.addEventListener("pointerdown", () => {
-        window.__xbassWantAudio = true;
         try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (e) {}
       });
       b.addEventListener("click", () => playLibrary(song));
@@ -1025,6 +1025,12 @@
     if (!$("yt-mount") || !ytPlayer) {
       destroyYT();
       slot.replaceChildren();
+      slot.classList.remove("pip-live");
+      const poster = document.createElement("img");
+      poster.className = "pip-poster";
+      poster.alt = "";
+      poster.src = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+      slot.appendChild(poster);
       const mount = document.createElement("div");
       mount.id = "yt-mount";
       slot.appendChild(mount);
@@ -1075,11 +1081,22 @@
               if (window.__xbassWantAudio) {
                 try { ytPlayer.unMute(); } catch (err) {}
               }
-              chartFallback = false; showBackingFace(false); mountFirstBtn(); applyVideoSync(false); hideTapAudio(); lockSongClock(); }
-            /* 4.9.5: BUFFERING after play is still live playback; only pause/end/cue freeze the chart */
-            if (e.data === PS.PLAYING || e.data === PS.BUFFERING) setPlayingFlag(true);
+              const slotLive = $("media-slot");
+              if (slotLive) slotLive.classList.add("pip-live");
+              let ytT = 0;
+              try { ytT = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() || 0 : 0; } catch (err) {}
+              /* A stuck embed can report PLAYING at time 0. Keep the chart clock and bass voice. */
+              if (!(chartFallback && ytT < 0.25)) {
+                chartFallback = false; showBackingFace(false); mountFirstBtn(); applyVideoSync(false); hideTapAudio(); lockSongClock();
+              }
+            }
+            /* Only follow the embed after the player asked for playback. */
+            if ((e.data === PS.PLAYING || e.data === PS.BUFFERING) && (window.__xbassWantAudio || chartFallback || pendingPlay)) setPlayingFlag(true);
             else if (e.data === PS.PAUSED || e.data === PS.ENDED || e.data === PS.CUED || e.data === PS.UNSTARTED) {
-              if (!chartFallback) setPlayingFlag(false);
+              if (!chartFallback && !window.__xbassWantAudio) setPlayingFlag(false);
+              if (!chartFallback && window.__xbassWantAudio && chartHold == null && (e.data === PS.CUED || e.data === PS.UNSTARTED)) {
+                try { ytForcePlay(); } catch (err) {}
+              }
             }
             maybeLyrics();
             if (e.data === PS.ENDED && state.loop && ytPlayer) {
@@ -1195,8 +1212,9 @@
       try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1; } catch (e) {}
       try { nowT = mediaTimeRaw(); } catch (e) {}
       if (st === 1 && nowT > started + 0.35) { hideTapAudio(); lockSongClock(); return; }
+      if (chartFallback) return;
       startChartFallback();
-    }, 2800);
+    }, 420);
   }
   function hideTapAudio() {
     const el = $("tap-audio-badge");
@@ -1260,7 +1278,8 @@
       : null;
     pushRecent(id, url, meta);
     state.source = { type: "yt", id: id };
-    pendingPlay = true;
+    pendingPlay = false;
+    setPlayingFlag(false);
     setPlayTitle((state.lyricQuery && state.lyricQuery.title) || "LEARN");
     go("play");
     mountYouTube(id);
@@ -1392,10 +1411,12 @@
     }, 12000);
   }
   function startChartFallback() {
+    let base = 0;
+    try { base = chartHold != null ? chartHold : (chartFallback ? mediaTime() : mediaTimeRaw()); } catch (e) { base = chartHold || 0; }
     chartFallback = true;
     chartFallbackAt = performance.now();
-    chartFallbackBase = 0;
-    try { chartFallbackBase = mediaTimeRaw(); } catch (e) { chartFallbackBase = 0; }
+    chartFallbackBase = base;
+    chartHold = null;
     if (window.XBassSynth40 && XBassSynth40.unlock) try { XBassSynth40.unlock(); } catch (e) {}
     showBackingFace(true);
     setPlayingFlag(true);
@@ -1422,6 +1443,7 @@
       const rate = state.speed || 1;
       return chartFallbackBase + ((performance.now() - chartFallbackAt) / 1000) * rate;
     }
+    if (chartHold != null && isFinite(chartHold)) return chartHold;
     if (!state.source) return freeTime;
     let real = 0;
     try {
@@ -1470,6 +1492,7 @@
     } catch (e) {}
     if (mediaEl) { try { mediaEl.currentTime = dest; } catch (e) {} }
     if (chartFallback) { chartFallbackBase = dest; chartFallbackAt = performance.now(); }
+    if (chartHold != null) chartHold = dest;
   }
   function seekBy(delta) { seekTo(mediaTime() + delta, false); }
   function pauseMedia() {
@@ -1505,15 +1528,25 @@
     }
     if (state.source.type === "yt") {
       try {
-        if (chartFallback) { stopChartFallback(); setPlayingFlag(false); hideTapAudio(); return; }
-        if (mediaPlaying) {
+        if (chartFallback || mediaPlaying) {
+          /* Freeze the chart clock where it is. YouTube may still be at 0 if the embed never started. */
+          const held = mediaTime();
+          window.__xbassWantAudio = false;
           try { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
           stopChartFallback();
+          chartHold = held;
           hideTapAudio();
           setPlayingFlag(false);
           return;
         }
         pendingPlay = true;
+        window.__xbassWantAudio = true;
+        if (chartHold != null) {
+          chartFallback = true;
+          chartFallbackBase = chartHold;
+          chartFallbackAt = performance.now();
+          chartHold = null;
+        }
         ytForcePlay();
         pendingPlay = false;
         setPlayingFlag(true);
@@ -1566,6 +1599,9 @@
         const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
         if (st !== 1 && st !== 3) return false;
         if (ytPlayer.getVolume && ytPlayer.getVolume() === 0) return false;
+        /* A blocked or silent embed can still report PLAYING. Keep the bass voice until the song clock actually moves. */
+        const heard = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+        if (!(heard > 0.12)) return false;
         return true;
       }
     } catch (e) {}
@@ -1659,8 +1695,7 @@
     drumPrevT = noteT;
   }
   function synthTick(noteT, playing) {
-    const modeVoice = !!(state.pick48 || state.slap48);
-    if (!window.XBassSynth40 || !playing || !synthPref() || (songAudible() && !modeVoice)) { synthPrevT = noteT; return; }
+    if (!window.XBassSynth40 || !playing || !synthPref()) { synthPrevT = noteT; return; }
     if (synthPrevT != null && noteT > synthPrevT && noteT - synthPrevT < 0.25) {
       const all = soundedNotes();
       for (let i = 0; i < all.length; i++) {
@@ -1767,7 +1802,7 @@
       XBassStage33.frame({ zoom: !!state.zoom47, pick: !!state.pick48, slap: !!state.slap48, t: t, dt: dt, note: note, rest: !cur, playing: t < prac.until, keepVib: true, shape: shape, shapeAhead: shapeAhead, notes: prac.notes, beat: 60 / (state.bpm || 96), jam: !!state.jam50, scale: state.jam50 ? (state.jamScale || "OFF") : "OFF" });
   }
   function chartLive(noteT) {
-    if (freeRun || mediaPlaying || chartFallback || clockOverride != null) return true;
+    if (freeRun || mediaPlaying || chartFallback || chartHold != null || clockOverride != null) return true;
     if (lastClockSeen >= 0 && noteT > lastClockSeen + 0.0008) clockMovedAt = performance.now();
     lastClockSeen = noteT;
     return performance.now() - clockMovedAt < 280;
@@ -2867,18 +2902,20 @@
         if (n.t < t0 || n.t > t1) continue;
         const x = xOf(n.t), y = top + (NSx - 1 - (n.string + OFFx)) * gap;
         root.appendChild(svg("rect", { x: (x - 8).toFixed(1), y: (y - 8).toFixed(1), width: 16, height: 16, rx: 4, fill: "#0d1322" }));
-        const tx = svg("text", { x: x.toFixed(1), y: (y + 5).toFixed(1), "text-anchor": "middle", fill: i === curIdx ? NOW : INK, "font-size": 14, "font-weight": 800 });
+        const tx = svg("text", { x: x.toFixed(1), y: (y + 5).toFixed(1), "text-anchor": "middle", fill: i === curIdx ? NOW : INK, "font-size": 16, "font-weight": 800 });
         tx.textContent = String(n.fret); root.appendChild(tx);
       }
       root.appendChild(svg("line", { class: "playhead", x1: PLAYHEAD, y1: 1, x2: PLAYHEAD, y2: h - 1, stroke: NOW, "stroke-width": 2 }));
       return;
     }
-    const frame = state.staffFrame || grooveFrame();
-    const top = mode === "both" ? 10 : 12;
-    const bottom = mode === "both" ? h - 22 : h - 12;
+    const rawFrame = state.staffFrame || grooveFrame();
+    const shortRail = h < 48;
+    const frame = shortRail ? { lo: -4, hi: 12, shift: rawFrame.shift || 0 } : rawFrame;
+    const top = shortRail ? 10 : (mode === "both" ? 10 : 12);
+    const bottom = shortRail ? h - 6 : (mode === "both" ? h - 22 : h - 12);
     const yFor = (pos) => XBassScore.yOnStaff(pos, frame, top, bottom);
-    const step = Math.max(3, yFor(0) - yFor(1));
-    const sp = step * 2;
+    const step = Math.max(2.2, yFor(0) - yFor(1));
+    const sp = shortRail ? 3.4 : step * 2;
     XBassScore.LINES.forEach((line) => {
       const y = yFor(line);
       root.appendChild(svg("line", { class: "staff-line", "data-line": String(line), x1: 4, y1: y.toFixed(2), x2: w, y2: y.toFixed(2), stroke: LINE, "stroke-width": 1.1 }));
@@ -2919,7 +2956,7 @@
       if (beamable && cur && cur.grp === v.grp && cur.items.length < 4) cur.items.push(v);
       else { cur = beamable ? { grp: v.grp, items: [v] } : null; if (cur) groups.push(cur); }
     });
-    const stemLen = sp * 3.4;
+    const stemLen = shortRail ? 4.2 : sp * 3.4;
     const headW = sp * 1.18;
     vis2.forEach((v) => {
       const y = yFor(v.pos);
@@ -3002,7 +3039,7 @@
     if (!el) return;
     const words = lyricSource(score);
     if (!words.length) {
-      if (el.dataset.win !== "ph") {
+      if (el.dataset.win !== "ph" || !el.querySelector(".lyric-ph")) {
         el.dataset.win = "ph";
         el.replaceChildren();
         const ph = document.createElement("span");
@@ -3021,10 +3058,12 @@
     el.dataset.win = "live";
     el.replaceChildren();
     let lastRight = -1e9;
+    let shown = 0;
     for (let i = 0; i < words.length; i++) {
       const w = words[i];
       const x = PLAYHEAD + (w.t - score) * PPS;
       if (x < -20 || x > width + 8) continue;
+      shown++;
       // 3.7: centred words must fit between BOTH neighbours (no "whoclaims" collisions)
       const next = words[i + 1] ? (words[i + 1].t - w.t) * PPS : 80;
       const prev = i > 0 ? (w.t - words[i - 1].t) * PPS : 80;
@@ -3044,6 +3083,14 @@
       s.style.left = left.toFixed(1) + "px";
       s.style.fontSize = size + "px";
       el.appendChild(s);
+    }
+    if (!shown) {
+      const current = cur >= 0 ? words[cur] : words[0];
+      const s = document.createElement("span");
+      s.className = "lyric-word" + (cur >= 0 ? " now" : "");
+      s.textContent = current ? current.label : "";
+      s.style.left = Math.max(8, PLAYHEAD - 8).toFixed(1) + "px";
+      if (s.textContent) el.appendChild(s);
     }
   }
   function renderKaraoke(noteT, lyricT) {
@@ -3300,7 +3347,16 @@
   function paintToggles() {
     const z = $("btn-zoom47"), s = $("btn-slow47");
     if (z) { z.classList.toggle("on", !!state.zoom47); z.setAttribute("aria-pressed", state.zoom47 ? "true" : "false"); }
-    if (s) { s.classList.toggle("on", !!state.slow47); s.setAttribute("aria-pressed", state.slow47 ? "true" : "false"); }
+    if (s) {
+      const rate = state.speed || 1;
+      s.classList.toggle("on", rate < 0.99);
+      s.setAttribute("aria-pressed", rate < 0.99 ? "true" : "false");
+      const lab = s.querySelector("span") || s;
+      lab.textContent = rate.toFixed(rate === 1 || rate === 0.5 || rate === 0.75 ? 2 : 2).replace(/0$/, "") + "×";
+      if (rate === 1) lab.textContent = "1.0×";
+      else if (Math.abs(rate - 0.75) < 0.01) lab.textContent = "0.75×";
+      else if (Math.abs(rate - 0.5) < 0.01) lab.textContent = "0.5×";
+    }
     const pk = $("btn-pick47");
     if (pk) { pk.classList.toggle("on", !!state.pick48); pk.setAttribute("aria-pressed", state.pick48 ? "true" : "false"); }
     const fg = $("btn-finger47");
@@ -3316,9 +3372,14 @@
     persist();
   }
   function toggleSlow() {
-    state.slow47 = !state.slow47;
-    if (state.slow47) { state.speedBefore47 = state.speed && state.speed !== 0.5 ? state.speed : 1; setSpeedUI(0.5); }
-    else setSpeedUI(state.speedBefore47 || 1);
+    const cur = state.speed || 1;
+    let next = 0.75;
+    if (Math.abs(cur - 1) < 0.02) next = 0.75;
+    else if (Math.abs(cur - 0.75) < 0.02) next = 0.5;
+    else next = 1;
+    state.slow47 = next < 0.99;
+    if (next < 0.99 && (!state.speedBefore47 || state.speedBefore47 < 0.99)) state.speedBefore47 = 1;
+    setSpeedUI(next);
     paintToggles();
   }
   function toggleZoom() { state.zoom47 = !state.zoom47; paintToggles(); }
@@ -3340,7 +3401,7 @@
     persistHands();
     paintToggles();
   }
-  function togglePick() { setPlayMode("pick"); }
+  function togglePick() { setPlayMode(state.pick48 ? "finger" : "pick"); }
   function toggleSlap() { setPlayMode("slap"); }
   function placeMarkers(score) {
     const strip = $("note-strip");
@@ -3519,6 +3580,7 @@
         if (!state.current && state.players.length) state.current = state.players[state.players.length - 1];
         persist();
       } catch (e) {}
+      try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (e) {}
       go("song");
     } else if (kind === "settings") {
       if (window.XBassSettings33) XBassSettings33.open();
@@ -3616,18 +3678,28 @@
     const el = $(id);
     if (!el) return;
     let last = 0;
+    let usedTouch = false;
     const fire = (e) => {
-      if (e.type === "pointerdown" && e.button != null && e.button !== 0) return;
       const now = performance.now();
-      if (now - last < 350) return;
+      if (now - last < 500) return;
       last = now;
-      if (e.cancelable) e.preventDefault();
-      e.stopPropagation();
+      if (e && e.cancelable) e.preventDefault();
+      if (e) e.stopPropagation();
       fn();
     };
-    el.addEventListener("pointerdown", fire);
-    el.addEventListener("touchstart", fire, { passive: false });
-    el.addEventListener("click", (e) => { if (performance.now() - last > 600) fire(e); });
+    /* One action per tap: iPhone can deliver pointerup and touchend more than 1s apart. */
+    el.addEventListener("touchend", (e) => {
+      usedTouch = true;
+      fire(e);
+      setTimeout(() => { usedTouch = false; }, 900);
+    }, { passive: false });
+    el.addEventListener("click", (e) => {
+      if (usedTouch) { e.preventDefault(); e.stopPropagation(); return; }
+      fire(e);
+    });
+    el.addEventListener("pointerdown", () => {
+      try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (err) {}
+    });
   }
 
   function setStringCount(n) {

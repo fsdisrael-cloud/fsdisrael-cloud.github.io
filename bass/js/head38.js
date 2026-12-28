@@ -269,9 +269,8 @@
     const c = document.createElement("canvas"); c.width = w * SS; c.height = botH * SS;
     const x = c.getContext("2d"); x.scale(SS, SS);
     // studio backdrop matching the photo (sampled from the tinted panel just left of the nut)
-    const bgA = bgBot ? sample(bgBot, X0 - 2, 3) : "#111826", bgB = bgBot ? sample(bgBot, X0 - 2, botH - 4) : "#0c111a";
-    const g = x.createLinearGradient(0, 0, 0, botH); g.addColorStop(0, bgA); g.addColorStop(1, bgB);
-    x.fillStyle = g; x.fillRect(6, 0, w, botH);
+    /* Leave the headstock canvas transparent so the brick wall continues behind it. */
+    x.clearRect(0, 0, w, botH);
     // keep the photo's neck (left of the nut) and blend into it
     x.save(); x.translate(G.nut - X0, CY);
     x.save(); x.beginPath(); x.rect(-4, -CY, w, botH); x.clip();
