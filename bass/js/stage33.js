@@ -221,7 +221,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.3.2", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.3.3", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -311,37 +311,48 @@
     return upscaleSmooth(P.c);
   }
   function backdropBase() {
-    return hex(look.theme) || [24, 28, 34];
+    return hex(look.theme) || [154, 190, 216];
+  }
+  function backdropCss() {
+    const c = backdropBase();
+    return "rgb(" + c.join(",") + ")";
   }
   function fillBrick(target, x, y, w, h) {
     if (!target || w <= 0 || h <= 0) return;
     const base = backdropBase();
     const custom = !!hex(look.theme);
+    const light = (0.3 * base[0] + 0.59 * base[1] + 0.11 * base[2]) > 120;
     target.save();
     target.beginPath();
     target.rect(x, y, w, h);
     target.clip();
-    const g = target.createLinearGradient(x, y, x, y + h);
-    const lift = custom ? 1.08 : 1.18;
-    const fall = custom ? 0.72 : 0.62;
+    const g = target.createLinearGradient(x, y, x + w * 0.15, y + h);
+    const lift = light ? 1.06 : (custom ? 1.08 : 1.18);
+    const fall = light ? 0.86 : (custom ? 0.72 : 0.62);
     g.addColorStop(0, "rgb(" + base.map((v) => Math.round(clamp(v * lift, 0, 255))).join(",") + ")");
-    g.addColorStop(0.55, "rgb(" + base.map((v) => Math.round(v)).join(",") + ")");
+    g.addColorStop(0.48, "rgb(" + base.map((v) => Math.round(v)).join(",") + ")");
     g.addColorStop(1, "rgb(" + base.map((v) => Math.round(clamp(v * fall, 0, 255))).join(",") + ")");
     target.fillStyle = g;
     target.fillRect(x, y, w, h);
-    const panel = Math.max(28, Math.round(42 * (dpr || 1)));
-    target.globalAlpha = custom ? 0.10 : 0.16;
-    for (let yy = Math.floor(y / panel) * panel; yy < y + h; yy += panel) {
-      target.fillStyle = "rgba(255,255,255,.05)";
-      target.fillRect(x, yy, w, 1);
-      target.fillStyle = "rgba(0,0,0,.22)";
-      target.fillRect(x, yy + panel - 1, w, 1);
+    /* Soft studio grain so the light-blue wall reads as a photographed cyclorama. */
+    target.globalAlpha = light ? 0.045 : 0.08;
+    for (let i = 0; i < 90; i++) {
+      const px = x + ((i * 97) % Math.max(1, w));
+      const py = y + ((i * 53) % Math.max(1, h));
+      target.fillStyle = i % 2 ? "rgba(255,255,255,.55)" : "rgba(40,70,100,.35)";
+      target.fillRect(px, py, 1.4, 1.4);
     }
     target.globalAlpha = 1;
+    const beam = target.createLinearGradient(x, y, x + w, y + h * 0.35);
+    beam.addColorStop(0, "rgba(255,255,255,0)");
+    beam.addColorStop(0.42, light ? "rgba(255,255,255,.16)" : "rgba(255,236,210,.08)");
+    beam.addColorStop(0.58, "rgba(255,255,255,0)");
+    target.fillStyle = beam;
+    target.fillRect(x, y, w, h);
     const vg = target.createRadialGradient(x + w * 0.52, y + h * 0.42, Math.min(w, h) * 0.18, x + w * 0.5, y + h * 0.5, Math.max(w, h) * 0.72);
-    vg.addColorStop(0, "rgba(255, 214, 160, .05)");
+    vg.addColorStop(0, light ? "rgba(255,255,255,.10)" : "rgba(255, 214, 160, .05)");
     vg.addColorStop(0.62, "rgba(0,0,0,0)");
-    vg.addColorStop(1, "rgba(0,0,0,.42)");
+    vg.addColorStop(1, light ? "rgba(46, 78, 112, .28)" : "rgba(0,0,0,.42)");
     target.fillStyle = vg;
     target.fillRect(x, y, w, h);
     target.restore();
@@ -1584,15 +1595,22 @@
     g.addColorStop(1, "#3e2418");
     ctx.fillStyle = g;
     ctx.fillRect(0, y0, x1, h);
-    ctx.globalAlpha = 0.22;
+    ctx.globalAlpha = 0.28;
     ctx.strokeStyle = "#2a140c";
     ctx.lineWidth = 1;
-    for (let i = 0; i < 16; i++) {
-      const yy = y0 + 2.5 + (h - 5) * (i / 15);
+    for (let i = 0; i < 22; i++) {
+      const yy = y0 + 2.2 + (h - 4.4) * (i / 21);
       ctx.beginPath();
       ctx.moveTo(0, yy);
-      for (let x = 0; x <= x1; x += 26) ctx.lineTo(x, yy + Math.sin(x * 0.018 + i * 0.7) * 1.15);
+      for (let x = 0; x <= x1; x += 18) ctx.lineTo(x, yy + Math.sin(x * 0.021 + i * 0.7) * 1.35 + Math.sin(x * 0.006 + i) * 0.6);
       ctx.stroke();
+    }
+    ctx.globalAlpha = 0.10;
+    for (let i = 0; i < 70; i++) {
+      const px = (i * 47) % Math.max(1, x1);
+      const py = y0 + 3 + ((i * 19) % Math.max(1, h - 6));
+      ctx.fillStyle = i % 3 ? "rgba(20,8,4,.55)" : "rgba(255,220,190,.28)";
+      ctx.fillRect(px, py, 2.2, 0.8);
     }
     ctx.globalAlpha = 0.5;
     ctx.fillStyle = "#24140e";
@@ -1607,14 +1625,18 @@
       const wx = wireB(n);
       if (!isFinite(wx) || wx < -2) continue;
       ctx.save();
-      ctx.globalAlpha = 0.72;
+      ctx.globalAlpha = 0.34;
+      ctx.strokeStyle = "rgba(18,14,12,.85)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(wx + 1.6, BOT + G.boardTopB + 2); ctx.lineTo(wx + 1.6, BOT + G.boardBotB - 2); ctx.stroke();
+      ctx.globalAlpha = 0.88;
       ctx.strokeStyle = "rgba(244,248,255,.98)";
-      ctx.lineWidth = 1.45;
+      ctx.lineWidth = 1.35;
       ctx.beginPath(); ctx.moveTo(wx, BOT + G.boardTopB + 2); ctx.lineTo(wx, BOT + G.boardBotB - 2); ctx.stroke();
-      ctx.globalAlpha = 0.18;
-      ctx.strokeStyle = "rgba(40,46,56,.9)";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(wx + 1.2, BOT + G.boardTopB + 2); ctx.lineTo(wx + 1.2, BOT + G.boardBotB - 2); ctx.stroke();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = "rgba(255,255,255,.95)";
+      ctx.lineWidth = 0.55;
+      ctx.beginPath(); ctx.moveTo(wx - 0.45, BOT + G.boardTopB + 2); ctx.lineTo(wx - 0.45, BOT + G.boardBotB - 2); ctx.stroke();
       ctx.restore();
     }
   }
@@ -1631,7 +1653,7 @@
         const r = stringPath(panel, i, t, y0, x0, x1, p ? 70 : 90);
         setStage();
         ctx.lineCap = "round";
-        ctx.strokeStyle = "rgba(6,8,14,.42)"; ctx.lineWidth = th * 1.1;
+        ctx.strokeStyle = "rgba(6,8,14,.55)"; ctx.lineWidth = th * 1.25;
         if (r.maxL > 0.3) {
           // lifted (popped) string: its shadow separates from it on the body
           ctx.beginPath();
@@ -1653,9 +1675,12 @@
           ctx.closePath(); ctx.fill();
         }
         if (r.maxA > 0.25) {
-          ctx.globalAlpha = Math.min(0.35, r.maxA * 0.09);
-          ctx.strokeStyle = "#e9eef6"; ctx.lineWidth = th + r.maxA * 1.6;
+          /* Motion blur: a short trail follows the vibrating string. */
+          ctx.globalAlpha = Math.min(0.42, r.maxA * 0.11);
+          ctx.strokeStyle = "#e9eef6"; ctx.lineWidth = th + r.maxA * 1.8;
           strokePts(r.pts);
+          ctx.save(); ctx.translate(0, Math.sin(t * 42) * Math.min(2.4, r.maxA * 0.7));
+          ctx.globalAlpha *= 0.45; strokePts(r.pts); ctx.restore();
           ctx.globalAlpha = 1;
         }
         if (look.glow && r.maxA > 0.3) { ctx.shadowColor = "rgba(255,70,84,.95)"; ctx.shadowBlur = 6 * fit.s * Math.min(1, r.maxA / 2); }
@@ -2914,7 +2939,7 @@
       if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
       /* Trim the photo neck so the Jazz board stays narrower than the headstock heel. */
       ctx.save();
-      ctx.fillStyle = "#181c22";
+      ctx.fillStyle = backdropCss();
       ctx.fillRect(0, BOT, G.nut + 1, Math.max(0, G.boardTopB));
       ctx.fillRect(0, BOT + G.boardBotB, G.nut + 1, Math.max(0, BH - G.boardBotB));
       ctx.restore();
@@ -3200,6 +3225,7 @@
       extendBackdrop(fitBot,botImg,BOT,BH);
       drawNeckPanel(false);
       ctx.restore();
+      hyperRealFinish(t, o);
       return;
     }
 
@@ -3246,6 +3272,34 @@
     const vg = ctx.createLinearGradient(0, 0, 0, TH);
     vg.addColorStop(0, "rgba(0,0,0,.28)"); vg.addColorStop(0.12, "rgba(0,0,0,0)"); vg.addColorStop(0.9, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.25)");
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, TH);
+  }
+  function hyperRealFinish(t, o) {
+    if (!cv || !ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const w = cv.width, h = cv.height;
+    /* Cinematic grade: cooler shadows, warmer highlights, a touch more contrast. */
+    const grade = ctx.createLinearGradient(0, 0, w, h);
+    grade.addColorStop(0, "rgba(186, 214, 236, .06)");
+    grade.addColorStop(0.55, "rgba(255, 236, 220, .03)");
+    grade.addColorStop(1, "rgba(28, 42, 64, .08)");
+    ctx.fillStyle = grade;
+    ctx.fillRect(0, 0, w, h);
+    const note = o && o.note;
+    if (note && !note.rest && o.playing) {
+      const pulse = 0.35 + 0.25 * Math.sin(t * 28);
+      ctx.globalAlpha = 0.18 * pulse;
+      ctx.fillStyle = "rgba(255, 244, 220, .9)";
+      for (let i = 0; i < 7; i++) {
+        const px = w * (0.38 + ((i * 17) % 20) / 100);
+        const py = h * (0.22 + ((i * 11) % 16) / 100);
+        ctx.beginPath();
+        ctx.arc(px, py, 1.2 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    setStage();
   }
   function drawPluckAlpha(t, dt, notes, beat, alpha) {
     if (alpha >= 0.999) { drawPluck(t, dt, notes, beat); return; }
