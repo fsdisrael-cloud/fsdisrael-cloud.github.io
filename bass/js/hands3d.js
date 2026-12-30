@@ -273,6 +273,7 @@
     root.traverse((o) => {
       if (!o.isMesh) return;
       if (/nail/i.test(o.name || "")) return;
+      if (o.material && o.material.map) return;
       o.material = skinMat;
       o.castShadow = true;
       o.receiveShadow = true;
@@ -447,6 +448,7 @@
 
   function aimForearm(mesh, bones, scale) {
     if (!mesh || !bones || !bones.wrist) return;
+    if (mesh.userData.skip) { mesh.visible = false; return; }
     const aim = wristDir(mesh, bones);
     const len = Math.max(mesh.userData.side === "right" ? 148 : 102, (mesh.userData.side === "right" ? 0.42 : 0.30) * scale);
     const thick = scale * 0.90;
@@ -466,6 +468,7 @@
 
   function aimWristBlend(mesh, bones, scale) {
     if (!mesh || !bones || !bones.wrist) return;
+    if (mesh.userData.skip) { mesh.visible = false; return; }
     const aim = wristDir(mesh, bones);
     const intoPalm = aim.knuckle.clone().sub(aim.wrist);
     if (intoPalm.lengthSq() < 1e-8) intoPalm.set(0, mesh.userData.side === "left" ? 1 : -1, 0);
@@ -479,6 +482,7 @@
 
   function aimWristPlug(mesh, bones, scale) {
     if (!mesh || !bones || !bones.wrist) return;
+    if (mesh.userData.skip) { mesh.visible = false; return; }
     const aim = wristDir(mesh, bones);
     const r = Math.max(12.4, 0.0254 * scale);
     mesh.visible = true;
@@ -490,6 +494,7 @@
 
   function aimWristCuff(mesh, bones, scale) {
     if (!mesh || !bones || !bones.wrist) return;
+    if (mesh.userData.skip) { mesh.visible = false; return; }
     const aim = wristDir(mesh, bones);
     const r = Math.max(12.8, 0.0260 * scale);
     mesh.visible = true;
@@ -998,8 +1003,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.3.6h"),
-      loader.loadAsync("assets/hands/right.glb?v=5.3.6h")
+      loader.loadAsync("assets/hands/left.glb?v=5.3.8j"),
+      loader.loadAsync("assets/hands/right.glb?v=5.3.8j")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1687,15 +1692,18 @@
     g.computeVertexNormals();
   }
 
-  function skinMaterial(side) {
+  function skinMaterial(side, maps) {
     const m = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.49,
+      map: maps && maps.map ? maps.map : null,
+      normalMap: maps && maps.normalMap ? maps.normalMap : null,
+      roughnessMap: maps && maps.roughnessMap ? maps.roughnessMap : null,
+      vertexColors: !maps,
+      roughness: maps ? 0.58 : 0.49,
       metalness: 0,
-      sheen: 0.46,
+      sheen: maps ? 0.62 : 0.46,
       sheenRoughness: 0.52,
-      sheenColor: new THREE.Color(0xffc2ae),
+      sheenColor: new THREE.Color(maps ? 0xffb199 : 0xffc2ae),
       clearcoat: 0.035,
       clearcoatRoughness: 0.55,
       specularIntensity: 0.42,
@@ -1718,14 +1726,15 @@
         .replace("#include <project_vertex>", "vSkinWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>");
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying float vWristAlong;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform sampler2D uTattoo;\nuniform float uTatBack;\nuniform float uTatArm;\nvarying vec4 vTatCoord;\nuniform float uClipNeck;\nuniform vec4 uNeck;\nuniform float uNeckZ;\nfloat skinHash(vec3 p){p=fract(p*0.3183099+vec3(.11,.17,.23));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
-        .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif(vWristAlong < -0.038) discard;\nif(uClipNeck>0.5 && vThumbMask>0.38 && vSkinWorld.y < uNeck.x - 0.5 && vSkinWorld.y > uNeck.y) discard;")
+        .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif(vWristAlong < " + (maps ? "-0.34" : "-0.038") + ") discard;\nif(uClipNeck>0.5 && vThumbMask>0.38 && vSkinWorld.y < uNeck.x - 0.5 && vSkinWorld.y > uNeck.y) discard;")
         .replace("#include <color_fragment>", "#include <color_fragment>\nfloat pore=skinHash(floor(vSkinRest*2600.0));\ndiffuseColor.rgb *= 0.975+0.05*pore; if(uTatBack+uTatArm>0.0 && vTatCoord.x>0.0 && vTatCoord.x<1.0 && vTatCoord.y>0.0 && vTatCoord.y<1.0){  vec4 ink=texture2D(uTattoo,vec2((vTatCoord.x+(vTatCoord.w>0.5?1.0:0.0))*0.5,vTatCoord.y));  float inkA=ink.a*(vTatCoord.w>0.5?uTatArm:uTatBack)*smoothstep(0.05,0.45,vTatCoord.z);  diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,inkA); }")
         .replace("#include <opaque_fragment>",
           "float skinFacing=clamp(dot(normalize(normal),vec3(0.0,0.0,1.0)),0.0,1.0);\n" +
           "outgoingLight += diffuseColor.rgb * vec3(0.16,0.055,0.028) * (0.42+0.78*(1.0-skinFacing));\n" +
           "#include <opaque_fragment>");
     };
-    m.customProgramCacheKey = () => "xbass-natural-skin-533";
+    if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(0.62, 0.62);
+    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-538" : "xbass-natural-skin-533";
     return m;
   }
 
@@ -1761,8 +1770,24 @@
       if (!mesh || count > best) mesh = o;
     });
     hand.mesh = mesh;
-    hand.skin = skinMaterial(side);
+    const srcMat = mesh && mesh.material;
+    const maps = srcMat && srcMat.map ? {
+      map: srcMat.map,
+      normalMap: srcMat.normalMap || null,
+      roughnessMap: srcMat.roughnessMap || null
+    } : null;
+    if (maps && maps.map) {
+      maps.map.colorSpace = THREE.SRGBColorSpace;
+      maps.map.anisotropy = 8;
+    }
+    hand.realSkin = !!maps;
+    hand.skin = skinMaterial(side, maps);
     hand.skin.side = THREE.DoubleSide;
+    if (hand.realSkin) {
+      ["forearm", "cuff", "wristBlend", "wristPlug"].forEach((k) => {
+        if (hand[k]) { hand[k].userData.skip = true; hand[k].visible = false; }
+      });
+    }
     if (mesh) {
       subdivideHand(mesh);
       mesh.material = hand.skin;
@@ -1804,18 +1829,20 @@
         if (score < 0) D.negate();
         hand.D = D;
       })();
-      for (let i = 0; i < p.count; i++) {
-        const v = rootVerts[i], n = rootNormals[i];
-        let k = 0;
-        knuckles.forEach(q => {
-          const d = v.distanceToSquared(q.p) / (q.r * q.r);
-          k = Math.max(k, q.a * Math.exp(-d * 1.6));
-        });
-        const dorsal = clamp(n.dot(D) * .5 + .5, 0, 1);
-        const col = palm.clone().lerp(base, dorsal).lerp(blush, Math.min(.8, k * (.75 + .65 * dorsal)));
-        colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
+      if (!hand.realSkin) {
+        for (let i = 0; i < p.count; i++) {
+          const v = rootVerts[i], n = rootNormals[i];
+          let k = 0;
+          knuckles.forEach(q => {
+            const d = v.distanceToSquared(q.p) / (q.r * q.r);
+            k = Math.max(k, q.a * Math.exp(-d * 1.6));
+          });
+          const dorsal = clamp(n.dot(D) * .5 + .5, 0, 1);
+          const col = palm.clone().lerp(base, dorsal).lerp(blush, Math.min(.8, k * (.75 + .65 * dorsal)));
+          colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
+        }
+        g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       }
-      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       const wristAlong = new Float32Array(rootVerts.length);
       rootVerts.forEach((v,i) => { wristAlong[i] = v.clone().sub(wrist).dot(F); });
       g.setAttribute("wristAlong", new THREE.BufferAttribute(wristAlong, 1));
@@ -1888,8 +1915,8 @@
           bone: bone,
           pos: localPos,
           q: boneQ.invert().multiply(nailQ),
-          width: fi === 0 ? .0052 : fi === 4 ? .0035 : .0045,
-          length: len * (fi === 0 ? .34 : .36),
+          width: (fi === 0 ? .0052 : fi === 4 ? .0035 : .0045) * (hand.realSkin ? 1.85 : 1),
+          length: len * (fi === 0 ? .34 : .36) * (hand.realSkin ? 1.7 : 1),
           nd: nd
         });
       });
@@ -1968,6 +1995,12 @@
     hand.nails.forEach((n, i) => {
       if (n.userData.lunula) n.userData.lunula.visible = false;
       n.material = nailMat;
+      if (hand.realSkin) {
+        n.material = nailMat.clone();
+        n.material.color = new THREE.Color(0xf6ddd2);
+        n.material.roughness = 0.28;
+        n.material.clearcoat = 0.45;
+      }
     });
     initCustomization(hand);
   }
@@ -2263,7 +2296,7 @@
     if (knuckle) {
       const kp = worldOf(knuckle);
       /* Knuckles stay above the struck string so the finger reaches down instead of hooking back up. */
-      const want = goal.y + 26;
+      const want = goal.y + (hand.holdKnuckle ? 2 : (hand.realSkin ? 4 : 26));
       if (kp.y < want) {
         hand.root.position.y += want - kp.y;
         hand.root.updateMatrixWorld(true);
@@ -2312,7 +2345,7 @@
     const pickMode = !!(o && o.pick), slapMode = !!(o && o.slap) && !pickMode;
     let scale = 1040 * thumb.px * (portrait ? .96 : 1.08) * tune.rightScale * (o && o.zoom ? 1.04 : 1);
     if (portrait) scale = Math.min(Math.max(scale, (fit.clip[3] || 320) * 3.05), (fit.clip[3] || 320) * 3.35);
-    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*11.7;
+    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*(hand.realSkin ? 11.7 : 11.7);
     const t = (o && o.t) || 0;
     const playing = !!(o && o.playing && o.note && !o.note.rest);
     const wave = playing ? Math.sin(t * 10) : 0;
@@ -2342,7 +2375,12 @@
     if (slapMode) curls = [[.25,.55,.30],[.65,.95,.48],[.72,1.0,.50],[.78,1.0,.50]];
     if(view.landscapeSplit && !pickMode){
       /* Rest stroke: working fingers stay long; ring and pinky stay gently curled instead of hanging past the strings. */
-      curls=[
+      curls= hand.realSkin ? [
+        [.16+.10*iMove,.42+.08*iMove,.24+.06*iMove],
+        [.16+.10*mMove,.42+.08*mMove,.24+.06*mMove],
+        [.42,.74,.40],
+        [.48,.80,.44]
+      ] : [
         [.04+.08*iMove,.12+.06*iMove,.08+.04*iMove],
         [.04+.08*mMove,.12+.06*mMove,.08+.04*mMove],
         [.50,.82,.46],
@@ -2445,6 +2483,26 @@
           hand.root.position.y -= (topLimit - tipCss);
           hand.root.updateMatrixWorld(true);
           seatPluckOnString(hand, fit, dpr, stringNow, pluckNow, thumb, playing, iMove, mMove, o && o.pluckFinger);
+        }
+      }
+    }
+
+    if (view.landscapeSplit && hand.realSkin && !pickMode && !slapMode) {
+      const knuckle = hand.bones["index-finger-phalanx-proximal"];
+      const tipBone = hand.bones["index-finger-tip"];
+      if (knuckle && tipBone) {
+        const knuckleCss = host.clientHeight / 2 - worldOf(knuckle).y;
+        const wantCss = fit.clip[1] + 28;
+        if (knuckleCss < wantCss) {
+          hand.root.position.y -= (wantCss - knuckleCss);
+          hand.root.updateMatrixWorld(true);
+          const noteNow = o && o.note;
+          const stringNow = noteNow && !noteNow.rest ? (noteNow.string | 0) : 0;
+          const makerNow = window.XBassHead38 ? XBassHead38.model() : "fender";
+          const pluckNow = makerNow === "fender" ? 980 : makerNow === "musicman" ? anchor.x + 86 : anchor.x - 62;
+          hand.holdKnuckle = true;
+          seatPluckOnString(hand, fit, dpr, stringNow, pluckNow, thumb, playing, iMove, mMove, o && o.pluckFinger);
+          hand.holdKnuckle = false;
         }
       }
     }
@@ -2684,7 +2742,7 @@
   function seatFrettingThumb(hand, top, bot, nut, scale, pressing, targets, wide) {
     if (!hand || !hand.bones || !hand.bones["thumb-tip"]) return;
     /* Keep the knuckles under the neck. A longer thumb reaches behind the board and peeks over the top. */
-    lengthenFrettingThumb(hand, 1.74);
+    lengthenFrettingThumb(hand, hand.realSkin ? 2.15 : 1.74);
     const knuckle = worldOf(hand.bones["middle-finger-phalanx-proximal"]);
     const room = (bot.y - Math.max(10, scale * 0.008)) - knuckle.y;
     const lift = clamp(room, 0, Math.max(8, scale * 0.012));
@@ -2701,6 +2759,35 @@
       });
     }
     cradleFrettingThumb(hand, top, bot, nut, scale, !wide);
+  }
+
+  function thumbPadWorld(hand) {
+    const mesh = hand && hand.mesh;
+    if (!mesh || !mesh.geometry || !mesh.skeleton) return null;
+    const g = mesh.geometry;
+    const pos = g.attributes.position;
+    const si = g.attributes.skinIndex;
+    const sw = g.attributes.skinWeight;
+    if (!pos || !si || !sw) return null;
+    const thumbIdx = [];
+    mesh.skeleton.bones.forEach((bone, i) => {
+      if (bone && bone.name && bone.name.indexOf("thumb") === 0) thumbIdx.push(i);
+    });
+    if (!thumbIdx.length) return null;
+    mesh.skeleton.update();
+    mesh.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    let best = null;
+    for (let i = 0; i < pos.count; i += 3) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (thumbIdx.indexOf(si.getComponent(i, k)) >= 0) w += sw.getComponent(i, k);
+      if (w < 0.55) continue;
+      if (typeof mesh.getVertexPosition === "function") mesh.getVertexPosition(i, v);
+      else v.fromBufferAttribute(pos, i);
+      v.applyMatrix4(mesh.matrixWorld);
+      if (!best || v.y > best.y) best = v.clone();
+    }
+    return best;
   }
 
   function cradleFrettingThumb(hand, top, bot, nut, scale, showPeek) {
@@ -3245,6 +3332,31 @@
         const fretX = toWorld(XBassStage33.pressX(fret), sy, 46).x;
         hand.root.position.x += fretX - got.x;
         hand.root.updateMatrixWorld(true);
+      }
+      /* Tip bones carry no skin weights. Lift until the skinned thumb pad itself clears the neck. */
+      if (peek && hand.bones["thumb-tip"]) {
+        const tipNow = worldOf(hand.bones["thumb-tip"]);
+        const liftTo = vec(Math.min(tipNow.x, host.clientWidth / 2 - 36), boardTop.y + 22, Math.max(52, tipNow.z));
+        for (let i = 0; i < 28; i++) {
+          const pad = thumbPadWorld(hand);
+          if (pad && pad.y >= boardTop.y + 11) break;
+          aimBoneToward(hand, "thumb-metacarpal", "thumb-tip", liftTo);
+          aimBoneToward(hand, "thumb-phalanx-proximal", "thumb-tip", liftTo);
+          aimBoneToward(hand, "thumb-phalanx-distal", "thumb-tip", liftTo);
+        }
+        const padNow = thumbPadWorld(hand);
+        if ((!padNow || padNow.y < boardTop.y + 8) && targets) {
+          hand.root.position.y += 14;
+          hand.root.updateMatrixWorld(true);
+          settleFretFingers(hand, targets, wide);
+          for (let i = 0; i < 16; i++) {
+            const pad = thumbPadWorld(hand);
+            if (pad && pad.y >= boardTop.y + 11) break;
+            aimBoneToward(hand, "thumb-metacarpal", "thumb-tip", liftTo);
+            aimBoneToward(hand, "thumb-phalanx-proximal", "thumb-tip", liftTo);
+            aimBoneToward(hand, "thumb-phalanx-distal", "thumb-tip", liftTo);
+          }
+        }
       }
     }
     window.__xbassFretTips=FINGERS.map(f=>{
