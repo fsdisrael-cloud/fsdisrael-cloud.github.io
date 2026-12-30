@@ -1292,7 +1292,9 @@
     /* Crop the body about 5 mm lower at the strip split so the lower bout is not sliced short. */
     /* Crop the body about 5 mm lower at the strip split so the lower bout is not sliced short. */
     const cropLower=6;
-    fitTop={s:ts*dpr,ox:(8-bodyLeft*ts)*dpr,oy:(topH*0.50-strTop*ts-cropLower)*dpr,clip:[0,0,w,topH]};
+    /* Leave a band above the body strings so the plucking wrist and forearm can enter the frame. */
+    const pluckRoom=22;
+    fitTop={s:ts*dpr,ox:(8-bodyLeft*ts)*dpr,oy:(topH*0.50-strTop*ts-cropLower+pluckRoom)*dpr,clip:[0,0,w,topH]};
     const strBot=BOT+(G.syB[0]+G.syB[G.syB.length-1])/2;
     const headRight=G.nut+252;
     const neckLeft=Math.max(40,G.nut-620);
