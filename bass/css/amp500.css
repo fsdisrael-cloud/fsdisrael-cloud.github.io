@@ -309,8 +309,8 @@ html:not(.portrait) #song-list.recents { grid-template-columns: repeat(4, minmax
   position: absolute;
   top: max(4px, env(safe-area-inset-top, 0px));
   right: 36px;
-  width: 108px;
-  height: 60px;
+  width: 128px;
+  height: 72px;
   z-index: 14;
   border-radius: 8px;
   overflow: hidden;
@@ -377,7 +377,8 @@ html:not(.portrait) #song-list.recents { grid-template-columns: repeat(4, minmax
 }
 #view-play .media-slot.pip-collapsed iframe,
 #view-play .media-slot.pip-collapsed video {
-  opacity: 0;
+  /* iPhone Safari drops iframe audio when the player is fully invisible. */
+  opacity: 1;
 }
 html.portrait #view-play .media-slot {
   top: calc(118px + env(safe-area-inset-top, 0px));
@@ -789,9 +790,9 @@ html.portrait #btn-tuner-play {
   touch-action: none;
 }
 #btn-rewind-top {
-  top: 6px;
+  top: max(8px, env(safe-area-inset-top, 0px));
   bottom: auto;
-  left: max(52px, calc(env(safe-area-inset-left, 0px) + 12px));
+  left: max(62px, calc(env(safe-area-inset-left, 0px) + 10px));
 }
 #btn-rewind-bot {
   position: fixed;
@@ -802,15 +803,20 @@ html.portrait #btn-tuner-play {
 }
 @media (orientation: landscape) {
   #btn-rewind-top {
-    top: 6px;
+    top: max(8px, env(safe-area-inset-top, 0px));
     bottom: auto;
-    left: max(52px, calc(env(safe-area-inset-left, 0px) + 12px));
+    left: max(62px, calc(env(safe-area-inset-left, 0px) + 10px));
+  }
+  #view-play .slim-rail {
+    height: 58px;
+    min-height: 58px;
+    max-height: 58px;
   }
 }
 @media (orientation: landscape) and (max-height: 430px) {
   #view-play.on { padding-bottom: 6px; box-sizing: border-box; }
   #view-play .stage-row { min-height: 0 !important; }
-  #view-play .slim-rail { height: 42px; min-height: 42px; max-height: 42px; }
+  #view-play .slim-rail { height: 58px; min-height: 58px; max-height: 58px; }
   #view-play .transport.slim-bot {
     height: 34px;
     min-height: 34px;

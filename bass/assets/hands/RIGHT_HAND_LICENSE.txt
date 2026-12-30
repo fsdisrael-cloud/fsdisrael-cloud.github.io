@@ -1,0 +1,3 @@
+right.glb is a decimated export of the CC0 "3D Human Hand Model"
+from https://willitblender.dev/assets/1fda09d0-bcdd-4696-a555-aff3022443ea
+License: CC0 1.0. Bone names were remapped for the X-BASS poser.
