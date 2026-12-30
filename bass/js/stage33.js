@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.3.8", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.3.9", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -3002,8 +3002,10 @@
       if (pick40 && bgBotB) { XBassPick40.drawBot(ctx, { G: G, n: NS, look: look, BOT: BOT, BH: BH }); setStage(); }
       /* Trim the photo neck so the Jazz board stays narrower than the headstock heel. */
       ctx.save();
-      ctx.fillStyle = backdropCss();
+      /* Landscape neck margin is wood. Studio blue here opened a band above the board on tall iPhones. */
+      ctx.fillStyle = landscapeSplit ? "#3a241c" : backdropCss();
       ctx.fillRect(0, BOT, G.nut + 1, Math.max(0, G.boardTopB));
+      ctx.fillStyle = backdropCss();
       ctx.fillRect(0, BOT + G.boardBotB, G.nut + 1, Math.max(0, BH - G.boardBotB));
       ctx.restore();
       paintJazzBoard();
