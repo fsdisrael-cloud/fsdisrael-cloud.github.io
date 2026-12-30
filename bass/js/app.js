@@ -1635,6 +1635,7 @@
   function synthOverSong() { const p = window.XBassPrefs33; return !!(p && p.synthOverSong); }
   function chartSynthOn() {
     /* Song playback uses the video's own bass. The generated synth stays for fallback/solo, or when Synth Bass is explicitly on. */
+    if (!synthOverSong() && state.source && !chartFallback && (mediaPlaying || pendingPlay || window.__xbassWantAudio)) return false;
     if (songAudible() && !synthOverSong()) return false;
     return synthPref() || !songAudible();
   }

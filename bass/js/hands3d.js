@@ -2274,6 +2274,8 @@
     seatThumbBones(hand, thumb);
     if (tipBone) aimFingerTo(hand, work, strike);
     curlIdlePluckFingers(hand, fit, dpr, other);
+    /* Thumb finishes on the pickup after the working finger is locked to its string. */
+    poseNaturalThumb(hand, [[.62,.42,.28],[.74,.28,.22],[.80,.16,.18]]);
     seatThumbBones(hand, thumb);
     if (tipBone) aimFingerTo(hand, work, strike);
     window.__handDbg = window.__handDbg || {};
@@ -2894,8 +2896,8 @@
         return XBassStage33.pressX(i === idx ? fret : slot);
       }
       if(compact && !pressing){
-        /* Open strings hover just left of the nut. No finger presses a fret. */
-        return (G.nut - 86) - i * 16;
+        /* Open strings hover one finger per fret over frets 1–4. No finger presses a fret. */
+        return XBassStage33.pressX(1 + i);
       }
       if(wide){
         const ff=(pressing&&i===idx)?fret:(frets[i]||fret);
@@ -2967,10 +2969,9 @@
         ty=sy+(compact?1:[0,1,3,5][i]);
       }
       if(!pressing)ty=sy+[2,4,6,8][i];
-      /* The pressing tip bone lands on the sounding string, just behind its fret wire. */
-      if(view.landscapeSplit && pressing && active) ty=sy+12;
-      /* Idle fingertips sit a little lower on the board so the pad stays under the top edge. */
-      if(view.landscapeSplit && !(pressing && active)) ty += 14;
+      /* Landscape tips stay on the sounding string, just behind the fret wire. */
+      if(view.landscapeSplit && pressing && active) ty=sy+2;
+      if(view.landscapeSplit && !(pressing && active)) ty=sy+4;
       ty=clamp(ty, neckTop+8, neckBot-4);
       return toWorld(targetsX[i],ty,active?46:52);
     });
@@ -3204,14 +3205,13 @@
           solveFretFinger(hand, FINGERS[idx], lock, [.02, .78, 1.84], wide);
         }
       }
-      /* Visible pads extend past the tip bone. Drop the hand until every fingertip stays under the top edge. */
+      /* Keep every tip on the rosewood, under the top binding and above the bottom edge. */
       const boardTop = stageToWorld(fit, dpr, 0, view.BOT + G.boardTopB, host.clientWidth, host.clientHeight);
       let drop = 0;
       FINGERS.forEach((f) => {
         const tipBone = hand.bones[CHAINS[f][4]];
         if (!tipBone) return;
-        const tipNow = worldOf(tipBone);
-        const over = tipNow.y - (boardTop.y - 28);
+        const over = worldOf(tipBone).y - (boardTop.y - 10);
         if (over > drop) drop = over;
       });
       if (drop > 0) {

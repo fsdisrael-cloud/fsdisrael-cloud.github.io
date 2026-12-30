@@ -309,8 +309,8 @@ html:not(.portrait) #song-list.recents { grid-template-columns: repeat(4, minmax
   position: absolute;
   top: max(4px, env(safe-area-inset-top, 0px));
   right: 36px;
-  width: 108px;
-  height: 60px;
+  width: 128px;
+  height: 72px;
   z-index: 14;
   border-radius: 8px;
   overflow: hidden;
