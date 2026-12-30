@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.4.0", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.4.1", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -322,7 +322,7 @@
     return upscaleSmooth(P.c);
   }
   function backdropBase() {
-    return hex(look.theme) || [154, 190, 216];
+    return hex(look.theme) || [24, 26, 30];
   }
   function backdropCss() {
     const c = backdropBase();
@@ -345,25 +345,25 @@
     g.addColorStop(1, "rgb(" + base.map((v) => Math.round(clamp(v * fall, 0, 255))).join(",") + ")");
     target.fillStyle = g;
     target.fillRect(x, y, w, h);
-    /* Soft studio grain so the light-blue wall reads as a photographed cyclorama. */
-    target.globalAlpha = light ? 0.045 : 0.08;
+    /* Fine gunmetal grain. The default stage is a dark studio wall, not a blue cyclorama. */
+    target.globalAlpha = light ? 0.045 : 0.05;
     for (let i = 0; i < 90; i++) {
       const px = x + ((i * 97) % Math.max(1, w));
       const py = y + ((i * 53) % Math.max(1, h));
-      target.fillStyle = i % 2 ? "rgba(255,255,255,.55)" : "rgba(40,70,100,.35)";
+      target.fillStyle = i % 2 ? "rgba(210,216,224,.35)" : "rgba(0,0,0,.28)";
       target.fillRect(px, py, 1.4, 1.4);
     }
     target.globalAlpha = 1;
     const beam = target.createLinearGradient(x, y, x + w, y + h * 0.35);
     beam.addColorStop(0, "rgba(255,255,255,0)");
-    beam.addColorStop(0.42, light ? "rgba(255,255,255,.16)" : "rgba(255,236,210,.08)");
+    beam.addColorStop(0.42, light ? "rgba(255,255,255,.16)" : "rgba(196,206,218,.07)");
     beam.addColorStop(0.58, "rgba(255,255,255,0)");
     target.fillStyle = beam;
     target.fillRect(x, y, w, h);
     const vg = target.createRadialGradient(x + w * 0.52, y + h * 0.42, Math.min(w, h) * 0.18, x + w * 0.5, y + h * 0.5, Math.max(w, h) * 0.72);
-    vg.addColorStop(0, light ? "rgba(255,255,255,.10)" : "rgba(255, 214, 160, .05)");
+    vg.addColorStop(0, light ? "rgba(255,255,255,.10)" : "rgba(168, 176, 188, .08)");
     vg.addColorStop(0.62, "rgba(0,0,0,0)");
-    vg.addColorStop(1, light ? "rgba(46, 78, 112, .28)" : "rgba(0,0,0,.42)");
+    vg.addColorStop(1, light ? "rgba(46, 78, 112, .28)" : "rgba(0,0,0,.55)");
     target.fillStyle = vg;
     target.fillRect(x, y, w, h);
     target.restore();
@@ -3012,7 +3012,7 @@
       /* Trim the photo neck so the Jazz board stays narrower than the headstock heel. */
       ctx.save();
       /* Landscape neck margin is wood. Studio blue here opened a band above the board on tall iPhones. */
-      ctx.fillStyle = landscapeSplit ? "#3a241c" : backdropCss();
+      ctx.fillStyle = backdropCss();
       ctx.fillRect(0, BOT, G.nut + 1, Math.max(0, G.boardTopB));
       ctx.fillStyle = backdropCss();
       ctx.fillRect(0, BOT + G.boardBotB, G.nut + 1, Math.max(0, BH - G.boardBotB));
@@ -3313,7 +3313,7 @@
       if (landscapeSplit) {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.fillStyle = "#3a241c";
+        ctx.fillStyle = backdropCss();
         ctx.fillRect(fitBot.clip[0] * dpr, fitBot.clip[1] * dpr, fitBot.clip[2] * dpr, fitBot.clip[3] * dpr);
         ctx.restore();
       }
@@ -3416,9 +3416,9 @@
     const w = cv.width, h = cv.height;
     /* Cinematic grade: cooler shadows, warmer highlights, a touch more contrast. */
     const grade = ctx.createLinearGradient(0, 0, w, h);
-    grade.addColorStop(0, "rgba(186, 214, 236, .06)");
-    grade.addColorStop(0.55, "rgba(255, 236, 220, .03)");
-    grade.addColorStop(1, "rgba(28, 42, 64, .08)");
+    grade.addColorStop(0, "rgba(168, 176, 188, .04)");
+    grade.addColorStop(0.55, "rgba(255, 236, 220, .02)");
+    grade.addColorStop(1, "rgba(8, 8, 10, .10)");
     ctx.fillStyle = grade;
     ctx.fillRect(0, 0, w, h);
     const note = o && o.note;
