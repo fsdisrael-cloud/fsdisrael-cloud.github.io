@@ -641,9 +641,9 @@
         const rect = { x: fit.clip[0], y: fit.clip[1], w: fit.clip[2], h: fit.clip[3] };
         /* Landscape fretting wrist sits above the neck strip. Open that clip so the wrist and a short forearm stay in frame. */
         if (view.landscapeSplit && which === "bot") {
-          const rise = Math.min(rect.y, Math.max(36, Math.round(rect.h * 0.92)));
-          rect.y -= rise;
-          rect.h += rise;
+          /* Let the fretting forearm continue upward and leave through the top edge. */
+          rect.h += rect.y;
+          rect.y = 0;
         }
         return rect;
       }
@@ -1013,8 +1013,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.4.0"),
-      loader.loadAsync("assets/hands/right.glb?v=5.4.0")
+      loader.loadAsync("assets/hands/left.glb?v=5.4.1"),
+      loader.loadAsync("assets/hands/right.glb?v=5.4.1")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1765,7 +1765,7 @@
         .replace("#include <project_vertex>", "vSkinWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>");
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying float vWristAlong;\nvarying float vKnuckle;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform sampler2D uTattoo;\nuniform float uTatBack;\nuniform float uTatArm;\nvarying vec4 vTatCoord;\nuniform float uClipNeck;\nuniform vec4 uNeck;\nuniform float uNeckZ;\nuniform float uPressFlat;\nuniform vec3 uTipA[4];\nuniform vec3 uTipB[4];\nuniform mat4 uInvModel;\nfloat skinHash(vec3 p){p=fract(p*0.3183099+vec3(.11,.17,.23));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
-        .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif(vWristAlong < " + (maps ? "-0.72" : "-0.038") + ") discard;\nif(uClipNeck>0.5 && vThumbMask>0.38 && vSkinWorld.y < uNeck.x - 0.5 && vSkinWorld.y > uNeck.y) discard;")
+        .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif(vWristAlong < " + (maps ? "-1.85" : "-0.038") + ") discard;\nif(uClipNeck>0.5 && vThumbMask>0.38 && vSkinWorld.y < uNeck.x - 0.5 && vSkinWorld.y > uNeck.y) discard;")
         .replace("#include <color_fragment>", "#include <color_fragment>\nfloat pore=skinHash(floor(vSkinRest*2600.0));\ndiffuseColor.rgb *= 0.97+0.06*pore;\nfloat skinLum=dot(diffuseColor.rgb,vec3(0.30,0.50,0.20));\ndiffuseColor.rgb=mix(vec3(skinLum),diffuseColor.rgb,1.18);\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.06,0.78,0.72),clamp(vKnuckle,0.0,1.0)*0.55);\nfloat tipWarm=smoothstep(0.02,0.16,vWristAlong);\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,0.84,0.80),tipWarm*0.28);\nif(uTatBack+uTatArm>0.0 && vTatCoord.x>0.0 && vTatCoord.x<1.0 && vTatCoord.y>0.0 && vTatCoord.y<1.0){  vec4 ink=texture2D(uTattoo,vec2((vTatCoord.x+(vTatCoord.w>0.5?1.0:0.0))*0.5,vTatCoord.y));  float inkA=ink.a*(vTatCoord.w>0.5?uTatArm:uTatBack)*smoothstep(0.05,0.45,vTatCoord.z)*smoothstep(-0.01,0.045,vWristAlong);  diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,inkA); }")
         .replace("#include <opaque_fragment>",
           "float skinFacing=clamp(dot(normalize(normal),vec3(0.0,0.0,1.0)),0.0,1.0);\n" +
@@ -1777,8 +1777,8 @@
           "outgoingLight *= 1.0 - 0.14*skinCrease - 0.12*clamp(vKnuckle,0.0,1.0);\n" +
           "#include <opaque_fragment>");
     };
-    if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(1.28, 1.28);
-    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-540e" : "xbass-natural-skin-533";
+    if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(0.30, 0.30);
+    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-541b" : "xbass-natural-skin-533";
     return m;
   }
 
@@ -2406,7 +2406,7 @@
     const pickMode = !!(o && o.pick), slapMode = !!(o && o.slap) && !pickMode;
     let scale = 1040 * thumb.px * (portrait ? .96 : 1.08) * tune.rightScale * (o && o.zoom ? 1.04 : 1);
     if (portrait) scale = Math.min(Math.max(scale, (fit.clip[3] || 320) * 3.05), (fit.clip[3] || 320) * 3.35);
-    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*(hand.realSkin ? 3.85 : 11.7);
+    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*(hand.realSkin ? 10.4 : 11.7);
     const t = (o && o.t) || 0;
     const playing = !!(o && o.playing && o.note && !o.note.rest);
     const wave = playing ? Math.sin(t * 10) : 0;
@@ -2497,12 +2497,7 @@
           hand.root.position.x += pluck.x - kp.x;
           hand.root.position.y += (pluck.y + 18) - kp.y;
           hand.root.updateMatrixWorld(true);
-          const wrist = worldOf(hand.bones.wrist);
-          const wristCss = host.clientHeight / 2 - wrist.y;
-          if (wristCss < 5) {
-            hand.root.position.y -= (5 - wristCss);
-            hand.root.updateMatrixWorld(true);
-          }
+          /* Studio forearm leaves through the top edge. Do not pull the wrist back into the strip. */
         }
       }
       seatPluckOnString(hand, fit, dpr, string, pluckX, thumb, playing, iMove, mMove, o && o.pluckFinger);
@@ -2558,19 +2553,7 @@
       const makerNow = window.XBassHead38 ? XBassHead38.model() : "fender";
       const pluckNow = makerNow === "fender" ? 980 : makerNow === "musicman" ? anchor.x + 86 : anchor.x - 62;
       seatPluckOnString(hand, fit, dpr, stringNow, pluckNow, thumb, playing, iMove, mMove, o && o.pluckFinger);
-      if (view.landscapeSplit && hand.realSkin && hand.bones.wrist) {
-        const wrist = worldOf(hand.bones.wrist);
-        const wristCss = host.clientHeight / 2 - wrist.y;
-        if (wristCss < 14) {
-          hand.root.position.y -= (14 - wristCss);
-          hand.root.updateMatrixWorld(true);
-          const contact = stageToWorld(fit, dpr, pluckNow, G.syT[stringNow], host.clientWidth, host.clientHeight);
-          const work = (o && o.pluckFinger) === "middle" ? "middle" : "index";
-          aimFingerTo(hand, work, vec(contact.x, contact.y, 42));
-          seatThumbBones(hand, thumb);
-          aimFingerTo(hand, work, vec(contact.x, contact.y, 42));
-        }
-      }
+      /* Do not pull a landscape studio wrist back into frame. The forearm should leave through the top edge. */
       if (view.landscapeSplit) {
         const tipCss = host.clientHeight / 2 - worldOf(hand.bones["thumb-tip"]).y;
         const topLimit = fit.clip[1] + (hand.realSkin ? 1 : 10);
@@ -4365,9 +4348,9 @@
       lateral.normalize();
       dorsal.crossVectors(lateral, axis).normalize();
       if (dorsal.z < 0) { dorsal.negate(); lateral.negate(); }
-      const nailMul = hand.realSkin ? 1.22 : 1;
-      const halfLen = Math.max(2.6, len * (fi === 0 ? 0.28 : 0.32)) * nailMul;
-      const halfWid = Math.max(1.7, len * (fi === 0 ? 0.18 : fi === 4 ? 0.14 : 0.17)) * nailMul;
+      const nailMul = hand.realSkin ? 0.42 : 1;
+      const halfLen = Math.max(1.1, len * (fi === 0 ? 0.16 : 0.18)) * nailMul;
+      const halfWid = Math.max(0.7, len * (fi === 0 ? 0.09 : fi === 4 ? 0.07 : 0.08)) * nailMul;
       const halfThick = Math.max(0.55, len * 0.045) * (hand.realSkin ? 1.15 : 1);
       const worldPos = distal.clone().lerp(tip, fi === 0 ? 0.70 : 0.80).addScaledVector(dorsal, halfThick + Math.max(0.6, len * 0.08));
       const worldQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lateral, axis, dorsal));
@@ -4567,9 +4550,9 @@
       if (n.material) {
         n.material.depthTest = true;
         n.material.depthWrite = true;
-        n.material.color.set(hand.realSkin ? 0xe7c0b2 : 0xc99680);
-        n.material.roughness = hand.realSkin ? 0.16 : 0.42;
-        n.material.clearcoat = hand.realSkin ? 0.78 : 0.16;
+        n.material.color.set(hand.realSkin ? 0xc49684 : 0xc99680);
+        n.material.roughness = hand.realSkin ? 0.38 : 0.42;
+        n.material.clearcoat = hand.realSkin ? 0.18 : 0.16;
         n.material.clearcoatRoughness = hand.realSkin ? 0.14 : 0.35;
         n.material.transparent = false;
         n.material.opacity = 1;
@@ -5061,7 +5044,7 @@
     tex.colorSpace = THREE.SRGBColorSpace;
     applyEnvironment(tex, 0.72);
     tex.dispose();
-    fetch("assets/env/studio_sky_1k.hdr?v=5.4.0").then((r) => r.arrayBuffer()).then((buf) => {
+    fetch("assets/env/studio_sky_1k.hdr?v=5.4.1").then((r) => r.arrayBuffer()).then((buf) => {
       const hdr = parseRadianceHdr(buf);
       applyEnvironment(hdr, 0.92);
       hdr.dispose();
