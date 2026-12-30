@@ -378,7 +378,7 @@ html:not(.portrait) #song-list.recents { grid-template-columns: repeat(4, minmax
 #view-play .media-slot.pip-collapsed iframe,
 #view-play .media-slot.pip-collapsed video {
   /* iPhone Safari drops iframe audio when the player is fully invisible. */
-  opacity: 0.02;
+  opacity: 1;
 }
 html.portrait #view-play .media-slot {
   top: calc(118px + env(safe-area-inset-top, 0px));

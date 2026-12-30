@@ -1085,9 +1085,9 @@
               try { dur = ytPlayer && ytPlayer.getDuration ? ytPlayer.getDuration() || 0 : 0; } catch (err) {}
               try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1; } catch (err) {}
               if (dur > 1 && (st === 1 || st === 3)) return;
-              if ((code === 100 || code === 101 || code === 150) && tryYtFallback()) return;
+              if ((code === 2 || code === 5 || code === 100 || code === 101 || code === 150 || code === 153) && tryYtFallback()) return;
               startChartFallback();
-            }, 1400);
+            }, 400);
           },
           onStateChange: function (e) {
             const PS = YT.PlayerState;
@@ -1099,9 +1099,10 @@
               if (slotLive) slotLive.classList.add("pip-live");
               let ytT = 0;
               try { ytT = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() || 0 : 0; } catch (err) {}
-              /* A stuck embed can report PLAYING at time 0. Keep the chart clock and bass voice. */
-              if (!(chartFallback && ytT < 0.25)) {
-                chartFallback = false; showBackingFace(false); mountFirstBtn(); applyVideoSync(false); hideTapAudio(); lockSongClock();
+              /* A stuck embed can report PLAYING at time 0. Keep the chart clock until the song time actually moves. */
+              if (chartFallback) maybeTakeYouTubeClock();
+              else if (ytT >= 0.05) {
+                mountFirstBtn(); applyVideoSync(false); hideTapAudio(); lockSongClock();
               }
             }
             /* Only follow the embed after the player asked for playback. */
@@ -1220,20 +1221,40 @@
     if (armClockWatch.t) return;
     const started = mediaTimeRaw();
     armClockWatch.t = setTimeout(function () {
-      if (!state.source || state.source.type !== "yt" || chartFallback) return;
+      if (!state.source || state.source.type !== "yt") return;
       if (!(mediaPlaying || pendingPlay || window.__xbassWantAudio)) return;
       let st = -1, nowT = 0;
       try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1; } catch (e) {}
       try { nowT = mediaTimeRaw(); } catch (e) {}
       armClockWatch.t = 0;
-      if (st === 1 && nowT > started + 0.2) { hideTapAudio(); lockSongClock(); armClockWatch.tries = 0; return; }
-      if (chartFallback) return;
-      /* Keep a starting YouTube clock, but do not let later play retries cancel this watch. */
+      if (st === 1 && nowT > started + 0.12) {
+        hideTapAudio();
+        if (chartFallback) maybeTakeYouTubeClock();
+        else lockSongClock();
+        armClockWatch.tries = 0;
+        return;
+      }
+      /* The embed clock is stuck. Advance the chart now and keep asking YouTube to play. */
+      if (!chartFallback) startChartFallback();
+      try { ytForcePlay(); } catch (e) {}
       armClockWatch.tries = (armClockWatch.tries || 0) + 1;
-      if ((st === 1 || st === 3) && armClockWatch.tries < 3) { armClockWatch(); return; }
-      if (armClockWatch.tries < 2) { armClockWatch(); return; }
-      startChartFallback();
-    }, 4200);
+      if (armClockWatch.tries < 8) armClockWatch();
+    }, 650);
+  }
+  function maybeTakeYouTubeClock() {
+    if (!chartFallback || !ytPlayer || chartHold != null) return;
+    let st = -1, ytT = 0;
+    try { st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1; } catch (e) {}
+    try { ytT = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() || 0 : 0; } catch (e) {}
+    if (st !== 1 || ytT < 0.12) return;
+    const chartT = mediaTime();
+    if (Math.abs(chartT - ytT) > 0.28) {
+      try { ytPlayer.seekTo(chartT, true); } catch (e) {}
+      return;
+    }
+    stopChartFallback();
+    lockSongClock();
+    hideTapAudio();
   }
   function hideTapAudio() {
     const el = $("tap-audio-badge");
@@ -1488,6 +1509,14 @@
     const rate = playbackRate() || state.speed || 1;
     if (!ck.at || !playing) { ck.t = real; ck.at = now; ck.last = real; ck.rate = rate; publishClock(real, real, rate); return real; }
     if (ck.rate !== rate) { ck.t = real; ck.at = now; ck.last = real; ck.rate = rate; publishClock(real, real, rate); return real; }
+    /* A blocked or buffering embed can keep reporting 0 while the lesson is already playing.
+       Keep the local clock moving instead of snapping the chart back toward 0.1s. */
+    if (playing && real < 0.05 && ck.t > 0.06) {
+      const held = ck.t + (now - ck.at) * rate;
+      ck.t = held; ck.at = now;
+      publishClock(real, held, rate);
+      return held;
+    }
     /* YouTube reports currentTime in coarse steps. Advance on the animation clock and only slew when a fresh sample arrives. */
     let est = ck.t + (now - ck.at) * rate;
     const err = real - est;
@@ -1592,6 +1621,8 @@
         ytForcePlay();
         pendingPlay = false;
         setPlayingFlag(true);
+        /* Do not wait on a silent embed. The chart clock starts with the tap. */
+        startChartFallback();
         armClockWatch();
       } catch (e) { pendingPlay = true; ytForcePlay(); }
       return;
@@ -1935,6 +1966,9 @@
         const p = window.XBassPrefs33;
         const v = p && p.songVol != null ? +p.songVol : 1;
         if (ytPlayer.setVolume && v > 0.001) ytPlayer.setVolume(Math.round(Math.max(0, Math.min(1, v)) * 100));
+        const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+        if (window.__xbassWantAudio && st !== 1 && ytPlayer.playVideo) ytPlayer.playVideo();
+        maybeTakeYouTubeClock();
       } catch (e) {}
     }
     if (state.jam50) {
@@ -3968,6 +4002,10 @@
     $("btn-play").addEventListener("pointerdown", function () {
       window.__xbassWantAudio = true;
       try { if (window.XBassSynth40 && XBassSynth40.unlock) XBassSynth40.unlock(); } catch (e) {}
+      /* iPhone Safari grants audible playback only inside the tap. Start the embed here, before click toggles play. */
+      try {
+        if (state.source && state.source.type === "yt" && !mediaPlaying && !chartFallback) ytForcePlay();
+      } catch (e) {}
     });
     $("btn-play").addEventListener("click", togglePlay);
     $("btn-back").addEventListener("click", () => seekBy(-10));

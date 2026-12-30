@@ -272,6 +272,7 @@
   function dress(root) {
     root.traverse((o) => {
       if (!o.isMesh) return;
+      if (/nail/i.test(o.name || "")) return;
       o.material = skinMat;
       o.castShadow = true;
       o.receiveShadow = true;
@@ -997,8 +998,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.3.5"),
-      loader.loadAsync("assets/hands/right.glb?v=5.3.5")
+      loader.loadAsync("assets/hands/left.glb?v=5.3.5h"),
+      loader.loadAsync("assets/hands/right.glb?v=5.3.5h")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1115,7 +1116,8 @@
       /* E/A: thumb on the neck-pickup top edge. D/G: floating thumb drops onto the E string. */
       /* Seat the pad on the contact, not above it: E string for D/G, pickup face for E/A. */
       if (s >= 2) return { x: 1088, y: ys[0] + 8 };
-      return { x: 1112, y: ys[0] - g * 0.70 + 11 };
+      /* Drop the thumb pad onto the neck-pickup face instead of floating above the coil. */
+      return { x: 1104, y: ys[0] - g * 0.28 + 6 };
     }
     if (model === "rick") return { x: 1158, y: Math.min(top, ys[0] - g * 0.95) };
     if (model === "ibanez") return { x: 1158, y: Math.min(top, ys[0] - g * 0.95) };
@@ -1532,6 +1534,8 @@
     const P = g.attributes.position, UV = g.attributes.uv;
     const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
     if (!g.index || !SI || !SW) return;
+    /* A rebuilt hand is already dense. Two Loop levels would multiply it past a phone budget. */
+    if (P.count > 2800) return;
     let verts = [];
     const weld = new Map();
     const remap = [];
@@ -1750,7 +1754,12 @@
     hand.localFrame = frameQuat(F, T);
 
     let mesh = null;
-    root.traverse(o => { if (o.isSkinnedMesh) mesh = o; });
+    root.traverse(o => {
+      if (!o.isSkinnedMesh) return;
+      const count = o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0;
+      const best = mesh && mesh.geometry && mesh.geometry.attributes.position ? mesh.geometry.attributes.position.count : 0;
+      if (!mesh || count > best) mesh = o;
+    });
     hand.mesh = mesh;
     hand.skin = skinMaterial(side);
     hand.skin.side = THREE.DoubleSide;
@@ -2334,10 +2343,10 @@
     if(view.landscapeSplit && !pickMode){
       /* Rest stroke: working fingers stay long; ring and pinky stay gently curled instead of hanging past the strings. */
       curls=[
-        [.16+.18*iMove,.42+.16*iMove,.26+.10*iMove],
-        [.16+.18*mMove,.42+.16*mMove,.26+.10*mMove],
-        [.48,.82,.48],
-        [.54,.88,.52]
+        [.06+.10*iMove,.18+.08*iMove,.10+.06*iMove],
+        [.06+.10*mMove,.18+.08*mMove,.10+.06*mMove],
+        [.46,.78,.44],
+        [.52,.84,.48]
       ];
     }
     poseNaturalFingers(hand, curls, pickMode ? [.22, .04, -.02, -.05] : [-.08, .00, -.02, -.05]);
