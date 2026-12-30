@@ -1003,8 +1003,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.3.8y"),
-      loader.loadAsync("assets/hands/right.glb?v=5.3.8y")
+      loader.loadAsync("assets/hands/left.glb?v=5.3.9y"),
+      loader.loadAsync("assets/hands/right.glb?v=5.3.9y")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -2975,6 +2975,32 @@
     return best;
   }
 
+  function skinnedTipSpan(hand, finger) {
+    const mesh = hand.mesh;
+    const bone = hand.bones[CHAINS[finger][3]];
+    if (!mesh || !bone || !mesh.skeleton) return null;
+    const boneIndex = mesh.skeleton.bones.indexOf(bone);
+    if (boneIndex < 0) return null;
+    const g = mesh.geometry;
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    if (!si || !sw || typeof mesh.getVertexPosition !== "function") return null;
+    mesh.skeleton.update();
+    mesh.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    let minX = Infinity, maxX = -Infinity, n = 0;
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === boneIndex) w += sw.getComponent(i, k);
+      if (w < 0.35) continue;
+      mesh.getVertexPosition(i, v);
+      v.applyMatrix4(mesh.matrixWorld);
+      if (v.x < minX) minX = v.x;
+      if (v.x > maxX) maxX = v.x;
+      n++;
+    }
+    return n ? { minX: minX, maxX: maxX } : null;
+  }
+
   function fingerFolded(hand, finger) {
     const chain = CHAINS[finger];
     const knuckle = worldOf(hand.bones[chain[1]]);
@@ -3662,6 +3688,27 @@
             hand.root.updateMatrixWorld(true);
             poseFlatFrets(hand, targets);
             FINGERS.forEach((f, i) => shortenPressPad(hand, f, targets[i]));
+          }
+        }
+        /* During play the index can lie across its fret. Slide the grip toward the nut until
+           the index and the pressing tip both stay on the nut side of their own fret wires. */
+        if (compact && pressing) {
+          const home = Math.max(1, (shape.p || frets[0] || Math.max(1, fret - idx)) | 0);
+          const indexFret = idx === 0 ? fret : home;
+          const pressWire = toWorld(XBassStage33.wireB(fret), sy, 46).x;
+          const indexWire = toWorld(XBassStage33.wireB(indexFret), sy, 46).x;
+          const nutLimit = toWorld(G.nut - 18, sy, 46).x;
+          const step = toWorld(2, sy, 46).x - toWorld(0, sy, 46).x;
+          for (let n = 0; n < 12; n++) {
+            const indexSpan = skinnedTipSpan(hand, "index");
+            const pressSpan = skinnedTipSpan(hand, FINGERS[idx]);
+            if (!indexSpan || !pressSpan || !(step > 0)) break;
+            const indexBehind = indexSpan.minX >= indexWire + step;
+            const pressBehind = pressSpan.minX >= pressWire + step;
+            if (indexBehind && pressBehind) break;
+            if (indexSpan.maxX + step > nutLimit) break;
+            hand.root.position.x += step;
+            hand.root.updateMatrixWorld(true);
           }
         }
       }
