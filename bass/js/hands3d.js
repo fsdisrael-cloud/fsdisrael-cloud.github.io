@@ -195,11 +195,11 @@
 
   function makeNail() {
     return new THREE.MeshPhysicalMaterial({
-      color: 0xc9957e,
-      roughness: 0.34,
+      color: 0xe0b09c,
+      roughness: 0.22,
       metalness: 0.0,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.32,
+      clearcoat: 0.62,
+      clearcoatRoughness: 0.18,
       sheen: 0.12,
       sheenColor: new THREE.Color(0xffe4d8),
       ior: 1.38,
@@ -318,12 +318,12 @@
       mesh.userData.tip = boneName.replace("phalanx-distal", "tip");
       mesh.renderOrder = 7;
       const lunula = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshPhysicalMaterial({
-        color: 0xedd0c2,
-        roughness: 0.4,
+        color: 0xf3ddd2,
+        roughness: 0.32,
         metalness: 0,
-        clearcoat: 0.12,
+        clearcoat: 0.2,
         transparent: true,
-        opacity: 0.42
+        opacity: 0.72
       }));
       lunula.name = mesh.name + "-lunula";
       mesh.add(lunula);
@@ -637,7 +637,16 @@
     const hostW = host.clientWidth, hostH = host.clientHeight;
     if (view.portraitSplit) {
       const fit = which === "top" ? view.fitTop : view.fitBot;
-      if (fit && fit.clip) return { x: fit.clip[0], y: fit.clip[1], w: fit.clip[2], h: fit.clip[3] };
+      if (fit && fit.clip) {
+        const rect = { x: fit.clip[0], y: fit.clip[1], w: fit.clip[2], h: fit.clip[3] };
+        /* Landscape fretting wrist sits above the neck strip. Open that clip so the wrist and a short forearm stay in frame. */
+        if (view.landscapeSplit && which === "bot") {
+          const rise = Math.min(rect.y, Math.max(36, Math.round(rect.h * 0.92)));
+          rect.y -= rise;
+          rect.h += rise;
+        }
+        return rect;
+      }
     }
     const fit = view.fit;
     if (!fit) return { x: 0, y: 0, w: hostW, h: hostH };
@@ -697,6 +706,7 @@
     if (pluckRing) pluckRing.visible = ringWas;
     if (pluckGlow) pluckGlow.visible = glowWas;
     applyScissor(top);
+    renderer.clearDepth();
     renderer.render(scene, camera);
     stringMeshes.filter((m) => m.userData.panel === "bot").forEach((m, i) => { m.visible = botStrings[i]; });
     if (fretHalo) fretHalo.visible = haloWas;
@@ -941,18 +951,18 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = 0.96;
       if (THREE.LinearFilter) {
         renderer.shadowMap.autoUpdate = true;
       }
       scene = new THREE.Scene();
       camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
       camera.position.set(0, 0, 400);
-      scene.add(new THREE.AmbientLight(0xffeee4, 0.22));
-      const hemi = new THREE.HemisphereLight(0xfff0e4, 0x51443f, 0.28);
+      scene.add(new THREE.AmbientLight(0xffe6d8, 0.08));
+      const hemi = new THREE.HemisphereLight(0xfff4ea, 0x2a221e, 0.14);
       scene.add(hemi);
-      keyLight = new THREE.DirectionalLight(0xfff0e3, 2.15);
-      keyLight.position.set(-210, 170, 240);
+      keyLight = new THREE.DirectionalLight(0xfff1dc, 2.35);
+      keyLight.position.set(-240, 210, 260);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(2048, 2048);
       keyLight.shadow.camera.near = 10;
@@ -965,11 +975,11 @@
       keyLight.shadow.normalBias = 0.035;
       keyLight.shadow.radius = 4.5;
       scene.add(keyLight);
-      const fill = new THREE.DirectionalLight(0xffd2b4, 0.48);
-      fill.position.set(150, 30, 170);
+      const fill = new THREE.DirectionalLight(0xffc8ae, 0.22);
+      fill.position.set(170, 20, 150);
       scene.add(fill);
-      const rim = new THREE.DirectionalLight(0xffd8c0, 1.18);
-      rim.position.set(40, 70, -210);
+      const rim = new THREE.DirectionalLight(0xffe8d8, 1.65);
+      rim.position.set(30, 90, -230);
       scene.add(rim);
       const rimCool = new THREE.DirectionalLight(0xc9dcff, 0.42);
       rimCool.position.set(-30, -20, -180);
@@ -1003,8 +1013,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.3.9y"),
-      loader.loadAsync("assets/hands/right.glb?v=5.3.9y")
+      loader.loadAsync("assets/hands/left.glb?v=5.4.0"),
+      loader.loadAsync("assets/hands/right.glb?v=5.4.0")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1069,8 +1079,8 @@
       side.normalize();
       const up = new THREE.Vector3().crossVectors(side, dir).normalize();
       if (up.z < 0) up.negate();
-      const len = Math.max(2.1, 0.0036 * (scale || 900));
-      const wid = len * 0.52;
+      const len = Math.max(2.4, 0.0042 * (scale || 900));
+      const wid = len * 0.56;
       const thick = len * 0.12;
       nail.visible = true;
       /* Tiny skin-toned plate flush on the dorsal tip — never a pale oval facing the camera. */
@@ -1723,15 +1733,15 @@
       normalMap: maps && maps.normalMap ? maps.normalMap : null,
       roughnessMap: maps && maps.roughnessMap ? maps.roughnessMap : null,
       vertexColors: !maps,
-      roughness: maps ? 0.58 : 0.49,
+      roughness: maps ? 0.52 : 0.49,
       metalness: 0,
-      sheen: maps ? 0.28 : 0.46,
-      sheenRoughness: 0.58,
-      sheenColor: new THREE.Color(maps ? 0xffb199 : 0xffc2ae),
-      clearcoat: 0.035,
+      sheen: maps ? 0.55 : 0.46,
+      sheenRoughness: 0.38,
+      sheenColor: new THREE.Color(maps ? 0xffb9a4 : 0xffc2ae),
+      clearcoat: maps ? 0.04 : 0.035,
       clearcoatRoughness: 0.55,
-      specularIntensity: 0.42,
-      ior: 1.4
+      specularIntensity: maps ? 0.46 : 0.42,
+      ior: 1.38
     });
     const uniforms = {
       uClipNeck: { value: 0 },
@@ -1749,21 +1759,26 @@
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float wristAlong;\nvarying float vWristAlong;\nattribute vec4 tatCoord;\nvarying vec4 vTatCoord;\nattribute float thumbMask;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform float uPressFlat;\nuniform vec3 uTipA[4];\nuniform vec3 uTipB[4];\nuniform mat4 uInvModel;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSkinRest = position; vTatCoord = tatCoord; vWristAlong = wristAlong; vThumbMask = thumbMask;")
+        .replace("#include <common>", "#include <common>\nattribute float wristAlong;\nvarying float vWristAlong;\nattribute float knuckleMask;\nvarying float vKnuckle;\nattribute vec4 tatCoord;\nvarying vec4 vTatCoord;\nattribute float thumbMask;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform float uPressFlat;\nuniform vec3 uTipA[4];\nuniform vec3 uTipB[4];\nuniform mat4 uInvModel;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSkinRest = position; vTatCoord = tatCoord; vWristAlong = wristAlong; vKnuckle = knuckleMask; vThumbMask = thumbMask;")
         .replace("#include <skinning_vertex>", "#include <skinning_vertex>\n" + pressFlatGlsl())
         .replace("#include <project_vertex>", "vSkinWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>");
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vWristAlong;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform sampler2D uTattoo;\nuniform float uTatBack;\nuniform float uTatArm;\nvarying vec4 vTatCoord;\nuniform float uClipNeck;\nuniform vec4 uNeck;\nuniform float uNeckZ;\nuniform float uPressFlat;\nuniform vec3 uTipA[4];\nuniform vec3 uTipB[4];\nuniform mat4 uInvModel;\nfloat skinHash(vec3 p){p=fract(p*0.3183099+vec3(.11,.17,.23));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
-        .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif(vWristAlong < " + (maps ? "-0.34" : "-0.038") + ") discard;\nif(uClipNeck>0.5 && vThumbMask>0.38 && vSkinWorld.y < uNeck.x - 0.5 && vSkinWorld.y > uNeck.y) discard;")
-        .replace("#include <color_fragment>", "#include <color_fragment>\nfloat pore=skinHash(floor(vSkinRest*2600.0));\ndiffuseColor.rgb *= 0.975+0.05*pore; if(uTatBack+uTatArm>0.0 && vTatCoord.x>0.0 && vTatCoord.x<1.0 && vTatCoord.y>0.0 && vTatCoord.y<1.0){  vec4 ink=texture2D(uTattoo,vec2((vTatCoord.x+(vTatCoord.w>0.5?1.0:0.0))*0.5,vTatCoord.y));  float inkA=ink.a*(vTatCoord.w>0.5?uTatArm:uTatBack)*smoothstep(0.05,0.45,vTatCoord.z);  diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,inkA); }")
+        .replace("#include <common>", "#include <common>\nvarying float vWristAlong;\nvarying float vKnuckle;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform sampler2D uTattoo;\nuniform float uTatBack;\nuniform float uTatArm;\nvarying vec4 vTatCoord;\nuniform float uClipNeck;\nuniform vec4 uNeck;\nuniform float uNeckZ;\nuniform float uPressFlat;\nuniform vec3 uTipA[4];\nuniform vec3 uTipB[4];\nuniform mat4 uInvModel;\nfloat skinHash(vec3 p){p=fract(p*0.3183099+vec3(.11,.17,.23));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
+        .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif(vWristAlong < " + (maps ? "-0.72" : "-0.038") + ") discard;\nif(uClipNeck>0.5 && vThumbMask>0.38 && vSkinWorld.y < uNeck.x - 0.5 && vSkinWorld.y > uNeck.y) discard;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\nfloat pore=skinHash(floor(vSkinRest*2600.0));\ndiffuseColor.rgb *= 0.97+0.06*pore;\nfloat skinLum=dot(diffuseColor.rgb,vec3(0.30,0.50,0.20));\ndiffuseColor.rgb=mix(vec3(skinLum),diffuseColor.rgb,1.18);\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.06,0.78,0.72),clamp(vKnuckle,0.0,1.0)*0.55);\nfloat tipWarm=smoothstep(0.02,0.16,vWristAlong);\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,0.84,0.80),tipWarm*0.28);\nif(uTatBack+uTatArm>0.0 && vTatCoord.x>0.0 && vTatCoord.x<1.0 && vTatCoord.y>0.0 && vTatCoord.y<1.0){  vec4 ink=texture2D(uTattoo,vec2((vTatCoord.x+(vTatCoord.w>0.5?1.0:0.0))*0.5,vTatCoord.y));  float inkA=ink.a*(vTatCoord.w>0.5?uTatArm:uTatBack)*smoothstep(0.05,0.45,vTatCoord.z)*smoothstep(-0.01,0.045,vWristAlong);  diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,inkA); }")
         .replace("#include <opaque_fragment>",
           "float skinFacing=clamp(dot(normalize(normal),vec3(0.0,0.0,1.0)),0.0,1.0);\n" +
-          "outgoingLight += diffuseColor.rgb * vec3(0.16,0.055,0.028) * (0.42+0.78*(1.0-skinFacing));\n" +
+          "float skinWrap=clamp(skinFacing*0.48+0.30,0.0,1.0);\n" +
+          "float skinScatter=pow(1.0-skinFacing,1.25);\n" +
+          "float skinCrease=smoothstep(0.12,0.62,1.0-skinFacing);\n" +
+          "outgoingLight *= mix(vec3(0.58,0.40,0.36), vec3(1.0), skinWrap);\n" +
+          "outgoingLight += diffuseColor.rgb * vec3(0.42,0.10,0.05) * (0.12+1.05*skinScatter);\n" +
+          "outgoingLight *= 1.0 - 0.14*skinCrease - 0.12*clamp(vKnuckle,0.0,1.0);\n" +
           "#include <opaque_fragment>");
     };
-    if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(1.55, 1.55);
-    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-538h" : "xbass-natural-skin-533";
+    if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(1.28, 1.28);
+    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-540e" : "xbass-natural-skin-533";
     return m;
   }
 
@@ -1876,8 +1891,18 @@
         g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       }
       const wristAlong = new Float32Array(rootVerts.length);
-      rootVerts.forEach((v,i) => { wristAlong[i] = v.clone().sub(wrist).dot(F); });
+      const knuckleMask = new Float32Array(rootVerts.length);
+      rootVerts.forEach((v,i) => {
+        wristAlong[i] = v.clone().sub(wrist).dot(F);
+        let k = 0;
+        knuckles.forEach(q => {
+          const d = v.distanceToSquared(q.p) / (q.r * q.r);
+          k = Math.max(k, q.a * Math.exp(-d * 1.35));
+        });
+        knuckleMask[i] = Math.min(1, k);
+      });
       g.setAttribute("wristAlong", new THREE.BufferAttribute(wristAlong, 1));
+      g.setAttribute("knuckleMask", new THREE.BufferAttribute(knuckleMask, 1));
       hand.rootVerts = rootVerts;
       hand.rootNormals = rootNormals;
       const thumbMask = new Float32Array(p.count);
@@ -4223,8 +4248,10 @@
     }
     const on = !!P.tats && allowed;
     const arm = spots.some(s => s === "wrist" || s === "forearm" || s === "arm");
-    hand.skin.userData.u.uTatBack.value = on && (spots.indexOf("back") >= 0 || !arm) ? .88 : 0;
-    hand.skin.userData.u.uTatArm.value = on && arm ? .88 : 0;
+    /* Studio-skin wrists now stay in frame. The play-stage atlas stretches the default word across that wrist, so keep the lit skin clear. */
+    const inkOn = on && !hand.realSkin;
+    hand.skin.userData.u.uTatBack.value = inkOn && (spots.indexOf("back") >= 0 || !arm) ? .88 : 0;
+    hand.skin.userData.u.uTatArm.value = inkOn && arm ? .88 : 0;
   }
 
   function seatNailsOnDorsal(hand) {
@@ -4338,11 +4365,11 @@
       lateral.normalize();
       dorsal.crossVectors(lateral, axis).normalize();
       if (dorsal.z < 0) { dorsal.negate(); lateral.negate(); }
-      const nailMul = hand.realSkin ? 1.55 : 1;
-      const halfLen = Math.max(3.2, len * (fi === 0 ? 0.32 : 0.36)) * nailMul;
-      const halfWid = Math.max(2.0, len * (fi === 0 ? 0.22 : fi === 4 ? 0.16 : 0.20)) * nailMul;
+      const nailMul = hand.realSkin ? 1.22 : 1;
+      const halfLen = Math.max(2.6, len * (fi === 0 ? 0.28 : 0.32)) * nailMul;
+      const halfWid = Math.max(1.7, len * (fi === 0 ? 0.18 : fi === 4 ? 0.14 : 0.17)) * nailMul;
       const halfThick = Math.max(0.55, len * 0.045) * (hand.realSkin ? 1.15 : 1);
-      const worldPos = distal.clone().lerp(tip, fi === 0 ? 0.64 : 0.74).addScaledVector(dorsal, halfThick + Math.max(0.8, len * 0.10));
+      const worldPos = distal.clone().lerp(tip, fi === 0 ? 0.70 : 0.80).addScaledVector(dorsal, halfThick + Math.max(0.6, len * 0.08));
       const worldQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lateral, axis, dorsal));
       const boneQ = bone.getWorldQuaternion(new THREE.Quaternion());
       if (nail.geometry !== hand.tipNailGeo) nail.geometry = hand.tipNailGeo;
@@ -4353,7 +4380,7 @@
       nail.scale.set(halfWid * inv, halfLen * inv, halfThick * inv);
       nail.renderOrder = 12;
       nail.frustumCulled = false;
-      nail.visible = !hand.realSkin && tip.z > 4;
+      nail.visible = dorsal.z > 0.08 && tip.z > 2;
       nail.updateMatrixWorld(true);
     });
   }
@@ -4540,9 +4567,10 @@
       if (n.material) {
         n.material.depthTest = true;
         n.material.depthWrite = true;
-        n.material.color.set(hand.realSkin ? 0xe7c2b2 : 0xc99680);
-        n.material.roughness = hand.realSkin ? 0.24 : 0.42;
-        n.material.clearcoat = hand.realSkin ? 0.48 : 0.16;
+        n.material.color.set(hand.realSkin ? 0xe7c0b2 : 0xc99680);
+        n.material.roughness = hand.realSkin ? 0.16 : 0.42;
+        n.material.clearcoat = hand.realSkin ? 0.78 : 0.16;
+        n.material.clearcoatRoughness = hand.realSkin ? 0.14 : 0.35;
         n.material.transparent = false;
         n.material.opacity = 1;
       }
@@ -4939,6 +4967,78 @@
     };
   }
 
+  function parseRadianceHdr(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let pos = 0;
+    const line = () => {
+      let s = "";
+      while (pos < bytes.length) {
+        const c = bytes[pos++];
+        if (c === 10) break;
+        if (c !== 13) s += String.fromCharCode(c);
+      }
+      return s;
+    };
+    if (line().indexOf("#?") !== 0) throw new Error("hdr");
+    let format = "";
+    for (;;) {
+      const row = line();
+      if (!row) break;
+      if (row.indexOf("FORMAT=") === 0) format = row.slice(7);
+    }
+    if (format !== "32-bit_rle_rgbe") throw new Error("hdr format");
+    const dim = line().trim().split(/\s+/);
+    if (dim[0] !== "-Y" || dim[2] !== "+X") throw new Error("hdr dim");
+    const height = +dim[1], width = +dim[3];
+    const rgba = new Float32Array(width * height * 4);
+    const scan = new Uint8Array(width * 4);
+    const put = (x, y, r, g, b, e) => {
+      const f = e ? Math.pow(2, e - 136) : 0;
+      const i = ((height - 1 - y) * width + x) * 4;
+      rgba[i] = r * f; rgba[i + 1] = g * f; rgba[i + 2] = b * f; rgba[i + 3] = 1;
+    };
+    for (let y = 0; y < height; y++) {
+      if (bytes[pos] === 2 && bytes[pos + 1] === 2 && ((bytes[pos + 2] << 8) | bytes[pos + 3]) === width) {
+        pos += 4;
+        for (let ch = 0; ch < 4; ch++) {
+          let x = 0;
+          while (x < width) {
+            let count = bytes[pos++];
+            if (count > 128) {
+              count -= 128;
+              const val = bytes[pos++];
+              for (let k = 0; k < count; k++) scan[(x++) * 4 + ch] = val;
+            } else {
+              for (let k = 0; k < count; k++) scan[(x++) * 4 + ch] = bytes[pos++];
+            }
+          }
+        }
+        for (let x = 0; x < width; x++) put(x, y, scan[x * 4], scan[x * 4 + 1], scan[x * 4 + 2], scan[x * 4 + 3]);
+      } else {
+        for (let x = 0; x < width; x++) {
+          put(x, y, bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]);
+          pos += 4;
+        }
+      }
+    }
+    const tex = new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat, THREE.FloatType);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.LinearSRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function applyEnvironment(tex, intensity) {
+    const pm = new THREE.PMREMGenerator(renderer);
+    const env = pm.fromEquirectangular(tex).texture;
+    if (scene.environment) scene.environment.dispose();
+    scene.environment = env;
+    scene.environmentIntensity = intensity;
+    pm.dispose();
+  }
+
   function setupStudioEnvironment() {
     const c = document.createElement("canvas");
     c.width = 512; c.height = 256;
@@ -4959,11 +5059,13 @@
     const tex = new THREE.CanvasTexture(c);
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.colorSpace = THREE.SRGBColorSpace;
-    const pm = new THREE.PMREMGenerator(renderer);
-    const env = pm.fromEquirectangular(tex).texture;
-    scene.environment = env;
-    scene.environmentIntensity = .65;
-    tex.dispose(); pm.dispose();
+    applyEnvironment(tex, 0.72);
+    tex.dispose();
+    fetch("assets/env/studio_sky_1k.hdr?v=5.4.0").then((r) => r.arrayBuffer()).then((buf) => {
+      const hdr = parseRadianceHdr(buf);
+      applyEnvironment(hdr, 0.92);
+      hdr.dispose();
+    }).catch(() => {});
   }
 
   window.__p2 = () => ({left,right,scene,camera,host,renderer});

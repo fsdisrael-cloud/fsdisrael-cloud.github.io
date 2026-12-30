@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.3.9", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.4.0", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -581,7 +581,7 @@
 
         // Give the bridge and other exposed chrome stronger studio contrast.
         if(top && cover<.1 && x>390 && x<555 && y>95 && L>65){
-          const c=L<128 ? L*.72 : Math.min(255,L*1.08+12);
+          const c=L<128 ? L*.62 : Math.min(255,L*1.16+22);
           out=[c*.98,c,Math.min(255,c*1.03)];
         }
         d[i]=clamp(out[0],0,255);d[i+1]=clamp(out[1],0,255);d[i+2]=clamp(out[2],0,255);
@@ -1554,24 +1554,31 @@
       poreC = document.createElement("canvas"); poreC.width = Math.ceil(w); poreC.height = Math.ceil(h);
       const x = poreC.getContext("2d"); let sd = 7;
       const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-      x.fillStyle = "rgba(62,28,16,0.18)";
+      x.fillStyle = "rgba(48,20,12,0.28)";
       x.fillRect(0, 0, w, h);
       // long flowing rosewood grain lines
-      for (let k = 0; k < 58; k++) {
-        const yy = rnd() * h, a = 0.08 + rnd() * 0.10;
-        x.strokeStyle = "rgba(28,10,4," + a.toFixed(3) + ")"; x.lineWidth = 0.7 + rnd() * 1.5; x.beginPath();
+      for (let k = 0; k < 72; k++) {
+        const yy = rnd() * h, a = 0.12 + rnd() * 0.16;
+        x.strokeStyle = "rgba(22,8,3," + a.toFixed(3) + ")"; x.lineWidth = 0.7 + rnd() * 1.7; x.beginPath();
         for (let xx = 0; xx <= w; xx += 24) x[xx ? "lineTo" : "moveTo"](xx, yy + Math.sin(xx / (90 + k * 7) + k) * 2.4);
         x.stroke();
       }
       // open pores: short dark slits with a lit lower lip (depth)
       for (let k = 0; k < Math.round(w * h / 42); k++) {
         const px = rnd() * w, py = rnd() * h, L = 2 + rnd() * 7;
-        x.fillStyle = "rgba(10,3,0," + (0.24 + rnd() * 0.34).toFixed(3) + ")"; x.fillRect(px, py, L, 0.95);
-        x.fillStyle = "rgba(255,228,196," + (0.07 + rnd() * 0.10).toFixed(3) + ")"; x.fillRect(px, py + 0.9, L, 0.5);
+        x.fillStyle = "rgba(8,2,0," + (0.32 + rnd() * 0.38).toFixed(3) + ")"; x.fillRect(px, py, L, 0.95);
+        x.fillStyle = "rgba(255,232,206," + (0.12 + rnd() * 0.14).toFixed(3) + ")"; x.fillRect(px, py + 0.9, L, 0.55);
       }
       poreKey = key;
     }
-    ctx.save(); ctx.globalAlpha = 0.88; ctx.drawImage(poreC, xs, y0, w, h); ctx.restore();
+    ctx.save(); ctx.globalAlpha = 0.94; ctx.drawImage(poreC, xs, y0, w, h);
+    const sheen = ctx.createLinearGradient(0, y0, 0, y0 + h);
+    sheen.addColorStop(0, "rgba(255,236,220,0.16)");
+    sheen.addColorStop(0.38, "rgba(255,255,255,0.05)");
+    sheen.addColorStop(0.72, "rgba(0,0,0,0)");
+    sheen.addColorStop(1, "rgba(0,0,0,0.22)");
+    ctx.fillStyle = sheen; ctx.fillRect(xs, y0, w, h);
+    ctx.restore();
   }
   function bodyGloss(t) {
     // Subtle, bounded studio reflection; avoid washing the whole panel in white.
@@ -1592,10 +1599,10 @@
         x.globalCompositeOperation="destination-in";
         const g=x.createLinearGradient(350,0,1250,TH);
         g.addColorStop(0,"rgba(0,0,0,0)");
-        g.addColorStop(.35,"rgba(0,0,0,.015)");
-        g.addColorStop(.48,"rgba(0,0,0,.13)");
-        g.addColorStop(.53,"rgba(0,0,0,.035)");
-        g.addColorStop(.65,"rgba(0,0,0,.08)");
+        g.addColorStop(.32,"rgba(0,0,0,.04)");
+        g.addColorStop(.46,"rgba(0,0,0,.38)");
+        g.addColorStop(.52,"rgba(0,0,0,.06)");
+        g.addColorStop(.64,"rgba(0,0,0,.14)");
         g.addColorStop(1,"rgba(0,0,0,0)");
         x.fillStyle=g;x.fillRect(0,0,W,TH);
         studioGlossCache={mask:mask,c:c};
@@ -1637,8 +1644,8 @@
         ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.moveTo(wx + 1.5, y0); ctx.lineTo(wx + 1.5, y1); ctx.stroke();
         ctx.globalAlpha = 0.95;
-        ctx.strokeStyle = "rgba(244,248,255,.98)";
-        ctx.lineWidth = 1.55;
+        ctx.strokeStyle = "rgba(252,254,255,.99)";
+        ctx.lineWidth = 1.85;
         ctx.beginPath(); ctx.moveTo(wx, y0); ctx.lineTo(wx, y1); ctx.stroke();
         ctx.globalAlpha = 0.7;
         ctx.strokeStyle = "rgba(255,255,255,.96)";
@@ -1693,12 +1700,12 @@
       ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.moveTo(wx + 1.6, BOT + G.boardTopB + 2); ctx.lineTo(wx + 1.6, BOT + G.boardBotB - 2); ctx.stroke();
       ctx.globalAlpha = 0.88;
-      ctx.strokeStyle = "rgba(244,248,255,.98)";
-      ctx.lineWidth = 1.35;
-      ctx.beginPath(); ctx.moveTo(wx, BOT + G.boardTopB + 2); ctx.lineTo(wx, BOT + G.boardBotB - 2); ctx.stroke();
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = "rgba(255,255,255,.95)";
-      ctx.lineWidth = 0.55;
+      ctx.strokeStyle = "rgba(252,254,255,.99)";
+        ctx.lineWidth = 2.05;
+        ctx.beginPath(); ctx.moveTo(wx, BOT + G.boardTopB + 2); ctx.lineTo(wx, BOT + G.boardBotB - 2); ctx.stroke();
+        ctx.globalAlpha = 0.78;
+        ctx.strokeStyle = "rgba(255,255,255,.98)";
+        ctx.lineWidth = 0.7;
       ctx.beginPath(); ctx.moveTo(wx - 0.45, BOT + G.boardTopB + 2); ctx.lineTo(wx - 0.45, BOT + G.boardBotB - 2); ctx.stroke();
       ctx.restore();
     }
@@ -1754,9 +1761,11 @@
           strokePts(r.pts); ctx.restore();
         }
         const gr = ctx.createLinearGradient(0, y0 - th, 0, y0 + th);
-        gr.addColorStop(0, "#6e737c"); gr.addColorStop(0.35, "#f4f6fa"); gr.addColorStop(0.6, "#b9bfc9"); gr.addColorStop(1, "#4b5059");
-        ctx.strokeStyle = r.maxA > 0.3 && look.glow ? "#fff4f0" : r.maxL > 0.3 ? "#dfe4ec" : gr; ctx.lineWidth = th * (1 + 0.025 * r.maxL);
+        gr.addColorStop(0, "#a8b0ba"); gr.addColorStop(0.22, "#ffffff"); gr.addColorStop(0.48, "#e7edf4"); gr.addColorStop(1, "#2c3138");
+        ctx.strokeStyle = r.maxA > 0.3 && look.glow ? "#fff4f0" : r.maxL > 0.3 ? "#dfe4ec" : gr; ctx.lineWidth = th * (1.08 + 0.025 * r.maxL);
         strokePts(r.pts);
+        ctx.save(); ctx.globalAlpha = 0.88; ctx.strokeStyle = "rgba(255,255,255,.98)"; ctx.lineWidth = Math.max(0.55, th * 0.28);
+        ctx.translate(0, -th * 0.22); strokePts(r.pts); ctx.restore();
         ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
         windings(r.pts, th, i, t, r.maxA);
         if (p && active && !active.rest && (active.string | 0) === i) {
