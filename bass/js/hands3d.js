@@ -1692,6 +1692,30 @@
     g.computeVertexNormals();
   }
 
+  function pressFlatGlsl() {
+    const finger = (i) =>
+      "{vec3 a=uTipA[" + i + "];vec3 b=uTipB[" + i + "];vec3 ab=b-a;float len=max(length(ab),0.001);vec3 dir=ab/len;vec3 rel=xbW-a;float t=dot(rel,dir);vec3 radial=rel-dir*t;float r=length(radial);if(t>len*0.18&&t<len*1.22&&r<15.0){float tipness=smoothstep(len*0.22,len*0.88,t)*(1.0-smoothstep(11.0,15.0,r));vec3 flatR=radial;flatR.x*=1.0+0.58*tipness;flatR.y*=1.0-0.46*tipness;xbW+=flatR-radial;xbW-=dir*tipness*1.8;}}";
+    return "if(uPressFlat>0.5){vec3 xbW=(modelMatrix*vec4(transformed,1.0)).xyz;" +
+      finger(0) + finger(1) + finger(2) + finger(3) +
+      "transformed=(uInvModel*vec4(xbW,1.0)).xyz;}";
+  }
+
+  function syncPressFlat(hand, pressing) {
+    const u = hand && hand.skin && hand.skin.userData.u;
+    if (!u || !u.uPressFlat) return;
+    const on = !!(pressing && hand.fromAbove && hand.mesh && hand.bones);
+    u.uPressFlat.value = on ? 1 : 0;
+    if (!on) return;
+    hand.mesh.updateMatrixWorld(true);
+    u.uInvModel.value.copy(hand.mesh.matrixWorld).invert();
+    FINGERS.forEach((f, i) => {
+      const distal = hand.bones[CHAINS[f][3]];
+      const tip = hand.bones[CHAINS[f][4]];
+      if (distal) distal.getWorldPosition(u.uTipA.value[i]);
+      if (tip) tip.getWorldPosition(u.uTipB.value[i]);
+    });
+  }
+
   function skinMaterial(side, maps) {
     const m = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
@@ -1715,17 +1739,22 @@
       uNeckZ: { value: 20 },
       uTattoo: { value: null },
       uTatBack: { value: 0 },
-      uTatArm: { value: 0 }
+      uTatArm: { value: 0 },
+      uPressFlat: { value: 0 },
+      uTipA: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+      uTipB: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+      uInvModel: { value: new THREE.Matrix4() }
     };
     m.userData.u = uniforms;
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float wristAlong;\nvarying float vWristAlong;\nattribute vec4 tatCoord;\nvarying vec4 vTatCoord;\nattribute float thumbMask;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;")
+        .replace("#include <common>", "#include <common>\nattribute float wristAlong;\nvarying float vWristAlong;\nattribute vec4 tatCoord;\nvarying vec4 vTatCoord;\nattribute float thumbMask;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform float uPressFlat;\nuniform vec3 uTipA[4];\nuniform vec3 uTipB[4];\nuniform mat4 uInvModel;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSkinRest = position; vTatCoord = tatCoord; vWristAlong = wristAlong; vThumbMask = thumbMask;")
+        .replace("#include <skinning_vertex>", "#include <skinning_vertex>\n" + pressFlatGlsl())
         .replace("#include <project_vertex>", "vSkinWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>");
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vWristAlong;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform sampler2D uTattoo;\nuniform float uTatBack;\nuniform float uTatArm;\nvarying vec4 vTatCoord;\nuniform float uClipNeck;\nuniform vec4 uNeck;\nuniform float uNeckZ;\nfloat skinHash(vec3 p){p=fract(p*0.3183099+vec3(.11,.17,.23));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
+        .replace("#include <common>", "#include <common>\nvarying float vWristAlong;\nvarying float vThumbMask;\nvarying vec3 vSkinRest;\nvarying vec3 vSkinWorld;\nuniform sampler2D uTattoo;\nuniform float uTatBack;\nuniform float uTatArm;\nvarying vec4 vTatCoord;\nuniform float uClipNeck;\nuniform vec4 uNeck;\nuniform float uNeckZ;\nuniform float uPressFlat;\nuniform vec3 uTipA[4];\nuniform vec3 uTipB[4];\nuniform mat4 uInvModel;\nfloat skinHash(vec3 p){p=fract(p*0.3183099+vec3(.11,.17,.23));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
         .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif(vWristAlong < " + (maps ? "-0.34" : "-0.038") + ") discard;\nif(uClipNeck>0.5 && vThumbMask>0.38 && vSkinWorld.y < uNeck.x - 0.5 && vSkinWorld.y > uNeck.y) discard;")
         .replace("#include <color_fragment>", "#include <color_fragment>\nfloat pore=skinHash(floor(vSkinRest*2600.0));\ndiffuseColor.rgb *= 0.975+0.05*pore; if(uTatBack+uTatArm>0.0 && vTatCoord.x>0.0 && vTatCoord.x<1.0 && vTatCoord.y>0.0 && vTatCoord.y<1.0){  vec4 ink=texture2D(uTattoo,vec2((vTatCoord.x+(vTatCoord.w>0.5?1.0:0.0))*0.5,vTatCoord.y));  float inkA=ink.a*(vTatCoord.w>0.5?uTatArm:uTatBack)*smoothstep(0.05,0.45,vTatCoord.z);  diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,inkA); }")
         .replace("#include <opaque_fragment>",
@@ -1734,7 +1763,7 @@
           "#include <opaque_fragment>");
     };
     if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(1.55, 1.55);
-    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-538b" : "xbass-natural-skin-533";
+    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-538h" : "xbass-natural-skin-533";
     return m;
   }
 
@@ -3046,8 +3075,29 @@
   function flattenPressTips(hand) {
     FINGERS.forEach((f) => {
       const bone = hand.bones[CHAINS[f][3]];
-      /* Local X is across the finger, local Z is the screen thickness. Widen and thin the pad. */
-      if (bone) bone.scale.set(1.14, 0.88, 0.7);
+      const tipBone = hand.bones[CHAINS[f][4]];
+      if (!bone || !tipBone) return;
+      bone.scale.set(1, 1, 1);
+      bone.updateMatrixWorld(true);
+      const along = worldOf(tipBone).sub(worldOf(bone));
+      if (along.lengthSq() < 1e-6) return;
+      along.normalize();
+      const e = bone.matrixWorld.elements;
+      const axes = [0, 1, 2].map((i) => new THREE.Vector3(e[i * 4], e[i * 4 + 1], e[i * 4 + 2]).normalize());
+      let alongI = 0;
+      axes.forEach((axis, i) => {
+        if (Math.abs(axis.dot(along)) > Math.abs(axes[alongI].dot(along))) alongI = i;
+      });
+      let wideI = alongI === 0 ? 1 : 0;
+      axes.forEach((axis, i) => {
+        if (i === alongI) return;
+        if (Math.abs(axis.x) > Math.abs(axes[wideI].x)) wideI = i;
+      });
+      /* Slight press: a little shorter along the finger, a little wider across the pad. */
+      const scale = [1, 1, 1];
+      scale[alongI] = 0.9;
+      scale[wideI] = 1.16;
+      bone.scale.set(scale[0], scale[1], scale[2]);
     });
   }
 
@@ -3597,7 +3647,9 @@
             const sideways = pad ? Math.abs(pad.x - knuckle.x) : 0;
             const drop = pad ? Math.abs(pad.y - knuckle.y) : 1;
             if (sideways > drop * 0.9 && targets[0].x - knuckle.x > 36) {
-              hand.root.position.x += (targets[0].x - 14) - knuckle.x;
+              hand.root.position.x += (targets[0].x - 8) - knuckle.x;
+              /* Lift the knuckles so the index can drop onto fret 1 instead of reaching along the string. */
+              hand.root.position.y += 10;
               hand.root.updateMatrixWorld(true);
               poseFlatFrets(hand, targets);
               FINGERS.forEach((f, i) => shortenPressPad(hand, f, targets[i]));
@@ -3611,7 +3663,6 @@
             poseFlatFrets(hand, targets);
             FINGERS.forEach((f, i) => shortenPressPad(hand, f, targets[i]));
           }
-          flattenPressTips(hand);
         }
       }
       /* Tip bones carry no skin weights. Lift until the skinned thumb pad itself clears the neck. */
@@ -3640,6 +3691,7 @@
         }
       }
     }
+    syncPressFlat(hand, pressing);
     window.__xbassFretTips=FINGERS.map(f=>{
       const p=worldOf(hand.bones[CHAINS[f][4]]);
       return [
