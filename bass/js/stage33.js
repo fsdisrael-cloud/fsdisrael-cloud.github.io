@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.3.6", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.3.7", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1275,7 +1275,7 @@
     if(prefs.layout==="side"){layoutDetail(w,h,o,!!(o&&o.zoom));return;}
 
     // Default landscape layout: bass body above, fretboard below.
-    const gap=3;
+    const gap=0;
     const slap=!!(o&&o.slap&&!o.pick);
     const topH=Math.round((h-gap)*.60);
     const botY=topH+gap,botH=h-botY;
@@ -1288,6 +1288,7 @@
     const ts=Math.min(Math.max(topH/300,w/900),(topH*0.50-6)/topNeed)*zoom*1.08;
     /* Shift the body and neck right so the bridge and left bout stay fully inside the strip. */
     const bodyLeft=168;
+    /* Crop the body about 5 mm lower at the strip split so the lower bout is not sliced short. */
     /* Crop the body about 5 mm lower at the strip split so the lower bout is not sliced short. */
     const cropLower=6;
     fitTop={s:ts*dpr,ox:(8-bodyLeft*ts)*dpr,oy:(topH*0.50-strTop*ts-cropLower)*dpr,clip:[0,0,w,topH]};
@@ -1372,7 +1373,7 @@
     ctx.imageSmoothingQuality = "high";
     /* 4.9.6: fit the whole stage in the host so plucking wrists are never cropped on short iPhone play views */
     /* 4.9.9: upright portrait splits body + neck into two filled panels so the middle never goes empty black */
-    /* 5.3.6: the play stage stays landscape even if a host is briefly taller than wide. */
+    /* 5.3.7: the play stage stays landscape even if a host is briefly taller than wide. */
     const portraitView = false && (document.documentElement.classList.contains("portrait") || h > w + 8);
     if (portraitView) {
       layoutPortrait(w, h);
@@ -3295,6 +3296,7 @@
       extendBackdrop(fitBot,botImg,BOT,BH);
       drawNeckPanel(false);
       ctx.restore();
+      closeLandscapeSeam();
       hyperRealFinish(t, o);
       return;
     }
@@ -3342,6 +3344,47 @@
     const vg = ctx.createLinearGradient(0, 0, 0, TH);
     vg.addColorStop(0, "rgba(0,0,0,.28)"); vg.addColorStop(0.12, "rgba(0,0,0,0)"); vg.addColorStop(0.9, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.25)");
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, TH);
+  }
+  function closeLandscapeSeam() {
+    if (!cv || !ctx || !fitBot || !fitBot.clip) return;
+    const seam = Math.round(fitBot.clip[1] * dpr);
+    const band = Math.max(12, Math.round(28 * dpr));
+    const y0 = Math.max(1, seam - band);
+    const y1 = Math.min(cv.height - 2, seam + band);
+    if (y1 <= y0) return;
+    const img = ctx.getImageData(0, y0, cv.width, y1 - y0 + 1);
+    const d = img.data;
+    const w = cv.width;
+    const h = y1 - y0 + 1;
+    const isGap = (i) => {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const lightBlue = b > r + 10 && b > 145 && g > 130 && r > 90 && r < 220;
+      /* The unfilled strip can also read as a flat gray, not only studio blue. */
+      const flatGray = Math.abs(r - g) < 24 && Math.abs(g - b) < 24 && r > 60 && r < 140;
+      return lightBlue || flatGray;
+    };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (!isGap(i)) continue;
+        let above = -1, below = -1;
+        for (let k = 1; k < 48; k++) {
+          if (above < 0 && y - k >= 0 && !isGap(((y - k) * w + x) * 4)) above = ((y - k) * w + x) * 4;
+          if (below < 0 && y + k < h && !isGap(((y + k) * w + x) * 4)) below = ((y + k) * w + x) * 4;
+          if (above >= 0 && below >= 0) break;
+        }
+        const warm = (i) => {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          return r > b + 6 || (r < 100 && g < 80 && b < 70);
+        };
+        /* Close the strip between the views. On the right the body ends early, so extend the neck upward into that gap. */
+        if (below < 0 || !warm(below)) continue;
+        if (above >= 0 && !warm(above) && !warm(below)) continue;
+        const src = (above >= 0 && warm(above) && y < h * 0.45) ? above : below;
+        d[i] = d[src]; d[i + 1] = d[src + 1]; d[i + 2] = d[src + 2];
+      }
+    }
+    ctx.putImageData(img, 0, y0);
   }
   function hyperRealFinish(t, o) {
     if (!cv || !ctx) return;
