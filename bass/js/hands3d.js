@@ -952,7 +952,7 @@
       const hemi = new THREE.HemisphereLight(0xfff0e4, 0x51443f, 0.28);
       scene.add(hemi);
       keyLight = new THREE.DirectionalLight(0xfff0e3, 2.15);
-      keyLight.position.set(-90, 150, 330);
+      keyLight.position.set(-210, 170, 240);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(2048, 2048);
       keyLight.shadow.camera.near = 10;
@@ -1003,8 +1003,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.3.8j"),
-      loader.loadAsync("assets/hands/right.glb?v=5.3.8j")
+      loader.loadAsync("assets/hands/left.glb?v=5.3.8y"),
+      loader.loadAsync("assets/hands/right.glb?v=5.3.8y")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1701,8 +1701,8 @@
       vertexColors: !maps,
       roughness: maps ? 0.58 : 0.49,
       metalness: 0,
-      sheen: maps ? 0.62 : 0.46,
-      sheenRoughness: 0.52,
+      sheen: maps ? 0.28 : 0.46,
+      sheenRoughness: 0.58,
       sheenColor: new THREE.Color(maps ? 0xffb199 : 0xffc2ae),
       clearcoat: 0.035,
       clearcoatRoughness: 0.55,
@@ -1733,8 +1733,8 @@
           "outgoingLight += diffuseColor.rgb * vec3(0.16,0.055,0.028) * (0.42+0.78*(1.0-skinFacing));\n" +
           "#include <opaque_fragment>");
     };
-    if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(0.62, 0.62);
-    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-538" : "xbass-natural-skin-533";
+    if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(1.55, 1.55);
+    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-538b" : "xbass-natural-skin-533";
     return m;
   }
 
@@ -1827,6 +1827,9 @@
         let score = 0;
         top.forEach((i) => { score += rootNormals[i].dot(D); });
         if (score < 0) D.negate();
+        /* The resting thumb sits toward the palm. Keep D on the opposite, dorsal side. */
+        const thumbRest = R("thumb-phalanx-distal");
+        if (thumbRest.clone().sub(wrist).dot(D) > 0) D.negate();
         hand.D = D;
       })();
       if (!hand.realSkin) {
@@ -1997,9 +2000,9 @@
       n.material = nailMat;
       if (hand.realSkin) {
         n.material = nailMat.clone();
-        n.material.color = new THREE.Color(0xf6ddd2);
-        n.material.roughness = 0.28;
-        n.material.clearcoat = 0.45;
+        n.material.color = new THREE.Color(0xf4d2c6);
+        n.material.roughness = 0.22;
+        n.material.clearcoat = 0.55;
       }
     });
     initCustomization(hand);
@@ -2033,8 +2036,12 @@
     hand.root.updateMatrixWorld(true);
     /* Camera looks down +Z: keep the anatomical back of the hand toward the viewer. */
     const dorsalW = hand.D.clone().applyQuaternion(hand.root.getWorldQuaternion(new THREE.Quaternion()));
-    if (dorsalW.z < .28) {
+    if (dorsalW.z < .28 && !hand.skipDorsalFlip) {
       hand.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(Fw.clone().normalize(), Math.PI));
+      hand.root.updateMatrixWorld(true);
+    }
+    if (hand.realSkin && hand.dorsalRoll) {
+      hand.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(Fw.clone().normalize(), hand.dorsalRoll));
       hand.root.updateMatrixWorld(true);
     }
   }
@@ -2345,7 +2352,7 @@
     const pickMode = !!(o && o.pick), slapMode = !!(o && o.slap) && !pickMode;
     let scale = 1040 * thumb.px * (portrait ? .96 : 1.08) * tune.rightScale * (o && o.zoom ? 1.04 : 1);
     if (portrait) scale = Math.min(Math.max(scale, (fit.clip[3] || 320) * 3.05), (fit.clip[3] || 320) * 3.35);
-    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*(hand.realSkin ? 11.7 : 11.7);
+    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*(hand.realSkin ? 8.6 : 11.7);
     const t = (o && o.t) || 0;
     const playing = !!(o && o.playing && o.note && !o.note.rest);
     const wave = playing ? Math.sin(t * 10) : 0;
@@ -2363,6 +2370,8 @@
     const Fw = vec(Math.sin(a), -Math.cos(a), view.landscapeSplit ? -.42 : -.10).normalize();
     let Tw = vec(Math.cos(a), Math.sin(a), 0).normalize();
     Tw.applyAxisAngle(Fw, tune.rightRoll);
+    hand.dorsalRoll = 0;
+    hand.skipDorsalFlip = !!hand.realSkin;
     orientNatural(hand, Fw, Tw);
 
     let curls = [
@@ -2487,26 +2496,6 @@
       }
     }
 
-    if (view.landscapeSplit && hand.realSkin && !pickMode && !slapMode) {
-      const knuckle = hand.bones["index-finger-phalanx-proximal"];
-      const tipBone = hand.bones["index-finger-tip"];
-      if (knuckle && tipBone) {
-        const knuckleCss = host.clientHeight / 2 - worldOf(knuckle).y;
-        const wantCss = fit.clip[1] + 28;
-        if (knuckleCss < wantCss) {
-          hand.root.position.y -= (wantCss - knuckleCss);
-          hand.root.updateMatrixWorld(true);
-          const noteNow = o && o.note;
-          const stringNow = noteNow && !noteNow.rest ? (noteNow.string | 0) : 0;
-          const makerNow = window.XBassHead38 ? XBassHead38.model() : "fender";
-          const pluckNow = makerNow === "fender" ? 980 : makerNow === "musicman" ? anchor.x + 86 : anchor.x - 62;
-          hand.holdKnuckle = true;
-          seatPluckOnString(hand, fit, dpr, stringNow, pluckNow, thumb, playing, iMove, mMove, o && o.pluckFinger);
-          hand.holdKnuckle = false;
-        }
-      }
-    }
-
     finishNaturalHand(hand, scale);
     if (pickMode) {
       curlPickIndex(hand);
@@ -2590,13 +2579,21 @@
       for(let j=1;j<3;j++){
         if(p[j].z<30)e+=(30-p[j].z)**2*.8;
         // Keep the arch between knuckle and tip; never hook the fingertip back toward the wrist.
-        const excess=p[j].y-(target.y+scale*.018);
-        if(excess>0)e+=excess*excess*1.8;
+        if (!hand.fromAbove) {
+          const excess=p[j].y-(target.y+scale*.018);
+          if(excess>0)e+=excess*excess*1.8;
+        }
         /* The tip settles onto the string after the arch, so it may sit slightly below the last joint. */
         if(j===2 && p[3].y > p[2].y + scale*.01) e+=(p[3].y-p[2].y)**2*1.1;
-        /* A fretting finger rises toward the camera, then the tip settles on the string. */
-        const wantZ = target.z + scale * (j === 1 ? 0.018 : 0.012);
-        if (p[j].z < wantZ) e += (wantZ - p[j].z) ** 2 * 1.15;
+        /* Palm-up fretting lifts the joints toward the camera. A dorsal hand arches the other way. */
+        if (!hand.realSkin) {
+          const wantZ = target.z + scale * (j === 1 ? 0.018 : 0.012);
+          if (p[j].z < wantZ) e += (wantZ - p[j].z) ** 2 * 1.15;
+        }
+        if (hand.fromAbove) {
+          const deficit = (target.y - scale * 0.010) - p[j].y;
+          if (deficit > 0) e += deficit * deficit * 1.6;
+        }
       }
       if(tip.z<22)e+=(22-tip.z)**2*.8;
       if(hand.multiFret){
@@ -2618,8 +2615,8 @@
             for(const sign of [-1,1]){
               const v=x.slice();v[k]+=step*sign;
               if(k===0)v[k]=clamp(v[k],-lim,lim);
-              if(k===1)v[k]=clamp(v[k], hand.compactFret ? .42 : .05, hand.compactFret ? 1.15 : 1.40);
-              if(k===2)v[k]=clamp(v[k], hand.compactFret ? 1.05 : .48, 2.05);
+              if(k===1)v[k]=clamp(v[k], hand.fromAbove ? .08 : (hand.compactFret ? .42 : .05), hand.fromAbove ? .95 : (hand.compactFret ? 1.15 : 1.40));
+              if(k===2)v[k]=clamp(v[k], hand.fromAbove ? .35 : (hand.compactFret ? 1.05 : .48), hand.fromAbove ? 1.45 : 2.05);
               const e=cost(v);
               if(e<best){best=e;chosen=v;}
             }
@@ -2742,10 +2739,10 @@
   function seatFrettingThumb(hand, top, bot, nut, scale, pressing, targets, wide) {
     if (!hand || !hand.bones || !hand.bones["thumb-tip"]) return;
     /* Keep the knuckles under the neck. A longer thumb reaches behind the board and peeks over the top. */
-    lengthenFrettingThumb(hand, hand.realSkin ? 2.15 : 1.74);
+    lengthenFrettingThumb(hand, hand.realSkin ? 1.05 : 1.74);
     const knuckle = worldOf(hand.bones["middle-finger-phalanx-proximal"]);
     const room = (bot.y - Math.max(10, scale * 0.008)) - knuckle.y;
-    const lift = clamp(room, 0, Math.max(8, scale * 0.012));
+    const lift = hand.fromAbove ? 0 : clamp(room, 0, Math.max(8, scale * 0.012));
     if (lift > 0.6) {
       hand.root.position.y += lift;
       hand.root.updateMatrixWorld(true);
@@ -2797,19 +2794,21 @@
     const peekX = clamp(indexTip.x + scale * 0.006, -host.clientWidth / 2 + 28, Math.min(nut.x - 10, host.clientWidth / 2 - 32));
     const palmZ = worldOf(hand.bones.wrist).z;
     /* Comfortable grips let the tip peek over the top edge. Stretches tuck it behind the neck. */
-    const peek = showPeek
-      ? vec(peekX, top.y + Math.max(10, scale * 0.012), Math.max(46, palmZ + 14))
+    const peek = hand.fromAbove
+      ? vec(peekX, (top.y + bot.y) * 0.5, Math.min(16, palmZ - 16))
+      : showPeek
+      ? vec(peekX, top.y + Math.max(hand.realSkin ? 6 : 10, scale * 0.010), Math.max(46, palmZ + 14))
       : vec(peekX, top.y - Math.max(10, scale * 0.008), Math.max(28, palmZ + 4));
     for (let i = 0; i < 20; i++) {
       const tip = worldOf(hand.bones["thumb-tip"]);
-      const settled = showPeek ? tip.y > top.y + 14 : tip.y < top.y - 4;
+      const settled = hand.fromAbove ? tip.distanceTo(peek) < 14 : (showPeek ? tip.y > top.y + (hand.realSkin ? 6 : 14) : tip.y < top.y - 4);
       if (settled && tip.distanceTo(peek) < 12) break;
       aimBoneToward(hand, "thumb-metacarpal", "thumb-tip", peek);
       aimBoneToward(hand, "thumb-phalanx-proximal", "thumb-tip", peek);
       aimBoneToward(hand, "thumb-phalanx-distal", "thumb-tip", peek);
     }
-    if (showPeek) {
-      const lift = vec(worldOf(hand.bones["thumb-tip"]).x, top.y + Math.max(14, scale * 0.016), Math.max(48, palmZ + 16));
+    if (showPeek && !hand.fromAbove) {
+      const lift = vec(worldOf(hand.bones["thumb-tip"]).x, top.y + Math.max(hand.realSkin ? 8 : 14, scale * 0.012), Math.max(48, palmZ + 16));
       for (let i = 0; i < 16; i++) {
         if (worldOf(hand.bones["thumb-tip"]).y > top.y + 10) break;
         aimBoneToward(hand, "thumb-metacarpal", "thumb-tip", lift);
@@ -2919,15 +2918,21 @@
       /* Shorter landscape fingers stay inside the neck strip, with the tip pad on the string instead of past the top edge. */
       /* Larger fretting hand so index through pinky cover three to four frets. */
       scale=topClip[3]*(refined?9.8:9.4);
+      if (hand.realSkin) scale = Math.max(fit.clip[3] * 11.2, 780);
     }
     resetPose("left", hand.bones);
-    lengthenFrettingThumb(hand, 1);
+    lengthenFrettingThumb(hand, hand.realSkin ? 1.02 : 1);
     hand.root.scale.setScalar(scale);
     const a=refined?.24:tune.leftAngle+(wide?.10:0)+(view.landscapeSplit?.04:0);
     const tilt=refined?.25:multi ? (tune.multiTilt != null ? tune.multiTilt : .48) : wide?.48:(view.landscapeSplit ? Math.max(tune.leftTilt, .34) : tune.leftTilt);
-    const Fw=vec(Math.sin(a)*Math.cos(tilt),Math.cos(a)*Math.cos(tilt),Math.sin(tilt)).normalize();
-    const Tw=vec(Math.cos(a),-Math.sin(a),0).normalize();
+    hand.fromAbove = !!(view.landscapeSplit && hand.realSkin);
+    const Fw= hand.fromAbove
+      ? vec(Math.sin(a)*Math.cos(tilt), -Math.cos(a)*Math.cos(tilt), 0.18).normalize()
+      : vec(Math.sin(a)*Math.cos(tilt),Math.cos(a)*Math.cos(tilt),Math.sin(tilt)).normalize();
+    let Tw= hand.fromAbove ? vec(-Math.cos(a), -Math.sin(a), 0).normalize() : vec(Math.cos(a),-Math.sin(a),0).normalize();
     Tw.applyAxisAngle(Fw,tune.leftRoll);
+    hand.dorsalRoll = 0;
+    hand.skipDorsalFlip = false;
     orientNatural(hand,Fw,Tw);
 
     if(peek){
@@ -3037,11 +3042,13 @@
       /* Wrist stays below the neck so arched fingers remain visible on the strings. */
       /* Drop the wrist so the fingers have to arch over the fret instead of lying flat. */
       /* Drop the wrist below the neck so each finger has to arch onto its fret instead of lying straight across the board. */
-      wristY=toWorld(0,neckBot+(portrait?(pressing ? 48 : 18):(view.landscapeSplit?28:14)),0).y-mid.y;
+      if (hand.fromAbove) wristY=toWorld(0,neckTop-18,0).y-mid.y;
+      else wristY=toWorld(0,neckBot+(portrait?(pressing ? 48 : 18):(view.landscapeSplit?28:14)),0).y-mid.y;
     }else{
       // Drop the wrist so a stretch still arches onto the string instead of lying flat across the frets.
       const mid=rel("middle-finger-phalanx-proximal");
-      wristY=toWorld(0,neckBot+(portrait?36:(view.landscapeSplit?14:26)),0).y-mid.y;
+      if (hand.fromAbove) wristY=toWorld(0,neckTop-32,0).y-mid.y;
+      else wristY=toWorld(0,neckBot+(portrait?36:(view.landscapeSplit?14:26)),0).y-mid.y;
     }
     if(refined){
       // Place the knuckles below the fretboard, leaving room for every finger to arch.
@@ -3094,6 +3101,8 @@
     FINGERS.forEach((f,i)=>{
       const initial=wide
         ? [[.38,.05,1.45],[.10,.05,1.50],[-.18,.08,1.50],[-.45,.10,1.40]][i]
+        : hand.fromAbove
+        ? [[.06,.38,1.05],[.02,.40,1.08],[-.02,.40,1.06],[-.05,.36,1.00]][i]
         : [[.10,.72,1.78],[.02,.76,1.82],[-.04,.74,1.80],[-.08,.42,1.46]][i];
       if(refined)smoothMultiFinger(hand,f,targets[i]);
       else solveFretFinger(hand,f,targets[i],initial,wide);
@@ -3198,6 +3207,18 @@
         settleFretFingers(hand, targets, wide);
       }
     }
+    if (hand.fromAbove && targets) {
+      let lowZ = Infinity;
+      FINGERS.forEach((f) => {
+        const tipBone = hand.bones[CHAINS[f][4]];
+        if (tipBone) lowZ = Math.min(lowZ, worldOf(tipBone).z);
+      });
+      if (lowZ < 34) {
+        hand.root.position.z += 40 - lowZ;
+        hand.root.updateMatrixWorld(true);
+        settleFretFingers(hand, targets, wide);
+      }
+    }
     finishNaturalHand(hand,scale);
     if (hand.wristBlend) hand.wristBlend.visible = false;
     hand.cuff.visible=false;
@@ -3259,7 +3280,7 @@
       const botEdge = stageToWorld(fit, dpr, 0, view.BOT + G.boardBotB, host.clientWidth, host.clientHeight);
       const nutEdge = stageToWorld(fit, dpr, G.nut, view.BOT, host.clientWidth, host.clientHeight);
       cradleFrettingThumb(hand, topEdge, botEdge, nutEdge, scale, peek);
-      if (peek && hand.bones["thumb-tip"]) {
+      if (peek && hand.bones["thumb-tip"] && !hand.fromAbove) {
         const tipNow = worldOf(hand.bones["thumb-tip"]);
         const lift = vec(Math.min(tipNow.x, host.clientWidth / 2 - 36), topEdge.y + 18, Math.max(50, tipNow.z));
         for (let i = 0; i < 22 && worldOf(hand.bones["thumb-tip"]).y < topEdge.y + 12; i++) {
@@ -3778,8 +3799,9 @@
     const P = customPrefs(), female = isFemale();
     if (hand.femaleApplied !== female) {
       const g = hand.mesh.geometry;
-      g.attributes.position.array.set(female ? hand.femalePositions : hand.malePositions);
-      g.attributes.normal.array.set(female ? hand.femaleNormals : hand.maleNormals);
+      const useFemale = female && !hand.realSkin;
+      g.attributes.position.array.set(useFemale ? hand.femalePositions : hand.malePositions);
+      g.attributes.normal.array.set(useFemale ? hand.femaleNormals : hand.maleNormals);
       g.attributes.position.needsUpdate = true;
       g.attributes.normal.needsUpdate = true;
       g.computeBoundingSphere();
@@ -3957,10 +3979,11 @@
       lateral.normalize();
       dorsal.crossVectors(lateral, axis).normalize();
       if (dorsal.z < 0) { dorsal.negate(); lateral.negate(); }
-      const halfLen = Math.max(3.2, len * (fi === 0 ? 0.32 : 0.36));
-      const halfWid = Math.max(2.0, len * (fi === 0 ? 0.22 : fi === 4 ? 0.16 : 0.20));
-      const halfThick = Math.max(0.55, len * 0.045);
-      const worldPos = distal.clone().lerp(tip, fi === 0 ? 0.56 : 0.62).addScaledVector(dorsal, halfThick + Math.max(0.8, len * 0.12));
+      const nailMul = hand.realSkin ? 1.55 : 1;
+      const halfLen = Math.max(3.2, len * (fi === 0 ? 0.32 : 0.36)) * nailMul;
+      const halfWid = Math.max(2.0, len * (fi === 0 ? 0.22 : fi === 4 ? 0.16 : 0.20)) * nailMul;
+      const halfThick = Math.max(0.55, len * 0.045) * (hand.realSkin ? 1.15 : 1);
+      const worldPos = distal.clone().lerp(tip, fi === 0 ? 0.64 : 0.74).addScaledVector(dorsal, halfThick + Math.max(0.8, len * 0.10));
       const worldQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lateral, axis, dorsal));
       const boneQ = bone.getWorldQuaternion(new THREE.Quaternion());
       if (nail.geometry !== hand.tipNailGeo) nail.geometry = hand.tipNailGeo;
@@ -3971,7 +3994,7 @@
       nail.scale.set(halfWid * inv, halfLen * inv, halfThick * inv);
       nail.renderOrder = 12;
       nail.frustumCulled = false;
-      nail.visible = tip.z > 4;
+      nail.visible = !hand.realSkin && tip.z > 4;
       nail.updateMatrixWorld(true);
     });
   }
@@ -4158,9 +4181,9 @@
       if (n.material) {
         n.material.depthTest = true;
         n.material.depthWrite = true;
-        n.material.color.set(0xc99680);
-        n.material.roughness = 0.42;
-        n.material.clearcoat = 0.16;
+        n.material.color.set(hand.realSkin ? 0xe7c2b2 : 0xc99680);
+        n.material.roughness = hand.realSkin ? 0.24 : 0.42;
+        n.material.clearcoat = hand.realSkin ? 0.48 : 0.16;
         n.material.transparent = false;
         n.material.opacity = 1;
       }

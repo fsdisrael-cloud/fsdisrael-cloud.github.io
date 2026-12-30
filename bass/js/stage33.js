@@ -1277,6 +1277,7 @@
     // Default landscape layout: bass body above, fretboard below.
     const gap=0;
     const slap=!!(o&&o.slap&&!o.pick);
+    /* Body stays the upper panel. The neck panel keeps a short wood margin above the board for the fretting hand. */
     const topH=Math.round((h-gap)*.60);
     const botY=topH+gap,botH=h-botY;
     const zoom=o&&o.zoom?1.06:1;
@@ -1299,7 +1300,9 @@
     /* Keep the previous neck scale so the narrower Jazz board actually reads thinner on screen. */
     const bs=Math.min((botH*0.78)/114,(w-8)/Math.max(1,headRight-neckLeft))*zoom;
     const showRight=G.nut+62;
-    fitBot={s:bs*dpr,ox:(w-4)*dpr-showRight*bs*dpr,oy:(botY+botH*0.50-strBot*bs)*dpr,clip:[0,botY,w,botH]};
+    const boardBotY=BOT+G.boardBotB;
+    const oyBot=(botY+botH-4)-boardBotY*bs;
+    fitBot={s:bs*dpr,ox:(w-4)*dpr-showRight*bs*dpr,oy:oyBot*dpr,clip:[0,botY,w,botH]};
     fit=fitTop;
     portraitSplit=true;
     detailSplit=false;
@@ -3294,6 +3297,13 @@
       ctx.restore();
       ctx.save(); clipPanel(fitBot); fit = fitBot;
       extendBackdrop(fitBot,botImg,BOT,BH);
+      if (landscapeSplit) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = "#3a241c";
+        ctx.fillRect(fitBot.clip[0] * dpr, fitBot.clip[1] * dpr, fitBot.clip[2] * dpr, fitBot.clip[3] * dpr);
+        ctx.restore();
+      }
       drawNeckPanel(false);
       ctx.restore();
       closeLandscapeSeam();
