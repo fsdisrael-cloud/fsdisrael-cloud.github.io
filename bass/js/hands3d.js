@@ -1,4 +1,4 @@
-/* X-BASS 5.3.4: anatomical GL hands, natural nails, unclipped fretting fingers, true pick grip. */
+/* X-BASS 5.3.5: longer natural fingers, visible nails, open plucking reach, fretting span of 3–4 frets. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -997,8 +997,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.3.4"),
-      loader.loadAsync("assets/hands/right.glb?v=5.3.4")
+      loader.loadAsync("assets/hands/left.glb?v=5.3.5"),
+      loader.loadAsync("assets/hands/right.glb?v=5.3.5")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -2228,7 +2228,7 @@
       const tucked = tip.y > knuckle.y - 6 && tip.y > low.y + 8;
       if (finger !== idleFinger && tucked) return;
       if (finger === idleFinger && tip.y > low.y + 10 && tip.distanceTo(knuckle) < 36) return;
-      const goal = vec(knuckle.x - 4 - n * 3, Math.max(low.y + 12, knuckle.y - 14), 48);
+      const goal = vec(knuckle.x - 4 - n * 3, Math.max(low.y + 12, knuckle.y - 18), 48);
       aimFingerTo(hand, finger, goal);
     });
   }
@@ -2261,8 +2261,7 @@
       }
     }
     aimFingerTo(hand, work, strike);
-    const idle = stageToWorld(fit, dpr, pluckX - 16, G.syT[clamp(s + (s < 3 ? 1 : 0), 0, G.syT.length - 1)], host.clientWidth, host.clientHeight);
-    aimFingerTo(hand, other, vec(idle.x, idle.y, 40));
+    /* Idle fingers keep the curled rest pose. Aiming them at a neighboring string splayed them sideways. */
     curlIdlePluckFingers(hand, fit, dpr, other);
     const tipBone = hand.bones[CHAINS[work][4]];
     if (tipBone) {
@@ -2333,10 +2332,10 @@
     if(view.landscapeSplit && !pickMode){
       /* Rest stroke: working fingers stay long; ring and pinky stay gently curled instead of hanging past the strings. */
       curls=[
-        [.20+.22*iMove,.50+.18*iMove,.32+.12*iMove],
-        [.20+.22*mMove,.50+.18*mMove,.32+.12*mMove],
-        [.62,1.02,.64],
-        [.70,1.08,.70]
+        [.16+.18*iMove,.42+.16*iMove,.26+.10*iMove],
+        [.16+.18*mMove,.42+.16*mMove,.26+.10*mMove],
+        [.48,.82,.48],
+        [.54,.88,.52]
       ];
     }
     poseNaturalFingers(hand, curls, pickMode ? [.22, .04, -.02, -.05] : [-.08, .00, -.02, -.05]);
@@ -2820,7 +2819,8 @@
       // Life-size fretting hand across the four strings and fret spacing.
       /* Narrow Jazz neck: keep the fretting hand life-size, and smaller than the closer plucking hand. */
       /* Shorter landscape fingers stay inside the neck strip, with the tip pad on the string instead of past the top edge. */
-      scale=topClip[3]*(refined?7.15:6.72);
+      /* Larger fretting hand so index through pinky cover three to four frets. */
+      scale=topClip[3]*(refined?9.8:9.4);
     }
     resetPose("left", hand.bones);
     lengthenFrettingThumb(hand, 1);
@@ -3189,9 +3189,7 @@
         hand.root.updateMatrixWorld(true);
         if (targets) settleFretFingers(hand, targets, wide);
       }
-      /* Shift the fretting hand down onto the board. Fret X stays locked; Y sits a little lower so the pad stays on the wood. */
-      hand.root.position.y -= 10;
-      hand.root.updateMatrixWorld(true);
+      /* Keep the pads on the wood without dropping the fingers off the bottom of the neck. */
       if (targets) settleFretFingers(hand, targets, wide);
       if (pressing && hand.bones[CHAINS[FINGERS[idx]][4]]) {
         const tipBone = hand.bones[CHAINS[FINGERS[idx]][4]];
@@ -3218,6 +3216,18 @@
       });
       if (drop > 0) {
         hand.root.position.y -= drop;
+        hand.root.updateMatrixWorld(true);
+      }
+      const boardBot = stageToWorld(fit, dpr, 0, view.BOT + G.boardBotB, host.clientWidth, host.clientHeight);
+      let lift = 0;
+      FINGERS.forEach((f) => {
+        const tipBone = hand.bones[CHAINS[f][4]];
+        if (!tipBone) return;
+        const under = (boardBot.y + 8) - worldOf(tipBone).y;
+        if (under > lift) lift = under;
+      });
+      if (lift > 0) {
+        hand.root.position.y += lift;
         hand.root.updateMatrixWorld(true);
       }
       if (pressing && hand.bones[CHAINS[FINGERS[idx]][4]]) {
@@ -3803,7 +3813,52 @@
     if (!hand || !hand.bones || !hand.root) return;
     const nails = hand.polished ? hand.femaleNails : hand.naturalNails;
     if (!nails) return;
-    /* Fitted plates are already parented to the distal bones. Keep those, and never swap in spheres. */
+    if (!hand.tipNailGeo) hand.tipNailGeo = new THREE.SphereGeometry(1, 16, 12);
+    const dorsalW = hand.D.clone().applyQuaternion(hand.root.getWorldQuaternion(new THREE.Quaternion()));
+    nails.forEach((nail, fi) => {
+      if (!nail) return;
+      const boneName = NAIL_BONES[fi];
+      const bone = hand.bones[boneName];
+      const tipBone = hand.bones[boneName.replace("phalanx-distal", "tip")];
+      if (!bone || !tipBone) { nail.visible = false; return; }
+      if (fi === 0 && hand.side === "left" && hand.hideThumbNail) { nail.visible = false; return; }
+      const distal = worldOf(bone), tip = worldOf(tipBone);
+      const axis = tip.clone().sub(distal);
+      const len = axis.length();
+      if (len < 1e-5) { nail.visible = false; return; }
+      axis.multiplyScalar(1 / len);
+      let dorsal = dorsalW.clone().addScaledVector(axis, -dorsalW.dot(axis));
+      if (dorsal.lengthSq() < 1e-8) dorsal = vec(0, 0, 1);
+      dorsal.normalize();
+      if (dorsal.z < 0) dorsal.negate();
+      let lateral = new V3().crossVectors(axis, dorsal);
+      if (lateral.lengthSq() < 1e-8) lateral = vec(1, 0, 0);
+      lateral.normalize();
+      dorsal.crossVectors(lateral, axis).normalize();
+      if (dorsal.z < 0) { dorsal.negate(); lateral.negate(); }
+      const halfLen = Math.max(3.2, len * (fi === 0 ? 0.32 : 0.36));
+      const halfWid = Math.max(2.0, len * (fi === 0 ? 0.22 : fi === 4 ? 0.16 : 0.20));
+      const halfThick = Math.max(0.55, len * 0.045);
+      const worldPos = distal.clone().lerp(tip, fi === 0 ? 0.56 : 0.62).addScaledVector(dorsal, halfThick + Math.max(0.8, len * 0.12));
+      const worldQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lateral, axis, dorsal));
+      const boneQ = bone.getWorldQuaternion(new THREE.Quaternion());
+      if (nail.geometry !== hand.tipNailGeo) nail.geometry = hand.tipNailGeo;
+      nail.position.copy(bone.worldToLocal(worldPos.clone()));
+      nail.quaternion.copy(boneQ.clone().invert().multiply(worldQ));
+      const boneScale = bone.getWorldScale(new THREE.Vector3());
+      const inv = 1 / Math.max(1e-6, (Math.abs(boneScale.x) + Math.abs(boneScale.y) + Math.abs(boneScale.z)) / 3);
+      nail.scale.set(halfWid * inv, halfLen * inv, halfThick * inv);
+      nail.renderOrder = 12;
+      nail.frustumCulled = false;
+      nail.visible = tip.z > 4;
+      nail.updateMatrixWorld(true);
+    });
+  }
+
+  function syncFingertipNailsLegacy(hand, scale) {
+    if (!hand || !hand.bones || !hand.root) return;
+    const nails = hand.polished ? hand.femaleNails : hand.naturalNails;
+    if (!nails) return;
     nails.forEach((nail) => {
       if (!nail) return;
       nail.visible = false;

@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.3.4", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.3.5", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1372,7 +1372,7 @@
     ctx.imageSmoothingQuality = "high";
     /* 4.9.6: fit the whole stage in the host so plucking wrists are never cropped on short iPhone play views */
     /* 4.9.9: upright portrait splits body + neck into two filled panels so the middle never goes empty black */
-    /* 5.3.4: the play stage stays landscape even if a host is briefly taller than wide. */
+    /* 5.3.5: the play stage stays landscape even if a host is briefly taller than wide. */
     const portraitView = false && (document.documentElement.classList.contains("portrait") || h > w + 8);
     if (portraitView) {
       layoutPortrait(w, h);
@@ -1601,11 +1601,26 @@
     chromeHardware(t);
   }
   let studioGlossCache=null;
+  function paintNarrowTopNeck() {
+    if (!G.syT || !G.syT.length) return;
+    const y0 = Math.min.apply(null, G.syT) - 16;
+    const y1 = Math.max.apply(null, G.syT) + 16;
+    /* Neck only. The body, bridge, and both pickups stay on the photo to the left of the heel. */
+    const x0 = Math.max((G.pickJ && G.pickJ[0] ? G.pickJ[0] : 1158) + 36, 1194);
+    setStage();
+    ctx.save();
+    /* Trim only the photo neck above and below the strings. Keep the rosewood and fret wires in the middle. */
+    ctx.fillStyle = backdropCss();
+    ctx.fillRect(x0, 0, W - x0, Math.max(0, y0));
+    ctx.fillRect(x0, y1, W - x0, Math.max(0, TH - y1));
+    ctx.restore();
+  }
   function chromeHardware(t) {
+    paintNarrowTopNeck();
     setStage();
     if (G.wiresT) {
-      const y0 = Math.min.apply(null, G.syT) - 26;
-      const y1 = Math.max.apply(null, G.syT) + 26;
+      const y0 = Math.min.apply(null, G.syT) - 14;
+      const y1 = Math.max.apply(null, G.syT) + 14;
       Object.keys(G.wiresT).forEach((n) => {
         if ((+n) < 13 || (+n) > LAST_FRET) return;
         const wx = G.wiresT[n];

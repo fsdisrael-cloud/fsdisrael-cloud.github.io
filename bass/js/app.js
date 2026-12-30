@@ -1067,7 +1067,7 @@
         height: "100%",
         videoId: id,
         host: "https://www.youtube.com",
-        playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, fs: 0, origin: location.origin, enablejsapi: 1 },
+        playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, fs: 0, origin: location.origin, enablejsapi: 1, mute: 0 },
         events: {
           onReady: function () {
             hardenYtIframe();
@@ -1233,7 +1233,7 @@
       if ((st === 1 || st === 3) && armClockWatch.tries < 3) { armClockWatch(); return; }
       if (armClockWatch.tries < 2) { armClockWatch(); return; }
       startChartFallback();
-    }, 1600);
+    }, 4200);
   }
   function hideTapAudio() {
     const el = $("tap-audio-badge");
@@ -1647,9 +1647,7 @@
         const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
         if (st !== 1 && st !== 3) return false;
         if (ytPlayer.getVolume && ytPlayer.getVolume() === 0) return false;
-        /* A blocked or silent embed can still report PLAYING. Keep the bass voice until the song clock actually moves. */
-        const heard = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
-        if (!(heard > 0.12)) return false;
+        /* Song audio is playing: keep the generated bass muted even in the first moments of the clock. */
         return true;
       }
     } catch (e) {}
@@ -1929,6 +1927,15 @@
       if (far.key !== pressNote.key && !far.rest && Math.abs((far.fret | 0) - (pressNote.fret | 0)) >= 3) { shapeAhead = planShape(far, noteT + 0.24); vis.shape = shape; }
     }
     const live = chartLive(noteT);
+    if (live && state.source && state.source.type === "yt" && ytPlayer && (!ytForcePlay.at || performance.now() - ytForcePlay.at > 900)) {
+      ytForcePlay.at = performance.now();
+      try {
+        if (ytPlayer.unMute) ytPlayer.unMute();
+        const p = window.XBassPrefs33;
+        const v = p && p.songVol != null ? +p.songVol : 1;
+        if (ytPlayer.setVolume && v > 0.001) ytPlayer.setVolume(Math.round(Math.max(0, Math.min(1, v)) * 100));
+      } catch (e) {}
+    }
     if (state.jam50) {
       drumTick(noteT, true);
       if (window.XBassStage33) practiceFrame(dt);
@@ -2964,7 +2971,7 @@
       return;
     }
     const rawFrame = state.staffFrame || grooveFrame();
-    const shortRail = h < 36;
+    const shortRail = h < 34;
     const frame = shortRail ? { lo: -4, hi: 12, shift: rawFrame.shift || 0 } : rawFrame;
     const top = shortRail ? 10 : (mode === "both" ? 10 : 12);
     const bottom = shortRail ? h - 6 : (mode === "both" ? h - 22 : h - 12);
@@ -2973,7 +2980,7 @@
     const sp = shortRail ? 3.4 : step * 2;
     XBassScore.LINES.forEach((line) => {
       const y = yFor(line);
-      root.appendChild(svg("line", { class: "staff-line", "data-line": String(line), x1: 2, y1: y.toFixed(2), x2: w - 2, y2: y.toFixed(2), stroke: LINE, "stroke-width": 1.7 }));
+      root.appendChild(svg("line", { class: "staff-line", "data-line": String(line), x1: 2, y1: y.toFixed(2), x2: w - 2, y2: y.toFixed(2), stroke: LINE, "stroke-width": shortRail ? 1.6 : 2.2 }));
     });
     if (!renderStaff.key || renderStaff.keyFor !== state.track) {
       renderStaff.key = keyOf(state.track && state.track.length ? state.track : notes);
