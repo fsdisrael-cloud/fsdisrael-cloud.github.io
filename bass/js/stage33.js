@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.3.7", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.3.8", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1277,6 +1277,7 @@
     // Default landscape layout: bass body above, fretboard below.
     const gap=0;
     const slap=!!(o&&o.slap&&!o.pick);
+    /* Body stays the upper panel. The neck panel keeps a short wood margin above the board for the fretting hand. */
     const topH=Math.round((h-gap)*.60);
     const botY=topH+gap,botH=h-botY;
     const zoom=o&&o.zoom?1.06:1;
@@ -1291,7 +1292,9 @@
     /* Crop the body about 5 mm lower at the strip split so the lower bout is not sliced short. */
     /* Crop the body about 5 mm lower at the strip split so the lower bout is not sliced short. */
     const cropLower=6;
-    fitTop={s:ts*dpr,ox:(8-bodyLeft*ts)*dpr,oy:(topH*0.50-strTop*ts-cropLower)*dpr,clip:[0,0,w,topH]};
+    /* Leave a band above the body strings so the plucking wrist and forearm can enter the frame. */
+    const pluckRoom=22;
+    fitTop={s:ts*dpr,ox:(8-bodyLeft*ts)*dpr,oy:(topH*0.50-strTop*ts-cropLower+pluckRoom)*dpr,clip:[0,0,w,topH]};
     const strBot=BOT+(G.syB[0]+G.syB[G.syB.length-1])/2;
     const headRight=G.nut+252;
     const neckLeft=Math.max(40,G.nut-620);
@@ -1299,7 +1302,9 @@
     /* Keep the previous neck scale so the narrower Jazz board actually reads thinner on screen. */
     const bs=Math.min((botH*0.78)/114,(w-8)/Math.max(1,headRight-neckLeft))*zoom;
     const showRight=G.nut+62;
-    fitBot={s:bs*dpr,ox:(w-4)*dpr-showRight*bs*dpr,oy:(botY+botH*0.50-strBot*bs)*dpr,clip:[0,botY,w,botH]};
+    const boardBotY=BOT+G.boardBotB;
+    const oyBot=(botY+botH-4)-boardBotY*bs;
+    fitBot={s:bs*dpr,ox:(w-4)*dpr-showRight*bs*dpr,oy:oyBot*dpr,clip:[0,botY,w,botH]};
     fit=fitTop;
     portraitSplit=true;
     detailSplit=false;
@@ -3294,6 +3299,13 @@
       ctx.restore();
       ctx.save(); clipPanel(fitBot); fit = fitBot;
       extendBackdrop(fitBot,botImg,BOT,BH);
+      if (landscapeSplit) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = "#3a241c";
+        ctx.fillRect(fitBot.clip[0] * dpr, fitBot.clip[1] * dpr, fitBot.clip[2] * dpr, fitBot.clip[3] * dpr);
+        ctx.restore();
+      }
       drawNeckPanel(false);
       ctx.restore();
       closeLandscapeSeam();
