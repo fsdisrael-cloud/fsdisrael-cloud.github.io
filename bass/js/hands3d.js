@@ -1,4 +1,4 @@
-/* X-BASS 5.3.5: longer natural fingers, visible nails, open plucking reach, fretting span of 3–4 frets. */
+/* X-BASS 5.3.6: longer natural fingers, visible nails, open plucking reach, fretting span of 3–4 frets. */
 (function () {
   "use strict";
   window.XBassHandsGL = true;
@@ -998,8 +998,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.3.5h"),
-      loader.loadAsync("assets/hands/right.glb?v=5.3.5h")
+      loader.loadAsync("assets/hands/left.glb?v=5.3.6h"),
+      loader.loadAsync("assets/hands/right.glb?v=5.3.6h")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1116,8 +1116,8 @@
       /* E/A: thumb on the neck-pickup top edge. D/G: floating thumb drops onto the E string. */
       /* Seat the pad on the contact, not above it: E string for D/G, pickup face for E/A. */
       if (s >= 2) return { x: 1088, y: ys[0] + 8 };
-      /* Drop the thumb pad onto the neck-pickup face instead of floating above the coil. */
-      return { x: 1104, y: ys[0] - g * 0.28 + 6 };
+      /* E/A: the thumb pad rests on the drawn top edge of the neck pickup. */
+      return { x: 1092, y: top + 6 };
     }
     if (model === "rick") return { x: 1158, y: Math.min(top, ys[0] - g * 0.95) };
     if (model === "ibanez") return { x: 1158, y: Math.min(top, ys[0] - g * 0.95) };
@@ -2263,7 +2263,7 @@
     if (knuckle) {
       const kp = worldOf(knuckle);
       /* Knuckles stay above the struck string so the finger reaches down instead of hooking back up. */
-      const want = goal.y + 14;
+      const want = goal.y + 26;
       if (kp.y < want) {
         hand.root.position.y += want - kp.y;
         hand.root.updateMatrixWorld(true);
@@ -2343,10 +2343,10 @@
     if(view.landscapeSplit && !pickMode){
       /* Rest stroke: working fingers stay long; ring and pinky stay gently curled instead of hanging past the strings. */
       curls=[
-        [.06+.10*iMove,.18+.08*iMove,.10+.06*iMove],
-        [.06+.10*mMove,.18+.08*mMove,.10+.06*mMove],
-        [.46,.78,.44],
-        [.52,.84,.48]
+        [.04+.08*iMove,.12+.06*iMove,.08+.04*iMove],
+        [.04+.08*mMove,.12+.06*mMove,.08+.04*mMove],
+        [.50,.82,.46],
+        [.56,.88,.50]
       ];
     }
     poseNaturalFingers(hand, curls, pickMode ? [.22, .04, -.02, -.05] : [-.08, .00, -.02, -.05]);

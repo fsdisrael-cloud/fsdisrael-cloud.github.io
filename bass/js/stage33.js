@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.3.5", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.3.6", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1372,7 +1372,7 @@
     ctx.imageSmoothingQuality = "high";
     /* 4.9.6: fit the whole stage in the host so plucking wrists are never cropped on short iPhone play views */
     /* 4.9.9: upright portrait splits body + neck into two filled panels so the middle never goes empty black */
-    /* 5.3.5: the play stage stays landscape even if a host is briefly taller than wide. */
+    /* 5.3.6: the play stage stays landscape even if a host is briefly taller than wide. */
     const portraitView = false && (document.documentElement.classList.contains("portrait") || h > w + 8);
     if (portraitView) {
       layoutPortrait(w, h);
