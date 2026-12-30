@@ -2981,7 +2981,7 @@
       hand.root.updateMatrixWorld(true);
 
       /* If the pad ran past the string, lift the last two joints together so the tip stays lowest. */
-      for (let n = 0; n < 14; n++) {
+      for (let n = 0; n < 20; n++) {
         const pad = fretTipWorld(hand, f);
         if (!pad || pad.y >= target.y - 1.1) break;
         const saved = [chain[2], chain[3]].map((name) => hand.bones[name].quaternion.clone());
@@ -3014,6 +3014,40 @@
           if (fingerFolded(hand, f)) break;
         }
       }
+    });
+  }
+
+  function shortenPressPad(hand, finger, target) {
+    const chain = CHAINS[finger];
+    if (!target || !hand.bones[chain[1]]) return;
+    for (let n = 0; n < 28; n++) {
+      const pad = fretTipWorld(hand, finger);
+      if (!pad || pad.y >= target.y - 1.2) break;
+      const saved = [chain[1], chain[2], chain[3]].map((name) => hand.bones[name].quaternion.clone());
+      const tip = worldOf(hand.bones[chain[4]]);
+      const lifted = tip.clone();
+      lifted.y = Math.min(target.y - 1, tip.y + 4.2);
+      lifted.x += (target.x - pad.x) * 0.35;
+      /* Swing the whole finger up from the knuckle. Curling the tip back is what made the hooks. */
+      aimBoneToward(hand, chain[1], chain[4], lifted);
+      hand.root.updateMatrixWorld(true);
+      const knuckle = worldOf(hand.bones[chain[1]]);
+      const mid = worldOf(hand.bones[chain[2]]);
+      const dist = worldOf(hand.bones[chain[3]]);
+      const tipNow = worldOf(hand.bones[chain[4]]);
+      if (mid.y > knuckle.y - 1 || dist.y > mid.y + 0.6 || tipNow.y > dist.y + 0.4) {
+        [chain[1], chain[2], chain[3]].forEach((name, k) => hand.bones[name].quaternion.copy(saved[k]));
+        hand.root.updateMatrixWorld(true);
+        break;
+      }
+    }
+  }
+
+  function flattenPressTips(hand) {
+    FINGERS.forEach((f) => {
+      const bone = hand.bones[CHAINS[f][3]];
+      /* Local X is across the finger, local Z is the screen thickness. Widen and thin the pad. */
+      if (bone) bone.scale.set(1.14, 0.88, 0.7);
     });
   }
 
@@ -3089,6 +3123,12 @@
     }
     resetPose("left", hand.bones);
     hand.fromAbove = !!(view.landscapeSplit && hand.realSkin);
+    FINGERS.forEach((f) => {
+      const bone = hand.bones[CHAINS[f][3]];
+      if (bone) bone.scale.set(1, 1, 1);
+    });
+    /* A fretted grip needs the knuckles spread across the frets. Rest keeps the accepted scale. */
+    if (hand.fromAbove && pressing) scale *= 1.34;
     lengthenFrettingThumb(hand, hand.realSkin ? (hand.fromAbove ? 1.62 : 1.02) : 1);
     hand.root.scale.setScalar(scale);
     const a=refined?.24:tune.leftAngle+(wide?.10:0)+(view.landscapeSplit?.04:0);
@@ -3495,7 +3535,8 @@
       if (targets) settleFretFingers(hand, targets, wide);
       if (pressing && hand.bones[CHAINS[FINGERS[idx]][4]]) {
         const tipBone = hand.bones[CHAINS[FINGERS[idx]][4]];
-        const lock = toWorld(XBassStage33.pressX(fret), sy + 10, 46);
+        /* From above, the pad stays on the sounding string. The old +10 lock parked it below the string. */
+        const lock = toWorld(XBassStage33.pressX(fret), hand.fromAbove ? sy : sy + 10, 46);
         if (targets && targets[idx]) targets[idx].copy(lock);
         for (let n = 0; n < 6; n++) {
           const got = worldOf(tipBone);
@@ -3547,6 +3588,30 @@
           hand.root.position.y -= (pinkyPad.y - targets[3].y + 0.4);
           hand.root.updateMatrixWorld(true);
           poseFlatFrets(hand, targets);
+        }
+        if (pressing) {
+          FINGERS.forEach((f, i) => shortenPressPad(hand, f, targets[i]));
+          if (targets[0]) {
+            const knuckle = worldOf(hand.bones[CHAINS.index[1]]);
+            const pad = fretTipWorld(hand, "index");
+            const sideways = pad ? Math.abs(pad.x - knuckle.x) : 0;
+            const drop = pad ? Math.abs(pad.y - knuckle.y) : 1;
+            if (sideways > drop * 0.9 && targets[0].x - knuckle.x > 36) {
+              hand.root.position.x += (targets[0].x - 14) - knuckle.x;
+              hand.root.updateMatrixWorld(true);
+              poseFlatFrets(hand, targets);
+              FINGERS.forEach((f, i) => shortenPressPad(hand, f, targets[i]));
+            }
+          }
+          for (let dropN = 0; dropN < 3; dropN++) {
+            const pinkyPad = fretTipWorld(hand, "pinky");
+            if (!pinkyPad || !targets[3] || pinkyPad.y <= targets[3].y + 0.6) break;
+            hand.root.position.y -= (pinkyPad.y - targets[3].y + 0.4);
+            hand.root.updateMatrixWorld(true);
+            poseFlatFrets(hand, targets);
+            FINGERS.forEach((f, i) => shortenPressPad(hand, f, targets[i]));
+          }
+          flattenPressTips(hand);
         }
       }
       /* Tip bones carry no skin weights. Lift until the skinned thumb pad itself clears the neck. */
