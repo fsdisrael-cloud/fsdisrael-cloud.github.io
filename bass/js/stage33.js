@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.4.1", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.4.2", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1573,10 +1573,10 @@
     }
     ctx.save(); ctx.globalAlpha = 0.94; ctx.drawImage(poreC, xs, y0, w, h);
     const sheen = ctx.createLinearGradient(0, y0, 0, y0 + h);
-    sheen.addColorStop(0, "rgba(255,236,220,0.16)");
-    sheen.addColorStop(0.38, "rgba(255,255,255,0.05)");
+    sheen.addColorStop(0, "rgba(226,232,238,0.14)");
+    sheen.addColorStop(0.38, "rgba(255,255,255,0.06)");
     sheen.addColorStop(0.72, "rgba(0,0,0,0)");
-    sheen.addColorStop(1, "rgba(0,0,0,0.22)");
+    sheen.addColorStop(1, "rgba(0,0,0,0.28)");
     ctx.fillStyle = sheen; ctx.fillRect(xs, y0, w, h);
     ctx.restore();
   }
@@ -1644,12 +1644,12 @@
         ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.moveTo(wx + 1.5, y0); ctx.lineTo(wx + 1.5, y1); ctx.stroke();
         ctx.globalAlpha = 0.95;
-        ctx.strokeStyle = "rgba(252,254,255,.99)";
+        ctx.strokeStyle = "rgba(236,242,248,.99)";
         ctx.lineWidth = 1.85;
         ctx.beginPath(); ctx.moveTo(wx, y0); ctx.lineTo(wx, y1); ctx.stroke();
-        ctx.globalAlpha = 0.7;
-        ctx.strokeStyle = "rgba(255,255,255,.96)";
-        ctx.lineWidth = 0.6;
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = "rgba(255,255,255,.98)";
+        ctx.lineWidth = 0.55;
         ctx.beginPath(); ctx.moveTo(wx - 0.45, y0); ctx.lineTo(wx - 0.45, y1); ctx.stroke();
         ctx.restore();
       });
@@ -1699,13 +1699,13 @@
       ctx.strokeStyle = "rgba(18,14,12,.85)";
       ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.moveTo(wx + 1.6, BOT + G.boardTopB + 2); ctx.lineTo(wx + 1.6, BOT + G.boardBotB - 2); ctx.stroke();
-      ctx.globalAlpha = 0.88;
-      ctx.strokeStyle = "rgba(252,254,255,.99)";
+      ctx.globalAlpha = 0.92;
+      ctx.strokeStyle = "rgba(236,242,248,.99)";
         ctx.lineWidth = 2.05;
         ctx.beginPath(); ctx.moveTo(wx, BOT + G.boardTopB + 2); ctx.lineTo(wx, BOT + G.boardBotB - 2); ctx.stroke();
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = 0.86;
         ctx.strokeStyle = "rgba(255,255,255,.98)";
-        ctx.lineWidth = 0.7;
+        ctx.lineWidth = 0.62;
       ctx.beginPath(); ctx.moveTo(wx - 0.45, BOT + G.boardTopB + 2); ctx.lineTo(wx - 0.45, BOT + G.boardBotB - 2); ctx.stroke();
       ctx.restore();
     }
@@ -1761,7 +1761,7 @@
           strokePts(r.pts); ctx.restore();
         }
         const gr = ctx.createLinearGradient(0, y0 - th, 0, y0 + th);
-        gr.addColorStop(0, "#a8b0ba"); gr.addColorStop(0.22, "#ffffff"); gr.addColorStop(0.48, "#e7edf4"); gr.addColorStop(1, "#2c3138");
+        gr.addColorStop(0, "#8e98a4"); gr.addColorStop(0.18, "#ffffff"); gr.addColorStop(0.42, "#d5dee8"); gr.addColorStop(0.72, "#6d7682"); gr.addColorStop(1, "#1c2128");
         ctx.strokeStyle = r.maxA > 0.3 && look.glow ? "#fff4f0" : r.maxL > 0.3 ? "#dfe4ec" : gr; ctx.lineWidth = th * (1.08 + 0.025 * r.maxL);
         strokePts(r.pts);
         ctx.save(); ctx.globalAlpha = 0.88; ctx.strokeStyle = "rgba(255,255,255,.98)"; ctx.lineWidth = Math.max(0.55, th * 0.28);
