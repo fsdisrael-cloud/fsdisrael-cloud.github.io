@@ -951,7 +951,7 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.96;
+      renderer.toneMappingExposure = 1.02;
       if (THREE.LinearFilter) {
         renderer.shadowMap.autoUpdate = true;
       }
@@ -961,7 +961,7 @@
       scene.add(new THREE.AmbientLight(0xffe6d8, 0.08));
       const hemi = new THREE.HemisphereLight(0xfff4ea, 0x2a221e, 0.14);
       scene.add(hemi);
-      keyLight = new THREE.DirectionalLight(0xfff1dc, 2.35);
+      keyLight = new THREE.DirectionalLight(0xfff4ea, 2.08);
       keyLight.position.set(-240, 210, 260);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(2048, 2048);
@@ -975,10 +975,10 @@
       keyLight.shadow.normalBias = 0.035;
       keyLight.shadow.radius = 4.5;
       scene.add(keyLight);
-      const fill = new THREE.DirectionalLight(0xffc8ae, 0.22);
+      const fill = new THREE.DirectionalLight(0xffd2be, 0.34);
       fill.position.set(170, 20, 150);
       scene.add(fill);
-      const rim = new THREE.DirectionalLight(0xffe8d8, 1.65);
+      const rim = new THREE.DirectionalLight(0xffe4d4, 1.42);
       rim.position.set(30, 90, -230);
       scene.add(rim);
       const rimCool = new THREE.DirectionalLight(0xc9dcff, 0.42);
@@ -1013,8 +1013,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.4.1"),
-      loader.loadAsync("assets/hands/right.glb?v=5.4.1")
+      loader.loadAsync("assets/hands/left.glb?v=5.4.2"),
+      loader.loadAsync("assets/hands/right.glb?v=5.4.2")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -1733,15 +1733,15 @@
       normalMap: maps && maps.normalMap ? maps.normalMap : null,
       roughnessMap: maps && maps.roughnessMap ? maps.roughnessMap : null,
       vertexColors: !maps,
-      roughness: maps ? 0.52 : 0.49,
+      roughness: maps ? 0.46 : 0.49,
       metalness: 0,
-      sheen: maps ? 0.55 : 0.46,
-      sheenRoughness: 0.38,
-      sheenColor: new THREE.Color(maps ? 0xffb9a4 : 0xffc2ae),
-      clearcoat: maps ? 0.04 : 0.035,
-      clearcoatRoughness: 0.55,
-      specularIntensity: maps ? 0.46 : 0.42,
-      ior: 1.38
+      sheen: maps ? 0.38 : 0.46,
+      sheenRoughness: 0.48,
+      sheenColor: new THREE.Color(maps ? 0xffc4b0 : 0xffc2ae),
+      clearcoat: maps ? 0.08 : 0.035,
+      clearcoatRoughness: 0.42,
+      specularIntensity: maps ? 0.38 : 0.42,
+      ior: 1.4
     });
     const uniforms = {
       uClipNeck: { value: 0 },
@@ -1769,16 +1769,18 @@
         .replace("#include <color_fragment>", "#include <color_fragment>\nfloat pore=skinHash(floor(vSkinRest*2600.0));\ndiffuseColor.rgb *= 0.97+0.06*pore;\nfloat skinLum=dot(diffuseColor.rgb,vec3(0.30,0.50,0.20));\ndiffuseColor.rgb=mix(vec3(skinLum),diffuseColor.rgb,1.18);\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.06,0.78,0.72),clamp(vKnuckle,0.0,1.0)*0.55);\nfloat tipWarm=smoothstep(0.02,0.16,vWristAlong);\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,0.84,0.80),tipWarm*0.28);\nif(uTatBack+uTatArm>0.0 && vTatCoord.x>0.0 && vTatCoord.x<1.0 && vTatCoord.y>0.0 && vTatCoord.y<1.0){  vec4 ink=texture2D(uTattoo,vec2((vTatCoord.x+(vTatCoord.w>0.5?1.0:0.0))*0.5,vTatCoord.y));  float inkA=ink.a*(vTatCoord.w>0.5?uTatArm:uTatBack)*smoothstep(0.05,0.45,vTatCoord.z)*smoothstep(-0.01,0.045,vWristAlong);  diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,inkA); }")
         .replace("#include <opaque_fragment>",
           "float skinFacing=clamp(dot(normalize(normal),vec3(0.0,0.0,1.0)),0.0,1.0);\n" +
-          "float skinWrap=clamp(skinFacing*0.48+0.30,0.0,1.0);\n" +
-          "float skinScatter=pow(1.0-skinFacing,1.25);\n" +
-          "float skinCrease=smoothstep(0.12,0.62,1.0-skinFacing);\n" +
-          "outgoingLight *= mix(vec3(0.58,0.40,0.36), vec3(1.0), skinWrap);\n" +
-          "outgoingLight += diffuseColor.rgb * vec3(0.42,0.10,0.05) * (0.12+1.05*skinScatter);\n" +
-          "outgoingLight *= 1.0 - 0.14*skinCrease - 0.12*clamp(vKnuckle,0.0,1.0);\n" +
+          "float skinWrap=clamp(skinFacing*0.62+0.28,0.0,1.0);\n" +
+          "float skinScatter=pow(1.0-skinFacing,1.55);\n" +
+          "float skinThin=pow(1.0-skinFacing,2.4);\n" +
+          "float skinCrease=smoothstep(0.18,0.70,1.0-skinFacing);\n" +
+          "outgoingLight *= mix(vec3(0.72,0.52,0.46), vec3(1.0), skinWrap);\n" +
+          "outgoingLight += diffuseColor.rgb * vec3(0.55,0.16,0.08) * (0.08+0.85*skinScatter);\n" +
+          "outgoingLight += vec3(0.42,0.08,0.04) * skinThin * 0.22;\n" +
+          "outgoingLight *= 1.0 - 0.08*skinCrease - 0.08*clamp(vKnuckle,0.0,1.0);\n" +
           "#include <opaque_fragment>");
     };
-    if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(0.30, 0.30);
-    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-541b" : "xbass-natural-skin-533";
+    if (maps && maps.normalMap) m.normalScale = new THREE.Vector2(0.38, 0.38);
+    m.customProgramCacheKey = () => maps ? "xbass-studio-skin-542c" : "xbass-natural-skin-533";
     return m;
   }
 
@@ -2339,7 +2341,8 @@
   function seatPluckOnString(hand, fit, dpr, string, pluckX, thumb, playing, iMove, mMove, pluckFinger) {
     const G = XBassStage33.geo;
     const s = clamp(string | 0, 0, G.syT.length - 1);
-    const contact = stageToWorld(fit, dpr, pluckX, G.syT[s], host.clientWidth, host.clientHeight);
+    const contactY = hand.pluckStrY != null ? hand.pluckStrY : G.syT[s];
+    const contact = stageToWorld(fit, dpr, pluckX, contactY, host.clientWidth, host.clientHeight);
     const goal = vec(contact.x, contact.y, 42);
     /* Chart walking chooses the finger. Geometry and joint signs stay on the v5.3.3 rest stroke. */
     const work = pluckFinger === "middle" ? "middle" : "index";
@@ -2409,9 +2412,16 @@
     if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*(hand.realSkin ? 10.4 : 11.7);
     const t = (o && o.t) || 0;
     const playing = !!(o && o.playing && o.note && !o.note.rest);
-    const wave = playing ? Math.sin(t * 10) : 0;
-    const iMove = playing ? Math.max(0, wave) : .15;
-    const mMove = playing ? Math.max(0, -wave) : .15;
+    const noteId = playing ? ((o.note.t || 0) + ":" + (o.note.string | 0) + ":" + (o.note.fret | 0)) : "";
+    if (hand.pluckNote !== noteId) {
+      hand.pluckNote = noteId;
+      hand.pluckOnset = t;
+    }
+    const pluckAge = Math.max(0, t - (hand.pluckOnset || 0));
+    const stroke = playing ? Math.exp(-pluckAge / 0.075) : 0;
+    const workNow = (o && o.pluckFinger) === "middle" ? "middle" : "index";
+    const iMove = playing ? (workNow === "index" ? stroke : stroke * 0.25) : .15;
+    const mMove = playing ? (workNow === "middle" ? stroke : stroke * 0.25) : .15;
 
     resetPose("right", hand.bones);
     hand.root.scale.setScalar(scale);
@@ -2466,7 +2476,20 @@
 
     const note = o && o.note;
     const string = note && !note.rest ? (note.string | 0) : 0;
-    const strY = G.syT[clamp(string, 0, G.syT.length - 1)];
+    let strY = G.syT[clamp(string, 0, G.syT.length - 1)];
+    if (view.landscapeSplit && playing) {
+      const prevY = hand.pluckStrY, prevT = hand.pluckStrT;
+      const sdt = prevT != null ? t - prevT : 0;
+      if (prevY != null && sdt > 0 && sdt < 0.55) {
+        const a = 1 - Math.exp(-Math.min(sdt, 0.12) / 0.08);
+        strY = prevY + (strY - prevY) * a;
+      }
+      hand.pluckStrY = strY;
+      hand.pluckStrT = t;
+    } else {
+      hand.pluckStrY = strY;
+      hand.pluckStrT = t;
+    }
     const maker = window.XBassHead38 ? XBassHead38.model() : "fender";
     const pluckX = maker === "fender" ? 980 : maker === "musicman" ? anchor.x + 86 : anchor.x - 62;
     const pluck = stageToWorld(fit, dpr, pluckX, strY, host.clientWidth, host.clientHeight);
@@ -3392,15 +3415,17 @@
       ((q.x+host.clientWidth/2)*dpr-fit.ox)/fit.s,
       ((host.clientHeight/2-q.y)*dpr-fit.oy)/fit.s,
       q.z));
-    if(prev && prev.multi===multi && dt>0 && dt<.20 && o && o.playing){
-      const alpha=1-Math.exp(-dt/.065);
+    /* Ease fretting targets across note changes. A slow frame must still travel, and a seek snaps. */
+    const seeking = !prev || !o || !o.playing || dt <= 0 || dt > 0.55;
+    if(!seeking && prev.multi===multi){
+      const alpha=1-Math.exp(-Math.min(dt, 0.12)/.10);
       localTargets.forEach((q,i)=>{
         q.lerpVectors(prev.targets[i],q,alpha);
         targets[i].copy(toWorld(q.x,q.y,q.z));
       });
     }
     hand.fretMotion={t:nowT,multi:multi,targets:localTargets.map(q=>q.clone()),
-      moving:!!(prev && dt>0 && dt<.20) || !!(prev && dt===0 && prev.moving)};
+      moving: !seeking || !!(prev && dt===0 && prev.moving)};
 
     hand.multiFret=multi;
     FINGERS.forEach((f,i)=>{
@@ -4348,9 +4373,9 @@
       lateral.normalize();
       dorsal.crossVectors(lateral, axis).normalize();
       if (dorsal.z < 0) { dorsal.negate(); lateral.negate(); }
-      const nailMul = hand.realSkin ? 0.42 : 1;
-      const halfLen = Math.max(1.1, len * (fi === 0 ? 0.16 : 0.18)) * nailMul;
-      const halfWid = Math.max(0.7, len * (fi === 0 ? 0.09 : fi === 4 ? 0.07 : 0.08)) * nailMul;
+      const nailMul = hand.realSkin ? 0.64 : 1;
+      const halfLen = Math.max(1.5, len * (fi === 0 ? 0.20 : 0.22)) * nailMul;
+      const halfWid = Math.max(1.0, len * (fi === 0 ? 0.12 : fi === 4 ? 0.09 : 0.11)) * nailMul;
       const halfThick = Math.max(0.55, len * 0.045) * (hand.realSkin ? 1.15 : 1);
       const worldPos = distal.clone().lerp(tip, fi === 0 ? 0.70 : 0.80).addScaledVector(dorsal, halfThick + Math.max(0.6, len * 0.08));
       const worldQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lateral, axis, dorsal));
@@ -4550,10 +4575,10 @@
       if (n.material) {
         n.material.depthTest = true;
         n.material.depthWrite = true;
-        n.material.color.set(hand.realSkin ? 0xc49684 : 0xc99680);
-        n.material.roughness = hand.realSkin ? 0.38 : 0.42;
-        n.material.clearcoat = hand.realSkin ? 0.18 : 0.16;
-        n.material.clearcoatRoughness = hand.realSkin ? 0.14 : 0.35;
+        n.material.color.set(hand.realSkin ? 0xc49a8c : 0xc99680);
+        n.material.roughness = hand.realSkin ? 0.30 : 0.42;
+        n.material.clearcoat = hand.realSkin ? 0.22 : 0.16;
+        n.material.clearcoatRoughness = hand.realSkin ? 0.18 : 0.35;
         n.material.transparent = false;
         n.material.opacity = 1;
       }
@@ -5044,9 +5069,9 @@
     tex.colorSpace = THREE.SRGBColorSpace;
     applyEnvironment(tex, 0.72);
     tex.dispose();
-    fetch("assets/env/studio_sky_1k.hdr?v=5.4.1").then((r) => r.arrayBuffer()).then((buf) => {
+    fetch("assets/env/studio_sky_1k.hdr?v=5.4.2").then((r) => r.arrayBuffer()).then((buf) => {
       const hdr = parseRadianceHdr(buf);
-      applyEnvironment(hdr, 0.92);
+      applyEnvironment(hdr, 0.78);
       hdr.dispose();
     }).catch(() => {});
   }
