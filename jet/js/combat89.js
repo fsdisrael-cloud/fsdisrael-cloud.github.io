@@ -38,12 +38,11 @@ export function tickJetSignature(t, scene, elapsed, puff) {
   if (puff && (t.ct89 = (t.ct89 || 0) - 0.016) <= 0) {
     t.ct89 = 0.08;
     const back = new THREE.Vector3(0, 0.15, 8.4).applyEuler(t.obj.rotation).add(t.pos);
-    puff(back, new THREE.Vector3((Math.random() - 0.5) * 1.4, 1.2, 6), 2.4, 11, 2.6, 0xd8dee6);
-    puff(back.clone().add(new THREE.Vector3(0, 0.4, 2.2)), null, 1.8, 8, 2.1, 0xb8c0c8);
+    puff(back, new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6, 3.2), 1.1, 6.4, 3.4, 0xe8eef4);
     const tipL = new THREE.Vector3(-5.4, 0, 2.2).applyEuler(t.obj.rotation).add(t.pos);
     const tipR = new THREE.Vector3(5.4, 0, 2.2).applyEuler(t.obj.rotation).add(t.pos);
-    puff(tipL, null, 1.9, 8, 2.2, 0xf4f8ff);
-    puff(tipR, null, 1.9, 8, 2.2, 0xf4f8ff);
+    puff(tipL, null, 0.7, 4.2, 2.6, 0xf4f8ff);
+    puff(tipR, null, 0.7, 4.2, 2.6, 0xf4f8ff);
     if (t.hp < (t.maxHp || 4) * 0.55) {
       puff(t.pos.clone().add(new THREE.Vector3(0, 1, 2)), new THREE.Vector3(0, 6, 0), 2.6, 11, 2.4, 0x1a1a1c);
     }
