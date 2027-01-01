@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.4.2", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.4.3", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -1709,6 +1709,21 @@
       ctx.beginPath(); ctx.moveTo(wx - 0.45, BOT + G.boardTopB + 2); ctx.lineTo(wx - 0.45, BOT + G.boardBotB - 2); ctx.stroke();
       ctx.restore();
     }
+    const marks = [3, 5, 7, 9, 12, 15, 17, 19, 21];
+    const midY = BOT + (G.boardTopB + G.boardBotB) * 0.5;
+    marks.forEach((n) => {
+      const a = wireB(n - 1), b = wireB(n);
+      if (!isFinite(a) || !isFinite(b)) return;
+      const x = (a + b) * 0.5;
+      if (x < boardHeelX() - 2) return;
+      ctx.save();
+      ctx.fillStyle = "rgba(255,46,62,.92)";
+      ctx.shadowColor = "rgba(225,6,28,.95)";
+      ctx.shadowBlur = 7;
+      ctx.beginPath(); ctx.arc(x, midY, n === 12 ? 3.4 : 2.6, 0, 7); ctx.fill();
+      if (n === 12) { ctx.beginPath(); ctx.arc(x, midY - 9, 2.4, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x, midY + 9, 2.4, 0, 7); ctx.fill(); }
+      ctx.restore();
+    });
   }
   function drawStrings(t, active, only) {
     for (let p = 0; p < 2; p++) {
@@ -3483,10 +3498,12 @@
     const x = tapGlow.f > 0 ? pressX(tapGlow.f) : G.nut - 10;
     setStage();
     ctx.save();
-    ctx.strokeStyle = "rgba(255,59,74," + (0.35 + 0.55 * a).toFixed(3) + ")";
-    ctx.lineWidth = 3.2;
-    ctx.shadowColor = "rgba(225,6,28,.9)"; ctx.shadowBlur = 6;
-    ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.stroke();
+    const judge = window.__xbassRhythm && window.__xbassRhythm.last;
+    const hit = judge === "PERFECT" || judge === "GREAT" || judge === "GOOD";
+    ctx.strokeStyle = hit ? "rgba(255,214,120," + (0.45 + 0.5 * a).toFixed(3) + ")" : "rgba(255,59,74," + (0.35 + 0.55 * a).toFixed(3) + ")";
+    ctx.lineWidth = hit ? 4.2 : 3.2;
+    ctx.shadowColor = hit ? "rgba(255,196,80,.95)" : "rgba(225,6,28,.9)"; ctx.shadowBlur = hit ? 10 : 6;
+    ctx.beginPath(); ctx.arc(x, y, hit ? 11 : 8, 0, 7); ctx.stroke();
     ctx.restore();
   }
   const frame0 = frame;
