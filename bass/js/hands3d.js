@@ -1013,8 +1013,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.4.3"),
-      loader.loadAsync("assets/hands/right.glb?v=5.4.3")
+      loader.loadAsync("assets/hands/left.glb?v=5.4.4"),
+      loader.loadAsync("assets/hands/right.glb?v=5.4.4")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -2409,7 +2409,7 @@
     const pickMode = !!(o && o.pick), slapMode = !!(o && o.slap) && !pickMode;
     let scale = 1040 * thumb.px * (portrait ? .96 : 1.08) * tune.rightScale * (o && o.zoom ? 1.04 : 1);
     if (portrait) scale = Math.min(Math.max(scale, (fit.clip[3] || 320) * 3.05), (fit.clip[3] || 320) * 3.35);
-    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*(hand.realSkin ? 10.4 : 11.7);
+    if(view.landscapeSplit && !slapMode)scale=fit.clip[3]*(hand.realSkin ? 9.2 : 10.2);
     const t = (o && o.t) || 0;
     const playing = !!(o && o.playing && o.note && !o.note.rest);
     const noteId = playing ? ((o.note.t || 0) + ":" + (o.note.string | 0) + ":" + (o.note.fret | 0)) : "";
@@ -2859,7 +2859,7 @@
 
   function fretInitial(hand, i, wide) {
     if (wide) return [[.38, .05, 1.45], [.10, .05, 1.50], [-.18, .08, 1.50], [-.45, .10, 1.40]][i];
-    if (hand && hand.fromAbove) return [[.04, .26, .70], [.02, .28, .74], [-.02, .28, .72], [-.04, .24, .68]][i];
+    if (hand && hand.fromAbove) return [[.08, .48, 1.02], [.04, .52, 1.08], [-.02, .50, 1.04], [-.06, .44, .96]][i];
     return [[.08, .55, 1.62], [.00, .58, 1.66], [-.05, .60, 1.64], [-.09, .18, 1.20]][i];
   }
 
@@ -3225,8 +3225,8 @@
       /* Narrow Jazz neck: keep the fretting hand life-size, and smaller than the closer plucking hand. */
       /* Shorter landscape fingers stay inside the neck strip, with the tip pad on the string instead of past the top edge. */
       /* Larger fretting hand so index through pinky cover three to four frets. */
-      scale=topClip[3]*(refined?9.8:9.4);
-      if (hand.realSkin) scale = Math.max(fit.clip[3] * 11.2, 780);
+      scale=topClip[3]*(refined?8.6:8.2);
+      if (hand.realSkin) scale = Math.max(fit.clip[3] * 9.6, 740);
     }
     resetPose("left", hand.bones);
     hand.fromAbove = !!(view.landscapeSplit && hand.realSkin);
@@ -3235,7 +3235,7 @@
       if (bone) bone.scale.set(1, 1, 1);
     });
     /* A fretted grip needs the knuckles spread across the frets. Rest keeps the accepted scale. */
-    if (hand.fromAbove && pressing) scale *= 1.34;
+    if (hand.fromAbove && pressing) scale *= 1.16;
     lengthenFrettingThumb(hand, hand.realSkin ? (hand.fromAbove ? 1.62 : 1.02) : 1);
     hand.root.scale.setScalar(scale);
     const a=refined?.24:tune.leftAngle+(wide?.10:0)+(view.landscapeSplit?.04:0);
@@ -3394,8 +3394,8 @@
       }
       if(!pressing)ty=sy+[2,4,6,8][i];
       /* Landscape tips stay on the sounding string, just behind the fret wire. */
-      if(view.landscapeSplit && pressing && active) ty=sy+2;
-      if(view.landscapeSplit && !(pressing && active)) ty=sy+4;
+      if(view.landscapeSplit && pressing && active) ty=sy;
+      if(view.landscapeSplit && !(pressing && active)) ty=sy+2;
       /* From above, each fretting finger lands on its own string instead of one shared line. */
       if (hand.fromAbove) {
         /* Each finger keeps its own string. The pressing finger leaves that home string for the note. */
@@ -3418,7 +3418,7 @@
     /* Ease fretting targets across note changes. A slow frame must still travel, and a seek snaps. */
     const seeking = !prev || !o || !o.playing || dt <= 0 || dt > 0.55;
     if(!seeking && prev.multi===multi){
-      const alpha=1-Math.exp(-Math.min(dt, 0.12)/.10);
+      const alpha=1-Math.exp(-Math.min(dt, 0.12)/.07);
       localTargets.forEach((q,i)=>{
         q.lerpVectors(prev.targets[i],q,alpha);
         targets[i].copy(toWorld(q.x,q.y,q.z));
@@ -5069,7 +5069,7 @@
     tex.colorSpace = THREE.SRGBColorSpace;
     applyEnvironment(tex, 0.72);
     tex.dispose();
-    fetch("assets/env/studio_sky_1k.hdr?v=5.4.3").then((r) => r.arrayBuffer()).then((buf) => {
+    fetch("assets/env/studio_sky_1k.hdr?v=5.4.4").then((r) => r.arrayBuffer()).then((buf) => {
       const hdr = parseRadianceHdr(buf);
       applyEnvironment(hdr, 0.78);
       hdr.dispose();

@@ -899,6 +899,7 @@
     const lyricEl = $("lyric-strip");
     if (lyricEl) lyricEl.dataset.win = "";
     window.XBass.setTrack(song.notes, song.originalStrings);
+    maybeShowIntro();
     setStatus(t("ready"));
     ytQueue = ((song.videos && song.videos.length) ? song.videos : [song.video]).filter(Boolean);
     ytQueueAt = 0;
@@ -1481,6 +1482,7 @@
   function mediaTime() {
     if (clockOverride != null && isFinite(clockOverride)) return clockOverride;
     if (chartFallback) {
+      if (seekHold && performance.now() - seekHold.at > 1500) seekHold = null;
       const rate = state.speed || 1;
       return chartFallbackBase + ((performance.now() - chartFallbackAt) / 1000) * rate;
     }
@@ -1525,14 +1527,14 @@
       /* Ignore a stale YouTube sample that jumps backward while the song is still playing. */
       if (err < -0.08 && err > -0.55) {
         ck.last = real;
-      } else if (Math.abs(err) > 0.18) {
+      } else if (Math.abs(err) > 0.05) {
         est = real;
         ck.last = real;
       } else {
-        est += err * 0.10;
+        est += err * 0.28;
         ck.last = real;
       }
-    } else if (Math.abs(err) > 0.40) {
+    } else if (Math.abs(err) > 0.12) {
       est = real;
     }
     ck.t = est; ck.at = now;
@@ -1547,7 +1549,22 @@
     return 1;
   }
   function latency() { const p = window.XBassPrefs33; return p && isFinite(+p.latency) ? (+p.latency) / 1000 : 0; }
-  function noteScore() { return XBassScore.scoreTime(mediaTime() - latency(), state.noteOffset); }
+  function audioClock() {
+    if (state.source && !chartFallback && chartHold == null && clockOverride == null) {
+      const raw = mediaTimeRaw();
+      if (raw > 0.02) {
+        const locked = mediaTime();
+        return Math.abs(raw - locked) > 0.04 ? raw : locked;
+      }
+    }
+    return mediaTime();
+  }
+  function noteScore() {
+    const audio = audioClock();
+    const chart = XBassScore.scoreTime(audio - latency(), state.noteOffset);
+    window.__xbassSync = { audio: audio, chart: chart, delta: +(chart - audio).toFixed(4) };
+    return chart;
+  }
   function firstBeatT() { return state.track && state.track.length ? state.track[0].t : 0; }
   function lyricScore() {
     const off = state.lyricSynced ? state.lyricOffset : state.noteOffset;
@@ -1822,7 +1839,82 @@
     const live = $("now-live");
     if (live && !(mediaPlaying || freeRun || chartFallback)) live.textContent = "TAP " + label;
   }
-  const rhythm = { score: 0, combo: 0, best: 0, hits: 0, misses: 0, judged: {}, last: "", coach: true };
+  const rhythm = { score: 0, combo: 0, best: 0, hits: 0, misses: 0, judged: {}, last: "", coach: true, graded: false };
+  function streakMult() {
+    if (rhythm.combo >= 30) return 4;
+    if (rhythm.combo >= 20) return 3;
+    if (rhythm.combo >= 10) return 2;
+    return 1;
+  }
+  function chartEndT() {
+    const notes = soundedNotes();
+    let end = 0;
+    for (let i = 0; i < notes.length; i++) end = Math.max(end, notes[i].t || 0);
+    return end;
+  }
+  function gradeLetter(acc) {
+    if (acc >= 0.95) return "S";
+    if (acc >= 0.88) return "A";
+    if (acc >= 0.75) return "B";
+    if (acc >= 0.60) return "C";
+    return "D";
+  }
+  function showGrade() {
+    if (rhythm.graded) return;
+    rhythm.graded = true;
+    const total = rhythm.hits + rhythm.misses;
+    const acc = total ? rhythm.hits / total : 0;
+    const grade = gradeLetter(acc);
+    const box = $("grade-screen");
+    if (box) {
+      box.hidden = false;
+      const g = $("grade-letter"), s = $("grade-score"), c = $("grade-combo"), a = $("grade-acc");
+      if (g) g.textContent = grade;
+      if (s) s.textContent = String(rhythm.score);
+      if (c) c.textContent = String(rhythm.best);
+      if (a) a.textContent = Math.round(acc * 100) + "%";
+    }
+    window.__xbassGrade = { grade: grade, score: rhythm.score, best: rhythm.best, acc: acc, hits: rhythm.hits, misses: rhythm.misses };
+  }
+  function hideGrade() {
+    const box = $("grade-screen");
+    if (box) box.hidden = true;
+  }
+  function maybeShowIntro() {
+    const box = $("intro-steps");
+    if (!box) return;
+    let seen = false;
+    try { seen = localStorage.getItem("xbass.intro544") === "1"; } catch (e) {}
+    box.hidden = seen;
+    box.dataset.step = "1";
+    paintIntro();
+  }
+  function paintIntro() {
+    const box = $("intro-steps");
+    if (!box || box.hidden) return;
+    const step = +(box.dataset.step || 1);
+    const title = $("intro-title"), body = $("intro-body"), next = $("intro-next");
+    const copy = [
+      ["1 / 3", "Pick a song", "Open SONG SELECT and choose a track."],
+      ["2 / 3", "Tap PLAY", "The chart and the hands follow the audio clock."],
+      ["3 / 3", "Tap the fret on the beat", "Hit the lit fret as the note crosses the red line."]
+    ][Math.max(0, Math.min(2, step - 1))];
+    if (title) title.textContent = copy[0] + "  " + copy[1];
+    if (body) body.textContent = copy[2];
+    if (next) next.textContent = step >= 3 ? "START" : "NEXT";
+  }
+  function advanceIntro() {
+    const box = $("intro-steps");
+    if (!box) return;
+    const step = +(box.dataset.step || 1);
+    if (step >= 3) {
+      box.hidden = true;
+      try { localStorage.setItem("xbass.intro544", "1"); } catch (e) {}
+      return;
+    }
+    box.dataset.step = String(step + 1);
+    paintIntro();
+  }
   const HIT_PERFECT = 0.07;
   const HIT_GREAT = 0.11;
   const HIT_GOOD = 0.17;
@@ -1833,7 +1925,8 @@
     hud.hidden = false;
     const scoreEl = $("rhythm-score"), comboEl = $("rhythm-combo"), judgeEl = $("rhythm-judge");
     if (scoreEl) scoreEl.textContent = String(rhythm.score);
-    if (comboEl) comboEl.textContent = "COMBO " + rhythm.combo;
+    if (comboEl) comboEl.textContent = "COMBO " + rhythm.combo + "  x" + streakMult();
+    if (hud) hud.classList.toggle("on-fire", rhythm.combo >= 8);
     if (judgeEl) {
       judgeEl.textContent = judge || "";
       judgeEl.dataset.judge = judge || "";
@@ -1842,7 +1935,8 @@
   }
   function resetRhythm() {
     rhythm.score = 0; rhythm.combo = 0; rhythm.best = 0; rhythm.hits = 0; rhythm.misses = 0;
-    rhythm.judged = {}; rhythm.last = ""; rhythm.coach = true;
+    rhythm.judged = {}; rhythm.last = ""; rhythm.coach = true; rhythm.graded = false;
+    hideGrade();
     paintRhythm("");
   }
   function judgeLiveTap(string, fret) {
@@ -1870,7 +1964,7 @@
       rhythm.combo++;
       rhythm.best = Math.max(rhythm.best, rhythm.combo);
       rhythm.hits++;
-      rhythm.score += (judge === "PERFECT" ? 100 : judge === "GREAT" ? 80 : 60) + Math.min(40, rhythm.combo);
+      rhythm.score += ((judge === "PERFECT" ? 100 : judge === "GREAT" ? 80 : 60) + Math.min(40, rhythm.combo)) * streakMult();
       rhythm.coach = false;
     }
     rhythm.last = judge;
@@ -2032,15 +2126,14 @@
     const shape = planShape(pressNote, noteT);
     vis.shape = shape;
     let shapeAhead = shape;
-    const slideNote = noteAt(noteT + 0.12);
+    const slideNote = noteAt(noteT + 0.04);
     if (slideNote.key !== pressNote.key) {
-      shapeAhead = planShape(slideNote, noteT + 0.12);
+      shapeAhead = planShape(slideNote, noteT + 0.04);
       vis.shape = shape;
     }
-    // 4.5: a big position shift (3+ frets) is announced early so the fretting hand travels ahead of the beat instead of snapping
-    if (shapeAhead === shape && !pressNote.rest && noteAt(noteT + 0.12).key === pressNote.key) {
-      const far = noteAt(noteT + 0.24);
-      if (far.key !== pressNote.key && !far.rest && Math.abs((far.fret | 0) - (pressNote.fret | 0)) >= 3) { shapeAhead = planShape(far, noteT + 0.24); vis.shape = shape; }
+    if (shapeAhead === shape && !pressNote.rest && noteAt(noteT + 0.04).key === pressNote.key) {
+      const far = noteAt(noteT + 0.08);
+      if (far.key !== pressNote.key && !far.rest && Math.abs((far.fret | 0) - (pressNote.fret | 0)) >= 3) { shapeAhead = planShape(far, noteT + 0.08); vis.shape = shape; }
     }
     const live = chartLive(noteT);
     if (live && state.source && state.source.type === "yt" && ytPlayer && (!ytForcePlay.at || performance.now() - ytForcePlay.at > 900)) {
@@ -2072,6 +2165,7 @@
     synthTick(noteT, live);
     drumTick(noteT, live);
     if (live && !state.jam50) judgeMisses(noteT);
+    if (live && !state.jam50 && !seekHold && chartEndT() > 1 && noteT > chartEndT() + 1.6 && (rhythm.hits + rhythm.misses) > 0) showGrade();
     if (window.XBassStage33 && !live && prac.until > 0 && prac.t < prac.until + 1.2) { practiceFrame(dt); }
     else if (window.XBassStage33) {
       const all = soundedNotes();
@@ -4096,6 +4190,8 @@
       } catch (e) {}
     });
     $("btn-play").addEventListener("click", togglePlay);
+    if ($("intro-next")) $("intro-next").addEventListener("click", advanceIntro);
+    if ($("grade-close")) $("grade-close").addEventListener("click", hideGrade);
     $("btn-back").addEventListener("click", () => seekBy(-10));
     $("btn-fwd").addEventListener("click", () => seekBy(10));
     document.documentElement.style.setProperty("--ph", PLAYHEAD + "px");

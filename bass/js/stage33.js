@@ -232,7 +232,7 @@
     jobs.push(loadImg(IMG + "f_cradle.webp" + V).then((im) => { imgs.f_cradle = im; }));
     /* 4.9.3: photoreal hands load on their own. A blocked or hung webp must not keep the stage (or the splash) waiting. */
     ["pick_hand", "finger_hand", "fret_hand", "slap_hand"].forEach((n) => {
-      loadImg("img/h492/" + n + ".webp?v=5.4.3", 8000).then((im) => { if (im) ph[n] = im; });
+      loadImg("img/h492/" + n + ".webp?v=5.4.4", 8000).then((im) => { if (im) ph[n] = im; });
     });
     Promise.all(jobs).then(() => { ready = true; setTimeout(retint, 0); });
   }
@@ -525,9 +525,9 @@
           const detail=(L-190)*.16;
           const light= .30 + .70*fall;
           const c=[
-            58+128*light+78*band+30*band2+detail+noise*5,
-            16+32*light+42*band+16*band2+detail*.35+noise*3,
-            24+38*light+48*band+18*band2+detail*.4+noise*3
+            22+38*light+34*band+14*band2+detail*.7+noise*3,
+            26+42*light+36*band+16*band2+detail*.75+noise*3,
+            32+48*light+40*band+18*band2+detail*.8+noise*3
           ];
           mix(c,body);
         }
@@ -595,7 +595,7 @@
           const yellow = r > 150 && gch > 120 && b < 110 && r > b + 40 && gch > b + 30;
           if (!yellow) continue;
           const body = Mk[i] / 255, neck = Mk[i + 2] / 255;
-          if (body > 0.2) { d[i] = 168; d[i + 1] = 28; d[i + 2] = 36; }
+          if (body > 0.2) { d[i] = 42; d[i + 1] = 46; d[i + 2] = 52; }
           else if (neck > 0.2 || (Hd && Hd[i] > 40)) { d[i] = 92; d[i + 1] = 58; d[i + 2] = 36; }
         }
       }
@@ -1639,12 +1639,12 @@
         const wx = G.wiresT[n];
         if (!isFinite(wx) || wx < 8 || wx > W - 4) return;
         ctx.save();
-        ctx.globalAlpha = 0.42;
-        ctx.strokeStyle = "rgba(18,14,12,.9)";
-        ctx.lineWidth = 2.6;
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = "rgba(12,14,18,.92)";
+        ctx.lineWidth = 2.8;
         ctx.beginPath(); ctx.moveTo(wx + 1.5, y0); ctx.lineTo(wx + 1.5, y1); ctx.stroke();
-        ctx.globalAlpha = 0.95;
-        ctx.strokeStyle = "rgba(236,242,248,.99)";
+        ctx.globalAlpha = 0.98;
+        ctx.strokeStyle = "rgba(226,234,242,.99)";
         ctx.lineWidth = 1.85;
         ctx.beginPath(); ctx.moveTo(wx, y0); ctx.lineTo(wx, y1); ctx.stroke();
         ctx.globalAlpha = 0.85;
