@@ -9,22 +9,23 @@
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
-import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=94b";
+import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=208";
 const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
 export function expoAxis(v) {
-  const dz = 0.028, a = Math.min(1, Math.abs(v));
+  const dz = 0.034, a = Math.min(1, Math.abs(v));
   if (a <= dz) return 0;
   const n = (a - dz) / (1 - dz);
-  const out = 0.80 * n + 0.20 * n * n;   // b95: silky Ace Combat stick, immediate without twitch
+  // Fine aim in the first third of the throw, then a smooth ramp to full rate.
+  const out = 0.38 * n + 0.22 * n * n + 0.40 * n * n * n;
   return Math.sign(v) * Math.min(1, out);
 }
 
 // ---- easy-to-adjust configuration ----
 export const CONTROL_CFG = {
   stickDragUpIsNoseUp: true,  // build 19 default: push the stick UP = nose UP (climb). INVERT PITCH toggle (settings) = real aircraft style
-  stickRadiusPx: 64,         // drag distance for full deflection
+  stickRadiusPx: 78,         // longer throw so small corrections stay small
   tiltRangePitchDeg: 32,     // degrees of tilt for full pitch input
   tiltRangeRollDeg: 38,      // degrees of tilt for full roll input
   tiltDeadZoneDeg: 2.5,
@@ -158,6 +159,9 @@ export function createControls() {
   let liveTouches = [];
   function rememberTouches(e) {
     if (e && e.touches) liveTouches = e.touches;
+  }
+  function lockReady() {
+    try { const c = window.__jet?.game?.dbg?.combat?.(); return !!(c && (c.lock || c.lockCand)); } catch { return false; }
   }
   function paintWpnSel() {
     document.querySelectorAll("#weapons .wbtn").forEach((b) => {
@@ -308,6 +312,14 @@ export function createControls() {
     const own = { gun: null, msl: null, bomb: null, up: null, dn: null };
     const halt = (e) => { e?.stopPropagation?.(); e?.preventDefault?.(); };
     bindTP(bGun, { down(e, id) { halt(e); own.gun = id; selectWeapon("gun"); gunHeld = true; press(bGun, true); say("gun"); }, up(e, id) { halt(e); if (id === own.gun) { own.gun = null; gunHeld = false; press(bGun, false); } } });
+    const bFire = document.getElementById("btn-fire");
+    if (bFire) {
+      let fireId = null;
+      bindTP(bFire, {
+        down(e, id) { halt(e); fireId = id; gunHeld = true; press(bFire, true); say("gun"); if (lockReady()) { rocketEdge = true; mslAnim = 0.28; say("missile"); } },
+        up(e, id) { halt(e); if (id === fireId) { fireId = null; gunHeld = false; press(bFire, false); } },
+      });
+    }
     bindTP(bMsl, { down(e, id) { halt(e); own.msl = id; selectWeapon("missile"); if (enabled) { rocketEdge = true; mslHeld = true; mslAnim = 0.28; } press(bMsl, true); say("missile"); }, up(e, id) { halt(e); if (id === own.msl) { own.msl = null; mslHeld = false; press(bMsl, false); } } });
     bMsl.addEventListener("jet-fwd", () => { if (enabled) rocketEdge = true; press(bMsl, true); setTimeout(() => press(bMsl, false), 140); say("missile"); });
     bBomb.addEventListener("jet-fwd", () => { bombEdge = true; press(bBomb, true); setTimeout(() => press(bBomb, false), 140); say("bomb"); });
@@ -406,7 +418,7 @@ export function createControls() {
     const p = Math.max(-1, Math.min(1, expoAxis(tp) + expoAxis(jp) + kp));
     const r = Math.max(-1, Math.min(1, expoAxis(tr) + expoAxis(jr) + kr));
     const drive = Math.max(Math.abs(p), Math.abs(r));
-    const k = 1 - Math.exp(-dt * (42 + drive * drive * 78));
+    const k = 1 - Math.exp(-dt * (28 + drive * drive * 54));
     stick.pitch = finite(stick.pitch) + (finite(p) - finite(stick.pitch)) * k;
     stick.roll = finite(stick.roll) + (finite(r) - finite(stick.roll)) * k;
     stick.pitch = Math.max(-1, Math.min(1, finite(stick.pitch)));
@@ -434,7 +446,7 @@ export function createControls() {
       el.style.display = "";
       el.style.pointerEvents = "auto";
       const r = el.getBoundingClientRect();
-      if (!Number.isFinite(r.left) || !Number.isFinite(r.top) || r.width < 8 || r.height < 8 || r.bottom < 0 || r.right < 0 || r.left > innerWidth || r.top > innerHeight) {
+      if (!Number.isFinite(r.left) || !Number.isFinite(r.top) || r.width < 40 || r.height < 40 || r.bottom < 0 || r.right < 0 || r.left > innerWidth || r.top > innerHeight) {
         el.style.position = "fixed";
         el.style.bottom = "0px";
         if (sel === "#stick") { el.style.right = "0px"; el.style.left = "auto"; }

@@ -461,9 +461,9 @@ function buildJet(kind, vk = "", variant = null) {
     flame.add(v, vr, o, m); core.add(c); burners.push(o, m, c);
   }
   root.add(flame, core);
-  const glow = kind === "player" ? glowSprite(0xff7a18, 1.35, 0.28) : kind === "enemy" ? glowSprite(0xff4a18, 2.35, 0.62) : glowSprite(bc[0], 1.5, 0.22);
+  const glow = kind === "player" ? glowSprite(0xff7a18, 0.72, 0.14) : kind === "enemy" ? glowSprite(0xff4a18, 2.35, 0.62) : glowSprite(bc[0], 1.5, 0.22);
   glow.position.set(0, -0.05, 10.6); glow.visible = true; root.add(glow);
-  const glowB = kind === "player" ? glowSprite(0x7ec8ff, 0.72, 0.34) : kind === "enemy" ? glowSprite(0xff7a28, 1.45, 0.48) : glowSprite(bc[2] || bc[0], 0.9, 0.12);
+  const glowB = kind === "player" ? glowSprite(0x7ec8ff, 0.42, 0.18) : kind === "enemy" ? glowSprite(0xff7a28, 1.45, 0.48) : glowSprite(bc[2] || bc[0], 0.9, 0.12);
   glowB.position.set(0, -0.02, 8.4); glowB.visible = true; root.add(glowB);
   const navL = new THREE.Object3D(), navR = new THREE.Object3D();
   // b21: wingtip anchors = the real outer tip of the wing mesh (same offset/mirroring as the wing meshes), used by the vapour trails

@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=207";
-import { createHud } from "./hud.js?v=207";
-import { createControls } from "./controls.js?v=207";
+import { createGame } from "./game.js?v=208";
+import { createHud } from "./hud.js?v=208";
+import { createControls } from "./controls.js?v=208";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=203a";
+import { createAudio, trackFor } from "./audio.js?v=208";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
 import { readTod, writeTod } from "./tod93.js?v=204a";
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 107;
+const BUILD = 108;
 function verLabel(n) {
   const b = +n || 0;
   if (b >= 100) return "V 2." + String(b - 100).padStart(2, "0");
@@ -84,13 +84,14 @@ try {
 }
 // b25: phones render at <=1.5x (sharp, but ~45% fewer pixels than 2x) and the adaptive check below still steps down if fps dips
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+let pixelRatio = Math.min(window.devicePixelRatio || 1, IS_TOUCH ? 1.5 : 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = false;
-renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = true;
 renderer.setSize(innerWidth, innerHeight, false);
 let audio;
 try { audio = createAudio(); } catch (e) { console.warn("audio create", e); audio = { unlock() {}, playTrack() {}, setTitle() {}, startEngine() {}, updateEngine() {}, setBurner() {}, thunder() {}, warn() {}, say() {}, click() {}, whoosh() {}, hold() {}, release() {} }; }
@@ -191,13 +192,18 @@ function syncMenuNav() {
   if (!nav) return;
   const panelOpen = !$("panel")?.classList.contains("hidden");
   const settingsOpen = $("settings")?.classList.contains("open") && document.body.classList.contains("on-title");
+  const inGame = document.body.classList.contains("in-game");
   const sub = panelOpen || settingsOpen;
-  nav.classList.toggle("hidden", !sub);
+  nav.classList.toggle("hidden", !(sub || inGame));
+  const back = document.getElementById("menu-back"), home = document.getElementById("menu-home");
+  if (back) back.textContent = inGame && !sub ? "← BACK" : "← BACK";
+  if (home) home.textContent = "⌂ HOME";
   document.body.classList.toggle("menu-sub", sub);
   document.body.classList.toggle("panel-open", panelOpen);
 }
 function closeMenusHome() {
-  snapNavBlack();
+  const inGame = document.body.classList.contains("in-game") && state === "playing";
+  if (!inGame) snapNavBlack();
   $("panel")?.classList.add("hidden");
   document.body.classList.remove("panel-open");
   document.body.classList.remove("menu-sub");
@@ -213,14 +219,17 @@ document.addEventListener("pointerdown", (e) => {
   try { audio.unlock(); } catch { /* ignore */ }
   try { audio.click(); } catch { /* iOS Safari */ }
   if (b.classList.contains("metal-btn")) { b.classList.add("pressed"); setTimeout(() => b.classList.remove("pressed"), 140); }
-  const navish = b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.id === "btn-cam" || b.dataset.tod || b.dataset.set;
+  const inGame = document.body.classList.contains("in-game");
+  const navish = !inGame && (b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.dataset.tod || b.dataset.set);
   if (navish) snapNavBlack();
 }, { capture: true });
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("button");
   if (!b) return;
-  const navish = b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.id === "btn-cam" || b.dataset.scene || b.dataset.craft || b.dataset.jet || b.dataset.set;
+  const inGame = document.body.classList.contains("in-game");
+  const navish = !inGame && (b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.dataset.scene || b.dataset.craft || b.dataset.jet || b.dataset.set);
   if (navish) setTimeout(fadeNavBlack, 280);
+  else fadeNavBlack();
   setTimeout(syncMenuNav, 0);
 }, { capture: true });
 
@@ -384,8 +393,22 @@ function openSettingsPanel() {
   bindSettingsPanel();
 }
 $("panel-close").addEventListener("click", () => { $("panel").classList.add("hidden"); $("panel-close")?.classList.remove("hidden"); document.body.classList.remove("panel-open"); syncMenuNav(); });
-$("menu-back")?.addEventListener("click", (e) => { e.stopPropagation(); closeMenusHome(); });
-$("menu-home")?.addEventListener("click", (e) => { e.stopPropagation(); closeMenusHome(); });
+$("menu-back")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (document.body.classList.contains("in-game") && $("panel")?.classList.contains("hidden") && !$("settings")?.classList.contains("open")) {
+    $("exit-ask")?.classList.remove("hidden");
+    return;
+  }
+  closeMenusHome();
+});
+$("menu-home")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (document.body.classList.contains("in-game") && $("panel")?.classList.contains("hidden")) {
+    location.reload();
+    return;
+  }
+  closeMenusHome();
+});
 
 // ---------- b26: language picker ----------
 initLang();
@@ -447,6 +470,8 @@ async function launch(n, fromTap, sv) {
   try { audio.playTrack("techno", { seed: L.run?.seed }); } catch (e) { console.warn("launch audio", e); }
   try { controls.calibrate(); controls.resetLook(); controls.setEnabled(true); } catch (e) { console.warn("launch controls", e); }
   ensureHotas();
+  fadeNavBlack();
+  syncMenuNav();
   try { localStorage.setItem("jet-view", "chase"); game.setView("chase"); } catch { /* ignore */ }
   try { localStorage.removeItem("jet-craft"); localStorage.removeItem("jet-craft-pick"); localStorage.removeItem("jet-roadster"); } catch { /* ignore */ }
   try {
@@ -731,6 +756,8 @@ function frame(now) {
       try { game.update(dt); } catch (e) { if (!window.__updErr) { window.__updErr = 1; console.warn("b65 update guard", e); } }   // b65: a bad tick never skips the render
       try { game.render(); } catch (e) { if (!window.__rndErr) { window.__rndErr = 1; console.warn("b93 render guard", e); } }
       ensureHotas();
+      fadeNavBlack();
+      const nb = $("nav-black"); if (nb) { nb.classList.remove("snap"); nb.style.opacity = "0"; nb.style.pointerEvents = "none"; }
       if ((saveT += dt) > 4) { saveT = 0; try { writeSave(); } catch { /* ignore */ } }
       try {
         const hs = game.hudState(); hud.draw(hs, dt);

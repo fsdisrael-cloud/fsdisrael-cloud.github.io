@@ -15,7 +15,7 @@ try{
   }
 }catch(x){}
 </script>
-  <meta name="ubu-build" content="107" />
+  <meta name="ubu-build" content="108" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -42,11 +42,12 @@ try{
   <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="img/icon-180.png" />
   <link rel="preload" href="fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="preload" href="assets/sky_golden.jpg" as="image" />
-  <link rel="stylesheet" href="css/jet.css?v=207" />
+  <link rel="preload" href="assets/sky_golden.jpg?v=208" as="image" />
+  <link rel="preload" href="assets/textures/sky_golden_equirect.jpg?v=208" as="image" />
+  <link rel="stylesheet" href="css/jet.css?v=208" />
   <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
 <script>window.__titleArt=0;</script>
-<link rel="stylesheet" href="css/preview206.css?v=207" />
+<link rel="stylesheet" href="css/preview206.css?v=208" />
 </head>
 <body class="on-title title-ready">
   <!-- iOS 18+ best-effort haptic tick (see js/haptics.js) -->
@@ -134,7 +135,7 @@ try{
         <button type="button" id="tap-fly" class="t26-tap"><span class="t26-tapt">TAP TO FLY</span></button>
         <div class="t26-by"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M5 6h38L24 44z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 12h18v5h-6.5v14h-5V17H15z" fill="currentColor"/></svg><span>by TESSIE</span></div>
       </div>
-      <div class="t32-ver" id="t32-ver">V 2.07</div>
+      <div class="t32-ver" id="t32-ver">V 2.08</div>
       <div class="tap-prompt" id="tap-prompt" style="display:none"></div>
     </div>
     <div id="panel" class="panel hidden" role="dialog">
@@ -233,6 +234,7 @@ try{
       <div class="thr-info"><small>THR</small><b id="thr-spd">0</b><small>km/h</small></div>
     </div>
     <div id="specials" class="specials hidden"></div>
+    <button type="button" id="btn-fire" class="btn-fire" aria-label="Fire guns">FIRE</button>
     <div id="stick" class="stick"></div>
     <div id="aux" class="aux"><button type="button" class="abtn a-brake" data-w="brake" aria-label="Airbrake"><em>BRAKE</em></button><button type="button" class="abtn a-flare" data-w="flare" aria-label="Flares"><svg class="fe" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><defs><radialGradient id="fg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffd36a"/><stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/></radialGradient></defs><g stroke="#ffb23a" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M24 24 L7 10"/><path d="M24 24 L7 38"/><path d="M24 24 L4 24"/></g><circle cx="24" cy="24" r="9" fill="url(#fg)"/><circle cx="24" cy="24" r="3.2" fill="#fff"/><path d="M33 17 l9 -5 M33 31 l9 5" stroke="#8a929c" stroke-width="2.2" stroke-linecap="round"/></svg><em>FLARES</em></button></div>
     <div id="lvl-title" class="lvl-title"><small>MISSION</small><b></b><em></em></div>
@@ -298,6 +300,6 @@ try{
     </div>
   </section>
   <div id="build-tag" class="build-tag"></div>
-  <script type="module" src="js/main.js?v=207"></script>
+  <script type="module" src="js/main.js?v=208"></script>
 </body>
 </html>

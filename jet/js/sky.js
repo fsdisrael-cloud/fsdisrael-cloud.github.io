@@ -40,6 +40,17 @@ export function createSky(scene, renderer) {
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   const sun = new THREE.DirectionalLight(0xffffff, 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = 8;
+  sun.shadow.camera.far = 900;
+  sun.shadow.camera.left = -90;
+  sun.shadow.camera.right = 90;
+  sun.shadow.camera.top = 90;
+  sun.shadow.camera.bottom = -90;
+  sun.shadow.bias = -0.0008;
+  sun.shadow.normalBias = 0.04;
+  sun.shadow.camera.updateProjectionMatrix();
   const amb = new THREE.AmbientLight(0xffffff, 0.2);
   scene.add(hemi, sun, sun.target, amb);
   scene.fog = null;
