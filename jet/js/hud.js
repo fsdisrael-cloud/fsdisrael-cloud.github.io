@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { placeLabel } from "./labelplace.js?v=203b";
 import { paintAceBar, showComboHud } from "./combat90.js?v=204a";
 
-// b73: concentric lock reticle replaces square boxes and X marks
+// V 2.39: Ace Combat / Metalstorm lock — brackets open around the contact, then shrink to hug it.
 const placed = [], obs = []; let obsT = -1e9;
 import { LABEL } from "./missions.js?v=48";
 import { tr } from "./i18n.js?v=48";
@@ -77,44 +77,38 @@ export function createHud() {
     if (t.kind === "ship" || t.kind === "sub") return "#bd6aff";
     return "#ff9c35";
   }
-  /** Ace Combat / Metalstorm lock: a modest circle and bracket shrink onto the contact, then snap red. */
+  /** Ace Combat / Metalstorm lock: corner brackets open around the contact, then shrink to hug it. */
   function lockReticle(x, y, inner, k, locked, color, elapsed) {
     const kk = Math.max(0, Math.min(1, k));
-    const pulse = locked ? 1 + 0.04 * Math.sin((elapsed || 0) * 9.2) : 1;
-    const open = locked ? 0 : (1 - kk);
-    const r = (Math.max(16, inner) + open * 22) * pulse;
+    const ease = kk * kk * (3 - 2 * kk);
+    const pulse = locked ? 1 + 0.035 * Math.sin((elapsed || 0) * 9.2) : 1;
+    const hug = Math.max(12, Math.min(24, inner));
+    const openR = Math.max(52, hug * 2.35 + 10);
+    const r = (locked ? hug : openR + (hug - openR) * ease) * pulse;
     ctx.save();
     ctx.lineCap = "square";
     ctx.lineJoin = "miter";
     ctx.globalAlpha = 1;
-    ctx.beginPath();
-    ctx.arc(x, y, r + 4, 0, Math.PI * 2);
-    ctx.lineWidth = 4.4;
-    ctx.strokeStyle = "rgba(0,0,0,0.72)";
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x, y, r + 4, 0, Math.PI * 2);
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = locked ? 0.96 : 0.62 + 0.34 * kk;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    hbracket(x, y, r, color, locked ? 3.2 : 2.6);
-    if (!locked) {
+    hbracket(x, y, r, color, locked ? 2.6 : 2.15);
+    if (locked) {
       ctx.beginPath();
-      ctx.arc(x, y, r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * kk);
-      ctx.lineWidth = 2.8;
-      ctx.strokeStyle = color;
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y);
-      ctx.moveTo(x, y - 7); ctx.lineTo(x, y + 7);
-      ctx.lineWidth = 2.1;
+      ctx.moveTo(x - 6.5, y); ctx.lineTo(x - 2.2, y);
+      ctx.moveTo(x + 2.2, y); ctx.lineTo(x + 6.5, y);
+      ctx.moveTo(x, y - 6.5); ctx.lineTo(x, y - 2.2);
+      ctx.moveTo(x, y + 2.2); ctx.lineTo(x, y + 6.5);
+      ctx.lineWidth = 1.8;
       ctx.strokeStyle = color;
       ctx.stroke();
     }
     ctx.restore();
+    return r;
+  }
+  function lockHugPx(tg, cam, dist) {
+    const vis = tg.obj ? Math.max(0.5, tg.obj.scale.x || 1) : 1;
+    const span = Math.max(6.5, (tg.radius || 11) * vis * 0.72);
+    const fov = ((cam && cam.fov) || 58) * Math.PI / 180;
+    const px = (span / Math.max(dist, 22)) / Math.tan(fov * 0.5) * (H * 0.5);
+    return Math.max(11, Math.min(26, px * 1.08 + 4.0));
   }
   function drawLockOverlay(s) {
     const cam = s.camera, P = s.player;
@@ -124,29 +118,42 @@ export function createHud() {
     const lockedNow = !!(s.lockTarget && s.lockTarget.alive && tg === s.lockTarget);
     const kNow = lockedNow ? 1 : Math.min(1, (s.lockTime || 0) / Math.max(0.2, s.lockNeed || 0.72));
     const dist = tg.pos.distanceTo(P.pos);
-    const inner = Math.max(16, Math.min(26, 1400 / Math.max(dist, 1) + 12));
+    const inner = lockHugPx(tg, cam, dist);
     let x = pr.x, y = pr.y;
-    const padX = 28, padTop = H > W ? 118 : 84, padBot = H > W ? 156 : 84;
-    const onScreen = pr.on && !pr.behind && pr.x > 8 && pr.x < W - 8 && pr.y > 8 && pr.y < H - 8;
+    const padX = 28, padTop = H > W ? 132 : 78, padBot = H > W ? 168 : 84;
+    const onScreen = pr.on && !pr.behind && pr.x > 22 && pr.x < W - 22 && pr.y > padTop && pr.y < H - padBot;
+    const color = "#ff2a2a";
     if (!onScreen) {
       const cx = W / 2, cy = H / 2;
       let ang = Math.atan2(pr.y - cy, pr.x - cx);
       if (pr.behind) ang += Math.PI;
       x = cx + Math.cos(ang) * (W * 0.5 - padX);
-      y = cy + Math.sin(ang) * (H * 0.5 - 70);
+      y = cy + Math.sin(ang) * (H * 0.5 - 78);
       x = Math.max(padX, Math.min(W - padX, x));
       y = Math.max(padTop, Math.min(H - padBot, y));
+      threatPip(x, y, ang + Math.PI / 2, color);
+      const tag = `${Math.round(dist)}M`;
+      ctx.save();
+      ctx.font = '800 12px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(0,0,0,0.88)";
+      ctx.strokeText(tag, x, y + 22);
+      ctx.fillStyle = "#ffe2a8";
+      ctx.fillText(tag, x, y + 22);
+      ctx.restore();
+      return;
     }
-    lockReticle(x, y, inner, kNow, lockedNow, lockedNow ? "#ff2a2a" : "#ffb52e", s.elapsed || performance.now() / 1000);
+    const drawn = lockReticle(x, y, inner, kNow, lockedNow, color, s.elapsed || performance.now() / 1000);
     const tag = `${lockedNow ? "LOCK" : "LOCKING"} ${Math.round(dist)}M`;
     ctx.save();
     ctx.font = '800 12px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
     ctx.textAlign = "center";
     ctx.lineWidth = 4;
     ctx.strokeStyle = "rgba(0,0,0,0.88)";
-    ctx.strokeText(tag, x, y + (lockedNow ? 24 : 28 + (1 - kNow) * 10));
+    ctx.strokeText(tag, x, y + drawn + 16);
     ctx.fillStyle = lockedNow ? "#ffd0c4" : "#ffe2a8";
-    ctx.fillText(tag, x, y + (lockedNow ? 24 : 28 + (1 - kNow) * 10));
+    ctx.fillText(tag, x, y + drawn + 16);
     ctx.restore();
   }
   function threatPip(x, y, ang, col) {
@@ -414,7 +421,7 @@ export function createHud() {
     if (pursuit?.kind === "jet" && pursuit.alive) {
       v.copy(pursuit.pos).addScaledVector(pursuit.vel, Math.min(1.2, pursuit.pos.distanceTo(s.player.pos) / 650));
       const lead = project(v, cam), target = project(pursuit.pos, cam);
-      if (lead.on && target.on) { ctx.save(); ctx.strokeStyle = "rgba(160,230,220,.45)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(target.x,target.y); ctx.lineTo(lead.x,lead.y); ctx.stroke(); ctx.beginPath(); ctx.arc(lead.x, lead.y, 5.2, 0, Math.PI * 2); ctx.lineWidth = 1.15; ctx.strokeStyle = "#b8f0e6"; ctx.stroke(); ctx.restore(); }
+      if (lead.on && target.on) { ctx.save(); ctx.strokeStyle = "rgba(160,230,220,.45)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(target.x,target.y); ctx.lineTo(lead.x,lead.y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(lead.x, lead.y - 4.2); ctx.lineTo(lead.x + 4.2, lead.y); ctx.lineTo(lead.x, lead.y + 4.2); ctx.lineTo(lead.x - 4.2, lead.y); ctx.closePath(); ctx.lineWidth = 1.15; ctx.strokeStyle = "#b8f0e6"; ctx.stroke(); ctx.restore(); }
     }
     {
       const near = [];
@@ -429,6 +436,18 @@ export function createHud() {
         near.push({ t, d, pr, col });
       }
       near.sort((a, b) => a.d - b.d);
+      for (const n of near) {
+        if (!n.pr.on) continue;
+        const air = n.t.kind === "jet" || n.t.kind === "boss" || n.t.heli;
+        if (air && n.d < 5200) {
+          const box = Math.max(11, Math.min(26, 2400 / Math.max(n.d, 50)));
+          ctx.save();
+          ctx.strokeStyle = "rgba(255,42,42,0.94)";
+          ctx.lineWidth = 1.7;
+          ctx.strokeRect(n.pr.x - box, n.pr.y - box * 0.62, box * 2, box * 1.24);
+          ctx.restore();
+        }
+      }
       for (const n of near.slice(0, 3)) {
         if (n.pr.on) {
           const ang = Math.atan2(n.pr.y - H * 0.5, n.pr.x - W * 0.5) + Math.PI / 2;

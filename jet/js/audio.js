@@ -668,11 +668,16 @@ export function createAudio() {
         gunV = play("gun", { gain: 0.0001, loop: true, prio: 2, lp: chop ? 2400 : 9800, rate: chop ? 0.62 : 1.42 });
         if (gunV) { gunV.g.gain.setValueAtTime(0.0001, now); gunV.g.gain.linearRampToValueAtTime(chop ? 0.96 : 1.18, now + 0.004); }
         if (!chop) {
-          noise({ dur: 0.028, peak: 0.72, type: "highpass", f0: 2400, f1: 900, a: 0.0006, prio: 2 });
-          noise({ dur: 0.07, peak: 0.46, type: "bandpass", f0: 780, f1: 220, q: 1.1, a: 0.001, prio: 2 });
-          tone({ f0: 210, f1: 62, dur: 0.07, peak: 0.28, type: "square", a: 0.001, prio: 2 });
-          tone({ f0: 78, f1: 34, dur: 0.09, peak: 0.22, type: "sine", a: 0.001, prio: 2 });
+          noise({ dur: 0.010, peak: 1.0, type: "highpass", f0: 7800, f1: 1600, a: 0.0001, prio: 2 });
+          noise({ dur: 0.07, peak: 1.0, type: "bandpass", f0: 2100, f1: 120, q: 1.05, a: 0.00018, prio: 2 });
+          tone({ f0: 520, f1: 42, dur: 0.058, peak: 0.96, type: "square", a: 0.00018, prio: 2 });
+          tone({ f0: 140, f1: 24, dur: 0.14, peak: 0.72, type: "sine", a: 0.0004, prio: 2 });
+          tone({ f0: 38, f1: 12, dur: 0.28, peak: 0.54, type: "sine", a: 0.0007, prio: 2 });
         }
+      } else if (craft !== "chopper" && gate("gunpunch", 68)) {
+        noise({ dur: 0.008, peak: 0.72, type: "highpass", f0: 5200, f1: 1400, a: 0.00012, prio: 2 });
+        tone({ f0: 360, f1: 70, dur: 0.042, peak: 0.42, type: "square", a: 0.0002, prio: 2 });
+        tone({ f0: 96, f1: 28, dur: 0.08, peak: 0.34, type: "sine", a: 0.0004, prio: 2 });
       }
       if (!gunTimer) { const chk = () => { if (!ctx || ctx.currentTime - gunT > 0.14) gunStop(); else gunTimer = setTimeout(chk, 50); }; gunTimer = setTimeout(chk, 90); }
     },
@@ -691,9 +696,9 @@ export function createAudio() {
     /** release: heavy clunk of the rack, then the falling whistle */
     bombRelease() {
       if (titleMix) return;
-      noise({ dur: 0.04, peak: 0.7, type: "bandpass", f0: 900, f1: 280, q: 1.6, a: 0.0006, prio: 2 });
-      tone({ f0: 160, f1: 48, dur: 0.12, peak: 0.34, type: "sine", a: 0.001, prio: 2 });
-      play("clunk", { gain: 1.05, prio: 2, lp: 4200 });
+      noise({ dur: 0.032, peak: 0.86, type: "bandpass", f0: 980, f1: 240, q: 1.5, a: 0.0004, prio: 2 });
+      tone({ f0: 150, f1: 42, dur: 0.14, peak: 0.46, type: "sine", a: 0.0008, prio: 2 });
+      play("clunk", { gain: 1.18, prio: 2, lp: 4600 });
       play("bomb", { gain: 0.7, rate: 1.02, rate2: 0.72, lp: 5200, lp2: 1600, delay: 0.12, prio: 2 });
       tone({ f0: 980, f1: 240, dur: 0.55, peak: 0.12, type: "sine", a: 0.02, delay: 0.16, prio: 2 });
     },
@@ -716,9 +721,12 @@ export function createAudio() {
       const d = Math.max(0, dist), v = Math.max(0.12, 1 - d / 3500), lpf = Math.max(900, 17000 * Math.exp(-d / 1100));
       const rate = Math.max(0.62, 1.12 - 0.22 * Math.min(2.5, big));
       const delay = Math.min(1.4, d / 2600);
-      noise({ dur: 0.035, peak: 0.78 * v, type: "highpass", f0: 2800, f1: 900, a: 0.0004, delay, prio: 2 });
-      play(Math.random() < 0.5 ? "boomA" : "boomB", { gain: Math.min(1.2, (0.52 + 0.6 * Math.min(2, big)) * v * 1.55), rate: rate * (0.88 + Math.random() * 0.1), lp: lpf, lp2: lpf * 0.32, delay, prio: 2 });
-      tone({ f0: 92, f1: 26, dur: 0.55, peak: 0.52 * v, type: "sine", a: 0.003, delay, prio: 2 });
+      noise({ dur: 0.018, peak: 1.0 * v, type: "highpass", f0: 5600, f1: 1100, a: 0.00016, delay, prio: 2 });
+      noise({ dur: 0.28, peak: 0.96 * v, type: "bandpass", f0: 620, f1: 48, q: 0.7, a: 0.0005, delay, prio: 2 });
+      tone({ f0: 280, f1: 28, dur: 0.20, peak: 0.74 * v, type: "square", a: 0.0004, delay, prio: 2 });
+      play(Math.random() < 0.5 ? "boomA" : "boomB", { gain: Math.min(1.28, (0.58 + 0.64 * Math.min(2, big)) * v * 1.62), rate: rate * (0.88 + Math.random() * 0.1), lp: lpf, lp2: lpf * 0.32, delay, prio: 2 });
+      tone({ f0: 92, f1: 26, dur: 0.55, peak: 0.58 * v, type: "sine", a: 0.002, delay, prio: 2 });
+      tone({ f0: 180, f1: 48, dur: 0.18, peak: 0.28 * v, type: "square", a: 0.001, delay, prio: 2 });
       if (big >= 0.8) tone({ f0: 48, f1: 16, dur: 0.95, peak: 0.46 * v, type: "sine", a: 0.005, delay, prio: 2 });
       if (big >= 1) tone({ f0: 28, f1: 12, dur: 1.35, peak: 0.38 * v, type: "sine", a: 0.012, delay: delay + 0.04, prio: 2 });
       if (big >= 1) noise({ dur: 0.42, peak: 0.4 * v, type: "lowpass", f0: 280, f1: 42, a: 0.002, delay, prio: 2 });
@@ -730,8 +738,8 @@ export function createAudio() {
     hurt() { if (!gate("hurt", 450)) return; noise({ dur: 0.28, peak: 0.28, type: "lowpass", f0: 600, f1: 250, a: 0.012 }); tone({ f0: 120, f1: 70, dur: 0.22, peak: 0.12, a: 0.015 }); },
     acquire() {
       if (!gate("acq", 90)) return;
-      tone({ f0: 980, dur: 0.038, peak: 0.14, type: "square", a: 0.001, prio: 2 });
-      tone({ f0: 1460, dur: 0.028, peak: 0.08, type: "triangle", a: 0.001, delay: 0.012, prio: 2 });
+      tone({ f0: 1240, dur: 0.034, peak: 0.36, type: "square", a: 0.0008, prio: 2 });
+      tone({ f0: 1860, dur: 0.026, peak: 0.24, type: "triangle", a: 0.0008, delay: 0.009, prio: 2 });
     },
     seeker(on) {
       if (!ctx || held || ctx.state !== "running") return;
@@ -742,12 +750,13 @@ export function createAudio() {
     },
     lock() {
       if (!gate("lock", 700)) return;
-      tone({ f0: 740, dur: 0.045, peak: 0.34, type: "square", a: 0.001 });
-      tone({ f0: 1180, dur: 0.05, peak: 0.36, type: "square", a: 0.001, delay: 0.048 });
-      tone({ f0: 1760, dur: 0.07, peak: 0.32, type: "triangle", a: 0.002, delay: 0.1 });
-      tone({ f0: 2220, dur: 0.34, peak: 0.28, type: "sine", a: 0.003, delay: 0.16 });
-      tone({ f0: 1480, dur: 0.22, peak: 0.16, type: "sine", a: 0.004, delay: 0.18 });
-      noise({ dur: 0.035, peak: 0.24, type: "highpass", f0: 2800, f1: 1100, a: 0.0004, prio: 2 });
+      tone({ f0: 1560, dur: 0.032, peak: 1.0, type: "square", a: 0.0002 });
+      tone({ f0: 2340, dur: 0.040, peak: 0.98, type: "square", a: 0.0002, delay: 0.024 });
+      tone({ f0: 3120, dur: 0.060, peak: 0.94, type: "triangle", a: 0.0004, delay: 0.052 });
+      tone({ f0: 3720, dur: 1.15, peak: 0.96, type: "sine", a: 0.0008, delay: 0.09 });
+      tone({ f0: 2480, dur: 0.82, peak: 0.64, type: "sine", a: 0.0012, delay: 0.12 });
+      tone({ f0: 1860, dur: 0.48, peak: 0.42, type: "triangle", a: 0.0016, delay: 0.15 });
+      noise({ dur: 0.022, peak: 0.72, type: "highpass", f0: 5600, f1: 1800, a: 0.00016, prio: 2 });
     },
     rwr(v = 0.2, f = 980) {
       if (!ctx || !sfxOn || held || ctx.state !== "running") return;
@@ -802,7 +811,7 @@ export function createAudio() {
     /** touchdown: tyre chirp + thud, then a rolling rumble */
     touchdown() { noise({ dur: 0.7, peak: 0.34, type: "highpass", f0: 2600, f1: 1400, a: 0.004, prio: 2 }); tone({ f0: 75, f1: 38, dur: 0.35, peak: 0.5, a: 0.002, prio: 2 }); noise({ dur: 2.6, peak: 0.12, type: "lowpass", f0: 260, f1: 90, a: 0.05 }); },
     /** b26: target-switch lever: crisp two-click detent + rising blip (its own unmistakable sound) */
-    tgtSwitch() { noise({ dur: 0.022, peak: 0.34, type: "bandpass", f0: 2100, q: 2.6, a: 0.0006, prio: 2 }); tone({ f0: 640, f1: 320, dur: 0.07, peak: 0.18, type: "square", a: 0.002, delay: 0.012, prio: 2 }); tone({ f0: 180, f1: 70, dur: 0.06, peak: 0.16, type: "sine", a: 0.001, prio: 2 }); },
+    tgtSwitch() { noise({ dur: 0.018, peak: 0.78, type: "bandpass", f0: 3200, q: 2.8, a: 0.00022, prio: 2 }); tone({ f0: 1280, f1: 520, dur: 0.062, peak: 0.52, type: "square", a: 0.0006, delay: 0.006, prio: 2 }); tone({ f0: 280, f1: 86, dur: 0.07, peak: 0.34, type: "sine", a: 0.0008, prio: 2 }); tone({ f0: 2140, dur: 0.036, peak: 0.38, type: "triangle", a: 0.0005, delay: 0.026, prio: 2 }); },
     /** ejection seat fire: sharp bang + rocket hiss */
     seatFire() { noise({ dur: 0.18, peak: 0.6, type: "lowpass", f0: 3000, f1: 300, a: 0.001, prio: 2 }); tone({ f0: 90, f1: 30, dur: 0.4, peak: 0.5, a: 0.001, prio: 2 }); noise({ dur: 1.1, peak: 0.25, type: "bandpass", f0: 1400, f1: 3200, q: 0.8, a: 0.04 }); },
     chuteOpen() { noise({ dur: 0.35, peak: 0.4, type: "bandpass", f0: 600, f1: 200, q: 0.7, a: 0.01, prio: 2 }); tone({ f0: 140, f1: 55, dur: 0.3, peak: 0.25, a: 0.004 }); },

@@ -26,9 +26,9 @@ function fireballTex() {
     grd.addColorStop(0.10, "rgba(255,236,170,0.96)");
     grd.addColorStop(0.22, "rgba(255,176,64,0.90)");
     grd.addColorStop(0.40, "rgba(255,92,28,0.78)");
-    grd.addColorStop(0.58, "rgba(196,28,16,0.52)");
-    grd.addColorStop(0.74, "rgba(72,28,22,0.22)");
-    grd.addColorStop(0.88, "rgba(28,22,20,0.08)");
+    grd.addColorStop(0.58, "rgba(214,92,36,0.42)");
+    grd.addColorStop(0.74, "rgba(168,112,72,0.16)");
+    grd.addColorStop(0.88, "rgba(186,164,140,0.05)");
     grd.addColorStop(1.00, "rgba(0,0,0,0)");
     g.fillStyle = grd;
     g.fillRect(0, 0, s, s);
@@ -69,16 +69,16 @@ function smokeTex() {
       const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.86;
       const rad = s * (0.16 + Math.random() * 0.16);
       const puff = g.createRadialGradient(x, y, rad * 0.08, x, y, rad);
-      const tone = 18 + Math.random() * 28;
-      puff.addColorStop(0, `rgba(${tone + 10},${tone + 6},${tone},${0.42 + Math.random() * 0.18})`);
-      puff.addColorStop(0.55, `rgba(${tone},${tone - 2},${tone - 4},${0.22})`);
+      const tone = 186 + Math.random() * 36;
+      puff.addColorStop(0, `rgba(${tone + 12},${tone + 6},${tone - 4},${0.42 + Math.random() * 0.16})`);
+      puff.addColorStop(0.55, `rgba(${tone},${tone - 2},${tone - 8},${0.20})`);
       puff.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = puff;
       g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
     }
     const rim = g.createRadialGradient(cx, cy, s * 0.18, cx, cy, s * 0.49);
     rim.addColorStop(0, "rgba(0,0,0,0)");
-    rim.addColorStop(0.72, "rgba(22,18,16,0.10)");
+    rim.addColorStop(0.72, "rgba(120,108,96,0.08)");
     rim.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = rim;
     g.fillRect(0, 0, s, s);
@@ -191,7 +191,7 @@ export function createCinemaFx(scene) {
       sparks.push({ m: sp, v: new THREE.Vector3(), spin: Math.random() * 8 });
     }
     const smokes = [];
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < 18; k++) {
       const sm = makeSprite(smokeMap, THREE.NormalBlending);
       g.add(sm);
       smokes.push(sm);
@@ -222,13 +222,13 @@ export function createCinemaFx(scene) {
 
   function spawnBoom(p, size = 18, big = 1, hold = false) {
     const b = pool.find((x) => !x.active) || pool[0];
-    b.active = true; b.hold = !!hold; b.t = hold ? 0.38 : 0; b.life = 5.4 + big * 0.9; b.size = size * (1.05 + big * 0.22);
+    b.active = true; b.hold = !!hold; b.t = hold ? 0.38 : 0; b.life = 6.6 + big * 1.1; b.size = size * (1.05 + big * 0.22);
     b.g.visible = true; b.g.position.copy(p);
     if (b.g.parent !== scene) scene.add(b.g);
     for (const s of b.sparks) {
-      s.v.set((Math.random() - 0.5) * size * 4.2, size * (0.6 + Math.random() * 2.4), (Math.random() - 0.5) * size * 4.2);
+      s.v.set((Math.random() - 0.5) * size * 2.4, size * (0.4 + Math.random() * 1.2), (Math.random() - 0.5) * size * 2.4);
       s.m.position.set(0, 0, 0);
-      s.m.visible = true;
+      s.m.visible = false;
     }
     for (let i = 0; i < b.puffs.length; i++) {
       const a = (i / b.puffs.length) * Math.PI * 2;
@@ -247,17 +247,17 @@ export function createCinemaFx(scene) {
       const flashK = Math.max(0, 1 - b.t / 0.16);
       const second = Math.max(0, 1 - Math.abs(b.t - 0.22) / 0.12);
       b.flash.scale.setScalar(s * (0.52 + (1 - flashK) * 0.38 + second * 0.22));
-      b.flash.material.opacity = Math.min(0.62, 0.48 * flashK + 0.22 * second);
+      b.flash.material.opacity = Math.min(0.42, 0.36 * flashK + 0.10 * second);
       b.flash.visible = flashK > 0.02 || second > 0.04;
       const coreK = Math.max(0, 1 - k * 1.22);
       b.core.scale.setScalar(s * (0.42 + k * 0.38));
-      b.core.material.opacity = 0.38 * Math.max(coreK, b.hold ? 0.48 : 0);
+      b.core.material.opacity = 0.48 * Math.max(coreK, b.hold ? 0.22 : 0);
       b.core.material.color.setHex(k < 0.18 ? 0xffe8c0 : k < 0.42 ? 0xffb060 : 0xff6a28);
       const fireK = Math.max(0, 1 - k * 1.02);
-      b.fire.scale.setScalar(s * (0.88 + k * 0.92));
-      b.fire.material.opacity = 0.58 * Math.max(fireK, b.hold ? 0.70 : 0);
-      b.fire2.scale.setScalar(s * (0.70 + k * 1.02));
-      b.fire2.material.opacity = 0.42 * Math.max(fireK * 0.9, b.hold ? 0.58 : 0);
+      b.fire.scale.setScalar(s * (0.92 + k * 0.70));
+      b.fire.material.opacity = 0.82 * Math.max(fireK, b.hold ? 0.20 : 0);
+      b.fire2.scale.setScalar(s * (0.50 + k * 0.86));
+      b.fire2.material.opacity = 0.40 * Math.max(fireK * 0.9, b.hold ? 0.18 : 0);
       b.fire2.material.rotation = b.t * 0.35;
       b.fire.material.rotation = -b.t * 0.22;
       for (let i = 0; i < b.puffs.length; i++) {
@@ -266,23 +266,32 @@ export function createCinemaFx(scene) {
         puff.position.addScaledVector(dir, dt * s * 0.55);
         puff.position.y += dt * s * 0.18;
         puff.scale.setScalar(s * (0.42 + pk * 0.78));
-        puff.material.opacity = 0.58 * Math.max(0, 1 - k * 1.05, b.hold ? 0.52 : 0);
-        puff.material.color.setHex(pk < 0.35 ? 0xffb050 : pk < 0.7 ? 0xff4a18 : 0x8a2014);
+        puff.material.opacity = 0.40 * Math.max(0, 1 - k * 1.05, b.hold ? 0.22 : 0);
+        puff.material.color.setHex(pk < 0.35 ? 0xffc070 : pk < 0.7 ? 0xff8a38 : 0xc4a078);
       }
       for (const sp of b.sparks) {
         sp.v.y -= 28 * dt;
         sp.m.position.addScaledVector(sp.v, dt);
-        sp.m.scale.setScalar(0.55 + Math.sin(b.t * 18 + sp.spin) * 0.18);
-        sp.m.material.opacity = Math.max(0, 0.92 * (1 - k * 1.2));
+        sp.m.scale.setScalar(0.18);
+        sp.m.material.opacity = 0;
+        sp.m.visible = false;
       }
       for (let i = 0; i < b.smokes.length; i++) {
         const sm = b.smokes[i];
-        const sk = Math.min(1, Math.max(0, (b.t - 0.10) / 1.6));
-        sm.position.set(((i % 3) - 1) * s * 0.28, s * (0.22 + sk * 3.1) + i * 0.55, ((i % 2) - 0.5) * s * 0.24);
-        sm.scale.setScalar(s * (0.72 + sk * 1.85));
-        sm.material.opacity = 0.82 * sk * (1 - k * 0.18);
-        sm.material.color.setHex(sk < 0.28 ? 0x5a4030 : 0x2a2622);
-        sm.material.rotation = b.t * (0.12 + i * 0.03);
+        const delay = 0.02 + (i % 9) * 0.038;
+        const sk = Math.min(1, Math.max(0, (b.t - delay) / 3.15));
+        const ease = sk * sk * (3 - 2 * sk);
+        const fade = Math.max(0, 1 - Math.max(0, b.t - 4.1) / 4.6);
+        const ang = i * 2.399 + b.t * (0.08 + (i % 5) * 0.012);
+        const column = i < 13;
+        const billow = 1 + 0.08 * Math.sin(b.t * 1.7 + i);
+        const spread = s * (column ? 0.08 + ease * (0.18 + (i % 4) * 0.045) : 0.16 + ease * (0.38 + (i % 3) * 0.07));
+        const rise = s * (column ? 0.06 + ease * (1.42 + i * 0.22) : 0.16 + ease * (1.10 + (i % 3) * 0.22));
+        sm.position.set(Math.cos(ang) * spread, rise, Math.sin(ang) * spread * 0.82);
+        sm.scale.setScalar(s * (column ? 0.38 + ease * 0.82 : 0.34 + ease * (0.68 + (i % 3) * 0.08)) * billow);
+        sm.material.opacity = (column ? 0.42 : 0.30) * Math.min(1, ease * 1.35) * fade;
+        sm.material.color.setHex(ease < 0.16 ? 0xf0e2cc : ease < 0.42 ? 0xd2bea4 : ease < 0.72 ? 0xb09a82 : 0x8a7a6a);
+        sm.material.rotation = b.t * (0.05 + i * 0.012) + i;
       }
       if (!b.hold && k >= 1) { b.active = false; b.g.visible = false; if (b.g.parent) b.g.parent.remove(b.g); }
     }

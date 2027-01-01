@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=216";
-import { createHud } from "./hud.js?v=216";
-import { createControls } from "./controls.js?v=216";
+import { createGame } from "./game.js?v=239";
+import { createHud } from "./hud.js?v=239";
+import { createControls } from "./controls.js?v=239";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=216";
+import { createAudio, trackFor } from "./audio.js?v=239";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
 import { readTod, writeTod } from "./tod93.js?v=204a";
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 116;
+const BUILD = 139;
 function verLabel(n) {
   const b = +n || 0;
   if (b >= 100) return "V 2." + String(b - 100).padStart(2, "0");
@@ -77,7 +77,7 @@ const IS_TOUCH = matchMedia("(pointer: coarse)").matches || /iPhone|iPad|iPod/.t
 window.__touchDev = IS_TOUCH;
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance", desynchronized: true });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
 } catch (e) {
   console.warn("webgl fallback", e);
   renderer = new THREE.WebGLRenderer({ canvas: canvas || undefined, antialias: false, alpha: false });
@@ -220,14 +220,14 @@ document.addEventListener("pointerdown", (e) => {
   try { audio.click(); } catch { /* iOS Safari */ }
   if (b.classList.contains("metal-btn")) { b.classList.add("pressed"); setTimeout(() => b.classList.remove("pressed"), 140); }
   const inGame = document.body.classList.contains("in-game");
-  const navish = !inGame && (b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.dataset.tod || b.dataset.set);
+  const navish = !inGame && (b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.dataset.tod || b.dataset.set);
   if (navish) snapNavBlack();
 }, { capture: true });
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("button");
   if (!b) return;
   const inGame = document.body.classList.contains("in-game");
-  const navish = !inGame && (b.id === "tap-fly" || b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.dataset.scene || b.dataset.craft || b.dataset.jet || b.dataset.set);
+  const navish = !inGame && (b.id === "btn-reroll" || b.id === "btn-settings" || b.id === "menu-back" || b.id === "menu-home" || b.id === "era-back" || b.id === "panel-close" || b.classList.contains("slink") || b.classList.contains("era-terrain") || b.classList.contains("era-card") || b.classList.contains("era-jet") || b.id === "era-prev" || b.id === "era-next" || b.dataset.scene || b.dataset.craft || b.dataset.jet || b.dataset.set);
   if (navish) setTimeout(fadeNavBlack, 280);
   else fadeNavBlack();
   setTimeout(syncMenuNav, 0);
@@ -465,6 +465,7 @@ async function launch(n, fromTap, sv) {
   document.body.classList.toggle("nv-on", nightOn);
   $("hud-world").textContent = runLabel(L.run);
   document.body.classList.remove("on-title"); document.body.classList.add("in-game", "gl-ready");
+  { const nb = $("nav-black"); if (nb) { nb.classList.remove("snap", "fade"); nb.style.opacity = "0"; nb.style.pointerEvents = "none"; } }
   try { hud.resize(); } catch { /* ignore */ }
   $("screen-title").classList.add("hidden");
   try { audio.playTrack("techno", { seed: L.run?.seed }); } catch (e) { console.warn("launch audio", e); }

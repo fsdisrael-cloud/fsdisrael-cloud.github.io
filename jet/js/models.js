@@ -247,7 +247,7 @@ function volFlameMat(kind) {
 const PAL = {
   player: { lo: 0x12161c, hi: 0x1c232c, wing: 0x161c24, dark: 0x0c1014, glass: 0x1a2830, glow: 0x2a333c, burn: [0x3d8cff, 0xff9a28, 0x7ec8ff] },
   ally: { lo: 0x22302b, hi: 0x93a89c, wing: 0x56695f, dark: 0x0e1613, glass: 0x7acfa0, glow: 0x3dd98b, burn: [0x3dffb0, 0xb8ffe0, 0xeafff6] },
-  enemy: { lo: 0x1c1f23, hi: 0x5a5148, wing: 0x3a3836, dark: 0x0d0f11, glass: 0xd8503c, glow: 0xff4030, burn: [0xff3a1a, 0xff9a40, 0xffe0b0], shape: 2, wingSpan: 1.08 },
+  enemy: { lo: 0x6a2420, hi: 0xc45a48, wing: 0x8a322c, dark: 0x2a1210, glass: 0xff6a4a, glow: 0xff4030, burn: [0xff3a1a, 0xff9a40, 0xffe0b0], shape: 2, wingSpan: 1.08 },
 };
 const jetGeo = {};
 // planforms (right wing, x outwards): [rootX, rootLE, rootTE, tipX, tipLE, tipTE, thickRoot, thickTip, dropTip]
@@ -691,12 +691,12 @@ function buildJet(kind, vk = "", variant = null) {
     },
     bodyMeshes: body0, setGear, gearK: () => gearK, gearLen: 2.15,
     ctl(c) {
-      const response = c.dt != null ? 1 - Math.exp(-Math.max(0, c.dt) * 14) : 0.62;
+      const response = c.dt != null ? 1 - Math.exp(-Math.max(0, c.dt) * 10.6) : 0.42;
       const L = (o, key, v) => { if (!Number.isFinite(v)) v = 0; if (!Number.isFinite(o.rotation[key])) o.rotation[key] = 0; o.rotation[key] += (v - o.rotation[key]) * response; };
-      for (const [o, sd] of stabs) L(o, "x", -c.pitch * 1.45 - sd * c.roll * 0.7);
-      for (const [o, sd] of flps) L(o, "x", -sd * (c.roll || 0) * 1.05 + (c.flap || 0) * 1.0);
-      for (const [o, sd] of ails) L(o, "x", -sd * (c.roll || 0) * 1.65 + (c.flap || 0) * 0.32 - (pal.tailless ? (c.pitch || 0) * 1.15 : 0));
-      for (const o of ruds) L(o, "y", -c.yaw * 1.2 + c.roll * 0.55);
+      for (const [o, sd] of stabs) L(o, "x", -c.pitch * 1.62 - sd * c.roll * 0.82);
+      for (const [o, sd] of flps) L(o, "x", -sd * (c.roll || 0) * 1.18 + (c.flap || 0) * 1.0);
+      for (const [o, sd] of ails) L(o, "x", -sd * (c.roll || 0) * 1.82 + (c.flap || 0) * 0.32 - (pal.tailless ? (c.pitch || 0) * 1.22 : 0));
+      for (const o of ruds) L(o, "y", -c.yaw * 1.35 + c.roll * 0.62);
       if (brake) { L(brake, "x", -c.brake * 1.25); if (brake.userData.bp && kind === "player") brake.userData.bp.visible = (c.brake || 0) > 0.05 || Math.abs(brake.rotation.x) > 0.06; }   // b67: show only while deployed
       for (const o of petalsL) o.scale.setScalar(1 + c.burn * 0.16);
     },
@@ -748,8 +748,8 @@ export function setCockpitMode(plane, on) {
 }
 export function createEnemyJet(vk = "red", variant = null) {
   const g = buildJet("enemy", vk, variant);
-  const beacon = new THREE.Mesh(G.sphereLo, new THREE.MeshBasicMaterial({ color: 0xc81818, fog: false }));
-  beacon.position.set(0, 3.4, 5.6); beacon.scale.setScalar(0.26);
+  const beacon = new THREE.Mesh(G.sphereLo, new THREE.MeshBasicMaterial({ color: 0xff2a22, fog: false, toneMapped: false }));
+  beacon.position.set(0, 2.2, 1.4); beacon.scale.setScalar(0.55);
   g.add(beacon);
   g.userData.beacon = beacon;
   return g;

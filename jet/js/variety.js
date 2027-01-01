@@ -64,10 +64,10 @@ export const JET_TYPES = {
   a12: { name: "A-12 Archangel", lo: 0x0b0c0f, hi: 0x2c3036, wing: 0x14161a, glow: 0x7ad8ff, shape: 1, long: true, tailless: true },
 };
 export const FOE_TYPES = {
-  red: { name: "MiG red", lo: 0x2a1418, hi: 0x7a3a40, wing: 0x4a2a30, glass: 0xff5a4a, glow: 0xff4030, shape: 1 },
-  camo: { name: "Camo fighter", lo: 0x2c3a22, hi: 0x6c7c4c, wing: 0x44532f, glass: 0xffa040, glow: 0xff7a30, shape: 2 },
-  black: { name: "Black bat", lo: 0x0a0a0e, hi: 0x30323c, wing: 0x1a1c22, glass: 0xff2a2a, glow: 0xff2a2a, shape: 0 },
-  sand: { name: "Desert raider", lo: 0x5a4a30, hi: 0xa28c5c, wing: 0x7a6640, glass: 0xff5a30, glow: 0xff6a30, shape: 1 },
+  red: { name: "MiG red", lo: 0x8a2824, hi: 0xe06050, wing: 0xb03830, glass: 0xff6a4a, glow: 0xff4030, shape: 1 },
+  camo: { name: "Camo fighter", lo: 0x4a6234, hi: 0x8aaa58, wing: 0x5e7a3c, glass: 0xffa040, glow: 0xff7a30, shape: 2 },
+  black: { name: "Black bat", lo: 0x3a3034, hi: 0x8a6a62, wing: 0x5a4040, glass: 0xff3a2a, glow: 0xff2a2a, shape: 0 },
+  sand: { name: "Desert raider", lo: 0x8a6a3c, hi: 0xd2b878, wing: 0xa88850, glass: 0xff5a30, glow: 0xff6a30, shape: 1 },
 };
 export const TARGET_STYLES = ["army", "desert", "arctic", "navy"];
 
