@@ -1209,6 +1209,57 @@ html.portrait #view-play.jam-mode #btn-jam { min-width: 32px; }
   min-height: 44px;
   height: 44px;
 }
+.studio-modes {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex: none;
+}
+.studio-modes button {
+  min-height: 44px;
+  min-width: 52px;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 1px solid #c5ced8;
+  background: linear-gradient(180deg, #2a3038, #12151a);
+  color: #f4f7fb;
+  font: 800 10px/44px "Avenir Next", "Segoe UI", sans-serif;
+}
+#view-play .top-band.slim-top { overflow: hidden; }
+#view-play .play-title { display: none; }
+.studio-modes button.on, .studio-modes button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ff4d5c, #9a0d1c);
+  border-color: #ffd0d4;
+  color: #fff;
+}
+.fret-grid545 {
+  position: absolute;
+  left: 8px;
+  top: 108px;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: repeat(5, 44px);
+  gap: 4px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid #c5ced8;
+  background: rgba(8,10,14,.88);
+}
+.fret-grid545 button {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid #8d98a6;
+  background: #171b21;
+  color: #f4f7fb;
+  font: 800 12px/1 "Avenir Next", "Segoe UI", sans-serif;
+}
+.fret-grid545 button small { display: block; font-size: 8px; color: #c5ced8; }
+.fret-grid545 button.target {
+  background: linear-gradient(180deg, #ff4d5c, #9a0d1c);
+  border-color: #ffd0d4;
+  box-shadow: 0 0 10px rgba(225,6,28,.55);
+}
 #view-play .score-rails > #btn-gear33,
 #view-play .gear33 {
   width: 44px !important;

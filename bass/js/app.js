@@ -118,6 +118,9 @@
   let chartFallbackAt = 0;
   let chartFallbackBase = 0;
   let chartHold = null;
+  let coachHoldT = null;
+  let coachArmedKey = "";
+  let studioMode = "play";
   let markDrag = null;
   let clockOverride = null;
   let freeTime = 0;
@@ -1561,9 +1564,64 @@
   }
   function noteScore() {
     const audio = audioClock();
-    const chart = XBassScore.scoreTime(audio - latency(), state.noteOffset);
+    let chart = XBassScore.scoreTime(audio - latency(), state.noteOffset);
+    if (studioMode === "coach" && coachHoldT != null) chart = Math.min(chart, coachHoldT);
     window.__xbassSync = { audio: audio, chart: chart, delta: +(chart - audio).toFixed(4) };
     return chart;
+  }
+  function paintStudioModes() {
+    document.querySelectorAll("#studio-modes [data-studio]").forEach((btn) => {
+      btn.classList.toggle("on", btn.dataset.studio === studioMode);
+    });
+    const gridBtn = $("btn-grid545");
+    const grid = $("fret-grid545");
+    if (gridBtn && grid) gridBtn.setAttribute("aria-pressed", grid.hidden ? "false" : "true");
+  }
+  function setStudioMode(mode) {
+    studioMode = mode || "play";
+    coachHoldT = null;
+    if (studioMode === "jam") {
+      startJam();
+      paintStudioModes();
+      return;
+    }
+    if (state.jam50) {
+      state.jam50 = false;
+      const playView = $("view-play");
+      if (playView) playView.classList.remove("jam-mode");
+    }
+    paintStudioModes();
+    const pill = $("live-pill");
+    if (pill && studioMode === "listen") pill.textContent = "LISTEN · watch the hands";
+    if (pill && studioMode === "coach") pill.textContent = "COACH · tap the highlighted fret";
+    if (pill && studioMode === "play") pill.textContent = "PLAY · tap on the beat";
+  }
+  function paintFretGrid(note) {
+    const grid = $("fret-grid545");
+    if (!grid || grid.hidden) return;
+    const names = window.XBassStrings37 ? XBassStrings37.names() : ["E", "A", "D", "G"];
+    const open = window.XBassStrings37 ? XBassStrings37.midi() : [28, 33, 38, 43];
+    const pitch = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+    if (!grid.dataset.ready) {
+      grid.replaceChildren();
+      for (let s = names.length - 1; s >= 0; s--) {
+        for (let f = 0; f <= 4; f++) {
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.dataset.string = String(s);
+          cell.dataset.fret = String(f);
+          cell.innerHTML = "<b></b><small>" + names[s] + f + "</small>";
+          grid.appendChild(cell);
+        }
+      }
+      grid.dataset.ready = "1";
+    }
+    [...grid.children].forEach((cell) => {
+      const s = +cell.dataset.string, f = +cell.dataset.fret;
+      cell.querySelector("b").textContent = pitch[(open[s] + f) % 12];
+      const on = note && !note.rest && (note.string | 0) === s && (note.fret | 0) === f;
+      cell.classList.toggle("target", !!on);
+    });
   }
   function firstBeatT() { return state.track && state.track.length ? state.track[0].t : 0; }
   function lyricScore() {
@@ -2016,7 +2074,11 @@
     window.__xbassLastTap = { string: h.string, fret: h.fret, midi: midi, tech: tech, t: prac.t };
     const livePlay = mediaPlaying || freeRun || chartFallback;
     if (livePlay && !state.jam50) {
-      judgeLiveTap(h.string, h.fret);
+      if (studioMode !== "listen") judgeLiveTap(h.string, h.fret);
+      if (studioMode === "coach") {
+        const cur = noteAt(noteScore());
+        if (cur && !cur.rest && (cur.string | 0) === (h.string | 0) && (cur.fret | 0) === (h.fret | 0)) coachHoldT = null;
+      }
       return;
     }
     if (prac.t > prac.until + 0.5) prac.notes = [];
@@ -2164,7 +2226,17 @@
     }
     synthTick(noteT, live);
     drumTick(noteT, live);
-    if (live && !state.jam50) judgeMisses(noteT);
+    if (studioMode === "coach" && live && note && !note.rest) {
+      if (note.key !== coachArmedKey) {
+        coachArmedKey = note.key;
+        coachHoldT = noteT;
+      }
+    } else if (studioMode !== "coach") {
+      coachHoldT = null;
+      coachArmedKey = "";
+    }
+    paintFretGrid(note);
+    if (live && !state.jam50 && studioMode === "play") judgeMisses(noteT);
     if (live && !state.jam50 && !seekHold && chartEndT() > 1 && noteT > chartEndT() + 1.6 && (rhythm.hits + rhythm.misses) > 0) showGrade();
     if (window.XBassStage33 && !live && prac.until > 0 && prac.t < prac.until + 1.2) { practiceFrame(dt); }
     else if (window.XBassStage33) {
@@ -4192,6 +4264,34 @@
     $("btn-play").addEventListener("click", togglePlay);
     if ($("intro-next")) $("intro-next").addEventListener("click", advanceIntro);
     if ($("grade-close")) $("grade-close").addEventListener("click", hideGrade);
+    document.querySelectorAll("#studio-modes [data-studio]").forEach((btn) => {
+      btn.addEventListener("click", () => setStudioMode(btn.dataset.studio));
+    });
+    if ($("btn-grid545")) $("btn-grid545").addEventListener("click", () => {
+      const grid = $("fret-grid545");
+      if (!grid) return;
+      grid.hidden = !grid.hidden;
+      paintStudioModes();
+      paintFretGrid(noteAt(noteScore()));
+    });
+    if ($("fret-grid545")) $("fret-grid545").addEventListener("click", (e) => {
+      const cell = e.target.closest("button");
+      if (!cell || !window.XBassStage33) return;
+      const string = +cell.dataset.string, fret = +cell.dataset.fret;
+      const cv = $("stage-cv");
+      if (!cv) return;
+      const r = cv.getBoundingClientRect();
+      for (let y = r.top + r.height * 0.42; y < r.bottom - 2; y += 3) {
+        for (let x = r.left + 4; x < r.right - 4; x += 5) {
+          const h = XBassStage33.hit(x, y);
+          if (h && h.panel === "bot" && (h.string | 0) === string && (h.fret | 0) === fret) {
+            practiceTap({ clientX: x, clientY: y });
+            return;
+          }
+        }
+      }
+    });
+    paintStudioModes();
     $("btn-back").addEventListener("click", () => seekBy(-10));
     $("btn-fwd").addEventListener("click", () => seekBy(10));
     document.documentElement.style.setProperty("--ph", PLAYHEAD + "px");

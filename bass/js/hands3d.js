@@ -958,10 +958,10 @@
       scene = new THREE.Scene();
       camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
       camera.position.set(0, 0, 400);
-      scene.add(new THREE.AmbientLight(0xffe6d8, 0.08));
-      const hemi = new THREE.HemisphereLight(0xfff4ea, 0x2a221e, 0.14);
+      scene.add(new THREE.AmbientLight(0xffe6d8, 0.16));
+      const hemi = new THREE.HemisphereLight(0xfff4ea, 0x2a221e, 0.24);
       scene.add(hemi);
-      keyLight = new THREE.DirectionalLight(0xfff4ea, 2.08);
+      keyLight = new THREE.DirectionalLight(0xfff1e6, 2.42);
       keyLight.position.set(-240, 210, 260);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(2048, 2048);
@@ -975,7 +975,7 @@
       keyLight.shadow.normalBias = 0.035;
       keyLight.shadow.radius = 4.5;
       scene.add(keyLight);
-      const fill = new THREE.DirectionalLight(0xffd2be, 0.34);
+      const fill = new THREE.DirectionalLight(0xffd2be, 0.48);
       fill.position.set(170, 20, 150);
       scene.add(fill);
       const rim = new THREE.DirectionalLight(0xffe4d4, 1.42);
@@ -1013,8 +1013,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.4.4"),
-      loader.loadAsync("assets/hands/right.glb?v=5.4.4")
+      loader.loadAsync("assets/hands/left.glb?v=5.4.5"),
+      loader.loadAsync("assets/hands/right.glb?v=5.4.5")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -5069,7 +5069,7 @@
     tex.colorSpace = THREE.SRGBColorSpace;
     applyEnvironment(tex, 0.72);
     tex.dispose();
-    fetch("assets/env/studio_sky_1k.hdr?v=5.4.4").then((r) => r.arrayBuffer()).then((buf) => {
+    fetch("assets/env/studio_sky_1k.hdr?v=5.4.5").then((r) => r.arrayBuffer()).then((buf) => {
       const hdr = parseRadianceHdr(buf);
       applyEnvironment(hdr, 0.78);
       hdr.dispose();
