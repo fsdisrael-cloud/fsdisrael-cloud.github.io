@@ -884,6 +884,7 @@
     state.lyricSynced = true;
   }
   function playLibrary(song) {
+    resetRhythm();
     state.jam50 = false;
     const playView = $("view-play"); if (playView) playView.classList.remove("jam-mode");
     paintJamDrums();
@@ -1553,6 +1554,7 @@
     return XBassScore.scoreTime(mediaTime() - latency(), off);
   }
   function seekTo(sec, soft) {
+    if (!soft) resetRhythm();
     const dest = Math.max(0, sec);
     seekHold = { t: dest, at: performance.now() };
     const now = performance.now();
@@ -1820,6 +1822,84 @@
     const live = $("now-live");
     if (live && !(mediaPlaying || freeRun || chartFallback)) live.textContent = "TAP " + label;
   }
+  const rhythm = { score: 0, combo: 0, best: 0, hits: 0, misses: 0, judged: {}, last: "", coach: true };
+  const HIT_PERFECT = 0.07;
+  const HIT_GREAT = 0.11;
+  const HIT_GOOD = 0.17;
+  function rhythmKey(n) { return (n.t || 0).toFixed(3) + ":" + (n.string | 0) + ":" + (n.fret | 0); }
+  function paintRhythm(judge) {
+    const hud = $("rhythm-hud");
+    if (!hud) return;
+    hud.hidden = false;
+    const scoreEl = $("rhythm-score"), comboEl = $("rhythm-combo"), judgeEl = $("rhythm-judge");
+    if (scoreEl) scoreEl.textContent = String(rhythm.score);
+    if (comboEl) comboEl.textContent = "COMBO " + rhythm.combo;
+    if (judgeEl) {
+      judgeEl.textContent = judge || "";
+      judgeEl.dataset.judge = judge || "";
+    }
+    window.__xbassRhythm = { score: rhythm.score, combo: rhythm.combo, best: rhythm.best, hits: rhythm.hits, misses: rhythm.misses, last: rhythm.last };
+  }
+  function resetRhythm() {
+    rhythm.score = 0; rhythm.combo = 0; rhythm.best = 0; rhythm.hits = 0; rhythm.misses = 0;
+    rhythm.judged = {}; rhythm.last = ""; rhythm.coach = true;
+    paintRhythm("");
+  }
+  function judgeLiveTap(string, fret) {
+    const t = noteScore();
+    const notes = soundedNotes();
+    let best = null, bestAbs = 1e9;
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      if (!n || n.rest) continue;
+      if ((n.string | 0) !== (string | 0) || (n.fret | 0) !== (fret | 0)) continue;
+      const key = rhythmKey(n);
+      if (rhythm.judged[key]) continue;
+      const dt = Math.abs((n.t || 0) - t);
+      if (dt < bestAbs) { bestAbs = dt; best = n; }
+    }
+    let judge = "MISS";
+    if (best && bestAbs <= HIT_PERFECT) judge = "PERFECT";
+    else if (best && bestAbs <= HIT_GREAT) judge = "GREAT";
+    else if (best && bestAbs <= HIT_GOOD) judge = "GOOD";
+    if (best && judge !== "MISS") rhythm.judged[rhythmKey(best)] = judge;
+    if (judge === "MISS") {
+      rhythm.combo = 0;
+      rhythm.misses++;
+    } else {
+      rhythm.combo++;
+      rhythm.best = Math.max(rhythm.best, rhythm.combo);
+      rhythm.hits++;
+      rhythm.score += (judge === "PERFECT" ? 100 : judge === "GREAT" ? 80 : 60) + Math.min(40, rhythm.combo);
+      rhythm.coach = false;
+    }
+    rhythm.last = judge;
+    paintRhythm(judge);
+    const pill = $("live-pill");
+    if (pill && judge !== "MISS") pill.textContent = judge + " · COMBO " + rhythm.combo;
+  }
+  function judgeMisses(noteT) {
+    const notes = soundedNotes();
+    let missed = false;
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      if (!n || n.rest) continue;
+      if ((n.t || 0) > noteT - HIT_GOOD) continue;
+      if ((n.t || 0) < noteT - 1.2) continue;
+      const key = rhythmKey(n);
+      if (rhythm.judged[key]) continue;
+      rhythm.judged[key] = "MISS";
+      rhythm.combo = 0;
+      rhythm.misses++;
+      rhythm.last = "MISS";
+      missed = true;
+    }
+    if (missed) paintRhythm("MISS");
+    else if (rhythm.coach) {
+      const pill = $("live-pill");
+      if (pill && noteT < 8) pill.textContent = "TAP THE FRET ON THE BEAT";
+    }
+  }
   function practiceTap(e) {
     if (!window.XBassStage33 || !XBassStage33.hit) return;
     const h = XBassStage33.hit(e.clientX, e.clientY); if (!h) return;
@@ -1841,7 +1921,10 @@
     showFretReadout(h.string, h.fret, midi);
     window.__xbassLastTap = { string: h.string, fret: h.fret, midi: midi, tech: tech, t: prac.t };
     const livePlay = mediaPlaying || freeRun || chartFallback;
-    if (livePlay && !state.jam50) return;   // during song playback a tap sounds the note and lights the fret
+    if (livePlay && !state.jam50) {
+      judgeLiveTap(h.string, h.fret);
+      return;
+    }
     if (prac.t > prac.until + 0.5) prac.notes = [];
     prac.notes = prac.notes.filter((n) => n.t > prac.t - 2.5);
     prac.notes.push({ t: prac.t + lead, string: h.string - off, fret: h.fret, midi: midi, key: "p" + Math.round(prac.t * 1000) });
@@ -1919,7 +2002,8 @@
     el.dataset.t = noteT.toFixed(3);
     const pill = $("live-pill");
     if (pill) {
-      pill.textContent = (lyric ? lyric + " • " : "") + pitch;
+      if (rhythm.coach && noteT < 8) pill.textContent = "TAP THE FRET ON THE BEAT";
+      else pill.textContent = (lyric ? lyric + " • " : "") + pitch;
     }
     const badge = $("note-badge");
     if (badge) {
@@ -1987,6 +2071,7 @@
     }
     synthTick(noteT, live);
     drumTick(noteT, live);
+    if (live && !state.jam50) judgeMisses(noteT);
     if (window.XBassStage33 && !live && prac.until > 0 && prac.t < prac.until + 1.2) { practiceFrame(dt); }
     else if (window.XBassStage33) {
       const all = soundedNotes();
@@ -2419,6 +2504,7 @@
       if (mediaEl) { try { mediaEl.volume = v; } catch (e) {} }
     },
     playing: function () { return chartFallback || (state.source ? mediaPlaying : freeRun); },
+    rhythm: function () { return window.__xbassRhythm || null; },
     rerender: function () { const el = $("note-strip"); if (el) el.dataset.key = ""; },
     setTrack: function (notes, orig) {
       vis.shape = null; vis.left = null; vis.rh = null; vis.key = ""; vis.rY = null; vis.pf = "index"; vis.lastPluck = null;
@@ -3002,7 +3088,8 @@
         const tx = svg("text", { x: x.toFixed(1), y: (y + 5).toFixed(1), "text-anchor": "middle", fill: i === curIdx ? NOW : INK, "font-size": 16, "font-weight": 800 });
         tx.textContent = String(n.fret); root.appendChild(tx);
       }
-      root.appendChild(svg("line", { class: "playhead", x1: PLAYHEAD, y1: 1, x2: PLAYHEAD, y2: h - 1, stroke: NOW, "stroke-width": 2 }));
+      root.appendChild(svg("rect", { class: "hit-zone", x: PLAYHEAD - 10, y: 1, width: 20, height: h - 2, fill: "rgba(225,6,28,.16)" }));
+      root.appendChild(svg("line", { class: "playhead", x1: PLAYHEAD, y1: 1, x2: PLAYHEAD, y2: h - 1, stroke: NOW, "stroke-width": 2.4 }));
       return;
     }
     const rawFrame = state.staffFrame || grooveFrame();
@@ -3128,7 +3215,8 @@
       const mark = svg("text", { x: 6, y: (yFor(-1)).toFixed(1), "font-size": Math.max(9, step * 1.6), fill: INK, "font-weight": 800, "font-family": "Georgia, serif" });
       mark.textContent = frame.shift >= 14 ? "15" : "8"; root.appendChild(mark);
     }
-    root.appendChild(svg("line", { class: "playhead", x1: PLAYHEAD, y1: 1, x2: PLAYHEAD, y2: h - 1, stroke: NOW, "stroke-width": 2 }));
+    root.appendChild(svg("rect", { class: "hit-zone", x: PLAYHEAD - 10, y: 1, width: 20, height: h - 2, fill: "rgba(225,6,28,.16)" }));
+    root.appendChild(svg("line", { class: "playhead", x1: PLAYHEAD, y1: 1, x2: PLAYHEAD, y2: h - 1, stroke: NOW, "stroke-width": 2.4 }));
     root.appendChild(svg("path", { d: "M" + (PLAYHEAD - 5) + ",0 L" + (PLAYHEAD + 5) + ",0 L" + PLAYHEAD + ",7 Z", fill: NOW }));
   }
   function renderLyricStrip(score) {

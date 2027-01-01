@@ -260,7 +260,7 @@
     }
 
     const amp = (tech === "slap" ? 0.62 : tech === "pick" ? 0.54 : 0.50) * vel;
-    const atk = tech === "slap" || tech === "pop" ? 0.0009 : tech === "pick" ? 0.0014 : 0.011;
+    const atk = tech === "slap" || tech === "pop" ? 0.0009 : tech === "pick" ? 0.0014 : 0.0032;
     g.gain.setValueAtTime(0, t0);
     g.gain.linearRampToValueAtTime(amp, t0 + atk);
     g.gain.setTargetAtTime(amp * (tech === "slap" ? 0.42 : tech === "pick" ? 0.52 : 0.7), t0 + atk, tech === "slap" ? 0.028 : tech === "pick" ? 0.04 : 0.07);
@@ -273,7 +273,7 @@
     bp.frequency.value = tech === "pick" ? 4600 + 1800 * lowK : tech === "slap" || tech === "pop" ? 2400 + 1200 * lowK : 480 + 260 * lowK;
     bp.Q.value = tech === "slap" ? 0.55 : tech === "pick" ? 2.4 : 0.9;
     const ng = ac.createGain();
-    const nPeak = (tech === "slap" || tech === "pop" ? 0.46 : tech === "pick" ? 0.38 : 0.07) * vel;
+    const nPeak = (tech === "slap" || tech === "pop" ? 0.46 : tech === "pick" ? 0.38 : 0.16) * vel;
     ng.gain.setValueAtTime(nPeak, t0);
     ng.gain.exponentialRampToValueAtTime(0.0001, t0 + (tech === "slap" ? 0.046 : tech === "pick" ? 0.016 : 0.042));
     nz.connect(bp); bp.connect(ng); ng.connect(bassBus);

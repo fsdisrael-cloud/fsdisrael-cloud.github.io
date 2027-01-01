@@ -1013,8 +1013,8 @@
     loading = true;
     const loader = new GLTFLoader();
     Promise.all([
-      loader.loadAsync("assets/hands/left.glb?v=5.4.2"),
-      loader.loadAsync("assets/hands/right.glb?v=5.4.2")
+      loader.loadAsync("assets/hands/left.glb?v=5.4.3"),
+      loader.loadAsync("assets/hands/right.glb?v=5.4.3")
     ]).then((pair) => {
       left = { root: pair[0].scene, bones: null, sign: 1 };
       right = { root: pair[1].scene, bones: null, sign: -1 };
@@ -5069,7 +5069,7 @@
     tex.colorSpace = THREE.SRGBColorSpace;
     applyEnvironment(tex, 0.72);
     tex.dispose();
-    fetch("assets/env/studio_sky_1k.hdr?v=5.4.2").then((r) => r.arrayBuffer()).then((buf) => {
+    fetch("assets/env/studio_sky_1k.hdr?v=5.4.3").then((r) => r.arrayBuffer()).then((buf) => {
       const hdr = parseRadianceHdr(buf);
       applyEnvironment(hdr, 0.78);
       hdr.dispose();
