@@ -222,7 +222,7 @@ export function createCinemaFx(scene) {
 
   function spawnBoom(p, size = 18, big = 1, hold = false) {
     const b = pool.find((x) => !x.active) || pool[0];
-    b.active = true; b.hold = !!hold; b.t = hold ? 0.38 : 0; b.life = 2.45 + big * 0.42; b.size = size * (1.05 + big * 0.22);
+    b.active = true; b.hold = !!hold; b.t = hold ? 0.38 : 0; b.life = 5.4 + big * 0.9; b.size = size * (1.05 + big * 0.22);
     b.g.visible = true; b.g.position.copy(p);
     if (b.g.parent !== scene) scene.add(b.g);
     for (const s of b.sparks) {
@@ -247,17 +247,17 @@ export function createCinemaFx(scene) {
       const flashK = Math.max(0, 1 - b.t / 0.16);
       const second = Math.max(0, 1 - Math.abs(b.t - 0.22) / 0.12);
       b.flash.scale.setScalar(s * (0.52 + (1 - flashK) * 0.38 + second * 0.22));
-      b.flash.material.opacity = Math.min(1, 0.92 * flashK + 0.55 * second);
+      b.flash.material.opacity = Math.min(0.62, 0.48 * flashK + 0.22 * second);
       b.flash.visible = flashK > 0.02 || second > 0.04;
       const coreK = Math.max(0, 1 - k * 1.22);
-      b.core.scale.setScalar(s * (0.54 + k * 0.52));
-      b.core.material.opacity = 0.94 * Math.max(coreK, b.hold ? 0.74 : 0);
-      b.core.material.color.setHex(k < 0.18 ? 0xfff8e8 : k < 0.42 ? 0xffc070 : 0xff7a30);
+      b.core.scale.setScalar(s * (0.42 + k * 0.38));
+      b.core.material.opacity = 0.38 * Math.max(coreK, b.hold ? 0.48 : 0);
+      b.core.material.color.setHex(k < 0.18 ? 0xffe8c0 : k < 0.42 ? 0xffb060 : 0xff6a28);
       const fireK = Math.max(0, 1 - k * 1.02);
-      b.fire.scale.setScalar(s * (1.08 + k * 1.12));
-      b.fire.material.opacity = 0.98 * Math.max(fireK, b.hold ? 0.90 : 0);
-      b.fire2.scale.setScalar(s * (0.88 + k * 1.28));
-      b.fire2.material.opacity = 0.84 * Math.max(fireK * 0.9, b.hold ? 0.76 : 0);
+      b.fire.scale.setScalar(s * (0.88 + k * 0.92));
+      b.fire.material.opacity = 0.58 * Math.max(fireK, b.hold ? 0.70 : 0);
+      b.fire2.scale.setScalar(s * (0.70 + k * 1.02));
+      b.fire2.material.opacity = 0.42 * Math.max(fireK * 0.9, b.hold ? 0.58 : 0);
       b.fire2.material.rotation = b.t * 0.35;
       b.fire.material.rotation = -b.t * 0.22;
       for (let i = 0; i < b.puffs.length; i++) {
@@ -266,7 +266,7 @@ export function createCinemaFx(scene) {
         puff.position.addScaledVector(dir, dt * s * 0.55);
         puff.position.y += dt * s * 0.18;
         puff.scale.setScalar(s * (0.42 + pk * 0.78));
-        puff.material.opacity = 0.78 * Math.max(0, 1 - k * 1.05, b.hold ? 0.70 : 0);
+        puff.material.opacity = 0.58 * Math.max(0, 1 - k * 1.05, b.hold ? 0.52 : 0);
         puff.material.color.setHex(pk < 0.35 ? 0xffb050 : pk < 0.7 ? 0xff4a18 : 0x8a2014);
       }
       for (const sp of b.sparks) {
@@ -278,9 +278,10 @@ export function createCinemaFx(scene) {
       for (let i = 0; i < b.smokes.length; i++) {
         const sm = b.smokes[i];
         const sk = Math.min(1, Math.max(0, (b.t - 0.10) / 1.6));
-        sm.position.set(((i % 3) - 1) * s * 0.22, s * (0.18 + sk * 2.2) + i * 0.35, ((i % 2) - 0.5) * s * 0.20);
-        sm.scale.setScalar(s * (0.62 + sk * 1.35));
-        sm.material.opacity = 0.74 * sk * (1 - k * 0.42);
+        sm.position.set(((i % 3) - 1) * s * 0.28, s * (0.22 + sk * 3.1) + i * 0.55, ((i % 2) - 0.5) * s * 0.24);
+        sm.scale.setScalar(s * (0.72 + sk * 1.85));
+        sm.material.opacity = 0.82 * sk * (1 - k * 0.18);
+        sm.material.color.setHex(sk < 0.28 ? 0x5a4030 : 0x2a2622);
         sm.material.rotation = b.t * (0.12 + i * 0.03);
       }
       if (!b.hold && k >= 1) { b.active = false; b.g.visible = false; if (b.g.parent) b.g.parent.remove(b.g); }

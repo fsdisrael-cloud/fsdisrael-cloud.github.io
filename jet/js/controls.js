@@ -9,7 +9,7 @@
 //  - HEAD-LOOK: swipe anywhere else (not on the stick / buttons) = only the pilot's view/camera turns, never the flight path.
 //    Releasing eases the view back to forward.
 //  - Desktop: arrows/WASD, space = guns, F = missile, B = bomb, shift = boost, V = camera.
-import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=208";
+import { mountStickRig, mountThrottle, paintHotas } from "./hotas.js?v=216";
 const D2R = Math.PI / 180;
 
 /** Linear through the first 30% of the throw, then a ramp to full rate. Same curve for tilt. */
@@ -18,7 +18,7 @@ export function expoAxis(v) {
   if (a <= dz) return 0;
   const n = (a - dz) / (1 - dz);
   // Fine aim in the first third of the throw, then a smooth ramp to full rate.
-  const out = 0.38 * n + 0.22 * n * n + 0.40 * n * n * n;
+  const out = 0.40 * n + 0.24 * n * n + 0.36 * n * n * n;
   return Math.sign(v) * Math.min(1, out);
 }
 
@@ -332,6 +332,8 @@ export function createControls() {
     const bUp = root.querySelector('[data-w="tgt-up"]'), bDn = root.querySelector('[data-w="tgt-dn"]');
     if (bUp) bindTP(bUp, { down(e, id) { tgtEdge = -1; press(bUp, true); say("tgt"); }, up(e, id) { press(bUp, false); } });
     if (bDn) bindTP(bDn, { down(e, id) { tgtEdge = 1; press(bDn, true); say("tgt"); }, up(e, id) { press(bDn, false); } });
+    const bTgt = document.getElementById("btn-tgt");
+    if (bTgt) bindTP(bTgt, { down(e, id) { halt(e); tgtEdge = 1; press(bTgt, true); say("tgt"); }, up(e, id) { halt(e); press(bTgt, false); } });
     for (const b of [bGun, bMsl, bBomb, bUp, bDn]) b && b.addEventListener("contextmenu", (e) => e.preventDefault());
     // b26 BOMB-BUTTON FIX: (1) a touch that lands just OUTSIDE a button's art (fat thumbs, rotated layouts) still counts: hit-test every touch against
     // slightly inflated button rectangles; (2) held flags are cleared when the page loses focus / a touch is cancelled, so nothing sticks or goes dead.
@@ -418,7 +420,7 @@ export function createControls() {
     const p = Math.max(-1, Math.min(1, expoAxis(tp) + expoAxis(jp) + kp));
     const r = Math.max(-1, Math.min(1, expoAxis(tr) + expoAxis(jr) + kr));
     const drive = Math.max(Math.abs(p), Math.abs(r));
-    const k = 1 - Math.exp(-dt * (28 + drive * drive * 54));
+    const k = 1 - Math.exp(-dt * (42 + drive * drive * 64));
     stick.pitch = finite(stick.pitch) + (finite(p) - finite(stick.pitch)) * k;
     stick.roll = finite(stick.roll) + (finite(r) - finite(stick.roll)) * k;
     stick.pitch = Math.max(-1, Math.min(1, finite(stick.pitch)));

@@ -691,7 +691,7 @@ function buildJet(kind, vk = "", variant = null) {
     },
     bodyMeshes: body0, setGear, gearK: () => gearK, gearLen: 2.15,
     ctl(c) {
-      const response = c.dt != null ? 1 - Math.exp(-Math.max(0, c.dt) * 10) : 0.55;
+      const response = c.dt != null ? 1 - Math.exp(-Math.max(0, c.dt) * 14) : 0.62;
       const L = (o, key, v) => { if (!Number.isFinite(v)) v = 0; if (!Number.isFinite(o.rotation[key])) o.rotation[key] = 0; o.rotation[key] += (v - o.rotation[key]) * response; };
       for (const [o, sd] of stabs) L(o, "x", -c.pitch * 1.45 - sd * c.roll * 0.7);
       for (const [o, sd] of flps) L(o, "x", -sd * (c.roll || 0) * 1.05 + (c.flap || 0) * 1.0);
@@ -1041,16 +1041,16 @@ export function createRocket(color = 0xe6e9ec, tip = 0x2b3036) {
 }
 
 export function createBomb() {
-  const geo = cached("bomb39", () => {
+  const geo = cached("bomb213", () => {
     const b = new PartBuilder();
-    b.add(G.capsule, 0x8a9096, { rot: [PI / 2, 0, 0], scale: [0.28, 0.85, 0.28] });
-    b.add(G.cone, 0x9aa0a6, { pos: [0, 0, -1.15], rot: [-PI / 2, 0, 0], scale: [0.28, 0.55, 0.28] });
-    b.add(G.cyl, 0xf0c21a, { pos: [0, 0, -0.72], rot: [PI / 2, 0, 0], scale: [0.3, 0.16, 0.3] });
-    for (const r of [0, PI / 2]) b.add(G.box, 0x5c636a, { pos: [0, 0, 0.95], rot: [0, 0, r], scale: [0.7, 0.035, 0.28] });
+    b.add(G.capsule, 0x3f4a32, { rot: [PI / 2, 0, 0], scale: [0.52, 1.28, 0.52] });
+    b.add(G.cone, 0x2a3224, { pos: [0, 0, -1.52], rot: [-PI / 2, 0, 0], scale: [0.52, 0.82, 0.52] });
+    b.add(G.cyl, 0xffd24a, { pos: [0, 0, -0.82], rot: [PI / 2, 0, 0], scale: [0.58, 0.28, 0.58] });
+    for (const r of [0, PI / 2]) b.add(G.box, 0xf2ead0, { pos: [0, 0, 1.26], rot: [0, 0, r], scale: [1.42, 0.08, 0.52] });
     return b.build();
   });
   const g = toonModel(geo, { outlineScale: 0.7, detail: { kind: "panel", s: 1.2, k: 0.8 } });
-  g.scale.setScalar(1.8);
+  g.scale.setScalar(1.0);
   return g;
 }
 

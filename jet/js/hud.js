@@ -77,15 +77,76 @@ export function createHud() {
     if (t.kind === "ship" || t.kind === "sub") return "#bd6aff";
     return "#ff9c35";
   }
-  /** Thin corner ticks on the single locked / locking target. No boxes, no diamonds. */
+  /** Ace Combat / Metalstorm lock: a modest circle and bracket shrink onto the contact, then snap red. */
   function lockReticle(x, y, inner, k, locked, color, elapsed) {
     const kk = Math.max(0, Math.min(1, k));
-    const pulse = locked ? 1 + 0.03 * Math.sin((elapsed || 0) * 7.2) : 1;
-    const r = (Math.max(18, inner * 1.18) + (locked ? 0 : (1 - kk) * 18)) * pulse;
+    const pulse = locked ? 1 + 0.04 * Math.sin((elapsed || 0) * 9.2) : 1;
+    const open = locked ? 0 : (1 - kk);
+    const r = (Math.max(16, inner) + open * 22) * pulse;
     ctx.save();
-    ctx.lineCap = "round";
+    ctx.lineCap = "square";
     ctx.lineJoin = "miter";
-    hbracket(x, y, r, color, locked ? 1.45 : 1.15);
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 4, 0, Math.PI * 2);
+    ctx.lineWidth = 4.4;
+    ctx.strokeStyle = "rgba(0,0,0,0.72)";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, r + 4, 0, Math.PI * 2);
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = locked ? 0.96 : 0.62 + 0.34 * kk;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    hbracket(x, y, r, color, locked ? 3.2 : 2.6);
+    if (!locked) {
+      ctx.beginPath();
+      ctx.arc(x, y, r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * kk);
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y);
+      ctx.moveTo(x, y - 7); ctx.lineTo(x, y + 7);
+      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawLockOverlay(s) {
+    const cam = s.camera, P = s.player;
+    const tg = (s.lockTarget && s.lockTarget.alive) ? s.lockTarget : ((s.lockCand && s.lockCand.alive) ? s.lockCand : null);
+    if (!tg || !cam || !P) return;
+    const pr = project(tg.pos, cam);
+    const lockedNow = !!(s.lockTarget && s.lockTarget.alive && tg === s.lockTarget);
+    const kNow = lockedNow ? 1 : Math.min(1, (s.lockTime || 0) / Math.max(0.2, s.lockNeed || 0.72));
+    const dist = tg.pos.distanceTo(P.pos);
+    const inner = Math.max(16, Math.min(26, 1400 / Math.max(dist, 1) + 12));
+    let x = pr.x, y = pr.y;
+    const padX = 28, padTop = H > W ? 118 : 84, padBot = H > W ? 156 : 84;
+    const onScreen = pr.on && !pr.behind && pr.x > 8 && pr.x < W - 8 && pr.y > 8 && pr.y < H - 8;
+    if (!onScreen) {
+      const cx = W / 2, cy = H / 2;
+      let ang = Math.atan2(pr.y - cy, pr.x - cx);
+      if (pr.behind) ang += Math.PI;
+      x = cx + Math.cos(ang) * (W * 0.5 - padX);
+      y = cy + Math.sin(ang) * (H * 0.5 - 70);
+      x = Math.max(padX, Math.min(W - padX, x));
+      y = Math.max(padTop, Math.min(H - padBot, y));
+    }
+    lockReticle(x, y, inner, kNow, lockedNow, lockedNow ? "#ff2a2a" : "#ffb52e", s.elapsed || performance.now() / 1000);
+    const tag = `${lockedNow ? "LOCK" : "LOCKING"} ${Math.round(dist)}M`;
+    ctx.save();
+    ctx.font = '800 12px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(0,0,0,0.88)";
+    ctx.strokeText(tag, x, y + (lockedNow ? 24 : 28 + (1 - kNow) * 10));
+    ctx.fillStyle = lockedNow ? "#ffd0c4" : "#ffe2a8";
+    ctx.fillText(tag, x, y + (lockedNow ? 24 : 28 + (1 - kNow) * 10));
     ctx.restore();
   }
   function threatPip(x, y, ang, col) {
@@ -162,12 +223,7 @@ export function createHud() {
     hline(ax + gap, ay, ax + arm, ay, bore, locked ? 1.9 : 1.55);
     hline(ax, ay - arm, ax, ay - gap, bore, locked ? 1.9 : 1.55);
     hline(ax, ay + gap, ax, ay + arm, bore, locked ? 1.9 : 1.55);
-    const lockHud = s.lockTarget?.alive ? s.lockTarget : (s.lockCand?.alive ? s.lockCand : null);
-    if (lockHud) {
-      const ld = Math.round(lockHud.pos.distanceTo(s.player.pos));
-      const nm = lockHud.heli ? "CHOPPER" : String(lockHud.kind || "TGT").toUpperCase();
-      label(ax, ay + 22 * sc, `${locked ? "LOCK" : "LOCKING"}: ${nm} ${ld}M`, locked ? "#ffb08a" : "#f3d9a4", 9);
-    }
+    // Lock range and name live on the shrinking target bracket, not on the gun bore.
     if (s.viewMode === "cockpit") {
       const pitch = (P.pitch || 0) * 180 / Math.PI;
       const bank = P.bank || 0;
@@ -196,24 +252,7 @@ export function createHud() {
         ctx.restore();
       }
     }
-    if (locked) {
-      const tg = s.lockTarget;
-      const pr = tg ? project(tg.pos, cam) : null;
-      if (pr?.on) {
-        lockReticle(pr.x, pr.y, 18 * sc, 1, true, "#ff3b3b", s.elapsed || 0);
-        if (tg.vel) {
-          _hr.copy(tg.pos).addScaledVector(tg.vel, Math.min(1.1, tg.pos.distanceTo(P.pos) / Math.max(180, P.speed || 180)));
-          const pip = project(_hr, cam);
-          if (pip.on) {
-            ctx.save();
-            ctx.strokeStyle = locked ? "#ff3b3b" : "#ffb52e";
-            ctx.lineWidth = 1.4;
-            ctx.beginPath(); ctx.arc(pip.x, pip.y, 5.4 * sc, 0, Math.PI * 2); ctx.stroke();
-            ctx.restore();
-          }
-        }
-      }
-    }
+    // lock bracket is drawn last so it stays visible over the rest of the HUD
 
     // delicate emerald compass + SCORE, kept below the iPhone status bar / Dynamic Island
     const hdg = (((-P.yaw * 180 / Math.PI) % 360) + 360) % 360;
@@ -343,13 +382,6 @@ export function createHud() {
         const air = t.kind === "jet" || t.kind === "boss" || t.kind === "bossweapon";
         if (t === s.lockTarget || t === s.lockCand) {
           const locked = t === s.lockTarget;
-          const k = locked ? 1 : Math.min(1, (s.lockTime || 0) / 0.12);
-          const R = Math.max(18, Math.min(38, 2200 / Math.max(d, 1) * (t.radius / 8) + 12));
-          const col = locked ? "#ff3b3b" : "#ffb52e";
-          const self = project(s.player.pos, cam);
-          const overJet = self.on && Math.hypot(pr.x - self.x, pr.y - self.y) < (W > H ? 54 : 46);
-          if (!overJet) lockReticle(pr.x, pr.y, R, k, locked, col, s.elapsed || 0);
-          if (!overJet && d < 900) label(pr.x, pr.y + R + 12, Math.round(d) + "M", col, 11, true);
           if (false && !overJet && (locked || k > 0.35) && ch.on) {
             ctx.save();
             const dx = pr.x - ch.x, dy = pr.y - ch.y, len = Math.hypot(dx, dy) || 1;
@@ -508,6 +540,7 @@ export function createHud() {
       }
     }
 
+    try { drawLockOverlay(s); } catch { /* lock overlay must never break the frame */ }
     domT -= dt;
     if (domT <= 0) { domT = 0.12; updateDom(s); }
     radarT -= dt; sweep += dt * 2.6;

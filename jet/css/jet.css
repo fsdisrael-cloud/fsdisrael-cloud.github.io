@@ -4603,7 +4603,20 @@ body.in-game .btn-fire {
 body.in-game .btn-fire.pressed { transform: scale(.94); filter: brightness(.92); }
 body.in-game .radar-wrap { top: calc(env(safe-area-inset-top) + 54px) !important; }
 body.in-game .top-center { top: calc(env(safe-area-inset-top) + 52px) !important; }
-body.on-title .btn-fire { display: none !important; }
+body.on-title .btn-fire, body.on-title .btn-tgt { display: none !important; }
+body.in-game .btn-tgt {
+  position: fixed; z-index: 64;
+  left: calc(env(safe-area-inset-left) + 204px);
+  right: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 78px);
+  width: 78px; height: 44px; border-radius: 12px;
+  border: 2px solid #ffd27a; color: #fff4d2;
+  background: linear-gradient(180deg, #3a4658, #171d26 70%, #0c1016);
+  box-shadow: 0 5px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.28);
+  font: 800 12px/1 "Fredoka", system-ui, sans-serif; letter-spacing: .1em;
+  pointer-events: auto; touch-action: none;
+}
+body.in-game .btn-tgt.pressed { transform: scale(.94); filter: brightness(.92); }
 @media (orientation: portrait) {
   body.in-game .weapons .wbtn,
   body.in-game .weapons .orb,

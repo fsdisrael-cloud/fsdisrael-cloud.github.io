@@ -1,10 +1,10 @@
 // Jet - app shell. One opening screen, then straight into play. No settings, no options.
 import * as THREE from "three";
-import { createGame } from "./game.js?v=208";
-import { createHud } from "./hud.js?v=208";
-import { createControls } from "./controls.js?v=208";
+import { createGame } from "./game.js?v=216";
+import { createHud } from "./hud.js?v=216";
+import { createControls } from "./controls.js?v=216";
 import { runLabel, PLANETS, JET_TYPES, saveScene, loadScene, titleRun, TITLE_ART, TITLE_JETS } from "./variety.js?v=73";
-import { createAudio, trackFor } from "./audio.js?v=208";
+import { createAudio, trackFor } from "./audio.js?v=216";
 import { createHaptics } from "./haptics.js?v=48";
 import { createRain2D } from "./rain2d.js?v=93a";
 import { readTod, writeTod } from "./tod93.js?v=204a";
@@ -42,7 +42,7 @@ try {
   }
   document.documentElement.style.setProperty("--bronze", `url(${brn.toDataURL("image/png")})`);
 } catch (e) { /* plain gradients if canvas is unavailable */ }
-const BUILD = 108;
+const BUILD = 116;
 function verLabel(n) {
   const b = +n || 0;
   if (b >= 100) return "V 2." + String(b - 100).padStart(2, "0");
@@ -736,7 +736,7 @@ let liveLoad = false, previewOn = false, saveT = 0, last = performance.now(), fp
 const hudCv = document.getElementById("hud-canvas");
 const rainCv = $("rain-canopy"), rain2d = createRain2D(rainCv); let lastKc = 0, inCloudS = false;
 // b23: one-time hint the first time each control is used
-const HINTS = { stick: "Drag the stick: a small push = gentle turn, a full push = hard turn", gun: "Hold GUN to shoot. Let go to stop", missile: "MISSILE: tap to fire at the locked target", bomb: "BOMB: drops on the orange TGT marker. Fly over the target", tgt: "TGT arrows pick the next ground target. You can also tap a target" };
+const HINTS = { stick: "Drag the stick: a small push = gentle turn, a full push = hard turn", gun: "Hold GUN to shoot. Let go to stop", missile: "MISSILE: tap to fire at the locked target", bomb: "BOMB: drops on the orange TGT marker. Fly over the target", tgt: "SWITCH picks the next target. You can also tap a target" };
 let hintsSeen = {}; try { hintsSeen = JSON.parse(localStorage.getItem("jet-hints") || "{}") || {}; } catch { /* ignore */ }
 let hintTO = 0;
 window.addEventListener("jet-ctl", (e) => {
