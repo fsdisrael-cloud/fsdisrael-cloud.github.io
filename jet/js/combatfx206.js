@@ -71,7 +71,7 @@ void main() {
     mv = modelViewMatrix * vec4(iA, 1.0);
     float depth = max(0.0, -mv.z);
     float size = iP.x;
-    if (kind < 0.5) size = max(size, depth * 0.0060);
+    if (kind < 0.5) size = max(size, depth * 0.0092);
     else size = max(size, depth * (kind > 2.5 && kind < 3.5 ? 0.0 : 0.0045));
     float ang = kind < 0.5 ? iP.z * 6.283185 + iC.w * 0.32 : (kind > 2.5 && kind < 3.5 ? iP.z : iP.z * 6.283185);
     vec2 q = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * position.xy;
@@ -105,7 +105,7 @@ void main() {
   float erosion = clamp(age / 5.5, 0.0, 1.0);
   body *= smoothstep(0.10 + erosion * 0.32, 0.50 + erosion * 0.30, billow + body * 0.48);
   body *= 1.0 - smoothstep(0.78, 1.0, length(uv));
-  float nearFade = smoothstep(12.0, 38.0, vDepth);
+  float nearFade = smoothstep(8.0, 28.0, vDepth);
   float a = clamp(body * vP.y * nearFade, 0.0, 0.94);
   if (a < 0.003) discard;
 
@@ -253,14 +253,14 @@ export function createCombatFx(scene) {
     const swirl = enemy ? 0.65 : 1;
     const light = Math.random();
     const color = light < 0.50 ? 0xf4f2ed : light < 0.82 ? 0xd5d5d2 : 0xaaaeb0;
-    spawn(true, x + Math.cos(ph) * 0.08, y + Math.sin(ph) * 0.08, z,
-      0.18 + Math.cos(ph) * 0.32 * swirl + rand(-0.18, 0.18),
-      rand(0.12, 0.48),
-      0.10 + Math.sin(ph) * 0.32 * swirl + rand(-0.18, 0.18),
-      (enemy ? 0.85 : 1.15) * rand(0.94, 1.08),
-      (enemy ? 12 : 28) * rand(0.94, 1.08),
-      (enemy ? 7.2 : 9.6) * rand(0.94, 1.08),
-      enemy ? 0.11 : rand(0.09, 0.15), color, 0, 0.06, -0.015);
+    spawn(true, x + Math.cos(ph) * 0.22, y + Math.sin(ph) * 0.22, z,
+      0.22 + Math.cos(ph) * 0.38 * swirl + rand(-0.14, 0.14),
+      rand(0.34, 0.92),
+      0.14 + Math.sin(ph) * 0.38 * swirl + rand(-0.14, 0.14),
+      (enemy ? 0.55 : 0.78) * rand(0.94, 1.08),
+      (enemy ? 2.6 : 4.4) * rand(0.94, 1.08),
+      (enemy ? 1.85 : 2.55) * rand(0.94, 1.08),
+      enemy ? 0.18 : rand(0.28, 0.40), color, 0, 0.08, -0.02);
   }
 
   function launch(r) {
@@ -272,7 +272,7 @@ export function createCombatFx(scene) {
     for (let i = 0; i < 5; i++) {
       spawn(true, r.p.x + rand(-0.5,0.5), r.p.y + rand(-0.4,0.4), r.p.z + rand(-0.5,0.5),
         rand(-3,3), rand(0.2,2.2), rand(-3,3),
-        rand(0.8,1.3), rand(3.0,4.8), rand(0.8,1.4), 0.42, 0xe5e3dd, 0, 1.8, -0.2);
+        rand(0.45,0.72), rand(1.6,2.4), rand(0.85,1.35), 0.16, 0xe8e6e0, 0, 1.4, -0.15);
     }
     spawn(false, r.p.x, r.p.y, r.p.z, 0, 0, 0, 2.4, 3.4, 0.12, 0.95, 0xffc078, 1);
   }
@@ -286,7 +286,8 @@ export function createCombatFx(scene) {
     const d = from.distanceTo(to);
     if (d > 400) { from.copy(to); return; }
     const age = r.age || 0;
-    const spacing = enemy ? 3.4 : (age < 0.7 ? 1.35 : age < 1.6 ? 1.85 : 2.4);
+    // Soft overlapping smoke puffs plus the ribbon: expand, then fade.
+    const spacing = enemy ? 4.2 : 2.8;
     let carry = (r.fxCarry || 0) + d;
     if (d > 0.0001) {
       let used = spacing - (r.fxCarry || 0);
@@ -350,7 +351,7 @@ export function createCombatFx(scene) {
       spawn(true,p.x+rand(-0.3,0.3)*s,p.y+rand(-0.1,0.3)*s,p.z+rand(-0.3,0.3)*s,
         rand(-0.6,0.6)*s,rand(0.25,0.8)*s,rand(-0.6,0.6)*s,
         s*rand(0.30,0.45),s*rand(1.0,1.45),rand(2.2,3.6),0.52,
-        i%3===0?0x4b4845:i%3===1?0x77736e:0x99958e,0,1.25,-1.2);
+        i%3===0?0xd8c8b0:i%3===1?0xe4d6c4:0xeee4d6,0,1.25,-1.2);
     }
   }
 
@@ -409,11 +410,11 @@ export function createCombatFx(scene) {
           tmp2.copy(r.p).addScaledVector(tmp,-1.8);
           const custom=pass===0 && source.style && source.style.kind!=="std";
           col.setHex(custom?source.style.fx:pass===1?0xff7b35:0xffa044);
-          const base=pass===0?2.8:2.3;
-          put(gb,tmp2.x,tmp2.y,tmp2.z,0,0,0,Math.max(base,d*0.0075)*flick,0.88,0.2,1,col.r,col.g,col.b,0);
-          const tailLen=pass===0?9.5:5.5;
+          const base=pass===0?2.4:1.15;
+          put(gb,tmp2.x,tmp2.y,tmp2.z,0,0,0,Math.max(base,d*(pass===0?0.0062:0.0034))*flick,pass===0?0.82:0.55,0.2,1,col.r,col.g,col.b,0);
+          const tailLen=pass===0?8.2:2.6;
           const tx=tmp2.x-tmp.x*tailLen,ty=tmp2.y-tmp.y*tailLen,tz=tmp2.z-tmp.z*tailLen;
-          put(gb,tmp2.x,tmp2.y,tmp2.z,tx,ty,tz,pass===0?1.25:0.8,0.95,0,2,col.r,col.g,col.b,0);
+          put(gb,tmp2.x,tmp2.y,tmp2.z,tx,ty,tz,pass===0?1.05:0.42,pass===0?0.88:0.48,0,2,col.r,col.g,col.b,0);
         }
       }
       const custom=source.style && source.style.kind!=="std";

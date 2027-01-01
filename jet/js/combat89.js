@@ -35,17 +35,9 @@ export function tickJetSignature(t, scene, elapsed, puff) {
     ab.scale.set(k, 1.25 + k * 0.5, k);
     ab.material.opacity = 0.82 + 0.18 * k;
   }
-  if (puff && (t.ct89 = (t.ct89 || 0) - 0.016) <= 0) {
-    t.ct89 = 0.08;
-    const back = new THREE.Vector3(0, 0.15, 8.4).applyEuler(t.obj.rotation).add(t.pos);
-    puff(back, new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6, 3.2), 1.1, 6.4, 3.4, 0xe8eef4);
-    const tipL = new THREE.Vector3(-5.4, 0, 2.2).applyEuler(t.obj.rotation).add(t.pos);
-    const tipR = new THREE.Vector3(5.4, 0, 2.2).applyEuler(t.obj.rotation).add(t.pos);
-    puff(tipL, null, 0.7, 4.2, 2.6, 0xf4f8ff);
-    puff(tipR, null, 0.7, 4.2, 2.6, 0xf4f8ff);
-    if (t.hp < (t.maxHp || 4) * 0.55) {
-      puff(t.pos.clone().add(new THREE.Vector3(0, 1, 2)), new THREE.Vector3(0, 6, 0), 2.6, 11, 2.4, 0x1a1a1c);
-    }
+  if (puff && t.hp < (t.maxHp || 4) * 0.55 && (t.ct89 = (t.ct89 || 0) - 0.016) <= 0) {
+    t.ct89 = 0.12;
+    puff(t.pos.clone().add(new THREE.Vector3(0, 1, 2)), new THREE.Vector3(0, 6, 0), 2.2, 8.4, 2.2, 0xc4b49a);
   }
 }
 

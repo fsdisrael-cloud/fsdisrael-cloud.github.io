@@ -1,4 +1,4 @@
-// V 2.16: readable atomic mushroom — flash, rising fireball, light stem, billowing cap.
+// V 2.39: atomic mushroom — flash, rising fireball, billowing stem, cauliflower anvil.
 import * as THREE from "three";
 
 function canvasTex(draw, size = 256) {
@@ -15,71 +15,97 @@ function canvasTex(draw, size = 256) {
   return t;
 }
 
-function radialPuff(stops) {
+function hash(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+function noise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
+}
+function fbm(x, y) {
+  let v = 0, a = 0.5, f = 1;
+  for (let i = 0; i < 5; i++) {
+    v += a * noise(x * f, y * f);
+    f *= 2.07;
+    a *= 0.5;
+  }
+  return v;
+}
+
+function cloudTex(rgb) {
+  return canvasTex((g, s) => {
+    const img = g.createImageData(s, s);
+    const cx = (s - 1) * 0.5, cy = (s - 1) * 0.5;
+    for (let y = 0; y < s; y++) {
+      for (let x = 0; x < s; x++) {
+        const nx = (x - cx) / cx, ny = (y - cy) / cy;
+        const r = Math.hypot(nx, ny);
+        const n = fbm(x * 0.055 + 3.1, y * 0.055 + 1.7);
+        const n2 = fbm(x * 0.13 + 8.2, y * 0.13 + 4.4);
+        const edge = 0.52 + n * 0.34;
+        const fall = Math.max(0, 1 - r / edge);
+        const a = Math.pow(fall, 1.18) * (0.72 + n2 * 0.28);
+        const shade = 0.78 + n * 0.30;
+        const i = (y * s + x) * 4;
+        img.data[i] = Math.min(255, rgb[0] * shade);
+        img.data[i + 1] = Math.min(255, rgb[1] * shade);
+        img.data[i + 2] = Math.min(255, rgb[2] * shade);
+        img.data[i + 3] = Math.round(Math.min(1, a) * 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }, 160);
+}
+
+function fireTex() {
   return canvasTex((g, s) => {
     const cx = s * 0.5, cy = s * 0.5;
-    g.clearRect(0, 0, s, s);
-    const grd = g.createRadialGradient(cx, cy, s * 0.02, cx, cy, s * 0.49);
-    for (const [t, col] of stops) grd.addColorStop(t, col);
+    const grd = g.createRadialGradient(cx, cy, s * 0.02, cx, cy, s * 0.48);
+    grd.addColorStop(0.00, "rgba(255,252,230,1)");
+    grd.addColorStop(0.16, "rgba(255,214,110,0.92)");
+    grd.addColorStop(0.38, "rgba(255,128,36,0.62)");
+    grd.addColorStop(0.64, "rgba(180,62,18,0.22)");
+    grd.addColorStop(1.00, "rgba(0,0,0,0)");
     g.fillStyle = grd;
     g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
-      const r = s * (0.05 + Math.random() * 0.22);
-      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.9;
-      const rad = s * (0.08 + Math.random() * 0.13);
-      const puff = g.createRadialGradient(x, y, rad * 0.05, x, y, rad);
-      puff.addColorStop(0, stops[Math.min(2, stops.length - 1)][1]);
+    for (let i = 0; i < 28; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * s * 0.22;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      const rad = 8 + Math.random() * 16;
+      const puff = g.createRadialGradient(x, y, 0, x, y, rad);
+      puff.addColorStop(0, `rgba(255,${150 + Math.random() * 70 | 0},40,0.22)`);
       puff.addColorStop(1, "rgba(0,0,0,0)");
-      g.globalAlpha = 0.22;
       g.fillStyle = puff;
       g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
-      g.globalAlpha = 1;
     }
-  });
+  }, 128);
+}
+
+function flashTex() {
+  return canvasTex((g, s) => {
+    const cx = s * 0.5, cy = s * 0.5;
+    const grd = g.createRadialGradient(cx, cy, s * 0.02, cx, cy, s * 0.48);
+    grd.addColorStop(0.00, "rgba(255,255,248,1)");
+    grd.addColorStop(0.18, "rgba(255,236,170,0.88)");
+    grd.addColorStop(0.42, "rgba(255,168,64,0.32)");
+    grd.addColorStop(0.72, "rgba(255,96,28,0.06)");
+    grd.addColorStop(1.00, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+  }, 128);
 }
 
 const TEX = {
-  flash: radialPuff([
-    [0.00, "rgba(255,255,245,1)"],
-    [0.16, "rgba(255,236,170,0.88)"],
-    [0.38, "rgba(255,186,72,0.38)"],
-    [0.68, "rgba(255,120,32,0.08)"],
-    [1.00, "rgba(0,0,0,0)"],
-  ]),
-  fire: radialPuff([
-    [0.00, "rgba(255,248,210,0.96)"],
-    [0.14, "rgba(255,196,72,0.88)"],
-    [0.34, "rgba(255,112,28,0.7)"],
-    [0.56, "rgba(196,36,16,0.38)"],
-    [0.78, "rgba(72,22,16,0.12)"],
-    [1.00, "rgba(0,0,0,0)"],
-  ]),
-  ember: radialPuff([
-    [0.00, "rgba(255,220,120,0.92)"],
-    [0.28, "rgba(255,128,36,0.55)"],
-    [0.62, "rgba(180,48,16,0.14)"],
-    [1.00, "rgba(0,0,0,0)"],
-  ]),
-  smoke: radialPuff([
-    [0.00, "rgba(78,68,58,0.88)"],
-    [0.28, "rgba(52,46,40,0.74)"],
-    [0.58, "rgba(36,32,28,0.42)"],
-    [0.82, "rgba(24,22,20,0.14)"],
-    [1.00, "rgba(0,0,0,0)"],
-  ]),
-  ash: radialPuff([
-    [0.00, "rgba(214,200,178,0.92)"],
-    [0.32, "rgba(156,140,120,0.78)"],
-    [0.64, "rgba(86,76,66,0.38)"],
-    [1.00, "rgba(0,0,0,0)"],
-  ]),
-  dust: radialPuff([
-    [0.00, "rgba(232,196,132,0.5)"],
-    [0.32, "rgba(186,132,72,0.24)"],
-    [0.68, "rgba(110,82,52,0.08)"],
-    [1.00, "rgba(0,0,0,0)"],
-  ]),
+  flash: flashTex(),
+  fire: fireTex(),
+  cream: cloudTex([246, 238, 226]),
+  ash: cloudTex([196, 176, 152]),
+  soot: cloudTex([78, 64, 52]),
+  dust: cloudTex([186, 148, 102]),
 };
 
 function spriteMat(map, hex, op, additive = false) {
@@ -109,8 +135,7 @@ function shockMat(hex, op) {
       varying vec2 vUv;
       void main(){
         float radial = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));
-        float ang = 0.86 + 0.14 * sin(vUv.x * 48.0);
-        float a = radial * ang * uOpacity;
+        float a = radial * uOpacity;
         gl_FragColor = vec4(uColor, a);
       }`,
   });
@@ -124,6 +149,11 @@ export function createMoabFx(scene) {
     s.scale.set(scale, scale, 1);
     s.position.set(x, y, z);
     s.userData.baseOp = mat.opacity;
+    s.userData.baseScale = scale;
+    s.userData.phase = Math.random() * Math.PI * 2;
+    s.userData.ox = x;
+    s.userData.oy = y;
+    s.userData.oz = z;
     parent.add(s);
     return s;
   }
@@ -131,93 +161,73 @@ export function createMoabFx(scene) {
   function detonate(pos, groundY) {
     const root = new THREE.Group();
     root.position.set(pos.x, groundY, pos.z);
-    root.scale.setScalar(1);
     scene.add(root);
 
-    const flash = puff(root, spriteMat(TEX.flash, 0xfff4c8, 0.82, true), 48, 0, 12, 0);
+    const flash = puff(root, spriteMat(TEX.flash, 0xfff4c8, 0.9, true), 78, 0, 22, 0);
     const groundFlash = new THREE.Mesh(
-      new THREE.CircleGeometry(28, 48).rotateX(-Math.PI / 2),
+      new THREE.CircleGeometry(42, 40).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
-        map: TEX.flash, color: 0xfff1c0, transparent: true, opacity: 0.62,
+        map: TEX.flash, color: 0xfff1c0, transparent: true, opacity: 0.78,
         blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide,
       })
     );
     groundFlash.position.y = 1.1;
     root.add(groundFlash);
 
-    const shock = new THREE.Mesh(new THREE.RingGeometry(14, 28, 72).rotateX(-Math.PI / 2), shockMat(0xffe7a0, 0.7));
-    shock.position.y = 1.35;
+    const shock = new THREE.Mesh(new THREE.RingGeometry(16, 38, 64).rotateX(-Math.PI / 2), shockMat(0xffe7a0, 0.7));
+    shock.position.y = 1.4;
     root.add(shock);
-    const shock2 = new THREE.Mesh(new THREE.RingGeometry(8, 20, 64).rotateX(-Math.PI / 2), shockMat(0xffb060, 0.42));
-    shock2.position.y = 1.7;
+    const shock2 = new THREE.Mesh(new THREE.RingGeometry(10, 26, 56).rotateX(-Math.PI / 2), shockMat(0xffb060, 0.42));
+    shock2.position.y = 1.8;
     root.add(shock2);
-    const dustRing = new THREE.Mesh(new THREE.RingGeometry(10, 34, 64).rotateX(-Math.PI / 2), shockMat(0xd8b07a, 0.32));
-    dustRing.position.y = 2.1;
-    root.add(dustRing);
 
-    const fireball = new THREE.Group();
-    root.add(fireball);
     const fireBits = [];
-    fireBits.push(puff(fireball, spriteMat(TEX.fire, 0xffc060, 0.82, true), 38, 0, 16, 0));
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      fireBits.push(puff(fireball, spriteMat(TEX.fire, i % 2 ? 0xff7a28 : 0xff4a18, 0.64, true), 22 + (i % 3) * 3, Math.cos(a) * 8, 14 + (i % 3) * 2.2, Math.sin(a) * 8));
-    }
-
-    const stem = new THREE.Group();
-    root.add(stem);
-    const stemBits = [];
-    const emberBits = [];
-    for (let i = 0; i < 16; i++) {
-      const y = 6 + i * 7.4;
-      const rad = 9.5 + (i % 3) * 1.1;
-      const tone = i < 5 ? 0xd2a070 : i < 10 ? 0xc4b09a : 0xb8aa9a;
-      stemBits.push(puff(stem, spriteMat(TEX.ash, tone, 0.62, false), rad * 2.05, (Math.random() - 0.5) * 1.1, y, (Math.random() - 0.5) * 1.1));
-      if (i < 7) emberBits.push(puff(stem, spriteMat(TEX.ember, 0xff9a40, 0.48, true), 8 + (i % 3) * 1.6, (Math.random() - 0.5) * 1.6, y + 1, (Math.random() - 0.5) * 1.6));
-    }
-
-    const cap = new THREE.Group();
-    cap.position.y = 38;
-    root.add(cap);
-    const capBits = [];
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
-      capBits.push(puff(cap, spriteMat(TEX.smoke, 0x6a5c50, 0.7, false), 24, Math.cos(a) * 26, -12, Math.sin(a) * 26));
+      const rad = 4 + (i % 4) * 3.4;
+      fireBits.push(puff(root, spriteMat(TEX.fire, i % 2 ? 0xffc070 : 0xff8a32, 0.82, true), 32 + (i % 3) * 8, Math.cos(a) * rad, 18 + (i % 5) * 3.6, Math.sin(a) * rad));
     }
-    for (let ring = 0; ring < 3; ring++) {
-      const n = 12 + ring * 4;
-      const r = 16 + ring * 18;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + ring * 0.16;
-        const y = ring === 0 ? 8 : ring === 1 ? 2 : -4;
-        const hot = ring === 0 && i % 4 === 0;
-        capBits.push(puff(
-          cap,
-          spriteMat(hot ? TEX.fire : TEX.ash, hot ? 0xff9a40 : ((i + ring) % 2 ? 0xe4d4c0 : 0xf0e4d4), hot ? 0.32 : 0.78, hot),
-          26 + ring * 6,
-          Math.cos(a) * r,
-          y,
-          Math.sin(a) * r
-        ));
-      }
+    fireBits.push(puff(root, spriteMat(TEX.fire, 0xfff0c0, 0.9, true), 42, 0, 24, 0));
+
+    const stemBits = [];
+    for (let i = 0; i < 26; i++) {
+      const y = 8 + i * 8.2;
+      const rad = 28 + (i % 4) * 4.4 + (i > 16 ? 8 : 0);
+      const ox = Math.sin(i * 1.17) * (4.2 + (i % 3));
+      const oz = Math.cos(i * 0.93) * (4.0 + (i % 4) * 0.7);
+      const tone = i < 8 ? 0xf4e6d0 : i < 16 ? 0xe0c8aa : 0xc4a888;
+      stemBits.push(puff(root, spriteMat(i < 10 ? TEX.cream : TEX.ash, tone, 0.88, false), rad, ox, y, oz));
     }
-    capBits.push(puff(cap, spriteMat(TEX.ash, 0xf0e4d4, 0.8, false), 36, 0, 16, 0));
-    capBits.push(puff(cap, spriteMat(TEX.ash, 0xd8c8b4, 0.7, false), 30, 0, 4, 0));
-    capBits.push(puff(cap, spriteMat(TEX.fire, 0xffb050, 0.26, true), 16, 0, 2, 0));
+
+    const capBits = [];
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      const ring = 46 + (i % 3) * 14;
+      capBits.push(puff(root, spriteMat(i % 3 ? TEX.cream : TEX.ash, i % 2 ? 0xf6ecde : 0xd8c4aa, 0.9, false), 62 + (i % 4) * 8, Math.cos(a) * ring, 214 + (i % 3) * 8, Math.sin(a) * ring));
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + 0.3;
+      capBits.push(puff(root, spriteMat(TEX.cream, 0xf2e6d4, 0.86, false), 54, Math.cos(a) * 26, 236 + (i % 3) * 6, Math.sin(a) * 26));
+    }
+    const underBits = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      underBits.push(puff(root, spriteMat(TEX.soot, 0x5a4636, 0.78, false), 52, Math.cos(a) * 58, 188, Math.sin(a) * 58));
+    }
 
     const dustBits = [];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      dustBits.push(puff(root, spriteMat(TEX.dust, 0xe0c090, 0.3, true), 26, Math.cos(a) * 22, 5, Math.sin(a) * 22));
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      dustBits.push(puff(root, spriteMat(TEX.dust, 0xe0bc88, 0.46, false), 36, Math.cos(a) * 30, 8, Math.sin(a) * 30));
     }
 
-    const light = new THREE.PointLight(0xffe0a0, 0, 1800, 1.4);
-    light.position.y = 48;
+    const light = new THREE.PointLight(0xffe0a0, 0, 2400, 1.4);
+    light.position.y = 64;
     root.add(light);
 
     const fx = {
-      root, flash, groundFlash, shock, shock2, dustRing, fireball, fireBits,
-      stem, cap, stemBits, emberBits, capBits, dustBits, light, t: 0, life: 12.4,
+      root, flash, groundFlash, shock, shock2, fireBits, stemBits, capBits, underBits, dustBits, light,
+      t: 0, life: 16.8,
     };
     live.push(fx);
     return fx;
@@ -228,70 +238,95 @@ export function createMoabFx(scene) {
       const f = live[i];
       f.t += dt;
       const t = f.t;
-      const flashK = Math.max(0, 1 - t / 0.28);
-      f.flash.material.opacity = flashK * 0.62;
-      f.flash.scale.setScalar(22 + t * 42);
+      const flashK = Math.max(0, 1 - t / 0.34);
+      f.flash.material.opacity = flashK * 0.86;
+      f.flash.scale.setScalar(30 + t * 58);
       f.flash.visible = flashK > 0.02;
-      f.groundFlash.material.opacity = flashK * 0.7;
+      f.groundFlash.material.opacity = flashK * 0.72;
       f.groundFlash.scale.setScalar(1 + t * 10);
       f.groundFlash.visible = flashK > 0.02;
-      f.light.intensity = flashK * 18 + Math.max(0, 7 - t * 1.4);
+      f.light.intensity = flashK * 18 + Math.max(0, 7 - t * 1.15);
 
-      const ballK = Math.max(0, 1 - t / 1.9);
-      f.fireball.visible = t < 2.4;
-      f.fireball.position.y = Math.min(36, t * 16);
-      f.fireball.scale.setScalar(1 + Math.min(t, 1.5) * 0.7);
+      const ballK = Math.max(0, 1 - t / 1.18);
       for (const b of f.fireBits) {
-        b.material.opacity = (b.userData.baseOp || 0.8) * Math.max(0.06, ballK);
-        b.material.rotation += dt * 0.35;
+        const rise = Math.min(88, t * 34);
+        const billow = 1 + 0.08 * Math.sin(t * 3.4 + (b.userData.phase || 0));
+        const sc = (b.userData.baseScale || 24) * (1 + Math.min(t, 1.6) * 0.85) * billow;
+        b.position.y = (b.userData.oy || 16) + rise;
+        b.position.x = (b.userData.ox || 0) * (1 + t * 0.18);
+        b.position.z = (b.userData.oz || 0) * (1 + t * 0.18);
+        b.scale.set(sc, sc * 0.92, 1);
+        b.material.opacity = Math.max(0, (b.userData.baseOp || 0.8) * ballK);
+        b.material.rotation += dt * 0.18;
+        b.visible = t < 1.35;
       }
 
-      const shockR = 16 + t * 92;
-      f.shock.scale.setScalar(shockR / 16);
-      f.shock.material.uniforms.uOpacity.value = Math.max(0, 0.78 - t * 0.16);
-      f.shock2.scale.setScalar((12 + t * 118) / 12);
-      f.shock2.material.uniforms.uOpacity.value = Math.max(0, 0.5 - t * 0.18);
-      f.dustRing.scale.setScalar((14 + t * 128) / 14);
-      f.dustRing.material.uniforms.uOpacity.value = Math.max(0, 0.38 - t * 0.1);
+      f.shock.scale.setScalar((18 + t * 78) / 18);
+      f.shock.material.uniforms.uOpacity.value = Math.max(0, 0.46 - t * 0.4);
+      f.shock2.scale.setScalar((14 + t * 92) / 14);
+      f.shock2.material.uniforms.uOpacity.value = Math.max(0, 0.26 - t * 0.28);
       for (const d of f.dustBits) {
         d.position.x *= 1 + dt * 0.42;
         d.position.z *= 1 + dt * 0.42;
-        d.scale.multiplyScalar(1 + dt * 0.22);
-        d.material.opacity = Math.max(0, (d.userData.baseOp || 0.36) * (1 - t * 0.2));
+        d.position.y += dt * 3.4;
+        d.scale.multiplyScalar(1 + dt * 0.14);
+        d.material.opacity = Math.max(0, (d.userData.baseOp || 0.34) * (1 - t * 0.11));
+        d.material.rotation += dt * 0.05;
       }
 
       const rise = Math.min(1, t / 2.8);
       const riseEase = rise * rise * (3 - 2 * rise);
-      f.stem.position.y = riseEase * 6;
-      f.stem.scale.set(0.72 + riseEase * 0.38, 0.22 + riseEase * 1.18, 0.72 + riseEase * 0.38);
-      for (const b of f.stemBits) {
-        b.material.rotation += dt * 0.16;
-        b.material.opacity = Math.max(0.34, (b.userData.baseOp || 0.62) - dt * 0.012);
-      }
-      for (const b of f.emberBits) {
-        b.material.opacity = Math.max(0.04, (b.userData.baseOp || 0.48) * Math.max(0, 1 - t / 3.2));
-        b.position.y += dt * 4.2;
+      for (let n = 0; n < f.stemBits.length; n++) {
+        const b = f.stemBits[n];
+        const delay = n * 0.032;
+        const k = Math.max(0, Math.min(1, (t - 0.04 - delay * 0.55) / 1.7));
+        const ease = k * k * (3 - 2 * k);
+        const billow = 1 + 0.08 * Math.sin(t * 1.8 + (b.userData.phase || 0));
+        const sc = (b.userData.baseScale || 14) * (0.62 + ease * 0.92) * billow;
+        b.visible = k > 0.02;
+        b.position.y = (b.userData.oy || 8) * (0.28 + riseEase * 0.92);
+        b.position.x = (b.userData.ox || 0) * (0.75 + riseEase * 0.5) + Math.sin(t * 0.7 + n) * 1.6;
+        b.position.z = (b.userData.oz || 0) * (0.75 + riseEase * 0.5) + Math.cos(t * 0.6 + n) * 1.6;
+        b.scale.set(sc, sc * 1.22, 1);
+        b.material.opacity = Math.max(0.42, (b.userData.baseOp || 0.7) * (0.58 + 0.42 * ease));
+        b.material.rotation += dt * 0.06;
       }
 
-      const capK = Math.max(0, Math.min(1, (t - 0.38) / 2.4));
+      const capK = Math.max(0, Math.min(1, (t - 0.42) / 1.85));
       const capEase = capK * capK * (3 - 2 * capK);
-      f.cap.position.y = 28 + capEase * 118;
-      f.cap.scale.set(0.28 + capEase * 1.72, 0.26 + capEase * 0.88, 0.28 + capEase * 1.72);
-      f.cap.rotation.y += dt * 0.07;
-      for (const b of f.capBits) {
-        b.material.rotation += dt * 0.1;
-        if (t > 7.2) b.material.opacity = Math.max(0.12, (b.userData.baseOp || 0.74) * (1 - (t - 7.2) / 5.2));
+      const capY = 78 + capEase * 156;
+      for (let n = 0; n < f.capBits.length; n++) {
+        const b = f.capBits[n];
+        const billow = 1 + 0.07 * Math.sin(t * 1.5 + (b.userData.phase || 0));
+        const sc = (b.userData.baseScale || 28) * (0.34 + capEase * 0.96) * billow;
+        b.visible = capK > 0.02;
+        b.position.y = capY + ((b.userData.oy || 214) - 214) * capEase;
+        b.position.x = (b.userData.ox || 0) * (0.28 + capEase * 0.92);
+        b.position.z = (b.userData.oz || 0) * (0.28 + capEase * 0.92);
+        b.scale.set(sc, sc * 0.74, 1);
+        b.material.opacity = Math.max(0.28, (b.userData.baseOp || 0.7) * (0.42 + 0.58 * capEase));
+        b.material.rotation += dt * 0.04;
+      }
+      for (const b of f.underBits) {
+        const billow = 1 + 0.05 * Math.sin(t * 1.3 + (b.userData.phase || 0));
+        const sc = (b.userData.baseScale || 28) * (0.34 + capEase * 0.9) * billow;
+        b.visible = capK > 0.04;
+        b.position.y = capY - 22;
+        b.position.x = (b.userData.ox || 0) * (0.34 + capEase * 0.86);
+        b.position.z = (b.userData.oz || 0) * (0.34 + capEase * 0.86);
+        b.scale.set(sc, sc * 0.52, 1);
+        b.material.opacity = Math.max(0.22, (b.userData.baseOp || 0.65) * capEase);
       }
 
-      if (t > 7.4) {
-        f.root.traverse((o) => {
-          if (o.material && o.material.opacity != null && o.parent !== f.cap) o.material.opacity *= 0.992;
-          if (o.material?.uniforms?.uOpacity) o.material.uniforms.uOpacity.value *= 0.99;
-        });
-      }
+      const fade = t > 12.2 ? Math.max(0.12, 1 - (t - 12.2) / 4.4) : 1;
+      f.root.traverse((o) => {
+        if (o.isSprite && o.material && o !== f.flash) {
+          o.material.opacity = Math.min(o.material.opacity, (o.userData.baseOp || o.material.opacity) * fade + 0.02);
+        }
+      });
       if (t >= f.life) {
         scene.remove(f.root);
-        f.root.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+        f.root.traverse((o) => { o.material?.dispose?.(); });
         live.splice(i, 1);
       }
     }
@@ -300,7 +335,7 @@ export function createMoabFx(scene) {
   function clear() {
     for (const f of live) {
       scene.remove(f.root);
-      f.root.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+      f.root.traverse((o) => { o.material?.dispose?.(); });
     }
     live.length = 0;
   }
