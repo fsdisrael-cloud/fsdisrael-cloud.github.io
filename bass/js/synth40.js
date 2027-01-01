@@ -13,7 +13,7 @@
   let bassVol = 1, toneName = "vintage";
   const MASTER = 1.18;
   const TONES = {
-    vintage: { hp: 72, lowF: 140, lowG: 3.4, punchF: 185, punchG: 6.4, bodyF: 280, bodyG: 5.1, warmF: 420, warmG: 3.2, midF: 720, midG: -1.2, presF: 1650, presG: 2.4, cab: 4600, drive: 1.55, mix: 0.92, tube: 0.86 },
+    vintage: { hp: 58, lowF: 92, lowG: 5.2, punchF: 168, punchG: 7.4, bodyF: 260, bodyG: 6.2, warmF: 410, warmG: 3.6, midF: 740, midG: -0.6, presF: 1780, presG: 3.2, cab: 5200, drive: 1.62, mix: 0.94, tube: 0.88 },
     slap: { hp: 78, lowF: 118, lowG: 1.5, punchF: 158, punchG: 2.8, bodyF: 310, bodyG: -2.8, warmF: 490, warmG: -3.8, midF: 790, midG: -5.4, presF: 2280, presG: 7.1, cab: 7400, drive: 1.22, mix: 0.76, tube: 0.94 },
     rock: { hp: 70, lowF: 128, lowG: 2.3, punchF: 188, punchG: 5.0, bodyF: 340, bodyG: 2.4, warmF: 540, warmG: 1.6, midF: 980, midG: 4.8, presF: 1760, presG: 3.6, cab: 5300, drive: 2.38, mix: 0.96, tube: 0.80 }
   };
@@ -224,8 +224,8 @@
     lp.Q.value = tech === "slap" ? 6.4 : tech === "pick" ? 4.6 : 1.6;
     lp.connect(g);
 
-    const top = Math.min(tech === "pick" ? 11200 : tech === "slap" || tech === "pop" ? 10400 : 3800, f * (tech === "finger" ? 10 : 36));
-    const floor = Math.max(120, f * (tech === "finger" ? 1.7 : 4.2));
+    const top = Math.min(tech === "pick" ? 11200 : tech === "slap" || tech === "pop" ? 10400 : 5600, f * (tech === "finger" ? 16 : 36));
+    const floor = Math.max(90, f * (tech === "finger" ? 1.35 : 4.2));
     lp.frequency.setValueAtTime(top, t0);
     lp.frequency.exponentialRampToValueAtTime(floor * (tech === "slap" ? 3.2 : tech === "pick" ? 2.6 : 1.35), t0 + (tech === "pick" ? 0.022 : tech === "finger" ? 0.14 : 0.036));
     lp.frequency.exponentialRampToValueAtTime(floor, t0 + (tech === "slap" ? 0.22 : tech === "pick" ? 0.34 : 0.92));
@@ -237,7 +237,7 @@
     osc.detune.exponentialRampToValueAtTime(0.4, t0 + 0.045);
 
     const sub = ac.createOscillator(); sub.type = "sine"; sub.frequency.value = f;
-    const sg = ac.createGain(); sg.gain.value = tech === "finger" ? 0.82 : tech === "pick" ? 0.18 : 0.30;
+    const sg = ac.createGain(); sg.gain.value = tech === "finger" ? 0.96 : tech === "pick" ? 0.22 : 0.34;
     sub.connect(sg); sg.connect(g);
     osc.connect(lp);
 
@@ -260,7 +260,7 @@
     }
 
     const amp = (tech === "slap" ? 0.62 : tech === "pick" ? 0.54 : 0.50) * vel;
-    const atk = tech === "slap" || tech === "pop" ? 0.0009 : tech === "pick" ? 0.0014 : 0.0032;
+    const atk = tech === "slap" || tech === "pop" ? 0.0008 : tech === "pick" ? 0.0011 : 0.0016;
     g.gain.setValueAtTime(0, t0);
     g.gain.linearRampToValueAtTime(amp, t0 + atk);
     g.gain.setTargetAtTime(amp * (tech === "slap" ? 0.42 : tech === "pick" ? 0.52 : 0.7), t0 + atk, tech === "slap" ? 0.028 : tech === "pick" ? 0.04 : 0.07);
@@ -270,12 +270,12 @@
     const nz = ac.createBufferSource(); nz.buffer = noiseBuf;
     const bp = ac.createBiquadFilter();
     bp.type = "bandpass";
-    bp.frequency.value = tech === "pick" ? 4600 + 1800 * lowK : tech === "slap" || tech === "pop" ? 2400 + 1200 * lowK : 480 + 260 * lowK;
-    bp.Q.value = tech === "slap" ? 0.55 : tech === "pick" ? 2.4 : 0.9;
+    bp.frequency.value = tech === "pick" ? 4600 + 1800 * lowK : tech === "slap" || tech === "pop" ? 2400 + 1200 * lowK : 1680 + 720 * lowK;
+    bp.Q.value = tech === "slap" ? 0.55 : tech === "pick" ? 2.4 : 1.35;
     const ng = ac.createGain();
-    const nPeak = (tech === "slap" || tech === "pop" ? 0.46 : tech === "pick" ? 0.38 : 0.16) * vel;
+    const nPeak = (tech === "slap" || tech === "pop" ? 0.46 : tech === "pick" ? 0.38 : 0.28) * vel;
     ng.gain.setValueAtTime(nPeak, t0);
-    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + (tech === "slap" ? 0.046 : tech === "pick" ? 0.016 : 0.042));
+    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + (tech === "slap" ? 0.046 : tech === "pick" ? 0.016 : 0.028));
     nz.connect(bp); bp.connect(ng); ng.connect(bassBus);
 
     if (tech === "slap" || tech === "pop") {
