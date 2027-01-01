@@ -81,7 +81,7 @@ export function createHud() {
   function lockReticle(x, y, inner, k, locked, color, elapsed) {
     const kk = Math.max(0, Math.min(1, k));
     const pulse = locked ? 1 + 0.03 * Math.sin((elapsed || 0) * 7.2) : 1;
-    const r = (Math.max(12, inner) + (locked ? 0 : (1 - kk) * 16)) * pulse;
+    const r = (Math.max(18, inner * 1.18) + (locked ? 0 : (1 - kk) * 18)) * pulse;
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "miter";
@@ -92,12 +92,13 @@ export function createHud() {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(ang);
-    ctx.globalAlpha = 0.72;
+    ctx.globalAlpha = 0.92;
     ctx.strokeStyle = col;
-    ctx.lineWidth = 1.15;
+    ctx.lineWidth = 2.1;
     ctx.beginPath();
-    ctx.moveTo(-3.4, 3.2); ctx.lineTo(0, -3.6); ctx.lineTo(3.4, 3.2);
+    ctx.moveTo(-7.2, 6.4); ctx.lineTo(0, -7.4); ctx.lineTo(7.2, 6.4);
     ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.lineWidth = 1.4; ctx.stroke();
     ctx.restore();
   }
 

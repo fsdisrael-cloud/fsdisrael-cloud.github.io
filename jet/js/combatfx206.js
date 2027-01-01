@@ -257,8 +257,8 @@ export function createCombatFx(scene) {
       0.65 + Math.cos(ph) * 0.85 * swirl + rand(-0.35, 0.35),
       rand(0.45, 1.25),
       0.25 + Math.sin(ph) * 0.85 * swirl + rand(-0.35, 0.35),
-      (enemy ? 0.85 : 1.10) * rand(0.88, 1.14),
-      (enemy ? 6.5 : 11.0) * rand(0.82, 1.18),
+      (enemy ? 0.85 : 0.72) * rand(0.88, 1.14),
+      (enemy ? 6.5 : 6.4) * rand(0.82, 1.18),
       (enemy ? 2.8 : 4.6) * rand(0.85, 1.15),
       enemy ? 0.40 : rand(0.52, 0.68), color, 0, 0.28, -0.12);
   }
@@ -425,7 +425,7 @@ export function createCombatFx(scene) {
         const inv=len/sp;
         col.setHex(custom?source.style.fx:b.laser?0x65dfff:0xff9d24);
         put(gb,b.p.x,b.p.y,b.p.z,b.p.x-b.v.x*inv,b.p.y-b.v.y*inv,b.p.z-b.v.z*inv,
-          b.laser?0.95:0.90,1.0,0,2,col.r,col.g,col.b,0);
+          b.laser?1.35:1.45,1.0,0,2,col.r,col.g,col.b,0);
       }
     }
 

@@ -849,10 +849,11 @@ export function createAudio() {
     click() {
       try {
         if (!gate("click", 70)) return;
-        noise({ dur: 0.024, peak: 0.52, type: "highpass", f0: 2600, f1: 1400, a: 0.001, prio: 2 });
-        tone({ f0: 1980, f1: 360, dur: 0.042, peak: 0.24, type: "square", a: 0.001, prio: 2 });
-        tone({ f0: 320, f1: 86, dur: 0.052, peak: 0.22, type: "triangle", a: 0.001, delay: 0.006, prio: 2 });
-        noise({ dur: 0.02, peak: 0.24, type: "bandpass", f0: 1500, q: 2.2, a: 0.001, delay: 0.012, prio: 2 });
+        noise({ dur: 0.012, peak: 0.62, type: "highpass", f0: 3200, f1: 1800, a: 0.0006, prio: 2 });
+        tone({ f0: 1480, f1: 420, dur: 0.028, peak: 0.16, type: "triangle", a: 0.0008, prio: 2 });
+        tone({ f0: 190, f1: 70, dur: 0.046, peak: 0.28, type: "sine", a: 0.0008, delay: 0.004, prio: 2 });
+        noise({ dur: 0.018, peak: 0.30, type: "bandpass", f0: 980, q: 3.4, a: 0.0008, delay: 0.008, prio: 2 });
+        tone({ f0: 86, f1: 42, dur: 0.05, peak: 0.18, type: "sine", a: 0.001, delay: 0.01, prio: 2 });
       } catch { /* iOS Safari may reject a click transient */ }
     },
     win() { [0, 4, 7, 12, 16].forEach((s, i) => tone({ f0: 523.25 * 2 ** (s / 12), dur: 0.35, peak: 0.13, type: "sine", delay: i * 0.11 })); this.chime?.(); },

@@ -4575,3 +4575,55 @@ body.nvg-green.in-game #health-fill {
   box-shadow: 0 0 10px rgba(80, 255, 140, 0.7);
 }
 
+/* V 2.08: readable iPhone flight HUD, large fire control, Back/Home, no blackout overlay in play */
+body.in-game #nav-black { opacity: 0 !important; pointer-events: none !important; }
+body.in-game #menu-nav { display: flex !important; }
+body.in-game #btn-exit { display: none !important; }
+body.in-game .menu-nav-btn {
+  min-width: 78px !important; height: 40px !important;
+  font: 800 13px/1 "Fredoka", system-ui, sans-serif !important;
+}
+body.in-game #btn-settings.gear,
+body.in-game .settings .gear {
+  width: 48px !important; height: 48px !important;
+  min-width: 48px !important; min-height: 48px !important;
+}
+body.in-game .btn-fire {
+  position: fixed; z-index: 64;
+  left: calc(env(safe-area-inset-left) + 116px);
+  right: auto; transform: none;
+  bottom: calc(env(safe-area-inset-bottom) + 64px);
+  width: 78px; height: 78px; border-radius: 50%;
+  border: 2px solid #ffd27a; color: #fff4d2;
+  background: radial-gradient(circle at 35% 28%, #ff6a3a, #b41812 62%, #5a0c0a);
+  box-shadow: 0 6px 16px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,220,180,.45);
+  font: 800 15px/1 "Fredoka", system-ui, sans-serif; letter-spacing: .12em;
+  pointer-events: auto; touch-action: none;
+}
+body.in-game .btn-fire.pressed { transform: scale(.94); filter: brightness(.92); }
+body.in-game .radar-wrap { top: calc(env(safe-area-inset-top) + 54px) !important; }
+body.in-game .top-center { top: calc(env(safe-area-inset-top) + 52px) !important; }
+body.on-title .btn-fire { display: none !important; }
+@media (orientation: portrait) {
+  body.in-game .weapons .wbtn,
+  body.in-game .weapons .orb,
+  body.in-game .weapons #btn-moab.w-moab,
+  body.in-game .weapons #btn-shield.w-shield,
+  body.in-game #btn-moab.w-moab,
+  body.in-game #btn-shield.w-shield {
+    width: 46px !important; min-width: 46px !important; max-width: 46px !important;
+    height: 50px !important; flex: 0 0 46px !important;
+  }
+  body.in-game #stick.stick, body.in-game .stick { width: 132px !important; height: 156px !important; }
+  body.in-game .weapons { bottom: calc(env(safe-area-inset-bottom) + 4px) !important; max-width: calc(100vw - 150px) !important; }
+  body.in-game .btn-fire { left: calc(env(safe-area-inset-left) + 116px); right: auto; bottom: calc(env(safe-area-inset-bottom) + 64px); }
+}
+@media (orientation: landscape) {
+  body.in-game .btn-fire {
+    left: auto; right: calc(env(safe-area-inset-right) + 148px);
+    bottom: calc(env(safe-area-inset-bottom) + 18px);
+    transform: none; width: 78px; height: 78px;
+  }
+  body.in-game .btn-fire.pressed { transform: scale(.94); }
+}
+

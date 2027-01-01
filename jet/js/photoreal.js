@@ -4,15 +4,15 @@ import * as THREE from "three";
 import { buildProceduralEnv, bakeSkyEquirect } from "./glworld.js?v=205a";
 
 const TEX = {
-  skyGolden: new URL("../assets/sky_golden.jpg?v=86", import.meta.url).href,
-  skyStorm: new URL("../assets/sky_storm.jpg?v=86", import.meta.url).href,
-  skyDay: new URL("../assets/sky_day.jpg?v=86", import.meta.url).href,
-  terrain: new URL("../assets/textures/terrain_kauai_albedo.webp?v=75", import.meta.url).href,
-  terrainJpg: new URL("../assets/textures/terrain_kauai_albedo.jpg?v=75", import.meta.url).href,
-  jet: new URL("../assets/textures/jet_titanium_albedo.webp?v=75", import.meta.url).href,
-  jetJpg: new URL("../assets/textures/jet_titanium_albedo.jpg?v=75", import.meta.url).href,
-  boss: new URL("../assets/textures/boss_armor_albedo.webp?v=75", import.meta.url).href,
-  bossJpg: new URL("../assets/textures/boss_armor_albedo.jpg?v=75", import.meta.url).href,
+  skyGolden: new URL("../assets/sky_golden.jpg?v=208", import.meta.url).href,
+  skyStorm: new URL("../assets/sky_storm.jpg?v=208", import.meta.url).href,
+  skyDay: new URL("../assets/sky_day.jpg?v=208", import.meta.url).href,
+  terrain: new URL("../assets/textures/terrain_kauai_albedo.webp?v=208", import.meta.url).href,
+  terrainJpg: new URL("../assets/textures/terrain_kauai_albedo.jpg?v=208", import.meta.url).href,
+  jet: new URL("../assets/textures/jet_titanium_albedo.webp?v=208", import.meta.url).href,
+  jetJpg: new URL("../assets/textures/jet_titanium_albedo.jpg?v=208", import.meta.url).href,
+  boss: new URL("../assets/textures/boss_armor_albedo.webp?v=208", import.meta.url).href,
+  bossJpg: new URL("../assets/textures/boss_armor_albedo.jpg?v=208", import.meta.url).href,
 };
 
 const cache = { ready: null, maps: {}, env: null, skyTex: null, skies: {}, envByKey: {}, skyKey: "golden" };
@@ -477,9 +477,9 @@ export function applyJetSkin(root, env) {
     for (const m of mats) {
       if (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) continue;
       if (m.userData.skipSkin) continue;
-      m.metalness = 0.55;
-      m.roughness = 0.42;
-      m.envMapIntensity = 0.92;
+      m.metalness = 0.62;
+      m.roughness = 0.34;
+      m.envMapIntensity = 1.12;
       m.normalMap = null;
       m.roughnessMap = null;
       m.bumpMap = null;
